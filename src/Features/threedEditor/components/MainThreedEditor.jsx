@@ -2940,17 +2940,39 @@ export default function MainThreedEditor() {
               8,
               clippingPlane
             );
-        const nextKey = vertexHit
-          ? `V:${vertexHit.index}`
+        // An element that is already sub-selected keeps its yellow helper:
+        // the green hover over it would hide that it is selected (and so
+        // draggable) — hovered or not, only the selected ones move.
+        const refs = annoObject.userData.vertexRefs;
+        const hoveredPointIds = vertexHit
+          ? [refs[vertexHit.index]?.pointId]
           : edgeHit
-            ? `E:${edgeHit.indexA}-${edgeHit.indexB}`
+            ? [refs[edgeHit.indexA]?.pointId, refs[edgeHit.indexB]?.pointId]
+            : [];
+        const hoveredKind = vertexHit ? "VERTEX" : "EDGE";
+        const subSelection = store.getState().threedEditor.subSelection;
+        const hoverIsSelected =
+          hoveredPointIds.length > 0 &&
+          subSelection.annotationId === soloId &&
+          (subSelection.items || []).some(
+            (item) =>
+              item.kind === hoveredKind &&
+              item.pointIds.length === hoveredPointIds.length &&
+              hoveredPointIds.every((id) => item.pointIds.includes(id))
+          );
+        const nextKey = vertexHit
+          ? `V:${vertexHit.index}:${hoverIsSelected}`
+          : edgeHit
+            ? `E:${edgeHit.indexA}-${edgeHit.indexB}:${hoverIsSelected}`
             : null;
         if (nextKey !== subHoverKeyRef.current) {
           if (subHoverHelperRef.current) {
             disposeSubSelectionHelper(subHoverHelperRef.current);
             subHoverHelperRef.current = null;
           }
-          if (vertexHit) {
+          if (hoverIsSelected) {
+            // No green helper: the yellow one stays visible.
+          } else if (vertexHit) {
             const helper = buildVertexHelper(annoObject, vertexHit.index);
             if (helper) scene.add(helper);
             subHoverHelperRef.current = helper;
