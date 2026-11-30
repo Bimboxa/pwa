@@ -41,6 +41,7 @@ import PanelOrthophotos from "Features/orthophotos/components/PanelOrthophotos";
 import PanelReconstruction3d from "Features/reconstruction3d/components/PanelReconstruction3d";
 import PanelNotesAppSync from "Features/notesApp/components/PanelNotesAppSync";
 import PanelTutorial from "Features/tutorial/components/PanelTutorial";
+import PanelPromptIaScope from "Features/promptIaScope/components/PanelPromptIaScope";
 
 import { VIEWER_MODE_TOOL_KEYS } from "../hooks/useRightPanelTools";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
@@ -230,6 +231,7 @@ export default function RightPanelContainer() {
           {selectedKey === "RECONSTRUCTION_3D" && <PanelReconstruction3d />}
           {selectedKey === "NOTES_APP_SYNC" && <PanelNotesAppSync />}
           {selectedKey === "ASSISTANT_RELAY" && <PanelAssistantRelay />}
+          {selectedKey === "PROMPT_IA_SCOPE" && <PanelPromptIaScope />}
         </Box>
       </Slide>
 

@@ -14,6 +14,9 @@ const MAX_DESCRIPTION_LENGTH = 4000;
 export default function usePromptIaProjectInput({
   project,
   buildZip = buildPromptIaProjectZip,
+  // false: the zip can be built without a description (the Prompt IA tool
+  // of an existing Krto, whose options already say what to create)
+  requireDescription = true,
 }) {
   // state
 
@@ -26,7 +29,10 @@ export default function usePromptIaProjectInput({
 
   // helpers
 
-  const canDownload = Boolean(description.trim()) && !reading && !building;
+  const canDownload =
+    (!requireDescription || Boolean(description.trim())) &&
+    !reading &&
+    !building;
 
   async function addEntries(readEntries) {
     setReading(true);

@@ -529,6 +529,7 @@ export default function useImportPromptIaContent() {
     tick,
     errors,
     counts,
+    createQtyGapIssues = true,
   }) {
     const placedAnnotationById = new Map();
 
@@ -591,6 +592,7 @@ export default function useImportPromptIaContent() {
       ),
       documentById: documents,
       errors,
+      createQtyGapIssues,
     });
     counts.businessObjects += created.businessObjects;
     counts.issues += created.issues;

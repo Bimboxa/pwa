@@ -12,6 +12,7 @@ import getAnnotationsWithQtiesService from "./getAnnotationsWithQtiesService";
 import buildPromptIaBusinessObjectRows from "Features/businessObjects/utils/buildPromptIaBusinessObjectRows";
 import buildQtyGapIssues from "Features/businessObjects/utils/buildQtyGapIssues";
 import computeBusinessObjectQties from "Features/businessObjects/utils/computeBusinessObjectQties";
+import { getLinkedTemplateIds } from "Features/businessObjects/utils/linkedTemplateIds";
 
 export { ISSUES_LISTING_NAME };
 
@@ -49,6 +50,9 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
   baseMapById,
   documentById,
   errors,
+  // false = no automatic issue on the quantity gaps (scope without the
+  // « Points » module)
+  createQtyGapIssues = true,
 }) {
   const counts = {
     listings: 0,
@@ -165,9 +169,14 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
   let qtyGapIssues = [];
   try {
     const linkedIds = new Set(annotationRels.map((rel) => rel.annotationId));
+    // « lien par modèle »: every placed annotation of a linked template
+    const linkedTemplateIds = new Set(
+      createdObjects.flatMap((row) => getLinkedTemplateIds(row))
+    );
     const annotations = await getAnnotationsWithQtiesService({
-      annotations: [...placedAnnotationById.values()].filter((a) =>
-        linkedIds.has(a.id)
+      annotations: [...placedAnnotationById.values()].filter(
+        (a) =>
+          linkedIds.has(a.id) || linkedTemplateIds.has(a.annotationTemplateId)
       ),
       baseMapById,
     });
@@ -190,6 +199,7 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
       `Contrôle des quantités (${scope.name}) : ${e?.message ?? String(e)}`
     );
   }
+  if (!createQtyGapIssues) qtyGapIssues = [];
 
   // issues
 
