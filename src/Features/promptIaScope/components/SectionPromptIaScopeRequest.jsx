@@ -22,6 +22,8 @@ const titleSx = { fontWeight: 600 };
 export default function SectionPromptIaScopeRequest({
   input,
   baseMapsCount,
+  zooms,
+  onZoomsChange,
   kinds,
   selectedKindKeys,
   onToggleKind,
@@ -39,6 +41,9 @@ export default function SectionPromptIaScopeRequest({
     baseMapsCount > 0
       ? `${baseMapsCount} fond${baseMapsCount > 1 ? "s" : ""} de plan joint${baseMapsCount > 1 ? "s" : ""} (dossiers actifs), en PNG et page PDF.`
       : "Aucun fond de plan dans les dossiers actifs.";
+  const zoomsS = "Zooms haute définition";
+  const zoomsHintS =
+    "Découpes agrandies de chaque fond, pour des sommets précis. Zip plus lourd.";
   const kindsS = "2 · Listes à créer";
   const formatS = "3 · Réponse de l'IA";
   const formatZipS = "Zip";
@@ -97,6 +102,28 @@ export default function SectionPromptIaScopeRequest({
         <Typography variant="caption" color="text.secondary">
           {baseMapsS}
         </Typography>
+        {baseMapsCount > 0 && (
+          <FormControlLabel
+            sx={{ alignItems: "flex-start", mr: 0 }}
+            control={
+              <Checkbox
+                size="small"
+                sx={{ py: 0.25 }}
+                checked={zooms}
+                onChange={(e) => onZoomsChange(e.target.checked)}
+                disabled={disabled}
+              />
+            }
+            label={
+              <Box>
+                <Typography variant="body2">{zoomsS}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {zoomsHintS}
+                </Typography>
+              </Box>
+            }
+          />
+        )}
         {Boolean(input.error) && <Alert severity="error">{input.error}</Alert>}
       </Box>
 

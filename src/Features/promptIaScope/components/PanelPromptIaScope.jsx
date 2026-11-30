@@ -105,6 +105,7 @@ export default function PanelPromptIaScope() {
 
   const [uncheckedKindKeys, setUncheckedKindKeys] = useState([]);
   const [format, setFormat] = useState("zip");
+  const [zooms, setZooms] = useState(true);
 
   const selectedKindKeys = kinds
     .map((kind) => kind.key)
@@ -129,6 +130,7 @@ export default function PanelPromptIaScope() {
         })),
         requested: getPromptIaScopeRequest(kinds, selectedKindKeys),
         format,
+        zooms,
       }),
   });
 
@@ -175,6 +177,8 @@ export default function PanelPromptIaScope() {
             <SectionPromptIaScopeRequest
               input={input}
               baseMapsCount={baseMaps.length}
+              zooms={zooms}
+              onZoomsChange={setZooms}
               kinds={kinds}
               selectedKindKeys={selectedKindKeys}
               onToggleKind={handleToggleKind}

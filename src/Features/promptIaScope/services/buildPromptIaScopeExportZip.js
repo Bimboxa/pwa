@@ -17,6 +17,8 @@ import readPdfPageFrame, {
 import projectBody from "Features/promptIaProject/docs/PROMPT_IA_PROJECT_INSTRUCTIONS.md?raw";
 import scopeBody from "../docs/PROMPT_IA_EXISTING_SCOPE_INSTRUCTIONS.md?raw";
 
+import buildBaseMapZoomTiles from "./buildBaseMapZoomTiles";
+
 import buildPromptIaScopeContext from "../utils/buildPromptIaScopeContext";
 import buildPromptIaScopeInstructions from "../utils/buildPromptIaScopeInstructions";
 
@@ -35,8 +37,17 @@ const errorMessage = (e) => e?.message ?? String(e);
 
 // PNG of the base map + its source PDF page alone, both at the root of the
 // zip. The PDF is optional: a base map that does not come from a PDF, or
-// whose PDF is not downloaded, goes with its picture only.
-async function addBaseMap({ zip, baseMap, index, folder, projectId, taken }) {
+// whose PDF is not downloaded, goes with its picture only. With `withZooms`,
+// the zoom tiles of the picture follow, at the root too.
+async function addBaseMap({
+  zip,
+  baseMap,
+  index,
+  folder,
+  projectId,
+  taken,
+  withZooms,
+}) {
   const stem = `plan-${pad2(index + 1)}-${slugify(baseMap.name)}`;
   const picture = await buildBaseMapSnapshotBlob({
     baseMap,
@@ -45,6 +56,28 @@ async function addBaseMap({ zip, baseMap, index, folder, projectId, taken }) {
   });
   const imageFile = attachmentEntryName(`${stem}.png`, taken);
   zip.file(imageFile, picture.blob, { compression: "STORE" });
+
+  const zooms = [];
+  let zoomsReason = null;
+  if (withZooms) {
+    try {
+      for (const tile of await buildBaseMapZoomTiles({ baseMap })) {
+        const file = attachmentEntryName(`${stem}-zoom-${tile.key}.png`, taken);
+        zip.file(file, tile.blob, { compression: "STORE" });
+        zooms.push({
+          file,
+          row: tile.row,
+          col: tile.col,
+          width: tile.width,
+          height: tile.height,
+          frame: tile.frame,
+        });
+      }
+    } catch (e) {
+      console.warn("[promptIaScope] zoom tiles failed", baseMap?.name, e);
+      zoomsReason = errorMessage(e);
+    }
+  }
 
   let source = null;
   let pdfReason = null;
@@ -88,8 +121,10 @@ async function addBaseMap({ zip, baseMap, index, folder, projectId, taken }) {
       refSize,
       meterByPx: baseMap.getMeterByPx?.() ?? baseMap.meterByPx ?? null,
       source,
+      zooms,
     },
     pdfReason,
+    zoomsReason,
   };
 }
 
@@ -148,7 +183,7 @@ async function addAttachment({ zip, entry, taken, warnings }) {
 /**
  * Builds and downloads the « Prompt IA » zip of an EXISTING Krto, every entry
  * at the ROOT of the zip (no folder): INSTRUCTIONS.md, contexte.json, one PNG
- * (+ its source PDF page when available) per base map, and the user's
+ * (+ its source PDF page when available, + its zoom tiles) per base map, and the user's
  * attachments (DPGF…).
  *
  * @param {Object} params
@@ -161,6 +196,7 @@ async function addAttachment({ zip, entry, taken, warnings }) {
  * @param {Array<{name: string, templates: Object[]}>} [params.existingListings]
  * @param {{annotations: boolean, businessObjectListingTypes: string[], issues: boolean}} params.requested
  * @param {"zip"|"json"} [params.format] - how the model must answer
+ * @param {boolean} [params.zooms] - add the zoom tiles of each base map
  * @param {boolean} [params.download]
  * @returns {Promise<{fileName: string, sizeBytes: number, files: string[],
  *   warnings: string[], blob: Blob}>}
@@ -175,6 +211,7 @@ export default async function buildPromptIaScopeExportZip({
   existingListings = [],
   requested,
   format = "zip",
+  zooms = true,
   download = true,
 }) {
   const zip = new JSZip();
@@ -186,17 +223,20 @@ export default async function buildPromptIaScopeExportZip({
 
   const describedBaseMaps = [];
   const withoutPdf = [];
+  const withoutZooms = [];
   for (const [index, baseMap] of baseMaps.entries()) {
     try {
-      const { described, pdfReason } = await addBaseMap({
+      const { described, pdfReason, zoomsReason } = await addBaseMap({
         zip,
         baseMap,
         index,
         folder: folderNameByListingId[baseMap.listingId] ?? null,
         projectId: project?.id,
         taken,
+        withZooms: zooms,
       });
       describedBaseMaps.push(described);
+      if (zoomsReason) withoutZooms.push(baseMap.name ?? described.image.file);
       if (pdfReason) withoutPdf.push(baseMap.name ?? described.image.file);
     } catch (e) {
       console.error("[promptIaScope] base map failed", baseMap?.name, e);
@@ -207,6 +247,9 @@ export default async function buildPromptIaScopeExportZip({
   }
   if (withoutPdf.length)
     warnings.push(`Sans PDF source (image seule) : ${withoutPdf.join(", ")}.`);
+
+  if (withoutZooms.length)
+    warnings.push(`Zooms non générés : ${withoutZooms.join(", ")}.`);
 
   const attachments = [];
   for (const entry of entries)

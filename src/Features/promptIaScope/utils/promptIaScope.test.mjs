@@ -9,6 +9,9 @@ import buildPromptIaScopeInstructions, {
   ISSUES_SECTION,
 } from "./buildPromptIaScopeInstructions.js";
 import extractMarkdownSection from "./extractMarkdownSection.js";
+import getPromptIaZoomTiles, {
+  getZoomTileFrame,
+} from "./getPromptIaZoomTiles.js";
 import preparePromptIaScopeOutput from "./preparePromptIaScopeOutput.js";
 import {
   getAvailablePromptIaScopeKinds,
@@ -30,7 +33,7 @@ const MODULES = [
   { key: "BUSINESS_OBJECTS_QUANTITY", label: "Quantités" },
 ];
 
-function buildContext(selectedKeys, { modules = MODULES, format } = {}) {
+function buildContext(selectedKeys, { modules = MODULES, format, zooms } = {}) {
   const kinds = getAvailablePromptIaScopeKinds(modules);
   return buildPromptIaScopeContext({
     project: { name: "La Deume", clientRef: "24-118" },
@@ -46,6 +49,7 @@ function buildContext(selectedKeys, { modules = MODULES, format } = {}) {
         image: { file: "plan-01-plan-rdc.png", width: 3000, height: 2000 },
         refSize: { width: 6000, height: 4000 },
         meterByPx: 0.01,
+        zooms,
         source: {
           file: "plan-01-plan-rdc.pdf",
           pageNumber: 1,
@@ -236,4 +240,75 @@ test("accepts the bare scope keys at the root", () => {
   );
   assert.equal(prepared.ok, true, prepared.error);
   assert.equal(prepared.scope.listings.length, 1);
+});
+
+test("zoom tiles cover the base map, overlap and stay readable", () => {
+  const size = { width: 4778, height: 3378 };
+  const tiles = getPromptIaZoomTiles(size);
+  assert.equal(tiles.length, 12);
+  assert.deepEqual(
+    tiles.slice(0, 5).map((tile) => tile.key),
+    ["L1C1", "L1C2", "L1C3", "L1C4", "L2C1"]
+  );
+  for (const tile of tiles) {
+    assert.ok(Math.max(tile.out.width, tile.out.height) <= 1500);
+    // full resolution: one px of the tile is one px of the base map
+    assert.equal(tile.out.width, tile.px.width);
+  }
+  const [first, second] = tiles;
+  assert.equal(first.px.x, 0);
+  assert.ok(second.px.x < first.px.x + first.px.width);
+  const last = tiles.at(-1);
+  assert.equal(last.px.x + last.px.width, size.width);
+  assert.equal(last.px.y + last.px.height, size.height);
+  assert.deepEqual(getZoomTileFrame(last, size).x1, 1);
+
+  // a small base map is already seen at full resolution
+  assert.deepEqual(getPromptIaZoomTiles({ width: 1400, height: 900 }), []);
+  // a huge one is capped, its tiles scaled down
+  const huge = getPromptIaZoomTiles({ width: 20000, height: 10000 });
+  assert.equal(huge.length, 16);
+  assert.ok(huge.every((tile) => tile.out.width <= 1500));
+});
+
+test("instructions impose the zoom procedure only when zooms are sent", () => {
+  const zooms = [
+    {
+      file: "plan-01-plan-rdc-zoom-L1C1.png",
+      row: 1,
+      col: 1,
+      width: 1500,
+      height: 1400,
+      frame: { x0: 0, y0: 0, x1: 0.26, y1: 0.35 },
+    },
+  ];
+  const withZooms = buildContext(["ANNOTATIONS"], { zooms });
+  assert.deepEqual(withZooms.baseMaps[0].zooms, zooms);
+  const text = buildPromptIaScopeInstructions({
+    context: withZooms,
+    scopeBody,
+    projectBody,
+  });
+  assert.match(text, /## Zooms haute définition/);
+  assert.match(text, /`x = 0\.13`, `y = 0\.175`/);
+
+  const without = buildContext(["ANNOTATIONS"]);
+  assert.equal("zooms" in without.baseMaps[0], false);
+  assert.doesNotMatch(
+    buildPromptIaScopeInstructions({
+      context: without,
+      scopeBody,
+      projectBody,
+    }),
+    /## Zooms haute définition/
+  );
+  // no annotation asked: nothing to read on the zooms
+  assert.doesNotMatch(
+    buildPromptIaScopeInstructions({
+      context: buildContext(["QUANTITY"], { zooms }),
+      scopeBody,
+      projectBody,
+    }),
+    /## Zooms haute définition/
+  );
 });

@@ -13,6 +13,8 @@ Tous les fichiers du zip sont **à la racine**, sans dossier :
   la réponse (`output`).
 - `plan-NN-….png` — l'image d'un fond de plan, telle que l'application
   l'affiche (`baseMaps[].image`).
+- `plan-NN-…-zoom-L…C….png` — des découpes agrandies de ce fond, quand elles
+  sont fournies (`baseMaps[].zooms`, voir « Zooms haute définition »).
 - `plan-NN-….pdf` — la page PDF d'origine de ce fond, seule dans son fichier
   (`baseMaps[].source`), quand elle existe.
 - les pièces jointes de l'utilisateur (DPGF, CCTP, notes…), et pour chaque
@@ -45,6 +47,8 @@ Un seul fichier JSON, `projet.json` :
   N'en invente aucun.
 - `name`, `folder` : son nom et son dossier (« Plans », « Coupes »…).
 - `image` : le fichier PNG et sa taille en pixels.
+- `zooms` : les découpes agrandies du fond, chacune avec son cadre `frame`
+  dans le fond (absent si aucune n'est fournie).
 - `widthMeters`, `meterByPx`, `pixelsPerCm` : son échelle. `null` = fond non
   calibré : dessine quand même, sans inventer d'échelle.
 - `source` : le fichier PDF (une seule page, `pageNumber` vaut 1), sa
