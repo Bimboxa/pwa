@@ -18,9 +18,13 @@ const titleSx = { fontWeight: 600 };
  * Request side of the « Prompt IA » tool of the SCOPE module: what to ask
  * (description, attached files, kinds of listings, answer format) and the
  * zip handed to the AI chat. `input` = usePromptIaProjectInput.
+ *
+ * `empty`: the Krto has no base map — the plans are dropped with the other
+ * files and the AI can only answer with a zip (it brings the plans back).
  */
 export default function SectionPromptIaScopeRequest({
   input,
+  empty = false,
   baseMapsCount,
   zooms,
   onZoomsChange,
@@ -34,13 +38,17 @@ export default function SectionPromptIaScopeRequest({
   // strings
 
   const contextS = "1 · Contexte";
-  const placeholderS =
-    "Ex. : repérer les surfaces d'étanchéité et les relevés, puis reprendre tous les articles de la DPGF jointe.";
-  const hintS = "Glissez-déposez la DPGF, le CCTP, des notes…";
-  const baseMapsS =
-    baseMapsCount > 0
-      ? `${baseMapsCount} fond${baseMapsCount > 1 ? "s" : ""} de plan joint${baseMapsCount > 1 ? "s" : ""} (dossiers actifs), en PNG et page PDF.`
-      : "Aucun fond de plan dans les dossiers actifs.";
+  const placeholderS = empty
+    ? "Ex. : créer les fonds de plan, repérer les surfaces d'étanchéité et les relevés, puis reprendre tous les articles de la DPGF jointe."
+    : "Ex. : repérer les surfaces d'étanchéité et les relevés, puis reprendre tous les articles de la DPGF jointe.";
+  const hintS = empty
+    ? "Glissez-déposez les plans (PDF), la DPGF, le CCTP, des notes…"
+    : "Glissez-déposez la DPGF, le CCTP, des notes…";
+  const baseMapsS = empty
+    ? "Krto sans fond de plan : déposez vos plans ci-dessus, l'IA crée les fonds de plan."
+    : `${baseMapsCount} fond${baseMapsCount > 1 ? "s" : ""} de plan joint${baseMapsCount > 1 ? "s" : ""} (dossiers actifs), en PNG et page PDF.`;
+  const noFileS = "Déposez au moins un plan.";
+  const inactiveS = "Module inactif : activé à l'import.";
   const zoomsS = "Zooms haute définition";
   const zoomsHintS =
     "Découpes agrandies de chaque fond, pour des sommets précis. Zip plus lourd.";
@@ -48,8 +56,9 @@ export default function SectionPromptIaScopeRequest({
   const formatS = "3 · Réponse de l'IA";
   const formatZipS = "Zip";
   const formatJsonS = "JSON";
-  const formatHintS =
-    format === "json"
+  const formatHintS = empty
+    ? "L'IA répond par un zip (projet.json + plans) à déposer dans « Résultat »."
+    : format === "json"
       ? "L'IA répond par un JSON à copier-coller ici."
       : "L'IA répond par un zip à déposer ici.";
   const zipS = "4 · Zip pour le chat IA";
@@ -66,6 +75,7 @@ export default function SectionPromptIaScopeRequest({
     sizeBytes: entry.file.size,
   }));
   const hasKind = selectedKindKeys.length > 0;
+  const hasFile = !empty || input.entries.length > 0;
 
   // handlers
 
@@ -102,7 +112,7 @@ export default function SectionPromptIaScopeRequest({
         <Typography variant="caption" color="text.secondary">
           {baseMapsS}
         </Typography>
-        {baseMapsCount > 0 && (
+        {!empty && (
           <FormControlLabel
             sx={{ alignItems: "flex-start", mr: 0 }}
             control={
@@ -149,7 +159,9 @@ export default function SectionPromptIaScopeRequest({
               <Box>
                 <Typography variant="body2">{kind.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {kind.description}
+                  {kind.active
+                    ? kind.description
+                    : `${kind.description} — ${inactiveS}`}
                 </Typography>
               </Box>
             }
@@ -162,20 +174,22 @@ export default function SectionPromptIaScopeRequest({
         <Typography variant="caption" sx={titleSx}>
           {formatS}
         </Typography>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={format}
-          onChange={handleFormatChange}
-          disabled={disabled}
-        >
-          <ToggleButton value="zip" sx={{ px: 2, py: 0.25 }}>
-            {formatZipS}
-          </ToggleButton>
-          <ToggleButton value="json" sx={{ px: 2, py: 0.25 }}>
-            {formatJsonS}
-          </ToggleButton>
-        </ToggleButtonGroup>
+        {!empty && (
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={format}
+            onChange={handleFormatChange}
+            disabled={disabled}
+          >
+            <ToggleButton value="zip" sx={{ px: 2, py: 0.25 }}>
+              {formatZipS}
+            </ToggleButton>
+            <ToggleButton value="json" sx={{ px: 2, py: 0.25 }}>
+              {formatJsonS}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        )}
         <Typography variant="caption" color="text.secondary">
           {formatHintS}
         </Typography>
@@ -188,13 +202,14 @@ export default function SectionPromptIaScopeRequest({
         </Typography>
         <SectionPromptIaZipDownload
           onDownload={input.download}
-          disabled={disabled || !input.canDownload || !hasKind}
+          disabled={disabled || !input.canDownload || !hasKind || !hasFile}
           building={input.building}
           built={input.downloaded}
           label={downloadS}
           followUp={followUpS}
         >
           {!hasKind && <Alert severity="info">{noKindS}</Alert>}
+          {!hasFile && <Alert severity="info">{noFileS}</Alert>}
           {(input.downloaded?.warnings ?? []).map((warning) => (
             <Alert key={warning} severity="warning">
               {warning}

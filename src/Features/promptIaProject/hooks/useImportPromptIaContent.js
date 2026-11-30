@@ -58,10 +58,18 @@ async function readImageSize(file) {
   return size;
 }
 
-export async function getBaseMapListingsByKind(projectId) {
+// `hiddenListingIds`: folders hidden in the scope the import lands in — a
+// base map created there would not show.
+export async function getBaseMapListingsByKind(
+  projectId,
+  hiddenListingIds = []
+) {
   const listings = (
     await db.listings.where("projectId").equals(projectId).toArray()
-  ).filter((l) => !l.deletedAt && l.table === "baseMaps");
+  ).filter(
+    (l) =>
+      !l.deletedAt && l.table === "baseMaps" && !hiddenListingIds.includes(l.id)
+  );
   return {
     listings,
     PLAN: listings.find((l) => !l.verticalBaseMaps),
@@ -134,11 +142,15 @@ export default function useImportPromptIaContent() {
     pdfFilesByPath,
     orthophotoFilesByPath,
     projectId,
+    hiddenListingIds,
     tick,
     errors,
     counts,
   }) {
-    const listingByKind = await getBaseMapListingsByKind(projectId);
+    const listingByKind = await getBaseMapListingsByKind(
+      projectId,
+      hiddenListingIds
+    );
     const { listings } = listingByKind;
     const getListing = (baseMap) =>
       listingByKind[baseMap.listing] ?? listingByKind.PLAN ?? listings[0];
@@ -185,10 +197,14 @@ export default function useImportPromptIaContent() {
     reference,
     referenceImageFile,
     projectId,
+    hiddenListingIds,
     errors,
   }) {
     try {
-      const { PLAN, listings } = await getBaseMapListingsByKind(projectId);
+      const { PLAN, listings } = await getBaseMapListingsByKind(
+        projectId,
+        hiddenListingIds
+      );
       const listing = PLAN ?? listings[0];
       if (!listing) throw new Error("aucune liste de fonds de plan");
 
@@ -462,6 +478,8 @@ export default function useImportPromptIaContent() {
     orthophotoFilesByPath = null,
     referenceImageFile = null,
     documentFilesByPath = null,
+    // base map folders hidden in the selected scope: never a destination
+    hiddenListingIds = [],
     tick,
     errors,
     counts,
@@ -474,6 +492,7 @@ export default function useImportPromptIaContent() {
         reference: data.site.reference,
         referenceImageFile,
         projectId,
+        hiddenListingIds,
         errors,
       });
     }
@@ -483,6 +502,7 @@ export default function useImportPromptIaContent() {
       pdfFilesByPath,
       orthophotoFilesByPath,
       projectId,
+      hiddenListingIds,
       tick,
       errors,
       counts,

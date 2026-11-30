@@ -43,11 +43,21 @@ export const PROMPT_IA_SCOPE_KINDS = [
 /**
  * Kinds offered in a scope, in catalog order.
  *
- * @param {Array<{key: string, label?: string}>} modules - active modules of
- *   the scope (useViewers)
- * @returns {Array<{key, moduleKey, label, description, businessObjectType?}>}
+ * @param {Array<{key: string, label?: string}>} modules - modules the kinds
+ *   are offered for (useViewers): the active ones, or every module of the app
+ *   when `activeModuleKeys` tells which are active in the scope
+ * @param {Object} [options]
+ * @param {Iterable<string>} [options.activeModuleKeys] - omitted: every
+ *   module given is active
+ * @returns {Array<{key, moduleKey, label, description, active,
+ *   businessObjectType?}>} `active` false = the module is not shown in the
+ *   scope yet (importing a listing of that kind enables it)
  */
-export function getAvailablePromptIaScopeKinds(modules) {
+export function getAvailablePromptIaScopeKinds(
+  modules,
+  { activeModuleKeys } = {}
+) {
+  const activeKeys = activeModuleKeys ? new Set(activeModuleKeys) : null;
   const moduleByKey = new Map((modules ?? []).map((m) => [m.key, m]));
   return PROMPT_IA_SCOPE_KINDS.filter((kind) =>
     moduleByKey.has(kind.moduleKey)
@@ -56,6 +66,7 @@ export function getAvailablePromptIaScopeKinds(modules) {
     // business-object kinds are named like their module (label overrides of
     // the scope included)
     label: kind.label ?? moduleByKey.get(kind.moduleKey).label ?? kind.key,
+    active: activeKeys ? activeKeys.has(kind.moduleKey) : true,
   }));
 }
 

@@ -40,6 +40,7 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
   const counts = result?.counts;
   const doneChips = counts
     ? [
+        counts.baseMaps > 0 && `${counts.baseMaps} fond(s) de plan`,
         `${counts.listings} liste(s)`,
         `${counts.templates} modèle(s)`,
         `${counts.annotations} annotation(s)`,

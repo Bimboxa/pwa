@@ -69,6 +69,25 @@ export default function preparePromptIaScopeOutput(
   const warnings = [...parsed.data.warnings];
   if (parsed.data.scopes.length > 1) warnings.push(...normalized.warnings);
 
+  return finalize({
+    data: parsed.data,
+    normalized,
+    warnings,
+    businessObjectListingTypes,
+    issuesEnabled,
+  });
+}
+
+// Keeps what the scope may receive (listings of an allowed module only),
+// then sums it up.
+function finalize({
+  data,
+  normalized,
+  warnings,
+  businessObjectListingTypes,
+  issuesEnabled,
+  baseMapsCount = 0,
+}) {
   const allowedTypes = new Set(businessObjectListingTypes);
   const kept = normalized.scope.businessObjectListings.filter((listing) =>
     allowedTypes.has(listing.type)
@@ -109,10 +128,16 @@ export default function preparePromptIaScopeOutput(
       ).length,
     0
   );
-  if (listings.length === 0 && kept.length === 0 && issues.length === 0)
+  if (
+    baseMapsCount === 0 &&
+    listings.length === 0 &&
+    kept.length === 0 &&
+    issues.length === 0
+  )
     return { ok: false, error: "Le JSON ne contient rien à importer." };
 
   const chips = [
+    baseMapsCount > 0 && plural(baseMapsCount, "fond de plan", "fonds de plan"),
     listings.length > 0 && plural(listings.length, "liste", "listes"),
     templates > 0 && plural(templates, "modèle", "modèles"),
     annotations > 0 && plural(annotations, "annotation", "annotations"),
@@ -122,5 +147,40 @@ export default function preparePromptIaScopeOutput(
       plural(issues.length, "point d'attention", "points d'attention"),
   ].filter(Boolean);
 
-  return { ok: true, data: parsed.data, scope: result, warnings, chips };
+  return { ok: true, data, scope: result, warnings, chips };
+}
+
+/**
+ * Same result for an answer that CREATES its base maps (empty Krto: the zip
+ * holds `projet.json` + the files of the plans, already read and validated by
+ * readPromptIaProjectOutputZip).
+ *
+ * @param {Object} data - `data` of parsePromptIaProjectOutput
+ * @param {Object} options
+ * @param {{id: string, name: string}} options.scope - the Krto completed
+ * @param {string[]} options.businessObjectListingTypes
+ * @param {boolean} options.issuesEnabled
+ * @returns {{ok: true, data: Object, scope: Object, warnings: string[], chips: string[]}
+ *   | {ok: false, error: string}}
+ */
+export function preparePromptIaScopeCreationOutput(
+  data,
+  { scope, businessObjectListingTypes = [], issuesEnabled = false }
+) {
+  const normalized = normalizePromptIaScopeOutput(data, {
+    scopeId: scope.id,
+    scopeName: scope.name,
+  });
+  return finalize({
+    data,
+    normalized,
+    // "no listing: only the base maps are created" is said by the chips
+    warnings: [
+      ...(data.warnings ?? []),
+      ...((data.scopes ?? []).length > 1 ? normalized.warnings : []),
+    ],
+    businessObjectListingTypes,
+    issuesEnabled,
+    baseMapsCount: (data.baseMaps ?? []).length,
+  });
 }

@@ -12,13 +12,21 @@ import extractMarkdownSection from "./extractMarkdownSection.js";
 import getPromptIaZoomTiles, {
   getZoomTileFrame,
 } from "./getPromptIaZoomTiles.js";
-import preparePromptIaScopeOutput from "./preparePromptIaScopeOutput.js";
+import buildPromptIaEmptyScopeInstructions, {
+  buildPromptIaEmptyScopeContext,
+} from "./buildPromptIaEmptyScopeInstructions.js";
+import preparePromptIaScopeOutput, {
+  preparePromptIaScopeCreationOutput,
+} from "./preparePromptIaScopeOutput.js";
 import {
   getAvailablePromptIaScopeKinds,
   getPromptIaScopeRequest,
 } from "./promptIaScopeListingKinds.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const scopeDeltas = read(
+  "../../promptIaProject/docs/PROMPT_IA_SCOPE_INSTRUCTIONS.md"
+);
 const scopeBody = read("../docs/PROMPT_IA_EXISTING_SCOPE_INSTRUCTIONS.md");
 const projectBody = read(
   "../../promptIaProject/docs/PROMPT_IA_PROJECT_INSTRUCTIONS.md"
@@ -311,4 +319,119 @@ test("instructions impose the zoom procedure only when zooms are sent", () => {
     }),
     /## Zooms haute définition/
   );
+});
+
+test("kinds of inactive modules are offered, flagged inactive", () => {
+  const all = [...MODULES, { key: "BUSINESS_OBJECTS_ISSUE", label: "Points" }];
+  const kinds = getAvailablePromptIaScopeKinds(all, {
+    activeModuleKeys: MODULES.map((module) => module.key),
+  });
+  assert.deepEqual(
+    kinds.map((kind) => [kind.key, kind.active]),
+    [
+      ["ANNOTATIONS", true],
+      ["QUANTITY", true],
+      ["ISSUE", false],
+    ]
+  );
+});
+
+test("empty Krto: flat files, base maps asked, only the ticked kinds", () => {
+  const kinds = getAvailablePromptIaScopeKinds(MODULES);
+  const context = buildPromptIaEmptyScopeContext({
+    project: { name: "La Deume", clientRef: "24-118" },
+    scopeName: "Repérage",
+    description: "Créer les plans et la DPGF.",
+    files: [
+      { path: "plans.pdf", pageCount: 3, pages: [] },
+      { path: "DPGF.xlsx", csvs: [{ file: "DPGF__lot-05.csv" }] },
+    ],
+    requested: getPromptIaScopeRequest(kinds, ["QUANTITY"]),
+  });
+  assert.equal(context.kind, "EMPTY_SCOPE");
+  assert.equal(context.scope.name, "Repérage");
+  assert.equal(context.requested.baseMaps, true);
+  assert.deepEqual(context.output.businessObjectListingTypes, ["QUANTITY"]);
+  assert.equal(context.output.scopeKeys.includes("issues"), false);
+  assert.ok(context.output.zipEntries.includes("pdfs/<nom>.pdf"));
+
+  const text = buildPromptIaEmptyScopeInstructions({
+    context,
+    scopeDeltas,
+    projectBody,
+  });
+  assert.match(text, /`plans\.pdf` — 3 page\(s\)/);
+  assert.match(text, /`DPGF__lot-05\.csv`/);
+  assert.match(text, /## Listes demandées/);
+  assert.match(text, /\*\*Aucune annotation\*\*/);
+  assert.match(text, /\*\*Aucun point d'attention\*\*/);
+  // the base maps and the answer zip stay described
+  assert.match(text, /\n## Fonds de plan\n/);
+  assert.match(text, /\n## Forme de la réponse\n/);
+  assert.match(text, /\n## Ouvrages \(DPGF\)\n/);
+  // the sections of the kinds not asked are gone
+  assert.doesNotMatch(text, /\n## Annotations\n/);
+  assert.doesNotMatch(text, /\n## Points d'attention\n/);
+
+  const full = buildPromptIaEmptyScopeInstructions({
+    context: buildPromptIaEmptyScopeContext({
+      project: {},
+      scopeName: "Repérage",
+      files: [],
+      requested: getPromptIaScopeRequest(kinds, ["ANNOTATIONS", "QUANTITY"]),
+    }),
+    scopeDeltas,
+    projectBody,
+  });
+  assert.match(full, /\n## Annotations\n/);
+  assert.match(full, /## Lien par modèle/);
+});
+
+test("an answer that creates its base maps lands in the Krto", () => {
+  const data = {
+    coordinateSpace: "image",
+    warnings: [],
+    baseMaps: [{ id: "bm_new_1", name: "RDC", listing: "PLAN" }],
+    scopes: [
+      {
+        id: "s_ai",
+        name: "Autre nom",
+        listings: [
+          {
+            id: "l1",
+            name: "Étanchéité",
+            annotationTemplates: [{ id: "t1" }],
+            annotations: [{ id: "a1", baseMapId: "bm_new_1" }],
+          },
+        ],
+        businessObjectListings: [
+          {
+            type: "QUANTITY",
+            items: [{ id: "o1", linkedTemplateIds: ["t1"] }],
+          },
+          { type: "STANDARD", items: [{ id: "o2" }] },
+        ],
+        issues: [{ label: "À vérifier" }],
+      },
+    ],
+  };
+  const prepared = preparePromptIaScopeCreationOutput(data, {
+    scope: { id: "scope_1", name: "Repérage" },
+    businessObjectListingTypes: ["QUANTITY"],
+    issuesEnabled: false,
+  });
+  assert.equal(prepared.ok, true);
+  assert.equal(prepared.scope.id, "scope_1");
+  assert.equal(prepared.scope.businessObjectListings.length, 1);
+  assert.deepEqual(prepared.scope.issues, []);
+  assert.equal(prepared.chips[0], "1 fond de plan");
+  assert.equal(prepared.warnings.length, 2);
+
+  // plans alone are worth importing
+  const plansOnly = preparePromptIaScopeCreationOutput(
+    { ...data, scopes: [] },
+    { scope: { id: "scope_1", name: "Repérage" } }
+  );
+  assert.equal(plansOnly.ok, true);
+  assert.deepEqual(plansOnly.chips, ["1 fond de plan"]);
 });

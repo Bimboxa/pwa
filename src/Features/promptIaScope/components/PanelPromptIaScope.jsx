@@ -22,6 +22,7 @@ import useSelectedScope from "Features/scopes/hooks/useSelectedScope";
 import useViewers from "Features/viewers/hooks/useViewers";
 import useImportPromptIaScopeOutput from "../hooks/useImportPromptIaScopeOutput";
 
+import buildPromptIaEmptyScopeZip from "../services/buildPromptIaEmptyScopeZip";
 import buildPromptIaScopeExportZip from "../services/buildPromptIaScopeExportZip";
 
 import { getVisibleListingTemplates } from "Features/chat/utils/buildAutoDetectionContext";
@@ -32,7 +33,6 @@ import {
 import {
   getAvailablePromptIaScopeKinds,
   getPromptIaScopeRequest,
-  ISSUE_KIND,
 } from "../utils/promptIaScopeListingKinds";
 
 const sectionTitleSx = { fontWeight: 700, mb: 1 };
@@ -42,7 +42,13 @@ const sectionTitleSx = { fontWeight: 700, mb: 1 };
  * an external AI chat (flat zip: its base maps of the active folders, the
  * attached documents, the instructions) and imports the answer — annotation
  * listings, quantities linked to the templates, issues — into the Krto. The
- * kinds of listings offered follow the modules active in the scope.
+ * kinds of listings offered are the modules of the app, ticked when active
+ * in the scope; ticking another one asks for its listing, and importing that
+ * listing enables the module.
+ *
+ * EMPTY Krto (no base map in its shown folders): the user drops the plans
+ * with the documents, and the answer — necessarily a zip — brings the base
+ * maps along.
  */
 export default function PanelPromptIaScope() {
   const dispatch = useDispatch();
@@ -59,7 +65,8 @@ export default function PanelPromptIaScope() {
   const appConfig = useAppConfig();
   const { value: project } = useSelectedProject();
   const { value: scope } = useSelectedScope();
-  const modules = useViewers();
+  const activeModules = useViewers();
+  const allModules = useViewers({ ignoreScopeConfig: true });
   // hidden folders of the scope are already left out
   const { value: allBaseMaps } = useBaseMaps();
   const folders = useProjectBaseMapListings();
@@ -73,16 +80,12 @@ export default function PanelPromptIaScope() {
   const scopeLabel = appConfig?.strings?.scope?.nameSingular ?? "Krto";
 
   const kinds = useMemo(
-    () => getAvailablePromptIaScopeKinds(modules),
-    [modules]
-  );
-  const allKinds = useMemo(
     () =>
-      getPromptIaScopeRequest(
-        kinds,
-        kinds.map((kind) => kind.key)
+      getAvailablePromptIaScopeKinds(
+        allModules.filter((module) => !module.disabled),
+        { activeModuleKeys: activeModules.map((module) => module.key) }
       ),
-    [kinds]
+    [allModules, activeModules]
   );
 
   // base maps filed in a folder, folder by folder
@@ -103,41 +106,59 @@ export default function PanelPromptIaScope() {
 
   // state
 
-  const [uncheckedKindKeys, setUncheckedKindKeys] = useState([]);
+  // user choice per kind; untouched = ticked when its module is active
+  const [kindChoices, setKindChoices] = useState({});
   const [format, setFormat] = useState("zip");
-  const [zooms, setZooms] = useState(true);
+  const [zooms, setZooms] = useState(false);
 
+  const isEmpty = baseMaps.length === 0;
   const selectedKindKeys = kinds
-    .map((kind) => kind.key)
-    .filter((key) => !uncheckedKindKeys.includes(key));
+    .filter((kind) => kindChoices[kind.key] ?? kind.active)
+    .map((kind) => kind.key);
+  const requested = getPromptIaScopeRequest(kinds, selectedKindKeys);
+  // what the import accepts: the modules shown, plus the ones just asked for
+  const accepted = getPromptIaScopeRequest(
+    kinds,
+    kinds
+      .filter((kind) => kind.active || selectedKindKeys.includes(kind.key))
+      .map((kind) => kind.key)
+  );
 
   const input = usePromptIaProjectInput({
     project,
     requireDescription: false,
     buildZip: ({ project: p, description, entries }) =>
-      buildPromptIaScopeExportZip({
-        project: p,
-        scopeName: scope?.name ?? scopeLabel,
-        description,
-        entries,
-        baseMaps,
-        folderNameByListingId,
-        existingListings: (listings ?? []).map((listing) => ({
-          name: listing.name,
-          templates: getVisibleListingTemplates(templates, listing.id)
-            .filter(isPromptIaTemplate)
-            .map(summarizeTemplateForPrompt),
-        })),
-        requested: getPromptIaScopeRequest(kinds, selectedKindKeys),
-        format,
-        zooms,
-      }),
+      isEmpty
+        ? buildPromptIaEmptyScopeZip({
+            project: p,
+            scopeName: scope?.name ?? scopeLabel,
+            description,
+            entries,
+            requested,
+          })
+        : buildPromptIaScopeExportZip({
+            project: p,
+            scopeName: scope?.name ?? scopeLabel,
+            description,
+            entries,
+            baseMaps,
+            folderNameByListingId,
+            existingListings: (listings ?? []).map((listing) => ({
+              name: listing.name,
+              templates: getVisibleListingTemplates(templates, listing.id)
+                .filter(isPromptIaTemplate)
+                .map(summarizeTemplateForPrompt),
+            })),
+            requested,
+            format,
+            zooms,
+          }),
   });
 
   const output = useImportPromptIaScopeOutput({
     baseMaps,
-    businessObjectListingTypes: allKinds.businessObjectListingTypes,
-    issuesEnabled: kinds.some((kind) => kind.key === ISSUE_KIND),
+    businessObjectListingTypes: accepted.businessObjectListingTypes,
+    issuesEnabled: accepted.issues,
   });
 
   // handlers
@@ -147,11 +168,10 @@ export default function PanelPromptIaScope() {
   }
 
   function handleToggleKind(key) {
-    setUncheckedKindKeys((current) =>
-      current.includes(key)
-        ? current.filter((k) => k !== key)
-        : [...current, key]
-    );
+    setKindChoices((current) => ({
+      ...current,
+      [key]: !selectedKindKeys.includes(key),
+    }));
   }
 
   // render
@@ -176,6 +196,7 @@ export default function PanelPromptIaScope() {
             </Typography>
             <SectionPromptIaScopeRequest
               input={input}
+              empty={isEmpty}
               baseMapsCount={baseMaps.length}
               zooms={zooms}
               onZoomsChange={setZooms}

@@ -130,7 +130,7 @@ async function addBaseMap({
 
 // A user file at the root of the zip, plus one CSV per sheet of a workbook
 // (a model that cannot open the .xlsx still reads the rows).
-async function addAttachment({ zip, entry, taken, warnings }) {
+export async function addAttachment({ zip, entry, taken, warnings }) {
   const { file } = entry;
   const name = attachmentEntryName(entry.path, taken);
   zip.file(name, file, {
