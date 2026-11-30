@@ -82,17 +82,29 @@ const hasGuideRamp = (annotation) =>
 //   getIsBlocked(): true while another tool owns the pointer.
 //   getSoloAnnotationId(): the single selected annotation, else null.
 //   canEditAnnotation(id): edit permission.
+//   onDragStart(): the elements start moving — the caller hides its fixed
+//     vertex / edge helpers (they would stay behind while the ghost moves).
+//   onDragCancel(): nothing was written, the helpers can come back. After a
+//     commit the caller re-places them on the rebuilt object itself.
 export default function useVertexDragPointerHandlers({
   rendererIsReady,
   enabled,
   getIsBlocked,
   getSoloAnnotationId,
   canEditAnnotation,
+  onDragStart,
+  onDragCancel,
 }) {
   const store = useStore();
 
   const paramsRef = useRef(null);
-  paramsRef.current = { getIsBlocked, getSoloAnnotationId, canEditAnnotation };
+  paramsRef.current = {
+    getIsBlocked,
+    getSoloAnnotationId,
+    canEditAnnotation,
+    onDragStart,
+    onDragCancel,
+  };
 
   useEffect(() => {
     if (!rendererIsReady || !enabled) return;
@@ -162,6 +174,7 @@ export default function useVertexDragPointerHandlers({
         deepShow(drag.object);
         dom.style.cursor = "";
         setVertexDragOverlay(null);
+        paramsRef.current.onDragCancel?.();
         render();
       }
       drag = null;
@@ -201,6 +214,7 @@ export default function useVertexDragPointerHandlers({
       drag.moved = true;
       setVertexDragGestureActive(true);
       deepHide(object);
+      paramsRef.current.onDragStart?.();
       dom.style.cursor = "ns-resize";
       return true;
     }
@@ -385,10 +399,14 @@ export default function useVertexDragPointerHandlers({
           annotationId: done.annotationId,
           offsetsByPointId,
         });
-        if (!written) releaseHeld(done.annotationId);
+        if (!written) {
+          releaseHeld(done.annotationId);
+          paramsRef.current.onDragCancel?.();
+        }
       } catch (err) {
         console.error("[threedVertexDrag] commit failed", err);
         releaseHeld(done.annotationId);
+        paramsRef.current.onDragCancel?.();
       }
     }
 

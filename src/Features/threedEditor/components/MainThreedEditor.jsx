@@ -1297,6 +1297,21 @@ export default function MainThreedEditor() {
       baseMapsGridActiveRef.current,
     getSoloAnnotationId: getSoloSelectedAnnotationId,
     canEditAnnotation,
+    // The fixed helpers (green hover, yellow selection) would stay behind
+    // while the ghost moves: hidden for the drag. After a commit the
+    // selection helper is rebuilt on the new geometry (ready tick).
+    onDragStart: () => {
+      clearSubHoverHelper();
+      if (subSelectedHelperRef.current) {
+        subSelectedHelperRef.current.visible = false;
+      }
+    },
+    onDragCancel: () => {
+      if (subSelectedHelperRef.current) {
+        subSelectedHelperRef.current.visible = true;
+        threedEditorRef.current?.renderScene?.();
+      }
+    },
   });
   // « Isoler une face » (Dessin module): permissions on the resolved list.
   useIsolateFacePointerHandlers({ annotations });
