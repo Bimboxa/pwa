@@ -17,6 +17,7 @@ const bundle = await build({
     contents: `
       export { default as partitionPolygonByInnerGraph } from "Features/geometry/utils/partitionPolygonByInnerGraph";
       export { default as triangulateAnnotationGeometry } from "Features/geometry/utils/triangulateAnnotationGeometry";
+      export { default as getAnnotationQties } from "Features/annotations/utils/getAnnotationQties";
     `,
     resolveDir: root,
     loader: "js",
@@ -28,8 +29,11 @@ const bundle = await build({
   alias: { Features: path.join(root, "src/Features") },
   logLevel: "silent",
 });
-const { partitionPolygonByInnerGraph, triangulateAnnotationGeometry } =
-  await import(
+const {
+  partitionPolygonByInnerGraph,
+  triangulateAnnotationGeometry,
+  getAnnotationQties,
+} = await import(
     `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`
   );
 
@@ -323,4 +327,27 @@ test("unused inner points stay Steiner points", () => {
   });
   assert.equal(res.innerPartitionApplied, true);
   assert.equal(res.positions.length / 3, 7);
+});
+
+test("quantities: developed surface of the hip roof, dangling lines ignored", () => {
+  const annotation = {
+    type: "POLYGON",
+    points: rect,
+    innerPoints: hipInner,
+    innerLines: [
+      ...hipEdges.map(([a, b], i) => ({
+        id: `L${i}`,
+        points: [{ pointId: a }, { pointId: b }],
+      })),
+      { id: "gone", points: [{ pointId: "A" }, { pointId: "deleted" }] },
+    ],
+  };
+  const qties = getAnnotationQties({ annotation, meterByPx: 1 });
+  const slant = Math.sqrt(13);
+  const expected = 2 * ((6 * slant) / 2) + 2 * (((10 + 4) / 2) * slant);
+  assert.ok(near(qties.surface, 60, 1e-4), qties.surface);
+  assert.ok(
+    near(qties.surfaceDeveloped, expected, 1e-3),
+    `${qties.surfaceDeveloped} vs ${expected}`
+  );
 });

@@ -223,7 +223,7 @@ function buildSketchEdges(geometry) {
 // ([ax,ay,az, bx,by,bz, ...] in local space). Lifted slightly above the
 // surface to avoid z-fighting. These are the band boundaries themselves, so
 // the lines stay regular and aligned along the whole ramp.
-function buildIsoLinesFromSegments(segments) {
+function buildIsoLinesFromSegments(segments, color = 0xffffff) {
   if (!segments || segments.length === 0) return null;
   const LIFT = 0.004;
   const positions = [];
@@ -234,7 +234,7 @@ function buildIsoLinesFromSegments(segments) {
   g.setAttribute("position", new Float32BufferAttribute(positions, 3));
   return new LineSegments(
     g,
-    new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+    new LineBasicMaterial({ color, transparent: true, opacity: 0.9 })
   );
 }
 
@@ -379,11 +379,15 @@ export default function extrudeClosedShape(
   // Shell profiles (profileLines) force the per-vertex-Z path too: the shell
   // heights live in the profiles, not on the ring offsets.
   const hasShell = (options.shell?.profiles?.length ?? 0) > 0;
+  // Inner lines force it as well, even flat: the lines are mesh edges (faces
+  // selectable one by one) and drawn on the surface.
+  const hasInnerEdges = (options.innerEdges?.length ?? 0) > 0;
   const isPerVertexZPath =
     hasPerVertexZ(points, holes, innerPoints) ||
     hasInnerPoints ||
     hasIsoChords ||
-    hasShell;
+    hasShell ||
+    hasInnerEdges;
 
   // « Fosse » (options.openTop): the prism without its top face. Built by
   // the shared triangulation too — ExtrudeGeometry cannot leave a cap out.
@@ -441,6 +445,9 @@ export default function extrudeClosedShape(
       // Shell (profileLines): { mode: "DOME"|"TENT", profiles } — takes
       // precedence internally over isoPartition / banding.
       shell: hasShell ? options.shell : null,
+      // Inner lines ([[idA, idB]] over the ring / innerPoints ids): faces
+      // folding on the lines. Skipped internally under iso chords / a shell.
+      innerGraph: hasInnerEdges ? { edges: options.innerEdges } : null,
       // Prism sides: hidden side faces skipped, coplanar ones labelled.
       sideSegments,
       openTop: isOpenTop,
@@ -458,10 +465,20 @@ export default function extrudeClosedShape(
     geometry.computeVertexNormals();
     if (tri.triLabels) geometry.userData.triParts = tri.triLabels;
 
-    if (tri.isoPartitionApplied) {
+    if (tri.isoPartitionApplied || tri.innerPartitionApplied) {
       // Fold edges on the iso lines + contour outlines (planar strips).
       const sketchEdges = buildSketchEdges(geometry);
       if (sketchEdges) group.add(sketchEdges);
+    }
+
+    if (tri.innerLineSegments?.length) {
+      // Inner lines drawn on the surface, also between coplanar faces (a
+      // flat polygon has no fold for the sketch edges to pick).
+      const innerLines = buildIsoLinesFromSegments(
+        tri.innerLineSegments,
+        0x000000
+      );
+      if (innerLines) group.add(innerLines);
     }
 
     if (tri.shellProfileSegments?.length) {

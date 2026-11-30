@@ -82,6 +82,7 @@ import createImageAnnotation3D from "./createImageAnnotation3D";
 import getAnnotationVerticalLift from "./getAnnotationVerticalLift";
 import isAntiAliasingShrinkEnabled from "./isAntiAliasingShrinkEnabled";
 import getRectangleCorners from "Features/rectangles/utils/getRectangleCorners";
+import getInnerLineEdges from "Features/innerLines/utils/getInnerLineEdges";
 
 // Screen-space thickness (px) of the vertical "trait" rendered for a POINT
 // annotation with a height (the in-progress trait of DrawingOverlayThreed is
@@ -403,6 +404,9 @@ export function makeMaterial(annotation, options) {
 function pointsToLocal(points, baseMap) {
   return points.map((p) => ({
     ...pixelToWorld(p, baseMap),
+    // Point id: the inner lines address their vertices by id
+    // (partitionPolygonByInnerGraph).
+    ...(p.id ? { id: p.id } : {}),
     type: p.type,
     offsetBottom: p.offsetBottom ?? 0,
     offsetTop: p.offsetTop ?? 0,
@@ -988,6 +992,8 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
           resolution: options?.resolution,
           isoLines: hasGuideLineRamp,
           isoHeightChords,
+          // Inner lines: the top face folds on them (faces of a roof...).
+          innerEdges: getInnerLineEdges(annotation),
           // Prism sides of a POLYGON with a height: no side face on a hidden
           // segment, an edge and a face split at every break point.
           prismSides: true,
