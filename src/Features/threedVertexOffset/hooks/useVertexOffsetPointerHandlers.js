@@ -29,6 +29,8 @@ import parseExtrudeValueBuffer, {
   EXTRUDE_BUFFER_CHAR_RE,
 } from "Features/threedExtrude/utils/parseExtrudeValueBuffer";
 
+import buildTransientOffsetMesh from "Features/threedVertexDrag/services/buildTransientOffsetMesh";
+
 import commitPointOffsetService from "../services/commitPointOffsetService";
 import {
   clearVertexOffsetOverlay,
@@ -328,6 +330,17 @@ export default function useVertexOffsetPointerHandlers() {
 
     function buildGhost(v) {
       const { handle, snapshot } = armed;
+      // POLYGON: previewed from the RESOLVED annotation of the scene — the
+      // raw snapshot only resolves the contour, so cuts, inner points and
+      // inner lines would drop out of the ghost.
+      if (snapshot?.annotation?.type === "POLYGON") {
+        const ghost = buildTransientOffsetMesh({
+          editor,
+          annotationId: armed.annotationId,
+          offsetsByPointId: { [handle.pointId]: { [handle.field]: v } },
+        });
+        if (ghost) return ghost;
+      }
       return buildTransientFaceMesh({
         snapshot,
         sharedIds: new Set([handle.pointId]),
