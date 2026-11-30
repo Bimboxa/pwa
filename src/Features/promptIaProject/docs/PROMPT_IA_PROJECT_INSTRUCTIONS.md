@@ -402,7 +402,8 @@ est rogné, `(0, 0)` est le coin haut gauche de la zone, pas celui de la page.
 
 **`"pdf_user_space"`** — coordonnées en points dans l'espace utilisateur PDF
 brut de la page `source.pageNumber` (origine du MediaBox, `y` vers le haut,
-page **non tournée**). À préférer quand la page contient des tracés
+page **non tournée**). **À utiliser dès qu'il est autorisé**, que tu peux
+exécuter du code et que la page contient des tracés
 vectoriels que tu lis avec tes outils (PyMuPDF `page.get_drawings()`,
 pdfplumber `page.lines` / `page.rects` / `page.curves`). pdfplumber : utilise
 `x0, y0, x1, y1` des objets (pas `top` / `bottom`). PyMuPDF : ramène les
@@ -410,6 +411,28 @@ coordonnées de page dans l'espace PDF avec
 `point * ~page.transformation_matrix`. **N'applique toi-même ni la rotation,
 ni le rognage** : l'application le fait à partir de `source`. Ce qui tombe
 hors du cadre du fond est écarté automatiquement.
+
+### Précision des sommets
+
+Une annotation décalée de quelques centimètres fausse les quantités : chaque
+sommet doit tomber **sur** le trait du plan, pas à côté.
+
+- **Avec un PDF vectoriel** : prends chaque sommet sur une extrémité ou une
+  intersection de tracé **lue dans le PDF**, jamais sur une position estimée
+  à l'œil. Ne régularise pas un motif (dents de scie, trame, redans) : relève
+  chaque sommet réel.
+- **Sans tracé vectoriel** (espace `"image"`) : ne repère pas les sommets sur
+  le plan entier, que tu vois réduit. Découpe le PNG en zones agrandies à
+  pleine résolution, repère les sommets dans chaque zone, puis ramène-les
+  dans le cadre du fond complet.
+- **Ne dégrade pas la précision à l'écriture** : au moins **5 décimales** en
+  espace `"image"`, **2 décimales** en `"pdf_user_space"`. Trois décimales en
+  espace `"image"` déplacent déjà un sommet de plusieurs centimètres.
+- **Sommets partagés** : deux annotations qui suivent la même arête ou se
+  touchent en un point reprennent **exactement** les mêmes coordonnées.
+- **Contrôle avant de répondre** : si tu peux exécuter du code, redessine tes
+  annotations sur le PNG du fond, regarde des agrandissements des angles et
+  des arêtes, et corrige tout sommet qui ne tombe pas sur le trait.
 
 ### Règles géométriques
 
