@@ -68,6 +68,16 @@ export async function getOrthophotosOfBaseMap(baseMapId) {
   return sortOrthophotos(rows);
 }
 
+// Name of the file a stored image was made from, read back from its
+// db.files key (`orthophoto_<role>_<id>_<6 chars>_<name>`, see
+// buildOrthophotoImageAsync).
+export function getOrthophotoSourceFileName(orthophoto) {
+  const fileName = orthophoto?.sourceImage?.fileName;
+  const prefix = `orthophoto_source_${orthophoto?.id}_`;
+  if (!fileName?.startsWith(prefix)) return null;
+  return fileName.slice(prefix.length + 7) || null;
+}
+
 // Excluded photo (unchecked in the tool): kept on the base map but no longer
 // taken into account — out of the hover highlight and of the Prompt IA zip.
 export async function setOrthophotoExcludedService(orthophoto, isExcluded) {
@@ -105,6 +115,8 @@ export function getNextOrthophotoName(orthophotos) {
 // (station / corners normalized [0..1] on the base map reference image).
 // An item with a `sourceFile` only is a PENDING photo (no rectified image,
 // station nor corners yet — see isPendingOrthophoto).
+// `capture` (optional): the sensor readings of the shot, {session, photo} —
+// see utils/captureSession.
 export async function addOrthophotosService({ baseMap, items }) {
   const { id: baseMapId, projectId, listingId } = baseMap ?? {};
   if (!baseMapId || !projectId || !items?.length) return [];
@@ -159,6 +171,7 @@ export async function addOrthophotosService({ baseMap, items }) {
       orthoImage,
       sourceImage,
       ...(item.isExcluded && { isExcluded: true }),
+      ...(item.capture && { capture: item.capture }),
     });
   }
   if (rows.length === 0) return [];

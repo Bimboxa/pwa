@@ -28,13 +28,15 @@ import { isPendingOrthophoto } from "../services/orthophotoServices";
 import {
   addPendingPhotosService,
   applyOrthophotoResultService,
+  attachCaptureSessionsService,
   buildOrthophotoPromptZip,
   getOrthophotoMosaicVersionsInfo,
   readOrthophotoResultZip,
   readPhotoFilesFromEntries,
 } from "../services/orthophotoPromptServices";
 
-const PHOTOS_ACCEPT = "image/png,image/jpeg,image/webp,.zip";
+const PHOTOS_ACCEPT =
+  "image/png,image/jpeg,image/webp,.zip,.json,application/json";
 
 function StepTitle({ index, children }) {
   return (
@@ -117,7 +119,9 @@ function DropZone({ icon, label, hint, busy, onDropEntries, onClick }) {
 // « Ajouter des photos » of the Orthophotos tool — the Prompt IA round trip
 // that builds (or extends) the mosaic of the orthomosaic base map:
 //   1. drop photos (files, a folder, or a zip of photos): they are kept on
-//      the base map, waiting to be rectified;
+//      the base map, waiting to be rectified. The session.json of the iPhone
+//      capture app, dropped with them (or later), gives each photo the sensor
+//      readings of its shot;
 //   2. download the prompt zip (instructions + photos + current mosaic) and
 //      hand it to an AI chat;
 //   3. drop the zip the AI returns: the base map image and the orthophotos
@@ -131,7 +135,8 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
   const titleS = "Ajouter des photos";
   const step1S = "Déposer les photos";
   const dropPhotosS = "Glisser des photos, un dossier ou un zip";
-  const dropPhotosHintS = "JPEG, PNG ou WebP — ou cliquer pour choisir";
+  const dropPhotosHintS =
+    "JPEG, PNG ou WebP, avec le session.json de la prise de vue s'il existe — ou cliquer pour choisir";
   const folderS = "Choisir un dossier";
   const step2S = "Générer le prompt IA";
   const downloadS = "Télécharger le zip du prompt";
@@ -160,6 +165,8 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
 
   const pendingCount = orthophotos.filter(isPendingOrthophoto).length;
   const excludedCount = orthophotos.filter((o) => o.isExcluded).length;
+  // photos that have the sensor readings of their shot (session.json)
+  const captureCount = orthophotos.filter((o) => o.capture).length;
   // photos that go in the prompt zip: with an original image, not excluded
   const withSourceCount = orthophotos.filter(
     (o) => o.sourceImage?.fileName && !o.isExcluded
@@ -169,7 +176,11 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
       ? "Aucune photo pour l'instant."
       : `${orthophotos.length} photo(s), dont ${pendingCount} à assembler${
           excludedCount ? ` et ${excludedCount} écartée(s)` : ""
-        }.`;
+        }.${
+          captureCount
+            ? ` Données de prise de vue : ${captureCount}/${orthophotos.length}.`
+            : ""
+        }`;
 
   const toast = (message, severity = "info") =>
     dispatch(setToaster({ message, severity }));
@@ -190,11 +201,17 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
     setAdding(true);
     try {
       const entries = await entriesOrPromise;
-      const { files, skipped } = await readPhotoFilesFromEntries(entries);
-      if (files.length === 0) {
+      const { files, skipped, captureSessions } =
+        await readPhotoFilesFromEntries(entries, { withCaptureSessions: true });
+      if (files.length === 0 && captureSessions.length === 0) {
         toast(noPhotoS, "warning");
         return;
       }
+      // a session json also serves the photos dropped before it
+      const attachedCount = await attachCaptureSessionsService({
+        baseMapId: baseMap.id,
+        captureSessions,
+      });
       const rows = await addPendingPhotosService({
         baseMap: {
           id: baseMap.id,
@@ -202,16 +219,27 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
           listingId: baseMap.listingId,
         },
         files,
+        captureSessions,
       });
       setZipInfo(null);
-      toast(
-        `${rows.length} photo(s) ajoutée(s)${
-          skipped.length
-            ? ` — ${skipped.length} fichier(s) ignoré(s) (format non pris en charge)`
-            : ""
-        }`,
-        skipped.length ? "warning" : "success"
-      );
+      const withCaptureCount =
+        attachedCount + rows.filter((row) => row.capture).length;
+      const parts = [];
+      if (rows.length > 0) parts.push(`${rows.length} photo(s) ajoutée(s)`);
+      if (captureSessions.length > 0)
+        parts.push(
+          withCaptureCount > 0
+            ? `données de prise de vue associées à ${withCaptureCount} photo(s)`
+            : "session.json lu, mais aucune photo ne correspond à ses prises de vue"
+        );
+      if (skipped.length)
+        parts.push(
+          `${skipped.length} fichier(s) ignoré(s) (format non pris en charge)`
+        );
+      const isWarning =
+        skipped.length > 0 ||
+        (captureSessions.length > 0 && withCaptureCount === 0);
+      toast(parts.join(" — "), isWarning ? "warning" : "success");
     } catch (e) {
       console.error("[orthophotos] add photos failed", e);
       toast(`Photos non ajoutées : ${e?.message ?? e}`, "error");
@@ -427,7 +455,11 @@ export default function SectionOrthophotoAddPhotos({ baseMap, orthophotos }) {
           sx={{ display: "block", mt: 0.5 }}
         >
           {zipInfo
-            ? `${zipInfo.fileName} — ${zipInfo.photosCount} photo(s), ${stringifyFileSize(zipInfo.sizeBytes)}`
+            ? `${zipInfo.fileName} — ${zipInfo.photosCount} photo(s)${
+                zipInfo.captureCount
+                  ? ` (${zipInfo.captureCount} avec données de prise de vue)`
+                  : ""
+              }, ${stringifyFileSize(zipInfo.sizeBytes)}`
             : downloadHelpS}
         </Typography>
       </Box>

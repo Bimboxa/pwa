@@ -80,6 +80,8 @@ export async function buildOrthophotosArchiveZip({
       station: orthophoto.station ?? null,
       corners: orthophoto.corners ?? null,
       isExcluded: Boolean(orthophoto.isExcluded),
+      // sensor readings of the shot (utils/captureSession)
+      ...(orthophoto.capture && { capture: orthophoto.capture }),
       ortho: await addImage(orthophoto.orthoImage, "unitaires"),
       source: includeSources
         ? await addImage(orthophoto.sourceImage, "sources")
@@ -193,6 +195,7 @@ export async function readOrthophotosArchiveZip(file) {
       orthoFile,
       sourceFile,
       isExcluded: entry.isExcluded === true,
+      ...(entry.capture?.photo && { capture: entry.capture }),
     });
   }
   if (items.length === 0)
@@ -221,7 +224,10 @@ export async function importOrthophotosArchiveService({ baseMap, archive }) {
   // device still has: the replaced orthophoto hands its photo over.
   const items = archive.items.map((item) => ({ ...item }));
   for (const row of toReplace) {
-    const item = items.find((i) => i.name === row.name && !i.sourceFile);
+    const sameName = items.find((i) => i.name === row.name);
+    if (sameName && !sameName.capture && row.capture)
+      sameName.capture = row.capture;
+    const item = sameName?.sourceFile ? null : sameName;
     if (!item || !row.sourceImage?.fileName) continue;
     const stored = await readStoredFile(row.sourceImage.fileName);
     if (stored)

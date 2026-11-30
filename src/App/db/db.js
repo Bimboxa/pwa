@@ -568,7 +568,9 @@ db.version(45).stores({
 //      rectified ("unit orthophoto") image,
 //    sourceImage: same shape — the original photo,
 //    isExcluded: true when unchecked in the tool — kept, but out of the
-//      hover highlight and of the Prompt IA zip}
+//      hover highlight and of the Prompt IA zip,
+//    capture: {session, photo} — optional, the sensor readings of the shot
+//      (iPhone capture session json, utils/captureSession)}
 //   A row with a sourceImage only (orthoImage / station / corners null) is a
 //   photo waiting to be rectified (« Ajouter des photos » of the tool).
 //   LOCAL to the device: neither the rows nor their image files (db.files,

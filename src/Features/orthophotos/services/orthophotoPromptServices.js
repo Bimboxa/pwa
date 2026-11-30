@@ -16,19 +16,27 @@ import instructionsBody from "../docs/PROMPT_IA_ORTHOPHOTO_INSTRUCTIONS.md?raw";
 import parseOrthophotoPromptOutput from "../utils/parseOrthophotoPromptOutput";
 import compressImageFile from "../utils/compressImageFile";
 import {
+  buildCaptureContext,
+  findCapture,
+  parseCaptureSession,
+} from "../utils/captureSession";
+import {
   addOrthophotosService,
   buildOrthophotoImageAsync,
   getNextOrthophotoName,
   getOrthophotosOfBaseMap,
+  getOrthophotoSourceFileName,
   isPendingOrthophoto,
 } from "./orthophotoServices";
 
 // « Ajouter des photos » of the Orthophotos tool — the Prompt IA round trip
 // that turns the photos of an orthomosaic base map into its mosaic:
 //   1. the dropped photos become PENDING db.orthophotos rows (original image
-//      only);
-//   2. buildOrthophotoPromptZip: INSTRUCTIONS.md + contexte.json + the
-//      photos (+ the current mosaic) for an external AI chat;
+//      only, plus the sensor readings of the shot when the capture session
+//      json is dropped with them);
+//   2. buildOrthophotoPromptZip: INSTRUCTIONS.md + contexte.json (with the
+//      sensor readings) + the photos (+ the current mosaic) for an external
+//      AI chat;
 //   3. readOrthophotoResultZip + applyOrthophotoResultService: the returned
 //      zip (orthophoto.json + mosaic + unit orthophotos) replaces the base
 //      map image and fills the rows.
@@ -59,12 +67,31 @@ const naturalCompare = (a, b) =>
  * folders and the images of the dropped zips, in natural path order.
  *
  * @param {Array<{path: string, file: File}>} entries
- * @returns {Promise<{files: File[], skipped: string[]}>} `skipped`: paths
- *   that are not PNG / JPEG / WebP images (HEIC, raw files, documents…)
+ * @param {Object} [options]
+ * @param {boolean} [options.withCaptureSessions] - also read the capture
+ *   session json files of the drop (see utils/captureSession)
+ * @returns {Promise<{files: File[], skipped: string[], captureSessions: Array<{session, photos}>}>}
+ *   `skipped`: paths that are not PNG / JPEG / WebP images (HEIC, raw files,
+ *   documents…)
  */
-export async function readPhotoFilesFromEntries(entries = []) {
+export async function readPhotoFilesFromEntries(
+  entries = [],
+  { withCaptureSessions = false } = {}
+) {
   const photos = [];
   const skipped = [];
+  const captureSessions = [];
+  // true: the json was a capture session (kept out of `skipped`)
+  const readCaptureSession = async (path, readText) => {
+    if (!withCaptureSessions || getExtension(path) !== "json") return false;
+    try {
+      const parsed = parseCaptureSession(JSON.parse(await readText()));
+      if (parsed) captureSessions.push(parsed);
+      return Boolean(parsed);
+    } catch {
+      return false;
+    }
+  };
   for (const entry of entries) {
     if (!entry?.file || isIgnoredPath(entry.path)) continue;
     if (isZip(entry.file)) {
@@ -80,7 +107,10 @@ export async function readPhotoFilesFromEntries(entries = []) {
         if (zipFile.dir || isIgnoredPath(path)) continue;
         const type = getImageType(path);
         if (!type) {
-          skipped.push(`${entry.path}/${path}`);
+          const isSession = await readCaptureSession(path, () =>
+            zipFile.async("string")
+          );
+          if (!isSession) skipped.push(`${entry.path}/${path}`);
           continue;
         }
         const blob = await zipFile.async("blob");
@@ -94,25 +124,72 @@ export async function readPhotoFilesFromEntries(entries = []) {
     if (getImageType(entry.file.name) || getImageType(entry.path)) {
       photos.push({ path: entry.path, file: entry.file });
     } else {
-      skipped.push(entry.path);
+      const isSession = await readCaptureSession(entry.path, () =>
+        entry.file.text()
+      );
+      if (!isSession) skipped.push(entry.path);
     }
   }
   photos.sort((a, b) => naturalCompare(a.path, b.path));
-  return { files: photos.map((p) => p.file), skipped };
+  return { files: photos.map((p) => p.file), skipped, captureSessions };
 }
 
 // Adds the photos to the base map as PENDING orthophotos, named after the
 // existing ones ("P01", "P02"…), in one transaction.
-export async function addPendingPhotosService({ baseMap, files }) {
+// `captureSessions` (optional): each photo found in a session keeps the
+// sensor readings of its shot (`capture`); those photos come first, in
+// shooting order, so that the names follow the shots.
+export async function addPendingPhotosService({
+  baseMap,
+  files,
+  captureSessions = [],
+}) {
   if (!baseMap?.id || !files?.length) return [];
   const existing = await getOrthophotosOfBaseMap(baseMap.id);
   const named = [...existing];
-  const items = files.map((sourceFile) => {
+  const shots = files.map((sourceFile, index) => ({
+    sourceFile,
+    index,
+    capture: findCapture(captureSessions, sourceFile.name),
+  }));
+  const getRank = (shot) =>
+    !shot.capture
+      ? Infinity
+      : Number.isFinite(shot.capture.photo.seq)
+        ? shot.capture.photo.seq
+        : Number.MAX_SAFE_INTEGER;
+  shots.sort((a, b) => {
+    const [rankA, rankB] = [getRank(a), getRank(b)];
+    return rankA === rankB ? a.index - b.index : rankA < rankB ? -1 : 1;
+  });
+  const items = shots.map(({ sourceFile, capture }) => {
     const name = getNextOrthophotoName(named);
     named.push({ name });
-    return { name, sourceFile };
+    return { name, sourceFile, ...(capture && { capture }) };
   });
   return addOrthophotosService({ baseMap, items });
+}
+
+// Gives the photos already on the base map the sensor readings of their shot
+// (a session json dropped after the photos). Rows that have readings keep
+// them. → number of rows updated
+export async function attachCaptureSessionsService({
+  baseMapId,
+  captureSessions = [],
+}) {
+  if (!baseMapId || captureSessions.length === 0) return 0;
+  const rows = await getOrthophotosOfBaseMap(baseMapId);
+  const updates = [];
+  for (const row of rows) {
+    if (row.capture) continue;
+    const capture = findCapture(
+      captureSessions,
+      getOrthophotoSourceFileName(row)
+    );
+    if (capture) updates.push({ key: row.id, changes: { capture } });
+  }
+  if (updates.length > 0) await db.orthophotos.bulkUpdate(updates);
+  return updates.length;
 }
 
 export async function readStoredFile(fileName) {
@@ -132,6 +209,7 @@ export async function readStoredFile(fileName) {
 
 function buildInstructionsMarkdown(context) {
   const { baseMap, photos } = context;
+  const captureCount = photos.filter((p) => p.capture).length;
   const newCount = photos.filter((p) => p.status === "NEW").length;
   const removedNames = baseMap.removedPhotoNames ?? [];
   const mosaicRequest = !baseMap.mosaic
@@ -153,6 +231,13 @@ function buildInstructionsMarkdown(context) {
       ? mosaicRequest
       : `Le fond de plan est vide : assemble les ${photos.length} photo(s) en une orthomosaïque.`,
     "",
+    ...(captureCount > 0
+      ? [
+          "",
+          `**Données de prise de vue** : ${captureCount} photo(s) sur ${photos.length} ont les mesures des capteurs de l'iPhone (\`photos[].capture\` de \`contexte.json\`). Sers-t'en comme décrit dans la section « Données de prise de vue ».`,
+        ]
+      : []),
+    "",
     "**Fichiers**",
     "",
     "- `contexte.json` — données de la demande (à lire en premier)",
@@ -161,7 +246,7 @@ function buildInstructionsMarkdown(context) {
       : []),
     ...photos.map(
       (p) =>
-        `- \`${p.file}\` — ${p.name}${p.status === "PLACED" ? " (déjà assemblée)" : ""}`
+        `- \`${p.file}\` — ${p.name}${p.status === "PLACED" ? " (déjà assemblée)" : ""}${p.capture ? " — capteurs" : ""}`
     ),
     "",
     "---",
@@ -196,6 +281,7 @@ export async function buildOrthophotoPromptZip({ baseMap, download = true }) {
 
   const zip = new JSZip();
   const photos = [];
+  const captureItems = [];
   const missing = [];
   for (const orthophoto of orthophotos) {
     const stored = await readStoredFile(orthophoto.sourceImage?.fileName);
@@ -217,9 +303,18 @@ export async function buildOrthophotoPromptZip({ baseMap, download = true }) {
         corners: orthophoto.corners ?? null,
       }),
     });
+    captureItems.push({ ...photos.at(-1), capture: orthophoto.capture });
   }
   if (photos.length === 0)
     return { ok: false, error: "Aucune photo d'origine à envoyer." };
+
+  // sensor readings of the shots (capture session json dropped with the
+  // photos): priors for the model, each with its own error
+  const capture = buildCaptureContext(captureItems);
+  for (const photo of photos) {
+    const readings = capture.byName.get(photo.name);
+    if (readings) photo.capture = readings;
+  }
 
   // current mosaic: the active image, unless the base map is still blank
   let mosaic = null;
@@ -252,6 +347,7 @@ export async function buildOrthophotoPromptZip({ baseMap, download = true }) {
       // only meaningful while the frame of the mosaic is kept
       meterByPx: mosaic ? (record?.meterByPx ?? null) : null,
     },
+    ...(capture.sessions.length > 0 && { captureSessions: capture.sessions }),
     photos,
     output: {
       zipEntries: [
@@ -283,6 +379,7 @@ export async function buildOrthophotoPromptZip({ baseMap, download = true }) {
     fileName,
     sizeBytes: blob.size,
     photosCount: photos.length,
+    captureCount: capture.byName.size,
     missing,
     blob,
   };

@@ -16,17 +16,18 @@ It only gates the UI: switching it off keeps the rows.
 
 `db.orthophotos` (`"id,projectId,baseMapId,listingId"`, Dexie v46):
 
-| Field | Content |
-|---|---|
-| `baseMapId` | the orthomosaic base map |
-| `listingId` | the **base map's** listing |
-| `name` | station name, `P01`… |
-| `fractionalIndex` | order in the list |
-| `station` | `{x, y}` camera station |
-| `corners` | `[tl, tr, br, bl]`, the 4 corners of the rectified image |
-| `orthoImage` | `{fileName, imageSize, thumbnail, fileUpdatedAt}` rectified image |
-| `sourceImage` | same shape, original photo (may be null) |
-| `isExcluded` | true when unchecked in the tool: kept, but with no station label, out of the hover highlight and of the Prompt IA zip |
+| Field             | Content                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `baseMapId`       | the orthomosaic base map                                                                                                    |
+| `listingId`       | the **base map's** listing                                                                                                  |
+| `name`            | station name, `P01`…                                                                                                        |
+| `fractionalIndex` | order in the list                                                                                                           |
+| `station`         | `{x, y}` camera station                                                                                                     |
+| `corners`         | `[tl, tr, br, bl]`, the 4 corners of the rectified image                                                                    |
+| `orthoImage`      | `{fileName, imageSize, thumbnail, fileUpdatedAt}` rectified image                                                           |
+| `sourceImage`     | same shape, original photo (may be null)                                                                                    |
+| `isExcluded`      | true when unchecked in the tool: kept, but with no station label, out of the hover highlight and of the Prompt IA zip       |
+| `capture`         | optional `{session, photo}`: the sensor readings of the shot, from the capture session json (see « Capture session » below) |
 
 - `station` and `corners` are **inline** and **normalized `[0..1]`** on the
   base map reference image (`baseMap.getImageSize()`), origin top-left. They
@@ -115,11 +116,27 @@ des photos » of the Orthophotos tool (`SectionOrthophotoAddPhotos`,
    rows: `sourceImage` only, `orthoImage` / `station` / `corners` null
    (`isPendingOrthophoto`). They are named `P01`, `P02`… and listed « À
    assembler »; they have no station on the plan.
+   **Capture session** — the `session.json` written by the iPhone capture
+   app (lens intrinsics, gravity / attitude, heading, GPS, barometer and
+   exposure of each shot) can be dropped with the photos, alone or inside
+   the folder / zip (`utils/captureSession.js`). A shot is matched to its
+   photo on the file name, extension, case and shot number prefix left out
+   (`0001_<id>.jpg` ↔ `<id>.JPG`). The matched photos come first, in
+   shooting order (`seq`), and keep the raw readings in `capture`. A session
+   dropped after its photos is attached to the rows that have no readings
+   yet (`attachCaptureSessionsService`, the original name being read back
+   from the stored file name). The readings are saved in the orthophotos
+   archive.
 2. **Prompt zip** — `buildOrthophotoPromptZip`: `INSTRUCTIONS.md`
    (`docs/PROMPT_IA_ORTHOPHOTO_INSTRUCTIONS.md`), `contexte.json`
    (`kind: "ORTHOPHOTO"`, each photo with `status: "NEW" | "PLACED"` and its
    current placement), `donnees/photos/<name>.<ext>` and, when the base map
-   already has a mosaic, `donnees/mosaique.<ext>`.
+   already has a mosaic, `donnees/mosaique.<ext>`. With capture data,
+   `contexte.json` also has `captureSessions` and, per photo, `capture`: the
+   raw readings plus `derived` (`tiltDeg`, `focalPx`, computed by the app).
+   The instructions present them as priors with their own error (reliable
+   gravity and intrinsics, weak heading and GPS): the placement always comes
+   from the pixels.
 3. **Result zip** — `orthophoto.json` + `orthophotos/mosaique.png` +
    `orthophotos/unitaires/<name>.png`, read by `readOrthophotoResultZip`
    (`utils/parseOrthophotoPromptOutput.js`: same `orthophoto` object as the
@@ -161,11 +178,29 @@ of `source` — see « Orthomosaïque à partir de photos » in
 `src/Features/promptIaProject/docs/PROMPT_IA_PROJECT_INSTRUCTIONS.md`.
 
 ```json
-{ "id": "bm_toiture", "name": "Orthomosaïque", "listing": "PLAN",
-  "orthophoto": { "file": "orthophotos/toiture.png", "meterByPx": 0.004,
-    "photos": [ { "name": "P01", "source": "orthophotos/sources/P01.jpg",
-      "ortho": "orthophotos/unitaires/P01.png", "station": {"x": 0.31, "y": 0.42},
-      "corners": [ {"x":0.18,"y":0.27}, {"x":0.46,"y":0.28}, {"x":0.45,"y":0.58}, {"x":0.17,"y":0.57} ] } ] } }
+{
+  "id": "bm_toiture",
+  "name": "Orthomosaïque",
+  "listing": "PLAN",
+  "orthophoto": {
+    "file": "orthophotos/toiture.png",
+    "meterByPx": 0.004,
+    "photos": [
+      {
+        "name": "P01",
+        "source": "orthophotos/sources/P01.jpg",
+        "ortho": "orthophotos/unitaires/P01.png",
+        "station": { "x": 0.31, "y": 0.42 },
+        "corners": [
+          { "x": 0.18, "y": 0.27 },
+          { "x": 0.46, "y": 0.28 },
+          { "x": 0.45, "y": 0.58 },
+          { "x": 0.17, "y": 0.57 }
+        ]
+      }
+    ]
+  }
+}
 ```
 
 Parsed by `parsePromptIaProjectOutput` (`parseOrthophoto`), files extracted
