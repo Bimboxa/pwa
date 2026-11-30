@@ -2803,6 +2803,18 @@ function NodePolylineStatic({
             const headLen = 8; // arrowhead length in page pt
             const headW = 6; // arrowhead width in page pt
             const arrowColor = "#000";
+            // The value sits BESIDE the arrow, never on it (it would hide
+            // the head of an arrow pointing up): pushed along the normal of
+            // the arrow, on its upper side — on the right of a vertical one.
+            const angleRad = (angleDeg * Math.PI) / 180;
+            let normalX = -Math.sin(angleRad);
+            let normalY = Math.cos(angleRad);
+            if (normalY > 1e-6 || (Math.abs(normalY) <= 1e-6 && normalX < 0)) {
+              normalX = -normalX;
+              normalY = -normalY;
+            }
+            // Wider clearance sideways: the text is wider than it is tall.
+            const textOffset = 10 + 8 * Math.abs(normalX);
             return (
               <g
                 key={`slope-${index}`}
@@ -2827,10 +2839,10 @@ function NodePolylineStatic({
                 </g>
                 <g transform={slopeScaleTransform}>
                   <text
-                    x={0}
-                    y={-8}
+                    x={normalX * textOffset}
+                    y={normalY * textOffset}
                     textAnchor="middle"
-                    dominantBaseline="alphabetic"
+                    dominantBaseline="central"
                     fontSize={SLOPE_FONT_SIZE_PT}
                     fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
                     fill={arrowColor}

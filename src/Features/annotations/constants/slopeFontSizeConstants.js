@@ -9,7 +9,9 @@ export const SLOPE_FONT_SIZES = [
   { key: "LARGE", label: "Gros", pt: 20 },
 ];
 
-export const DEFAULT_SLOPE_FONT_SIZE = "MEDIUM";
+// 10 pt unless the template says otherwise (guide line slopes, the polygon
+// slope and the per-face slopes all read this).
+export const DEFAULT_SLOPE_FONT_SIZE = "SMALL";
 
 export function getSlopeFontSizePt(slopeFontSize) {
   const size =
