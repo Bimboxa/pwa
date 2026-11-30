@@ -87,6 +87,7 @@ import getMesh3dSegmentFromQuad from "Features/annotationMesh3d/utils/getMesh3dS
 import NodeHeightCutsStatic from "Features/heightCuts/components/NodeHeightCutsStatic";
 import computeHeightFaces from "Features/heightCuts/utils/computeHeightFaces";
 import { getValidInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
+import getInnerLineFaceSlopes from "Features/innerLines/utils/getInnerLineFaceSlopes";
 import {
   INNER_LINE_PART_TYPE,
   getInnerLinePartId,
@@ -1363,6 +1364,23 @@ function NodePolylineStatic({
     if (n === 0) return null;
     return { x: sx / n, y: sy / n };
   }, [slope, points]);
+
+  // Faces delimited by the inner lines: one slope (uphill arrow + %) per
+  // face, at its centre — replaces the single arrow above.
+  const faceSlopes = useMemo(() => {
+    if (type !== "POLYGON" || mergedAnnotation.hideSlope) return [];
+    return getInnerLineFaceSlopes({
+      annotation: mergedAnnotation,
+      meterByPx: baseMapMeterByPx,
+    });
+  }, [
+    type,
+    mergedAnnotation.hideSlope,
+    mergedAnnotation.points,
+    mergedAnnotation.innerPoints,
+    mergedAnnotation.innerLines,
+    baseMapMeterByPx,
+  ]);
 
   // guideLines (ordered ramp-axis sequence): per-line arc-expanded pixel
   // polyline + slope-arrow geometry. Each line carries an indexed partId so
@@ -2764,65 +2782,72 @@ function NodePolylineStatic({
             );
           })}
 
+      {/* Slope arrows (uphill) + percentage. With inner lines: one per
+          face, at its centre. Otherwise the single best-fit plane of the
+          polygon — meaningless under guide lines (own arrows) or iso /
+          profile lines (heights pinned locally). */}
       {guideLinesData.length === 0 &&
-        // isoHeightLines / profileLines pin heights locally: a single
-        // best-fit plane slope is meaningless there.
         isoHeightLinesData.length === 0 &&
         profileLinesData.length === 0 &&
-        slope &&
-        slopeCentroid &&
-        Math.round(slope.slopePct) >= 1 &&
-        (() => {
-          const angleDeg =
-            (Math.atan2(-slope.dirY, -slope.dirX) * 180) / Math.PI;
-          const L = 40; // arrow total length in page pt
-          const headLen = 8; // arrowhead length in page pt
-          const headW = 6; // arrowhead width in page pt
-          const arrowColor = "#000";
-          return (
-            <g
-              transform={`translate(${slopeCentroid.x}, ${slopeCentroid.y})`}
-              style={{ pointerEvents: "none" }}
-            >
-              <g transform={`rotate(${angleDeg})`}>
+        (faceSlopes.length > 0
+          ? faceSlopes
+          : slope && slopeCentroid
+            ? [{ ...slope, x: slopeCentroid.x, y: slopeCentroid.y }]
+            : []
+        )
+          .filter((item) => Math.round(item.slopePct) >= 1)
+          .map((item, index) => {
+            const angleDeg =
+              (Math.atan2(-item.dirY, -item.dirX) * 180) / Math.PI;
+            const L = 40; // arrow total length in page pt
+            const headLen = 8; // arrowhead length in page pt
+            const headW = 6; // arrowhead width in page pt
+            const arrowColor = "#000";
+            return (
+              <g
+                key={`slope-${index}`}
+                transform={`translate(${item.x}, ${item.y})`}
+                style={{ pointerEvents: "none" }}
+              >
+                <g transform={`rotate(${angleDeg})`}>
+                  <g transform={slopeScaleTransform}>
+                    <line
+                      x1={-L / 2}
+                      y1={0}
+                      x2={L / 2 - headLen}
+                      y2={0}
+                      stroke={arrowColor}
+                      strokeWidth={1.5}
+                    />
+                    <polygon
+                      points={`${L / 2},0 ${L / 2 - headLen},${-headW / 2} ${L / 2 - headLen},${headW / 2}`}
+                      fill={arrowColor}
+                    />
+                  </g>
+                </g>
                 <g transform={slopeScaleTransform}>
-                  <line
-                    x1={-L / 2}
-                    y1={0}
-                    x2={L / 2 - headLen}
-                    y2={0}
-                    stroke={arrowColor}
-                    strokeWidth={1.5}
-                  />
-                  <polygon
-                    points={`${L / 2},0 ${L / 2 - headLen},${-headW / 2} ${L / 2 - headLen},${headW / 2}`}
+                  <text
+                    x={0}
+                    y={-8}
+                    textAnchor="middle"
+                    dominantBaseline="alphabetic"
+                    fontSize={SLOPE_FONT_SIZE_PT}
+                    fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
                     fill={arrowColor}
-                  />
+                    style={{
+                      userSelect: "none",
+                      paintOrder: "stroke",
+                      stroke: "white",
+                      strokeWidth: SLOPE_TEXT_HALO_PT,
+                      strokeLinejoin: "round",
+                    }}
+                  >
+                    {`${Math.round(item.slopePct)}%`}
+                  </text>
                 </g>
               </g>
-              <g transform={slopeScaleTransform}>
-                <text
-                  x={0}
-                  y={-8}
-                  textAnchor="middle"
-                  dominantBaseline="alphabetic"
-                  fontSize={SLOPE_FONT_SIZE_PT}
-                  fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
-                  fill={arrowColor}
-                  style={{
-                    userSelect: "none",
-                    paintOrder: "stroke",
-                    stroke: "white",
-                    strokeWidth: SLOPE_TEXT_HALO_PT,
-                    strokeLinejoin: "round",
-                  }}
-                >
-                  {`${Math.round(slope.slopePct)}%`}
-                </text>
-              </g>
-            </g>
-          );
-        })()}
+            );
+          })}
 
       {/* SEGMENT LENGTHS + quick-action row — editable per-segment cotes with
           lock constraints, EDIT (Modification) mode only. Main contour only
