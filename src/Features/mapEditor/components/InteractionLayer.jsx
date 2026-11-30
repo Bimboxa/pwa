@@ -57,6 +57,8 @@ import isOpeningAnnotation, { getOpeningType } from 'Features/annotations/utils/
 import { isSurfaceCutDraft } from 'Features/surfaceCut/utils/surfaceCutTools';
 import { HEIGHT_CUT_PART_TYPE, HEIGHT_FACE_PART_TYPE } from 'Features/heightCuts/constants/heightCutConstants';
 import removeHeightFacePartService from 'Features/heightCuts/services/removeHeightFacePartService';
+import deleteInnerLinesService from "Features/innerLines/services/deleteInnerLinesService";
+import { INNER_LINE_PART_TYPE, parseInnerLinePartId } from "Features/innerLines/utils/innerLinePartIds";
 import {
   setAnchorPosition,
   setClickedNode,
@@ -329,7 +331,7 @@ const GRID_ON_AXIS_LOCK_TOLERANCE_PX = 1;
 // last point): the modes of the drawing preview, also the only ones — with
 // the move tool destination — where the editor grid snaps the cursor. Pick /
 // fill / paste modes are left out: their click targets what is under it.
-const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "RAMP"];
+const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
 const DRAG_THRESHOLD_PX = 3; // Seuil de déplacement pour activer le drag
 const SCREEN_BRUSH_RADIUS_PX = 12; // Rayon fixe à l'écran
 const LOUPE_SIZE = 200; // Taille écran de la loupe
@@ -399,6 +401,7 @@ const InteractionLayer = forwardRef(({
   onCommitDrawing,
   onCommitGuideLine,
   onCommitIsoHeightLine,
+  onCommitInnerLine,
   onCommitProfileLine,
   onCommitLayoutLine,
   onCommitRamp,
@@ -3624,6 +3627,10 @@ const InteractionLayer = forwardRef(({
     onCommitGuideLineRef.current = onCommitGuideLine;
   }, [onCommitGuideLine]);
 
+  const onCommitInnerLineRef = useRef(onCommitInnerLine);
+  useEffect(() => {
+    onCommitInnerLineRef.current = onCommitInnerLine;
+  }, [onCommitInnerLine]);
   const onCommitIsoHeightLineRef = useRef(onCommitIsoHeightLine);
   useEffect(() => {
     onCommitIsoHeightLineRef.current = onCommitIsoHeightLine;
@@ -4419,6 +4426,40 @@ const InteractionLayer = forwardRef(({
         if (pts.length >= 2) onCommitIsoHeightLineRef.current?.(pts);
         clear();
         dispatch(setEnabledDrawingMode(null));
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        clear();
+        dispatch(setEnabledDrawingMode(null));
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [enabledDrawingMode, dispatch, setDrawingPoints, drawingPointsRef]);
+
+  // ADD_INNER_LINE: same multi-click capture. Enter commits the polyline as
+  // inner lines of the selected POLYGON and KEEPS the mode armed (a roof is
+  // several strokes: ridge, then each hip); Enter on an empty stroke or
+  // Escape leaves the mode.
+  useEffect(() => {
+    if (enabledDrawingMode !== "ADD_INNER_LINE") return;
+    const clear = () => {
+      setDrawingPoints([]);
+      drawingPointsRef.current = [];
+      drawingLayerRef.current?.setPoints?.([]);
+    };
+    const onKey = (e) => {
+      if (!isActiveViewerRef.current) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const pts = drawingPointsRef.current || [];
+        clear();
+        if (pts.length >= 2) {
+          // A click within ~4 screen px of a vertex / an edge is ON it.
+          const zoom = viewportRef.current?.getZoom?.() || 1;
+          onCommitInnerLineRef.current?.(pts, { tolerance: 4 / zoom });
+        } else {
+          dispatch(setEnabledDrawingMode(null));
+        }
       } else if (e.key === "Escape") {
         e.preventDefault();
         clear();
@@ -6327,6 +6368,17 @@ const InteractionLayer = forwardRef(({
               return;
             }
 
+            // C''. Inner line of a POLYGON (keyed by its id).
+            if (type === INNER_LINE_PART_TYPE) {
+              deleteInnerLinesService({
+                annotationId: selectedNode.nodeId,
+                lineIds: [parseInnerLinePartId(selectedPartId)],
+              });
+              dispatch(setSubSelection({ partId: null, partType: null }));
+              e.stopPropagation();
+              return;
+            }
+
             // D. Suppression de la guideLine
             const { onDeleteGuideLine } = stateRef.current;
             if (type === 'GUIDE_LINE' && onDeleteGuideLine) {
@@ -6948,14 +7000,16 @@ const InteractionLayer = forwardRef(({
     }
 
     // --- ADD_GUIDE_LINE / ADD_ISO_HEIGHT_LINE / ADD_PROFILE_LINE /
-    // ADD_LAYOUT_LINE: accumulate a polyline on the selected annotation ---
+    // ADD_LAYOUT_LINE / ADD_INNER_LINE: accumulate a polyline on the selected
+    // annotation ---
     // Each click appends a point (local pixel space); DrawingLayer renders
     // the in-progress polyline. Enter/Escape (keydown effect) finishes.
     if (
       enabledDrawingMode === "ADD_GUIDE_LINE" ||
       enabledDrawingMode === "ADD_ISO_HEIGHT_LINE" ||
       enabledDrawingMode === "ADD_PROFILE_LINE" ||
-      enabledDrawingMode === "ADD_LAYOUT_LINE"
+      enabledDrawingMode === "ADD_LAYOUT_LINE" ||
+      enabledDrawingMode === "ADD_INNER_LINE"
     ) {
       const local = toLocalCoords(worldPos);
       let next = [...(drawingPointsRef.current || []), local];

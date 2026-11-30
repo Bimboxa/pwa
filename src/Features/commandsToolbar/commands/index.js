@@ -59,6 +59,7 @@ import addGuideLineCommand from "./addGuideLine/addGuideLineCommand";
 import addSlopeCommand from "./addSlope/addSlopeCommand";
 import autoSlopeCommand from "./autoSlope/autoSlopeCommand";
 import addIsoHeightLineCommand from "./addIsoHeightLine/addIsoHeightLineCommand";
+import addInnerLineCommand from "./addInnerLine/addInnerLineCommand";
 import addProfileLineCommand from "./addProfileLine/addProfileLineCommand";
 import addLayoutLineCommand from "./addLayoutLine/addLayoutLineCommand";
 import vectoriseCommand from "./vectorise/vectoriseCommand";
@@ -170,6 +171,7 @@ export const COMMANDS = [
   addSlopeCommand,
   autoSlopeCommand,
   addIsoHeightLineCommand,
+  addInnerLineCommand,
   addProfileLineCommand,
   addLayoutLineCommand,
   vectoriseCommand,

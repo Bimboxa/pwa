@@ -17,6 +17,7 @@ import requestSubtractOnContactSync from "Features/annotations/services/requestS
 import stripSubtractionReadFields from "Features/annotations/utils/stripSubtractionReadFields";
 import getBaseMapImageSizeFromRecord from "Features/baseMaps/utils/getBaseMapImageSizeFromRecord";
 import applyPasteTransformToPoints from "Features/mapEditor/utils/applyPasteTransformToPoints";
+import { remapInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
 
 /**
  * Batch-paste every annotation in the clipboard at the cursor, persisting all
@@ -307,6 +308,51 @@ export default async function pasteAnnotationService({
         });
       } else if (type === "POLYGON") {
         clonedAnnotation.cuts = [];
+      }
+
+      // Inner points (interior vertices): same rigid transform, fresh
+      // db.points — else the copy would share them with the source. Inner
+      // lines only hold point ids: re-linked on the minted contour (index
+      // for index) and inner refs; a line with a lost end is dropped.
+      if (type === "POLYGON") {
+        const idMap = new Map();
+        (sourceAnnotation.points || []).forEach((p, i) => {
+          if (p?.id && clonedAnnotation.points[i]) {
+            idMap.set(p.id, clonedAnnotation.points[i].id);
+          }
+        });
+        if (item.baseInnerPoints?.length) {
+          const innerTransformed = applyPasteTransformToPoints(
+            item.baseInnerPoints,
+            sourceCenter,
+            targetCenter,
+            transform
+          );
+          clonedAnnotation.innerPoints = refsFrom(
+            innerTransformed,
+            item.baseInnerPoints.map((p) =>
+              (sourceAnnotation.innerPoints || []).find((r) => r?.id === p.id)
+            ),
+            sourceAnnotation
+          ).map((ref) => ({
+            offsetBottom: 0,
+            offsetTop: 0,
+            ...ref,
+            type: "square",
+          }));
+          item.baseInnerPoints.forEach((p, i) =>
+            idMap.set(p.id, clonedAnnotation.innerPoints[i].id)
+          );
+        } else if (clonedAnnotation.innerPoints) {
+          clonedAnnotation.innerPoints = [];
+        }
+        if (Array.isArray(sourceAnnotation.innerLines)) {
+          clonedAnnotation.innerLines = remapInnerLines(
+            sourceAnnotation.innerLines,
+            (pid) => idMap.get(pid),
+            keepSourceIds ? null : nanoid
+          );
+        }
       }
 
       // isMesh3d: the points are the plan projection of the stored mesh —

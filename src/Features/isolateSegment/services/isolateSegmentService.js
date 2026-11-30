@@ -35,6 +35,7 @@ const KEPT_ONLY_FIELDS = [
   "heightCuts",
   "heightCutFaces",
   "innerPoints",
+  "innerLines",
   "meshLines",
   "meshLinesBySegment",
 ];

@@ -293,6 +293,15 @@ async function commitWrapperTransformWrites({
           }
         }
 
+        // Inner lines hold ids of the contour / inner points swapped above.
+        if (ann.innerLines) {
+          const newInnerLines = replaceLinesRefs(ann.innerLines);
+          if (linesChanged(newInnerLines, ann.innerLines)) {
+            updates.innerLines = newInnerLines;
+            hasChanges = true;
+          }
+        }
+
         if (ann.guideLines) {
           const newGuideLines = replaceLinesRefs(ann.guideLines);
           if (linesChanged(newGuideLines, ann.guideLines)) {

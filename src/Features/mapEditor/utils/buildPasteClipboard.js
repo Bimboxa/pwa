@@ -27,6 +27,14 @@ export function buildClipboardItem(ann, meterByPx) {
         })),
       }));
     }
+    // Inner points (interior vertices) + inner lines of a POLYGON: resolved
+    // pixel positions keyed by id, so paste mints fresh db.points for them
+    // and re-links the lines (which only hold point ids).
+    if (type === "POLYGON" && ann.innerPoints?.length) {
+      item.baseInnerPoints = ann.innerPoints
+        .filter((p) => typeof p?.x === "number" && typeof p?.y === "number")
+        .map((p) => ({ id: p.id, x: p.x, y: p.y }));
+    }
     if (type === "STRIP") {
       item.stripWidthPx = Math.abs(getAnnotationStrokeWidthPx(ann, meterByPx));
       item.stripOrientation = ann.stripOrientation ?? 1;
@@ -179,6 +187,7 @@ export default function buildPasteClipboard(annotations, meterByPx) {
   for (const it of items) {
     if (it.basePoints) it.basePoints.forEach(acc);
     if (it.baseCuts) it.baseCuts.forEach((c) => c.points.forEach(acc));
+    if (it.baseInnerPoints) it.baseInnerPoints.forEach(acc);
     if (it.baseGuideLines)
       it.baseGuideLines.forEach((g) => g.points.forEach(acc));
     if (it.baseIsoHeightLines)

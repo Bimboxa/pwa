@@ -86,6 +86,12 @@ import getArrowsAlongPolyline from "Features/annotations/utils/getArrowsAlongPol
 import getMesh3dSegmentFromQuad from "Features/annotationMesh3d/utils/getMesh3dSegmentFromQuad";
 import NodeHeightCutsStatic from "Features/heightCuts/components/NodeHeightCutsStatic";
 import computeHeightFaces from "Features/heightCuts/utils/computeHeightFaces";
+import { getValidInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
+import getInnerLineFaceSlopes from "Features/innerLines/utils/getInnerLineFaceSlopes";
+import {
+  INNER_LINE_PART_TYPE,
+  getInnerLinePartId,
+} from "Features/innerLines/utils/innerLinePartIds";
 
 // Extra padding on each side of the visible stroke for hit detection, in
 // screen pixels (20 = ~10 px tolerance each side of the visible edge).
@@ -1359,6 +1365,23 @@ function NodePolylineStatic({
     return { x: sx / n, y: sy / n };
   }, [slope, points]);
 
+  // Faces delimited by the inner lines: one slope (uphill arrow + %) per
+  // face, at its centre — replaces the single arrow above.
+  const faceSlopes = useMemo(() => {
+    if (type !== "POLYGON" || mergedAnnotation.hideSlope) return [];
+    return getInnerLineFaceSlopes({
+      annotation: mergedAnnotation,
+      meterByPx: baseMapMeterByPx,
+    });
+  }, [
+    type,
+    mergedAnnotation.hideSlope,
+    mergedAnnotation.points,
+    mergedAnnotation.innerPoints,
+    mergedAnnotation.innerLines,
+    baseMapMeterByPx,
+  ]);
+
   // guideLines (ordered ramp-axis sequence): per-line arc-expanded pixel
   // polyline + slope-arrow geometry. Each line carries an indexed partId so
   // it can be selected / edited independently, and shows its own slope.
@@ -1480,6 +1503,36 @@ function NodePolylineStatic({
       })
       .filter(Boolean);
   }, [type, mergedAnnotation.isoHeightLines, annotationId]);
+
+  // innerLines (faces of a POLYGON): one segment per line between two
+  // vertices of the contour / inner points, addressed by id — the positions
+  // are read on those points, so a dragged vertex carries its lines.
+  const innerLinesData = useMemo(() => {
+    if (type !== "POLYGON") return [];
+    const byId = new Map();
+    for (const p of mergedAnnotation.points || []) byId.set(p.id, p);
+    for (const p of mergedAnnotation.innerPoints || []) byId.set(p.id, p);
+    return getValidInnerLines(mergedAnnotation)
+      .map((line) => {
+        const a = byId.get(line.points[0].pointId);
+        const b = byId.get(line.points[1].pointId);
+        if (typeof a?.x !== "number" || typeof b?.x !== "number") return null;
+        return {
+          partId: getInnerLinePartId(annotationId, line.id),
+          a,
+          b,
+          isoHeight: Boolean(line.isoHeight),
+          isAuto: Boolean(line.isAuto),
+        };
+      })
+      .filter(Boolean);
+  }, [
+    type,
+    mergedAnnotation.points,
+    mergedAnnotation.innerPoints,
+    mergedAnnotation.innerLines,
+    annotationId,
+  ]);
 
   // profileLines (shell / extrusion cross-sections): per-line pixel polyline.
   // Each line carries an indexed partId so it can be selected / deleted
@@ -1805,7 +1858,11 @@ function NodePolylineStatic({
       pointEntriesToRender = (
         mergedAnnotation.cuts?.[partIndex]?.points || []
       ).map((p) => ({ point: p, cutIndex: partIndex, source: undefined }));
-    } else if (partType === "MAIN" || partType === "SEG") {
+    } else if (
+      partType === "MAIN" ||
+      partType === "SEG" ||
+      partType === INNER_LINE_PART_TYPE
+    ) {
       pointEntriesToRender = (mergedAnnotation.points || []).map((p) => ({
         point: p,
         cutIndex: undefined,
@@ -2417,6 +2474,73 @@ function NodePolylineStatic({
           );
         })}
 
+      {/* innerLines: ALWAYS visible (they are part of the plan drawing: roof
+                ridges and hips, slope lines) as a thin dark stroke, dashed when
+                flagged isoHeight. Selectable one by one while the annotation is
+                selected (properties panel: isoHeight, heights, deletion). */}
+      {innerLinesData.map((line) => {
+        const isSelectedLine = selected && selectedPartId === line.partId;
+        const isHoveredLine = selected && effectiveHoveredPartId === line.partId;
+        const isInteractive = selected && !disableVertexEditing;
+        return (
+          <g
+            key={line.partId}
+            {...(isInteractive
+              ? {
+                  onMouseEnter: (e) => {
+                    e.stopPropagation();
+                    if (!isTransient) setHoveredPartId(line.partId);
+                  },
+                  onMouseLeave: () => setHoveredPartId(null),
+                  "data-part-id": line.partId,
+                  "data-part-type": INNER_LINE_PART_TYPE,
+                  "data-node-id": annotationId,
+                }
+              : {})}
+            style={
+              isInteractive
+                ? { cursor: getPartCursor(line.partId) }
+                : { pointerEvents: "none" }
+            }
+          >
+            {isInteractive && (
+              <line
+                x1={line.a.x}
+                y1={line.a.y}
+                x2={line.b.x}
+                y2={line.b.y}
+                stroke="transparent"
+                strokeWidth={POLYGON_HIT_STROKE_WIDTH_PX}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <line
+              x1={line.a.x}
+              y1={line.a.y}
+              x2={line.b.x}
+              y2={line.b.y}
+              stroke={
+                isSelectedLine
+                  ? STYLE_CONSTANTS.COLORS.SELECTED_PART
+                  : "#263238"
+              }
+              // Auto lines (folds of the 3D faces, not drawn by the user)
+              // read lighter than the drawn ones.
+              strokeWidth={
+                isSelectedLine || isHoveredLine ? 3 : line.isAuto ? 1 : 1.5
+              }
+              strokeOpacity={
+                line.isAuto && !isSelectedLine && !isHoveredLine ? 0.55 : 1
+              }
+              strokeDasharray={line.isoHeight ? "6 4" : undefined}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ pointerEvents: "none" }}
+            />
+          </g>
+        );
+      })}
+
       {/* profileLines: always visible (selected or not) as a discreet 1px
                 long-dashed stroke in the annotation color — they are part of
                 the plan drawing. They are NOT editable from the selected
@@ -2658,65 +2782,84 @@ function NodePolylineStatic({
             );
           })}
 
+      {/* Slope arrows (uphill) + percentage. With inner lines: one per
+          face, at its centre. Otherwise the single best-fit plane of the
+          polygon — meaningless under guide lines (own arrows) or iso /
+          profile lines (heights pinned locally). */}
       {guideLinesData.length === 0 &&
-        // isoHeightLines / profileLines pin heights locally: a single
-        // best-fit plane slope is meaningless there.
         isoHeightLinesData.length === 0 &&
         profileLinesData.length === 0 &&
-        slope &&
-        slopeCentroid &&
-        Math.round(slope.slopePct) >= 1 &&
-        (() => {
-          const angleDeg =
-            (Math.atan2(-slope.dirY, -slope.dirX) * 180) / Math.PI;
-          const L = 40; // arrow total length in page pt
-          const headLen = 8; // arrowhead length in page pt
-          const headW = 6; // arrowhead width in page pt
-          const arrowColor = "#000";
-          return (
-            <g
-              transform={`translate(${slopeCentroid.x}, ${slopeCentroid.y})`}
-              style={{ pointerEvents: "none" }}
-            >
-              <g transform={`rotate(${angleDeg})`}>
+        (faceSlopes.length > 0
+          ? faceSlopes
+          : slope && slopeCentroid
+            ? [{ ...slope, x: slopeCentroid.x, y: slopeCentroid.y }]
+            : []
+        )
+          .filter((item) => Math.round(item.slopePct) >= 1)
+          .map((item, index) => {
+            const angleDeg =
+              (Math.atan2(-item.dirY, -item.dirX) * 180) / Math.PI;
+            const L = 40; // arrow total length in page pt
+            const headLen = 8; // arrowhead length in page pt
+            const headW = 6; // arrowhead width in page pt
+            const arrowColor = "#000";
+            // The value sits BESIDE the arrow, never on it (it would hide
+            // the head of an arrow pointing up): pushed along the normal of
+            // the arrow, on its upper side — on the right of a vertical one.
+            const angleRad = (angleDeg * Math.PI) / 180;
+            let normalX = -Math.sin(angleRad);
+            let normalY = Math.cos(angleRad);
+            if (normalY > 1e-6 || (Math.abs(normalY) <= 1e-6 && normalX < 0)) {
+              normalX = -normalX;
+              normalY = -normalY;
+            }
+            // Wider clearance sideways: the text is wider than it is tall.
+            const textOffset = 10 + 8 * Math.abs(normalX);
+            return (
+              <g
+                key={`slope-${index}`}
+                transform={`translate(${item.x}, ${item.y})`}
+                style={{ pointerEvents: "none" }}
+              >
+                <g transform={`rotate(${angleDeg})`}>
+                  <g transform={slopeScaleTransform}>
+                    <line
+                      x1={-L / 2}
+                      y1={0}
+                      x2={L / 2 - headLen}
+                      y2={0}
+                      stroke={arrowColor}
+                      strokeWidth={1.5}
+                    />
+                    <polygon
+                      points={`${L / 2},0 ${L / 2 - headLen},${-headW / 2} ${L / 2 - headLen},${headW / 2}`}
+                      fill={arrowColor}
+                    />
+                  </g>
+                </g>
                 <g transform={slopeScaleTransform}>
-                  <line
-                    x1={-L / 2}
-                    y1={0}
-                    x2={L / 2 - headLen}
-                    y2={0}
-                    stroke={arrowColor}
-                    strokeWidth={1.5}
-                  />
-                  <polygon
-                    points={`${L / 2},0 ${L / 2 - headLen},${-headW / 2} ${L / 2 - headLen},${headW / 2}`}
+                  <text
+                    x={normalX * textOffset}
+                    y={normalY * textOffset}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={SLOPE_FONT_SIZE_PT}
+                    fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
                     fill={arrowColor}
-                  />
+                    style={{
+                      userSelect: "none",
+                      paintOrder: "stroke",
+                      stroke: "white",
+                      strokeWidth: SLOPE_TEXT_HALO_PT,
+                      strokeLinejoin: "round",
+                    }}
+                  >
+                    {`${Math.round(item.slopePct)}%`}
+                  </text>
                 </g>
               </g>
-              <g transform={slopeScaleTransform}>
-                <text
-                  x={0}
-                  y={-8}
-                  textAnchor="middle"
-                  dominantBaseline="alphabetic"
-                  fontSize={SLOPE_FONT_SIZE_PT}
-                  fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
-                  fill={arrowColor}
-                  style={{
-                    userSelect: "none",
-                    paintOrder: "stroke",
-                    stroke: "white",
-                    strokeWidth: SLOPE_TEXT_HALO_PT,
-                    strokeLinejoin: "round",
-                  }}
-                >
-                  {`${Math.round(slope.slopePct)}%`}
-                </text>
-              </g>
-            </g>
-          );
-        })()}
+            );
+          })}
 
       {/* SEGMENT LENGTHS + quick-action row — editable per-segment cotes with
           lock constraints, EDIT (Modification) mode only. Main contour only

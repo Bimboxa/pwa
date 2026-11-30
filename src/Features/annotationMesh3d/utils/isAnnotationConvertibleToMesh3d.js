@@ -18,6 +18,8 @@ export default function isAnnotationConvertibleToMesh3d(annotation) {
     hasLines(annotation.isoHeightLines) ||
     // height cuts: the stepped faces are parametric (computeHeightFaces)
     hasLines(annotation.heightCuts) ||
+    // inner lines: the faces are parametric (heights per vertex)
+    hasLines(annotation.innerLines) ||
     hasLines(annotation.guideLines)
   ) {
     return false;

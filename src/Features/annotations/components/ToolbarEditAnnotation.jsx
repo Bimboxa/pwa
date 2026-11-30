@@ -76,6 +76,7 @@ import SectionZonesBandInToolbar from "Features/zonings/components/SectionZonesB
 import SectionLinkedBusinessObjectsInToolbar from "Features/businessObjects/components/SectionLinkedBusinessObjectsInToolbar";
 import ToolbarEditGuideLine from "./ToolbarEditGuideLine";
 import ToolbarEditIsoHeightLine from "./ToolbarEditIsoHeightLine";
+import ToolbarEditInnerLine from "Features/innerLines/components/ToolbarEditInnerLine";
 import ToolbarEditProfileLine from "./ToolbarEditProfileLine";
 import ToolbarEditLayoutLine from "./ToolbarEditLayoutLine";
 import ToolbarEditSegment from "./ToolbarEditSegment";
@@ -639,6 +640,11 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
         {/* Iso height line edit row — height (m) / delete */}
         {hasPart && part.kind === "ISO" && (
           <ToolbarEditIsoHeightLine accentColor={accentColor} />
+        )}
+
+        {/* Inner line edit row — end heights / isoHeight / delete */}
+        {hasPart && part.kind === "INNER_LINE" && (
+          <ToolbarEditInnerLine accentColor={accentColor} />
         )}
 
         {/* Profile line edit row — open Élévation panel / delete */}

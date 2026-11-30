@@ -78,6 +78,7 @@ import {
   buildEdgeHelper,
   buildVertexHelper,
   disposeSubSelectionHelper,
+  buildSubSelectionHelpers,
   findClosestEdgeToCursor,
   findClosestVertexToCursor,
 } from "Features/threedEditor/js/utilsAnnotationsManager/subSelectionHelpers";
@@ -175,7 +176,9 @@ import {
   setAntiAliasingShrink,
   setMeshingModeActive,
   setSubSelection,
+  toggleSubSelectionItem,
 } from "Features/threedEditor/threedEditorSlice";
+import useSubSelectionPanelMirror from "Features/threedEditor/hooks/useSubSelectionPanelMirror";
 import CoteToolbarThreed from "Features/threedDimensions/components/CoteToolbarThreed";
 import ThreedCoteAnnotations from "Features/threedDimensions/components/ThreedCoteAnnotations";
 import ThreedRulerAnnotations from "Features/threedDimensions/components/ThreedRulerAnnotations";
@@ -226,6 +229,13 @@ import ExtrudeOverlayThreed from "Features/threedExtrude/components/ExtrudeOverl
 import useExtrudePointerHandlers from "Features/threedExtrude/hooks/useExtrudePointerHandlers";
 import VertexOffsetOverlayThreed from "Features/threedVertexOffset/components/VertexOffsetOverlayThreed";
 import useVertexOffsetPointerHandlers from "Features/threedVertexOffset/hooks/useVertexOffsetPointerHandlers";
+import useVertexDragPointerHandlers from "Features/threedVertexDrag/hooks/useVertexDragPointerHandlers";
+import VertexDragOverlayThreed from "Features/threedVertexDrag/components/VertexDragOverlayThreed";
+import {
+  isVertexDragGestureActive,
+  wouldVertexDragGrab,
+} from "Features/threedVertexDrag/services/vertexDragGestureStore";
+import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
 import useDeleteMesh3dPartsOnKeyboard from "Features/annotationMesh3d/hooks/useDeleteMesh3dPartsOnKeyboard";
 import Mesh3dPartsHighlightThreed from "Features/annotationMesh3d/components/Mesh3dPartsHighlightThreed";
 import SurfacePiecesHighlightThreed from "Features/threedFaceCut/components/SurfacePiecesHighlightThreed";
@@ -783,10 +793,21 @@ export default function MainThreedEditor() {
   // key so React only re-renders when the meaningful identity changes.
   const subSelectionKey = useSelector((s) => {
     const sub = s.threedEditor.subSelection;
-    if (!sub?.annotationId || !sub?.kind) return null;
-    if (sub.kind === "VERTEX")
-      return `${sub.annotationId}|V|${sub.vertexIndex}`;
-    return `${sub.annotationId}|E|${sub.vertexIndex}-${sub.vertexIndexB}`;
+    if (!sub?.annotationId || !sub.items?.length) return null;
+    return `${sub.annotationId}#${sub.items
+      .map((item) => `${item.kind}:${item.pointIds.join(",")}`)
+      .join(";")}`;
+  });
+  // Bumped when the sub-selected annotation is rebuilt (a height changed):
+  // the yellow helpers are re-placed on the new geometry.
+  const [subSelectionReadyTick, setSubSelectionReadyTick] = useState(0);
+  // The sub-selection opens the points / segment / inner line panel.
+  useSubSelectionPanelMirror({
+    enabled: isThreedViewer,
+    getAnnotationSource: (id) =>
+      threedEditorRef.current?.sceneManager?.annotationsManager?.getAnnotationSource?.(
+        id
+      ),
   });
 
   useDrawingPointerHandlers();
@@ -1250,6 +1271,48 @@ export default function MainThreedEditor() {
   // annotations for the carry-set resolution and the 2D write-back.
   useMoveAnnotationPointerHandlers({ annotations });
   useRotateAnnotationPointerHandlers({ annotations });
+  // Press-drag of the sub-selected vertices / edges of the selected POLYGON:
+  // their height (inner points and inner lines included). Stands down while
+  // any tool mode owns the pointer — the list of handleClick.
+  const { canEditAnnotation } = useAnnotationPermissions({ annotations });
+  useVertexDragPointerHandlers({
+    rendererIsReady,
+    enabled: isThreedViewer,
+    getIsBlocked: () =>
+      editorModeRef.current === "BASEMAP_POSITION" ||
+      drawingActiveRef.current ||
+      meshingActiveRef.current ||
+      extrudeActiveRef.current ||
+      isolateFaceActiveRef.current ||
+      mergeFacesActiveRef.current ||
+      vertexOffsetActiveRef.current ||
+      walkActiveRef.current ||
+      placementActiveRef.current ||
+      moveBaseMapActiveRef.current ||
+      sectionBaseMapPlacementActiveRef.current ||
+      rotateBaseMapActiveRef.current ||
+      axesPlacementActiveRef.current ||
+      moveAnnotationActiveRef.current ||
+      rotateAnnotationActiveRef.current ||
+      baseMapsGridActiveRef.current,
+    getSoloAnnotationId: getSoloSelectedAnnotationId,
+    canEditAnnotation,
+    // The fixed helpers (green hover, yellow selection) would stay behind
+    // while the ghost moves: hidden for the drag. After a commit the
+    // selection helper is rebuilt on the new geometry (ready tick).
+    onDragStart: () => {
+      clearSubHoverHelper();
+      if (subSelectedHelperRef.current) {
+        subSelectedHelperRef.current.visible = false;
+      }
+    },
+    onDragCancel: () => {
+      if (subSelectedHelperRef.current) {
+        subSelectedHelperRef.current.visible = true;
+        threedEditorRef.current?.renderScene?.();
+      }
+    },
+  });
   // « Isoler une face » (Dessin module): permissions on the resolved list.
   useIsolateFacePointerHandlers({ annotations });
   // « Fusionner des faces » (Dessin module): same.
@@ -1587,10 +1650,14 @@ export default function MainThreedEditor() {
               );
           // A vertex / edge replaces a face selected on this annotation.
           if (vertexHit || edgeHit) dispatch(clearItemPartSelection(soloId));
+          // Shift+click adds / removes the element (multi sub-selection).
+          const selectSub = event.shiftKey
+            ? toggleSubSelectionItem
+            : setSubSelection;
           if (vertexHit) {
             const ref = annoObject.userData.vertexRefs[vertexHit.index];
             dispatch(
-              setSubSelection({
+              selectSub({
                 annotationId: soloId,
                 kind: "VERTEX",
                 pointIds: ref?.pointId ? [ref.pointId] : [],
@@ -1603,10 +1670,11 @@ export default function MainThreedEditor() {
             const refA = annoObject.userData.vertexRefs[edgeHit.indexA];
             const refB = annoObject.userData.vertexRefs[edgeHit.indexB];
             dispatch(
-              setSubSelection({
+              selectSub({
                 annotationId: soloId,
                 kind: "EDGE",
                 pointIds: [refA?.pointId, refB?.pointId].filter(Boolean),
+                innerLineId: edgeHit.innerLineId ?? null,
                 vertexIndex: edgeHit.indexA,
                 vertexIndexB: edgeHit.indexB,
               })
@@ -2601,10 +2669,13 @@ export default function MainThreedEditor() {
       // setOrbitPoint preserves the current view, so there is no jump —
       // harmless for a plain selection click too. Skipped for the shift+lasso
       // branch below.
+      // Shift+press on a sub-selected vertex / edge is a height drag
+      // (useVertexDragPointerHandlers), not a lasso.
       const isLasso =
         event.shiftKey &&
         event.button === 0 &&
-        editorModeRef.current !== "BASEMAP_POSITION";
+        editorModeRef.current !== "BASEMAP_POSITION" &&
+        !wouldVertexDragGrab(event);
       const controlsManager =
         threedEditorRef.current?.sceneManager?.controlsManager;
       if (!isLasso && controlsManager?.isPivotGesture(event)) {
@@ -2708,6 +2779,8 @@ export default function MainThreedEditor() {
     // un-hover path here would overwrite the lasso preview when the cursor
     // moves off an object that's still inside the rect.
     if (lassoStartRef.current) return;
+    // A vertex height drag owns the pointer (useVertexDragPointerHandlers).
+    if (isVertexDragGestureActive()) return;
     // Hover highlight is always on — except in BASEMAP_POSITION (pointer
     // reserved for the transform gizmo), in meshing and extrude modes and
     // with the « Pinceau » armed, which run their own hover (stipple / line +
@@ -2867,17 +2940,39 @@ export default function MainThreedEditor() {
               8,
               clippingPlane
             );
-        const nextKey = vertexHit
-          ? `V:${vertexHit.index}`
+        // An element that is already sub-selected keeps its yellow helper:
+        // the green hover over it would hide that it is selected (and so
+        // draggable) — hovered or not, only the selected ones move.
+        const refs = annoObject.userData.vertexRefs;
+        const hoveredPointIds = vertexHit
+          ? [refs[vertexHit.index]?.pointId]
           : edgeHit
-            ? `E:${edgeHit.indexA}-${edgeHit.indexB}`
+            ? [refs[edgeHit.indexA]?.pointId, refs[edgeHit.indexB]?.pointId]
+            : [];
+        const hoveredKind = vertexHit ? "VERTEX" : "EDGE";
+        const subSelection = store.getState().threedEditor.subSelection;
+        const hoverIsSelected =
+          hoveredPointIds.length > 0 &&
+          subSelection.annotationId === soloId &&
+          (subSelection.items || []).some(
+            (item) =>
+              item.kind === hoveredKind &&
+              item.pointIds.length === hoveredPointIds.length &&
+              hoveredPointIds.every((id) => item.pointIds.includes(id))
+          );
+        const nextKey = vertexHit
+          ? `V:${vertexHit.index}:${hoverIsSelected}`
+          : edgeHit
+            ? `E:${edgeHit.indexA}-${edgeHit.indexB}:${hoverIsSelected}`
             : null;
         if (nextKey !== subHoverKeyRef.current) {
           if (subHoverHelperRef.current) {
             disposeSubSelectionHelper(subHoverHelperRef.current);
             subHoverHelperRef.current = null;
           }
-          if (vertexHit) {
+          if (hoverIsSelected) {
+            // No green helper: the yellow one stays visible.
+          } else if (vertexHit) {
             const helper = buildVertexHelper(annoObject, vertexHit.index);
             if (helper) scene.add(helper);
             subHoverHelperRef.current = helper;
@@ -3348,7 +3443,7 @@ export default function MainThreedEditor() {
       // A maille label card owns this gesture (select + in-plane drag, see
       // useMesh3dLabelDragHandlers): the sprite is invisible to the `.isMesh`
       // pick below, which would act on the geometry behind the card.
-      if (isMesh3dLabelGestureActive()) {
+      if (isMesh3dLabelGestureActive() || isVertexDragGestureActive()) {
         if (lassoStartRef.current) finalizeLasso();
         isDraggingRef.current = false;
         dragStartRef.current = { x: 0, y: 0 };
@@ -3479,26 +3574,26 @@ export default function MainThreedEditor() {
       threedEditorRef.current.sceneManager?.annotationsManager
         ?.annotationsObjectsMap?.[sub.annotationId];
     if (!annoObject) return;
-    let helper = null;
-    if (sub.kind === "VERTEX" && sub.vertexIndex != null) {
-      helper = buildVertexHelper(annoObject, sub.vertexIndex, {
-        selected: true,
-      });
-    } else if (
-      sub.kind === "EDGE" &&
-      sub.vertexIndex != null &&
-      sub.vertexIndexB != null
-    ) {
-      helper = buildEdgeHelper(annoObject, sub.vertexIndex, sub.vertexIndexB, {
-        selected: true,
-      });
-    }
+    // One helper per sub-selected element, addressed by point ids.
+    const helper = buildSubSelectionHelpers(annoObject, sub.items);
     if (helper) {
       threedEditorRef.current.sceneManager.scene.add(helper);
       subSelectedHelperRef.current = helper;
     }
     threedEditorRef.current.renderScene?.();
-  }, [subSelectionKey, rendererIsReady, store]);
+  }, [subSelectionKey, subSelectionReadyTick, rendererIsReady, store]);
+
+  // The sub-selected annotation was rebuilt: re-place its helpers.
+  useEffect(() => {
+    if (!rendererIsReady) return;
+    const manager = threedEditorRef.current?.sceneManager?.annotationsManager;
+    return manager?.subscribeAnnotationReady?.((ids) => {
+      const id = store.getState().threedEditor.subSelection.annotationId;
+      if (id && [...(ids || [])].includes(id)) {
+        setSubSelectionReadyTick((tick) => tick + 1);
+      }
+    });
+  }, [rendererIsReady, store]);
 
   // Cleanup the persistent helper on unmount / viewer switch.
   useEffect(() => {
@@ -3800,6 +3895,7 @@ export default function MainThreedEditor() {
         enabled={isThreedViewer && rendererIsReady}
       />
       {isThreedViewer && <VertexOffsetOverlayThreed />}
+      {isThreedViewer && <VertexDragOverlayThreed />}
       {isThreedViewer && <ShootLanceOverlayThreed />}
     </Box>
   );

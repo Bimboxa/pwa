@@ -113,6 +113,35 @@ export function buildEdgeHelper(
   return line;
 }
 
+// Index in `userData.vertexRefs` of the vertex carrying `pointId`, else -1.
+export function findVertexIndexByPointId(annoObject, pointId) {
+  const refs = annoObject?.userData?.vertexRefs;
+  if (!refs || !pointId) return -1;
+  return refs.findIndex((ref) => ref?.pointId === pointId);
+}
+
+// Persistent helpers of a (multi) sub-selection: one yellow sphere / line per
+// item ({ kind: "VERTEX" | "EDGE", pointIds }), addressed by point id so they
+// survive a rebuild of the annotation. Returns a Group, or null when no item
+// resolves.
+export function buildSubSelectionHelpers(annoObject, items) {
+  const group = new Group();
+  for (const item of items || []) {
+    const indices = (item?.pointIds || []).map((id) =>
+      findVertexIndexByPointId(annoObject, id)
+    );
+    if (indices.some((i) => i < 0)) continue;
+    const helper =
+      item.kind === "VERTEX"
+        ? buildVertexHelper(annoObject, indices[0], { selected: true })
+        : buildEdgeHelper(annoObject, indices[0], indices[1], {
+            selected: true,
+          });
+    if (helper) group.add(helper);
+  }
+  return group.children.length ? group : null;
+}
+
 // Dispose a helper previously built by buildVertexHelper / buildEdgeHelper.
 export function disposeSubSelectionHelper(helper) {
   disposeObject(helper);
@@ -173,9 +202,9 @@ export function findClosestVertexToCursor(
 }
 
 // Find the closest edge of `annoObject` to the cursor in screen-space.
-// Edges are pairs (i, (i+1) % n) since the consumer of this helper only ever
-// runs against closed faces (POLYGON / RECTANGLE). Returns { indexA, indexB,
-// distance } or null.
+// Edges are `userData.edgeRefs` (contour ring + inner lines of a POLYGON);
+// without them, the pairs (i, (i+1) % n) of the closed ring. Returns
+// { indexA, indexB, innerLineId, distance } or null.
 export function findClosestEdgeToCursor(
   annoObject,
   cursorClient,
@@ -197,11 +226,16 @@ export function findClosestEdgeToCursor(
       )
     : null;
   const n = refs.length;
+  const edges =
+    annoObject.userData.edgeRefs ??
+    refs.map((_, i) => ({ a: i, b: (i + 1) % n, innerLineId: null }));
   let bestA = -1;
   let bestB = -1;
+  let bestLineId = null;
   let bestDistSq = maxDistance * maxDistance;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
+  for (const edge of edges) {
+    const i = edge.a;
+    const j = edge.b;
     if (visible && (!visible[i] || !visible[j])) continue;
     const a = screens[i];
     const b = screens[j];
@@ -211,10 +245,16 @@ export function findClosestEdgeToCursor(
       bestDistSq = distSq;
       bestA = i;
       bestB = j;
+      bestLineId = edge.innerLineId ?? null;
     }
   }
   if (bestA < 0) return null;
-  return { indexA: bestA, indexB: bestB, distance: Math.sqrt(bestDistSq) };
+  return {
+    indexA: bestA,
+    indexB: bestB,
+    innerLineId: bestLineId,
+    distance: Math.sqrt(bestDistSq),
+  };
 }
 
 function pointToSegmentDistanceSq(p, a, b) {

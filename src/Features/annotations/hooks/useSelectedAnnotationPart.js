@@ -20,6 +20,12 @@ import {
   formatHeightCutDelta,
 } from "Features/heightCuts/constants/heightCutConstants";
 
+import { getValidInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
+import {
+  INNER_LINE_PART_TYPE,
+  parseInnerLinePartId,
+} from "Features/innerLines/utils/innerLinePartIds";
+
 import {
   HOLE_SEG_PART_TYPE,
   getSelectedHoleSegments,
@@ -210,6 +216,28 @@ export function resolveSelectedAnnotationPart({
       label: `Courbe de niveau (${linePx.length} points)`,
       pointRefs: linePx,
       geometryPx: linePx,
+      targetAnnotationType: "POLYLINE",
+    };
+  }
+
+  // --- INNER_LINE (one inner line of a POLYGON, keyed by its id) -------------
+  if (effectivePartType === INNER_LINE_PART_TYPE) {
+    const lineId = parseInnerLinePartId(partId);
+    const line = getValidInnerLines(annotation).find((l) => l.id === lineId);
+    const refs = [
+      ...(annotation.points || []),
+      ...(annotation.innerPoints || []),
+    ];
+    const ends = (line?.points || []).map((p) =>
+      refs.find((ref) => ref?.id === p.pointId)
+    );
+    if (ends.length !== 2 || ends.some((p) => !p)) return { kind: "NONE" };
+    return {
+      kind: "INNER_LINE",
+      captionFr: "Ligne intérieure",
+      label: line.isoHeight ? "Courbe de niveau" : "Arête",
+      pointRefs: ends,
+      geometryPx: ends,
       targetAnnotationType: "POLYLINE",
     };
   }

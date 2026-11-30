@@ -29,6 +29,7 @@ import {
   getLinearLayoutSpacing,
   getLinearLayoutTickOffsets,
 } from "Features/annotations/utils/getLinearLayoutBars";
+import getInnerLineEdges from "Features/innerLines/utils/getInnerLineEdges";
 import computeLayoutLineBars, {
   getLayoutLineRingsPx,
   LAYOUT_LINE_DEFAULTS,
@@ -1101,6 +1102,11 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
                   height: Number(l?.height) || 0,
                 })),
             }
+          : null,
+        // Match the 3D faces folding on the inner lines (ids only: the rings
+        // and the inner points carry them).
+        innerGraph: annotation.innerLines?.length
+          ? { edges: getInnerLineEdges(annotation) }
           : null,
         // Match the 3D shell (profileLines). Profiles scaled to meters like
         // the rings; per-vertex heights are already meters.

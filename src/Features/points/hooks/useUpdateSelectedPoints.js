@@ -6,6 +6,9 @@ import {
 } from "Features/selection/selectionSlice";
 
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import syncAutoInnerLinesService from "Features/innerLines/services/syncAutoInnerLinesService";
 
 // Applies a partial update (e.g. {type:"circle"} or {offsetBottom:1.5}) to every
 // selected point inside the parent annotation. Walks both the outer contour
@@ -29,7 +32,10 @@ export default function useUpdateSelectedPoints() {
 
     const updates = { points: remap(annotation.points) };
     if (annotation.cuts) {
-      updates.cuts = annotation.cuts.map((c) => ({ ...c, points: remap(c.points) }));
+      updates.cuts = annotation.cuts.map((c) => ({
+        ...c,
+        points: remap(c.points),
+      }));
     }
     if (annotation.innerPoints) {
       updates.innerPoints = remap(annotation.innerPoints);
@@ -44,6 +50,12 @@ export default function useUpdateSelectedPoints() {
       }));
     }
 
-    await db.annotations.update(annotationId, updates);
+    // A height change may fold / flatten the 3D faces of a POLYGON: its auto
+    // inner lines follow, in the same undo step.
+    const changesHeight = "offsetTop" in partial || "offsetBottom" in partial;
+    await withUndoGroup(async () => {
+      await db.annotations.update(annotationId, updates);
+      if (changesHeight) await syncAutoInnerLinesService({ annotationId });
+    });
   };
 }

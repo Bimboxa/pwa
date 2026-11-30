@@ -1,4 +1,7 @@
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import syncAutoInnerLinesService from "Features/innerLines/services/syncAutoInnerLinesService";
 
 // Sets the height (meters, offsetTop semantics — vs the polygon's offsetZ) of
 // an iso-flagged contour segment ("Courbe de niveau" checkbox) by writing the
@@ -34,7 +37,11 @@ export default async function setIsoContourSegmentHeightService({
   if (cutIdx == null) {
     const nextPoints = patchRing(ann.points);
     if (!nextPoints) return;
-    await db.annotations.update(annotationId, { points: nextPoints });
+    // Auto inner lines follow the new heights (same undo step).
+    await withUndoGroup(async () => {
+      await db.annotations.update(annotationId, { points: nextPoints });
+      await syncAutoInnerLinesService({ annotationId });
+    });
   } else {
     const cut = ann.cuts?.[cutIdx];
     const nextCutPoints = patchRing(cut?.points);
