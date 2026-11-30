@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import getPolygonMainAxisPolyline from "./getPolygonMainAxisPolyline.js";
+import getPolygonMainAxisPolyline, {
+  getPolygonMainAxis,
+} from "./getPolygonMainAxisPolyline.js";
 import { circleFromThreePoints } from "./arcSampling.js";
 
 const near = (a, b, tol, msg) =>
@@ -197,4 +199,52 @@ test("degenerate input returns null", () => {
     ]),
     null
   );
+});
+
+test("imposed caps: curved band, ends on the cap midpoints", () => {
+  // Quarter annulus (r 200..300) approximated by its arcs' control points.
+  const c = Math.SQRT1_2;
+  const band = [
+    { x: 200, y: 0 },
+    { x: 300, y: 0 },
+    { x: 300 * c, y: 300 * c, type: "circle" },
+    { x: 0, y: 300 },
+    { x: 0, y: 200 },
+    { x: 200 * c, y: 200 * c, type: "circle" },
+  ];
+  const capSegments = [
+    { a: band[0], b: band[1] },
+    { a: band[3], b: band[4] },
+  ];
+  const axis = getPolygonMainAxis(band, { capSegments });
+  assert.ok(axis);
+  const ends = [axis.points[0], axis.points.at(-1)];
+  const caps = [axis.startCapIndex, axis.endCapIndex];
+  assert.deepEqual([...caps].sort(), [0, 1]);
+  const mids = [
+    { x: 250, y: 0 },
+    { x: 0, y: 250 },
+  ];
+  ends.forEach((p, i) => {
+    near(p.x, mids[caps[i]].x, 1e-6, "cap mid x");
+    near(p.y, mids[caps[i]].y, 1e-6, "cap mid y");
+  });
+});
+
+test("imposed single cap on a rectangle: runs along the cap normal", () => {
+  const rect = [
+    { x: 0, y: 0 },
+    { x: 400, y: 0 },
+    { x: 400, y: 100 },
+    { x: 0, y: 100 },
+  ];
+  const axis = getPolygonMainAxis(rect, {
+    capSegments: [{ a: rect[0], b: rect[1] }],
+  });
+  assert.equal(axis.startCapIndex, 0);
+  assert.equal(axis.endCapIndex, null);
+  near(axis.points[0].x, 200, 1e-6, "start x");
+  near(axis.points[0].y, 0, 1e-6, "start y");
+  near(axis.points.at(-1).x, 200, 1e-6, "end x");
+  near(axis.points.at(-1).y, 100, 1e-6, "end y");
 });

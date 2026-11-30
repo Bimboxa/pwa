@@ -35,6 +35,7 @@ export default function PanelPropertiesGuideline() {
     annotation,
     index,
     slopePct,
+    guideLine,
     hasGuideLine,
     count,
     isStairs,
@@ -43,6 +44,10 @@ export default function PanelPropertiesGuideline() {
   const applySlope = useApplyGuideLineSlope();
   const deleteGuideLine = useDeleteGuideLine();
   const updateGuideLine = useUpdateGuideLine();
+
+  // Iso-driven line: slope derived from the isoHeight edges it hangs on.
+  const isIsoDriven = Boolean(guideLine?.isIsoDriven);
+  const isSlopeInherited = Boolean(guideLine?.isSlopeInherited);
 
   // state
 
@@ -179,6 +184,7 @@ export default function PanelPropertiesGuideline() {
             onChange={(e) => setValue(e.target.value)}
             onBlur={commit}
             onKeyDown={handleKeyDown}
+            disabled={isSlopeInherited}
             InputProps={{
               endAdornment: <InputAdornment position="end">%</InputAdornment>,
             }}
@@ -187,7 +193,11 @@ export default function PanelPropertiesGuideline() {
         <Typography variant="caption" color="text.secondary">
           {isStairs
             ? "La volée est découpée en marches égales le long de la ligne guide. Les nez de marches sont dessinés perpendiculairement à la ligne, et ΔH répartit la hauteur totale sur les marches."
-            : "La hauteur de chaque sommet est interpolée le long de la ligne guide (lignes iso perpendiculaires). La surface et le périmètre sont recalculés en conséquence."}
+            : isSlopeInherited
+              ? "Cette ligne prolonge la pente du tronçon voisin, à partir de la courbe de niveau dont elle part."
+              : isIsoDriven
+                ? "La pente est déduite des hauteurs des deux courbes de niveau reliées par la ligne. La modifier change la hauteur de la courbe de niveau d'arrivée."
+                : "La hauteur de chaque sommet est interpolée le long de la ligne guide (lignes iso perpendiculaires). La surface et le périmètre sont recalculés en conséquence."}
         </Typography>
       </Box>
     </BoxFlexVStretch>

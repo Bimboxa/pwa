@@ -54,6 +54,15 @@ export function remapPointIds(annotation, pointIdMap) {
     );
   }
   if (Array.isArray(annotation.guideLines)) {
+    // isoStart / isoEnd: ids of the contour / inner points an iso-driven
+    // slope line hangs on (resolveIsoDrivenGuideLines).
+    const remapIsoRef = (ref) =>
+      Array.isArray(ref?.pointIds)
+        ? {
+            ...ref,
+            pointIds: ref.pointIds.map((pid) => pointIdMap[pid] ?? pid),
+          }
+        : ref;
     annotation.guideLines = annotation.guideLines.map((g) => ({
       ...g,
       points: Array.isArray(g.points)
@@ -63,6 +72,8 @@ export function remapPointIds(annotation, pointIdMap) {
               : ref
           )
         : g.points,
+      ...(g.isoStart ? { isoStart: remapIsoRef(g.isoStart) } : {}),
+      ...(g.isoEnd ? { isoEnd: remapIsoRef(g.isoEnd) } : {}),
     }));
   }
   if (Array.isArray(annotation.isoHeightLines)) {

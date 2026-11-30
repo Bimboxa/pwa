@@ -32,7 +32,30 @@ const ARC_SAMPLES = 16;
 const EPS = 1e-9;
 
 export default function getPolygonMainAxisPolyline(points, options = {}) {
-  const { cuts = [], gridSize = 160, convexityThreshold = 0.95 } = options;
+  return getPolygonMainAxis(points, options)?.points ?? null;
+}
+
+// Same axis, with IMPOSED end caps (`options.capSegments: [{a, b}, ...]`,
+// segments of the contour in the same space): the axis starts / ends at the
+// middle of a cap and leaves / reaches it orthogonally, whatever the cap
+// length or direction. Used by the iso-constrained "Ajouter une pente": the
+// caps are the isoHeight edges of the face, the axis is the slope line.
+//   - near-convex shape, >= 2 caps: straight run between the two caps the
+//     farthest apart;
+//   - near-convex shape, 1 cap: run leaving the cap along its normal;
+//   - other shapes: the skeleton axis, each end snapped on its nearest cap.
+//
+// Returns { points, startCapIndex, endCapIndex } (indexes in capSegments,
+// null for a free end) or null. With caps the axis is NOT re-oriented (the
+// caller orients it from its heights); without caps `points` is exactly the
+// default export.
+export function getPolygonMainAxis(points, options = {}) {
+  const {
+    cuts = [],
+    gridSize = 160,
+    convexityThreshold = 0.95,
+    capSegments = null,
+  } = options;
 
   const ring = toRing(points);
   if (ring.length < 3) return null;
@@ -43,12 +66,38 @@ export default function getPolygonMainAxisPolyline(points, options = {}) {
   const area = Math.abs(signedArea2(ring)) / 2;
   if (area < EPS) return null;
 
+  const caps = (capSegments ?? [])
+    .map((seg, index) => ({ a: seg?.a, b: seg?.b, index }))
+    .filter(
+      (seg) =>
+        Number.isFinite(seg.a?.x) &&
+        Number.isFinite(seg.a?.y) &&
+        Number.isFinite(seg.b?.x) &&
+        Number.isFinite(seg.b?.y) &&
+        Math.hypot(seg.b.x - seg.a.x, seg.b.y - seg.a.y) > EPS
+    );
+
   let axis = null;
+  let isNearConvex = false;
   if (cutRings.length === 0) {
     const hull = convexHull(ring);
     const hullArea = Math.abs(signedArea2(hull)) / 2;
     if (hullArea > EPS && area / hullArea >= convexityThreshold) {
+      isNearConvex = true;
       axis = getObbMedian(ring, hull);
+    }
+  }
+  if (isNearConvex && caps.length > 0) {
+    const capAxis = getCapDrivenAxis(ring, caps, area);
+    if (capAxis) {
+      const fitted = fitSmoothGuideLine(capAxis, capAxis.widthPx);
+      if (fitted && fitted.length >= 2) {
+        return {
+          points: fitted,
+          startCapIndex: capAxis.startCapIndex,
+          endCapIndex: capAxis.endCapIndex,
+        };
+      }
     }
   }
   if (!axis) {
@@ -60,10 +109,138 @@ export default function getPolygonMainAxisPolyline(points, options = {}) {
   if (!axis || axis.path.length < 2) return null;
 
   const { widthPx } = axis;
+  if (caps.length > 0) {
+    const snapped = snapEndsToImposedCaps(axis.path, caps, widthPx);
+    const fitted = fitSmoothGuideLine(snapped, widthPx);
+    if (!fitted || fitted.length < 2) return null;
+    return {
+      points: fitted,
+      startCapIndex: snapped.startCapIndex,
+      endCapIndex: snapped.endCapIndex,
+    };
+  }
   const snapped = snapEndsToCapMidpoints(axis.path, points, widthPx);
   const fitted = fitSmoothGuideLine(snapped, widthPx);
   if (!fitted || fitted.length < 2) return null;
-  return orient(fitted);
+  return { points: orient(fitted), startCapIndex: null, endCapIndex: null };
+}
+
+// ---------------------------------------------------------------------------
+// imposed caps
+// ---------------------------------------------------------------------------
+
+function capMid(cap) {
+  return { x: (cap.a.x + cap.b.x) / 2, y: (cap.a.y + cap.b.y) / 2 };
+}
+
+// Unit normal of the cap pointing into the ring.
+function capInwardNormal(cap, ring) {
+  const len = Math.hypot(cap.b.x - cap.a.x, cap.b.y - cap.a.y);
+  const n = { x: -(cap.b.y - cap.a.y) / len, y: (cap.b.x - cap.a.x) / len };
+  const mid = capMid(cap);
+  const probe = Math.max(1e-3, len * 1e-3);
+  const inside = pointInRing(
+    { x: mid.x + n.x * probe, y: mid.y + n.y * probe },
+    ring
+  );
+  return inside ? n : { x: -n.x, y: -n.y };
+}
+
+// Near-convex shape: the axis is fully defined by the caps.
+function getCapDrivenAxis(ring, caps, area) {
+  if (caps.length >= 2) {
+    let best = null;
+    for (let i = 0; i < caps.length; i++) {
+      for (let j = i + 1; j < caps.length; j++) {
+        const mi = capMid(caps[i]);
+        const mj = capMid(caps[j]);
+        const d = Math.hypot(mj.x - mi.x, mj.y - mi.y);
+        if (!best || d > best.d) best = { d, i, j };
+      }
+    }
+    if (!best || best.d < EPS) return null;
+    const start = caps[best.i];
+    const end = caps[best.j];
+    const nEnd = capInwardNormal(end, ring);
+    return {
+      path: [capMid(start), capMid(end)],
+      startTangent: capInwardNormal(start, ring),
+      endTangent: { x: -nEnd.x, y: -nEnd.y },
+      widthPx: area / best.d,
+      startCapIndex: start.index,
+      endCapIndex: end.index,
+    };
+  }
+  const cap = caps[0];
+  const mid = capMid(cap);
+  const n = capInwardNormal(cap, ring);
+  const len = Math.hypot(cap.b.x - cap.a.x, cap.b.y - cap.a.y);
+  const tMin = Math.max(1e-6, len * 1e-6);
+  const t = lineRingIntersections(mid, n, ring).find((v) => v > tMin);
+  if (!Number.isFinite(t)) return null;
+  return {
+    path: [mid, { x: mid.x + n.x * t, y: mid.y + n.y * t }],
+    startTangent: n,
+    endTangent: null,
+    widthPx: area / t,
+    startCapIndex: cap.index,
+    endCapIndex: null,
+  };
+}
+
+// Skeleton axis: each end moves to the middle of its nearest imposed cap
+// (within one band width), two ends never sharing a cap. Same output shape as
+// snapEndsToCapMidpoints, plus the cap indexes.
+function snapEndsToImposedCaps(path, caps, widthPx) {
+  const out = path.map((p) => ({ x: p.x, y: p.y }));
+  const result = {
+    path: out,
+    startTangent: null,
+    endTangent: null,
+    startCapIndex: null,
+    endCapIndex: null,
+  };
+  if (out.length < 2) return result;
+  const tol = Math.max(2, widthPx);
+  const candidates = [];
+  for (const [which, endIdx] of [
+    ["start", 0],
+    ["end", out.length - 1],
+  ]) {
+    for (const cap of caps) {
+      const d = pointToSegmentDistance(out[endIdx], cap.a, cap.b);
+      if (d <= tol) candidates.push({ which, endIdx, cap, d });
+    }
+  }
+  candidates.sort((u, v) => u.d - v.d);
+  const taken = new Set();
+  const done = new Set();
+  const k = Math.min(3, out.length - 1);
+  for (const { which, endIdx, cap } of candidates) {
+    if (done.has(which) || taken.has(cap.index)) continue;
+    done.add(which);
+    taken.add(cap.index);
+    const innerIdx = which === "start" ? k : out.length - 1 - k;
+    const inner = out[innerIdx];
+    const mid = capMid(cap);
+    const len = Math.hypot(cap.b.x - cap.a.x, cap.b.y - cap.a.y);
+    // Cap normal pointing towards the rest of the path (into the shape).
+    let nx = -(cap.b.y - cap.a.y) / len;
+    let ny = (cap.b.x - cap.a.x) / len;
+    if (nx * (inner.x - mid.x) + ny * (inner.y - mid.y) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    out[endIdx] = mid;
+    if (which === "start") {
+      result.startTangent = { x: nx, y: ny };
+      result.startCapIndex = cap.index;
+    } else {
+      result.endTangent = { x: -nx, y: -ny };
+      result.endCapIndex = cap.index;
+    }
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------

@@ -18,7 +18,11 @@ const ARC_SAMPLES = 16;
 // {x,y} vertices with no `offsetTop`, so ground must be re-derived from position.
 //
 // Inputs (pixel space):
-//   - guideLines: [{ points: [{x,y,type?}], slopePct }]  (resolved)
+//   - guideLines: [{ points: [{x,y,type?}], slopePct, startHeight? }] (resolved)
+//     `startHeight` (meters, iso-driven lines — resolveIsoDrivenGuideLines):
+//     ABSOLUTE height at the first point of the line. It replaces the
+//     cumulative base, and as soon as one line carries it the heights are
+//     absolute: no `globalMin` rebasing.
 //   - polygonPts: ring vertices used for the globalMin rebasing [{id,x,y}]
 //   - meterByPx:  pixel→meter scale
 //
@@ -37,6 +41,7 @@ export default function getGuideLineRampSampler({
   // Build per-line polylines + lengths + cumulative height base.
   const lines = [];
   let hBase = 0; // meters, height at the start of the current line
+  let isAbsolute = false;
   for (const g of guideLines) {
     const pts = Array.isArray(g?.points) ? g.points : [];
     if (pts.length < 2) continue;
@@ -55,6 +60,10 @@ export default function getGuideLineRampSampler({
     if (!Number.isFinite(L2D) || L2D < 1e-6) continue;
 
     const slope = (Number(g?.slopePct) || 0) / 100;
+    if (Number.isFinite(g?.startHeight)) {
+      hBase = g.startHeight;
+      isAbsolute = true;
+    }
     lines.push({ polyline, L2D, slope, hBase });
     hBase += L2D * meterByPx * slope; // height reached at this line's end
   }
@@ -85,6 +94,9 @@ export default function getGuideLineRampSampler({
     if (h != null && h < globalMin) globalMin = h;
   }
   if (!Number.isFinite(globalMin)) return disabled;
+  // Iso-driven lines: the heights are the ones the user typed on the iso
+  // edges, the lowest vertex is not brought back to 0.
+  if (isAbsolute) globalMin = 0;
 
   return {
     ok: true,

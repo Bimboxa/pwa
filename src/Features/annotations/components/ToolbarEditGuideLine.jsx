@@ -7,6 +7,8 @@ import useApplyGuideLineSlope from "Features/annotations/hooks/useApplyGuideLine
 import useInvertGuideLine from "Features/annotations/hooks/useInvertGuideLine";
 import useUpdateGuideLine from "Features/annotations/hooks/useUpdateGuideLine";
 
+import { getGuideLineLength } from "Features/annotations/utils/resolveIsoDrivenGuideLines";
+
 import FieldAnnotationHeight from "./FieldAnnotationHeight";
 import FieldGuideLineIsStairsSwitch from "./FieldGuideLineIsStairsSwitch";
 
@@ -17,6 +19,9 @@ import FieldGuideLineIsStairsSwitch from "./FieldGuideLineIsStairsSwitch";
 // In stairs mode (isStairs) the slope field is replaced by the step count
 // ("Nbre marches"); ΔH keeps driving slopePct so the flight total height stays
 // editable.
+// Iso-driven line (hanging on isoHeight edges): the slope shown is the one
+// derived from the iso heights; editing it moves the end iso edge. A free
+// line following its neighbour's slope is read-only.
 export default function ToolbarEditGuideLine({ accentColor }) {
   // data
 
@@ -37,28 +42,13 @@ export default function ToolbarEditGuideLine({ accentColor }) {
 
   // helpers
 
-  // Horizontal length of the guideLine in meters (points are pixel-resolved).
-  const lengthPx = (() => {
-    const pts = guideLine?.points || [];
-    let total = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      if (
-        typeof a?.x !== "number" ||
-        typeof a?.y !== "number" ||
-        typeof b?.x !== "number" ||
-        typeof b?.y !== "number"
-      ) {
-        continue;
-      }
-      total += Math.hypot(b.x - a.x, b.y - a.y);
-    }
-    return total;
-  })();
+  // Horizontal length of the guideLine in meters (points are pixel-resolved,
+  // arcs expanded — the length the ramp is computed on).
+  const lengthPx = getGuideLineLength(guideLine?.points);
   const lengthM =
     Number.isFinite(meterByPx) && meterByPx > 0 ? lengthPx * meterByPx : 0;
-  const deltaHEnabled = lengthM > 0;
+  const isSlopeInherited = Boolean(guideLine?.isSlopeInherited);
+  const deltaHEnabled = lengthM > 0 && !isSlopeInherited;
 
   const round = (v, decimals) => {
     const f = 10 ** decimals;
@@ -137,6 +127,7 @@ export default function ToolbarEditGuideLine({ accentColor }) {
           label="Pente"
           unit="%"
           onChange={handleSlopeChange}
+          disabled={isSlopeInherited}
         />
       )}
       <FieldAnnotationHeight

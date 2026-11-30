@@ -49,6 +49,9 @@ export default function ToolbarEditInnerLine({ accentColor }) {
       annotationId,
       lineId: line.id,
       isoHeight: e.target.checked,
+      // Level on the height DISPLAYED for point 1: on a ramped polygon it
+      // comes from the slope lines, not from the stored offsetTop.
+      ...(e.target.checked ? { height: Number(record.heightA) || 0 } : {}),
     });
   }
 
