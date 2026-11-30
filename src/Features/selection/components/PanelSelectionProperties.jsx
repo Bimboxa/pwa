@@ -34,6 +34,8 @@ import PanelPropertiesPoints from "Features/points/components/PanelPropertiesPoi
 import PanelPropertiesSegment from "Features/points/components/PanelPropertiesSegment";
 import PanelPropertiesGuideline from "Features/annotations/components/PanelPropertiesGuideline";
 import PanelPropertiesLayoutLine from "Features/annotations/components/PanelPropertiesLayoutLine";
+import PanelPropertiesInnerLine from "Features/innerLines/components/PanelPropertiesInnerLine";
+import { INNER_LINE_PART_TYPE } from "Features/innerLines/utils/innerLinePartIds";
 import PanelPropertiesPointsAndSegments from "Features/points/components/PanelPropertiesPointsAndSegments";
 import PanelMesh3dProperties from "Features/threedMesh/components/PanelMesh3dProperties";
 import PanelPropertiesMeshesModule from "Features/threedMesh/components/PanelPropertiesMeshesModule";
@@ -221,6 +223,13 @@ export default function PanelSelectionProperties() {
     // A layout line (ligne de calepinage) is sub-selected: label, density,
     // render mode and the bars with their lengths.
     type = "LAYOUT_LINE";
+  } else if (
+    selectedItem?.type === "NODE" &&
+    String(selectedItem?.partId || "").split("::")[1] === INNER_LINE_PART_TYPE
+  ) {
+    // An inner line of a POLYGON is sub-selected (2D or 3D editor): isoHeight
+    // flag, heights of its two ends, deletion.
+    type = "INNER_LINE";
   } else if (isRoot) {
     // Nothing selected: the module's own default panel (Dessin, Fonds de
     // plan, scope, portfolio header, business-objects listing, or the generic
@@ -398,6 +407,8 @@ export default function PanelSelectionProperties() {
       {type === "GUIDE" && <PanelPropertiesGuideline />}
 
       {type === "LAYOUT_LINE" && <PanelPropertiesLayoutLine />}
+
+      {type === "INNER_LINE" && <PanelPropertiesInnerLine />}
 
       {type === "POINTS_AND_SEGMENTS" && <PanelPropertiesPointsAndSegments />}
 

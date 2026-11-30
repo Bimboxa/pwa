@@ -396,6 +396,17 @@ async function planPolygonCut({ annotation, path, metrics, projectId }) {
   }
   const hasInnerPoints = Boolean(annotation.innerPoints?.length);
   const [keep, ...others] = pieces;
+  // Inner lines: a line stays on the piece holding BOTH its ends (contour
+  // vertices or inner points); a line cut by the trace is dropped.
+  const hasInnerLines = Boolean(annotation.innerLines?.length);
+  const innerLinesOf = (piece) => {
+    const ids = new Set(
+      [...piece.fields.points, ...piece.innerPoints].map((ref) => ref?.id)
+    );
+    return annotation.innerLines.filter((line) =>
+      (line?.points || []).every((p) => ids.has(p?.pointId))
+    );
+  };
 
   return {
     write: async ({ createAnnotationFn, updateAnnotationFn }) => {
@@ -404,6 +415,7 @@ async function planPolygonCut({ annotation, path, metrics, projectId }) {
         ...annotation,
         ...keep.fields,
         ...(hasInnerPoints ? { innerPoints: keep.innerPoints } : {}),
+        ...(hasInnerLines ? { innerLines: innerLinesOf(keep) } : {}),
       });
       const newIds = [];
       for (const piece of others) {
@@ -414,6 +426,7 @@ async function planPolygonCut({ annotation, path, metrics, projectId }) {
           id: nanoid(),
           ...piece.fields,
           ...(hasInnerPoints ? { innerPoints: piece.innerPoints } : {}),
+          ...(hasInnerLines ? { innerLines: innerLinesOf(piece) } : {}),
         });
         if (created) newIds.push(created.id);
       }

@@ -54,6 +54,8 @@ const SCRUBBED_FIELDS = new Set([
   "layoutLines",
   "heightCuts",
   "heightCutFaces",
+  // ids of the contour / inner points, re-minted by the import
+  "innerLines",
   // render-time only — useAnnotationsV2 recomputes them, they must not be persisted
   "annotationTemplateProps",
   "annotationTemplate",

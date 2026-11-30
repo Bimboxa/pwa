@@ -83,9 +83,7 @@ export default function partitionPolygonByInnerGraph({
     if (p?.id == null || byId.has(p.id)) continue;
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     // Welded onto a contour vertex sitting at the same place.
-    const welded = ring.find(
-      (v) => Math.hypot(v.x - p.x, v.y - p.y) <= TOL_ON
-    );
+    const welded = ring.find((v) => Math.hypot(v.x - p.x, v.y - p.y) <= TOL_ON);
     if (welded) {
       byId.set(p.id, welded);
       continue;
@@ -156,7 +154,8 @@ export default function partitionPolygonByInnerGraph({
 
     if (contourEdges.some(([c, d]) => properIntersection(a, b, c, d, AREA_EPS)))
       continue;
-    if (!pointInRing({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, ring)) continue;
+    if (!pointInRing({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, ring))
+      continue;
 
     // Crossing an accepted line: both are split at a shared synthetic vertex.
     const crossedIdx = segs.findIndex((s) =>
@@ -176,7 +175,8 @@ export default function partitionPolygonByInnerGraph({
             lerp(s.a, s.b, hit.u, "offsetBottom")) /
           2,
         offsetTop:
-          (lerp(a, b, hit.t, "offsetTop") + lerp(s.a, s.b, hit.u, "offsetTop")) /
+          (lerp(a, b, hit.t, "offsetTop") +
+            lerp(s.a, s.b, hit.u, "offsetTop")) /
           2,
       });
       keys.delete(edgeKey(s.a, s.b));
@@ -275,9 +275,7 @@ export default function partitionPolygonByInnerGraph({
     const floatRoot = find(floating.a);
     const members = [
       ...new Set(
-        segs
-          .filter((s) => find(s.a) === floatRoot)
-          .flatMap((s) => [s.a, s.b])
+        segs.filter((s) => find(s.a) === floatRoot).flatMap((s) => [s.a, s.b])
       ),
     ];
     const deg = degrees();

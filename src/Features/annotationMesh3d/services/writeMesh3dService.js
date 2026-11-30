@@ -16,6 +16,7 @@ import projectMesh3dToRings from "../utils/projectMesh3dToRings";
 // parametric leftovers would only desynchronize readers.
 const CLEARED_ARRAY_FIELDS = [
   "innerPoints",
+  "innerLines",
   "guideLines",
   "isoHeightLines",
   "profileLines",

@@ -5,6 +5,7 @@
 // cover the exact same reference fields.
 
 import { SEGMENT_FLAG_FIELDS } from "Features/annotations/utils/segmentFlags";
+import { remapInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
 
 // Segment flags (hidden / iso / ext / int) are persisted as start-point-id
 // arrays on the annotation root and on each cut ring — they must follow the
@@ -45,6 +46,13 @@ export function remapPointIds(annotation, pointIdMap) {
     }));
   }
   Object.assign(annotation, remapSegmentFlagIds(annotation, pointIdMap));
+  // Inner lines only hold ids of the contour / inner points remapped above.
+  if (Array.isArray(annotation.innerLines)) {
+    annotation.innerLines = remapInnerLines(
+      annotation.innerLines,
+      (pid) => pointIdMap[pid] ?? pid
+    );
+  }
   if (Array.isArray(annotation.guideLines)) {
     annotation.guideLines = annotation.guideLines.map((g) => ({
       ...g,

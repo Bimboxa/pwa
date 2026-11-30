@@ -30,6 +30,25 @@ export function getValidInnerLines(annotation) {
   });
 }
 
+// Inner lines with every end id passed through `mapId(oldId) -> newId`
+// (duplication, paste, point fork...). A line with an unmapped end is
+// dropped; `makeId` re-mints the line ids (copies of an annotation).
+export function remapInnerLines(innerLines, mapId, makeId = null) {
+  if (!Array.isArray(innerLines)) return innerLines;
+  const out = [];
+  for (const line of innerLines) {
+    const a = mapId(line?.points?.[0]?.pointId);
+    const b = mapId(line?.points?.[1]?.pointId);
+    if (!a || !b || a === b) continue;
+    out.push({
+      ...line,
+      ...(makeId ? { id: makeId() } : {}),
+      points: [{ pointId: a }, { pointId: b }],
+    });
+  }
+  return out;
+}
+
 // [[idA, idB], ...] — the `edges` input of partitionPolygonByInnerGraph.
 export default function getInnerLineEdges(annotation) {
   return getValidInnerLines(annotation).map((line) => [

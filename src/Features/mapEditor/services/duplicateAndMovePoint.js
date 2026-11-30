@@ -41,6 +41,7 @@ export default async function duplicateAndMovePoint({ originalPointId, annotatio
             "points",
             "cuts",
             "innerPoints",
+            "innerLines",
             "guideLines",
             "isoHeightLines",
             "profileLines",

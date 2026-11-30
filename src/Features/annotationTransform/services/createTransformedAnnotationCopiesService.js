@@ -194,6 +194,9 @@ export default async function createTransformedAnnotationCopiesService({
         ...(Array.isArray(remapped.innerPoints)
           ? { innerPoints: remapped.innerPoints }
           : {}),
+        ...(Array.isArray(remapped.innerLines)
+          ? { innerLines: remapped.innerLines }
+          : {}),
         ...(Array.isArray(remapped.guideLines)
           ? { guideLines: remapped.guideLines }
           : {}),

@@ -86,6 +86,11 @@ import getArrowsAlongPolyline from "Features/annotations/utils/getArrowsAlongPol
 import getMesh3dSegmentFromQuad from "Features/annotationMesh3d/utils/getMesh3dSegmentFromQuad";
 import NodeHeightCutsStatic from "Features/heightCuts/components/NodeHeightCutsStatic";
 import computeHeightFaces from "Features/heightCuts/utils/computeHeightFaces";
+import { getValidInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
+import {
+  INNER_LINE_PART_TYPE,
+  getInnerLinePartId,
+} from "Features/innerLines/utils/innerLinePartIds";
 
 // Extra padding on each side of the visible stroke for hit detection, in
 // screen pixels (20 = ~10 px tolerance each side of the visible edge).
@@ -1481,6 +1486,35 @@ function NodePolylineStatic({
       .filter(Boolean);
   }, [type, mergedAnnotation.isoHeightLines, annotationId]);
 
+  // innerLines (faces of a POLYGON): one segment per line between two
+  // vertices of the contour / inner points, addressed by id — the positions
+  // are read on those points, so a dragged vertex carries its lines.
+  const innerLinesData = useMemo(() => {
+    if (type !== "POLYGON") return [];
+    const byId = new Map();
+    for (const p of mergedAnnotation.points || []) byId.set(p.id, p);
+    for (const p of mergedAnnotation.innerPoints || []) byId.set(p.id, p);
+    return getValidInnerLines(mergedAnnotation)
+      .map((line) => {
+        const a = byId.get(line.points[0].pointId);
+        const b = byId.get(line.points[1].pointId);
+        if (typeof a?.x !== "number" || typeof b?.x !== "number") return null;
+        return {
+          partId: getInnerLinePartId(annotationId, line.id),
+          a,
+          b,
+          isoHeight: Boolean(line.isoHeight),
+        };
+      })
+      .filter(Boolean);
+  }, [
+    type,
+    mergedAnnotation.points,
+    mergedAnnotation.innerPoints,
+    mergedAnnotation.innerLines,
+    annotationId,
+  ]);
+
   // profileLines (shell / extrusion cross-sections): per-line pixel polyline.
   // Each line carries an indexed partId so it can be selected / deleted
   // independently; the vertical profile itself is edited in the Élévation
@@ -1805,7 +1839,11 @@ function NodePolylineStatic({
       pointEntriesToRender = (
         mergedAnnotation.cuts?.[partIndex]?.points || []
       ).map((p) => ({ point: p, cutIndex: partIndex, source: undefined }));
-    } else if (partType === "MAIN" || partType === "SEG") {
+    } else if (
+      partType === "MAIN" ||
+      partType === "SEG" ||
+      partType === INNER_LINE_PART_TYPE
+    ) {
       pointEntriesToRender = (mergedAnnotation.points || []).map((p) => ({
         point: p,
         cutIndex: undefined,
@@ -2416,6 +2454,66 @@ function NodePolylineStatic({
             </g>
           );
         })}
+
+      {/* innerLines: ALWAYS visible (they are part of the plan drawing: roof
+                ridges and hips, slope lines) as a thin dark stroke, dashed when
+                flagged isoHeight. Selectable one by one while the annotation is
+                selected (properties panel: isoHeight, heights, deletion). */}
+      {innerLinesData.map((line) => {
+        const isSelectedLine = selected && selectedPartId === line.partId;
+        const isHoveredLine = selected && effectiveHoveredPartId === line.partId;
+        const isInteractive = selected && !disableVertexEditing;
+        return (
+          <g
+            key={line.partId}
+            {...(isInteractive
+              ? {
+                  onMouseEnter: (e) => {
+                    e.stopPropagation();
+                    if (!isTransient) setHoveredPartId(line.partId);
+                  },
+                  onMouseLeave: () => setHoveredPartId(null),
+                  "data-part-id": line.partId,
+                  "data-part-type": INNER_LINE_PART_TYPE,
+                  "data-node-id": annotationId,
+                }
+              : {})}
+            style={
+              isInteractive
+                ? { cursor: getPartCursor(line.partId) }
+                : { pointerEvents: "none" }
+            }
+          >
+            {isInteractive && (
+              <line
+                x1={line.a.x}
+                y1={line.a.y}
+                x2={line.b.x}
+                y2={line.b.y}
+                stroke="transparent"
+                strokeWidth={POLYGON_HIT_STROKE_WIDTH_PX}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            <line
+              x1={line.a.x}
+              y1={line.a.y}
+              x2={line.b.x}
+              y2={line.b.y}
+              stroke={
+                isSelectedLine
+                  ? STYLE_CONSTANTS.COLORS.SELECTED_PART
+                  : "#263238"
+              }
+              strokeWidth={isSelectedLine || isHoveredLine ? 3 : 1.5}
+              strokeDasharray={line.isoHeight ? "6 4" : undefined}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ pointerEvents: "none" }}
+            />
+          </g>
+        );
+      })}
 
       {/* profileLines: always visible (selected or not) as a discreet 1px
                 long-dashed stroke in the annotation color — they are part of

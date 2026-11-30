@@ -60,6 +60,7 @@ import useAutoShowBgImage from "Features/bgImage/hooks/useAutoShowBgImage";
 import useHandleCommitDrawing from "../hooks/useHandleCommitDrawing";
 import useHandleCommitGuideLine from "../hooks/useHandleCommitGuideLine";
 import useHandleCommitIsoHeightLine from "../hooks/useHandleCommitIsoHeightLine";
+import useHandleCommitInnerLine from "../hooks/useHandleCommitInnerLine";
 import useHandleCommitProfileLine from "../hooks/useHandleCommitProfileLine";
 import useHandleCommitLayoutLine from "../hooks/useHandleCommitLayoutLine";
 import useHandleCommitRamp from "../hooks/useHandleCommitRamp";
@@ -1140,6 +1141,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     useAnnotationTransformTool({ annotations, baseMap, projectId });
   const handleCommitGuideLine = useHandleCommitGuideLine();
   const handleCommitIsoHeightLine = useHandleCommitIsoHeightLine();
+  const handleCommitInnerLine = useHandleCommitInnerLine();
   const handleCommitProfileLine = useHandleCommitProfileLine();
   const handleCommitLayoutLine = useHandleCommitLayoutLine();
   const handleCommitRamp = useHandleCommitRamp();
@@ -3075,6 +3077,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onChatRepairRect={(rect) => dispatch(setChatRepairZone(rect))}
               onCommitGuideLine={handleCommitGuideLine}
               onCommitIsoHeightLine={handleCommitIsoHeightLine}
+              onCommitInnerLine={handleCommitInnerLine}
               onCommitProfileLine={handleCommitProfileLine}
               onCommitLayoutLine={handleCommitLayoutLine}
               onCommitRamp={handleCommitRamp}

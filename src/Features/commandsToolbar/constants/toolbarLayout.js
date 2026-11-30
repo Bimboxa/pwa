@@ -139,7 +139,12 @@ const DEFAULT_SECTIONS = [
         type: "group",
         key: "POLYGON_LINES",
         label: "Lignes dans une surface",
-        commandKeys: ["ADD_SLOPE", "AUTO_SLOPE", "ADD_ISO_HEIGHT_LINE"],
+        commandKeys: [
+          "ADD_SLOPE",
+          "AUTO_SLOPE",
+          "ADD_ISO_HEIGHT_LINE",
+          "ADD_INNER_LINE",
+        ],
       },
       "ADD_GUIDE_LINE",
       "ADD_LAYOUT_LINE",

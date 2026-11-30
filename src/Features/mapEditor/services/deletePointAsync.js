@@ -69,6 +69,12 @@ export default async function deletePointAsync({ pointId, annotationId, annotati
             if (dbAnnotation.innerPoints) {
                 updates.innerPoints = newInnerPoints;
             }
+            // F. Inner lines ending on the removed vertex go with it.
+            if (Array.isArray(dbAnnotation.innerLines)) {
+                updates.innerLines = dbAnnotation.innerLines.filter(
+                    (line) => !(line?.points || []).some((p) => p?.pointId === pointId)
+                );
+            }
             return db.annotations.update(annId, updates);
         });
 

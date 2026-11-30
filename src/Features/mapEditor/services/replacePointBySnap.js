@@ -38,6 +38,7 @@ export default async function replacePointBySnap({
       "points",
       "cuts",
       "innerPoints",
+      "innerLines",
       "guideLines",
       "isoHeightLines",
       "profileLines",

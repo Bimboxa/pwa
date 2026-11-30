@@ -1,6 +1,7 @@
 import { nanoid } from "@reduxjs/toolkit";
 
 import { remapRulerLabelOffsets } from "./getRulerSegmentKey";
+import { remapInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
 
 /**
  * Mint brand-new db.points records for a cloned annotation so the duplicate
@@ -139,6 +140,16 @@ export default function duplicateAnnotationPoints(annotation, ctx) {
   // Inner Steiner points (POLYGON) are db.points refs too.
   if (Array.isArray(annotation.innerPoints)) {
     nextAnnotation.innerPoints = remapRefs(annotation.innerPoints);
+  }
+
+  // Inner lines reference the contour / inner points duplicated above: same
+  // id map, fresh line ids.
+  if (Array.isArray(annotation.innerLines)) {
+    nextAnnotation.innerLines = remapInnerLines(
+      annotation.innerLines,
+      (pid) => idMap.get(pid),
+      nanoid
+    );
   }
 
   if (Array.isArray(annotation.guideLines)) {
