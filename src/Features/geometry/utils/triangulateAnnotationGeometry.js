@@ -2,6 +2,7 @@ import { Vector2, ShapeUtils } from "three";
 
 import partitionPolygonByIsoLines from "./partitionPolygonByIsoLines";
 import partitionPolygonByChords from "./partitionPolygonByChords";
+import partitionPolygonByInnerGraph from "./partitionPolygonByInnerGraph";
 import computeDomeSteinerField, {
   computeDomeGridSpacing,
 } from "./computeDomeSteinerField";
@@ -94,6 +95,14 @@ export default function triangulateAnnotationGeometry({
   // failure the per-vertex-z earcut path runs with the interpolated heights
   // baked at resolve time — same field, seam exactness lost.
   isoPartition = null,
+  // Inner lines (annotation.innerLines): { edges: [[idA, idB], ...] } — ids of
+  // contour vertices / innerPoints (both must carry their `id`). The top face
+  // is split into faces folding exactly on the lines
+  // (partitionPolygonByInnerGraph); cuts are punched afterwards. Skipped when
+  // an iso-chord partition or a shell applied (they take precedence); on
+  // failure the plain earcut + Steiner path runs (same heights, lines no
+  // longer mesh edges).
+  innerGraph = null,
   // Shell (profileLines): { mode: "DOME"|"TENT",
   //   profiles: [{ polyline: [{x, y, height}, ...] }] } — heights in meters
   // (offsetTop semantics), endpoints already contour-continuous. When
@@ -360,6 +369,55 @@ export default function triangulateAnnotationGeometry({
     }
   }
 
+  // --- INNER LINES (innerLines): faces of the planar graph made of the
+  // contour and the inner lines. With cuts the surface is built without holes
+  // then carved, like the iso-chord branch above.
+  let innerPartitionApplied = false;
+  let innerLineSegments = null;
+  let innerUsedIds = null;
+  if (!bandedTris && innerGraph?.edges?.length) {
+    const solid = partitionPolygonByInnerGraph({
+      contour,
+      innerPoints: validInnerEarly,
+      edges: innerGraph.edges,
+    });
+    let part = solid;
+    if (solid && validHoles.length > 0) {
+      const carved = carveHolesInTopMesh({
+        contour: solid.augContour,
+        extraPoints: solid.extraPoints,
+        tris: solid.tris,
+        holes: validHoles,
+      });
+      part = carved
+        ? {
+            ...solid,
+            augHoles: carved.augHoles,
+            extraPoints: carved.extraPoints,
+            tris: carved.tris,
+          }
+        : null;
+    }
+    if (part) {
+      contour = part.augContour;
+      validHoles = part.augHoles;
+      bandedTris = part.tris;
+      extraPts = part.extraPoints;
+      innerPartitionApplied = true;
+      innerUsedIds = part.usedInnerIds;
+      const zTop = (p) =>
+        verticalLift + height + (p.offsetBottom ?? 0) + (p.offsetTop ?? 0);
+      innerLineSegments = part.featureSegments.map(([a, b]) => [
+        a.x,
+        a.y,
+        zTop(a),
+        b.x,
+        b.y,
+        zTop(b),
+      ]);
+    }
+  }
+
   // --- ISO-BANDED TOP (guideLine ramp): rebuild contour + top triangles so
   // every iso-height segment is an edge shared by the band faces above and
   // below it. Walls / bottom / quantities then run on the SAME augmented
@@ -398,7 +456,14 @@ export default function triangulateAnnotationGeometry({
   // sub-triangles. This makes interior offsetBottom / offsetTop deform the
   // top face like a tent pole.
   const validInner = dedupeByCoord(
-    (innerPoints || []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+    (innerPoints || []).filter(
+      (p) =>
+        p &&
+        Number.isFinite(p.x) &&
+        Number.isFinite(p.y) &&
+        // Vertices of the inner-line graph are already in the mesh.
+        !innerUsedIds?.has(p.id)
+    )
   );
   if (validInner.length > 0) {
     const result = insertSteinerPoints(tris, flatPts, validInner);
@@ -506,6 +571,11 @@ export default function triangulateAnnotationGeometry({
     // 3D ridge segments along the shell profiles ([ax,ay,az, bx,by,bz][]),
     // null when no shell profiles were passed.
     shellProfileSegments,
+    // True when the inner-line partition replaced the top triangulation.
+    innerPartitionApplied,
+    // 3D segments of the inner lines ([ax,ay,az, bx,by,bz][]) at the top
+    // level, null when the partition did not apply.
+    innerLineSegments,
     topRange,
     bottomRange,
     sideRange,
