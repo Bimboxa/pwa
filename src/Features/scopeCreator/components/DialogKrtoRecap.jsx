@@ -104,6 +104,12 @@ export default function DialogKrtoRecap({
   const dpgfS = "DPGF";
   const dpgfCaptionS =
     "Active le module Ouvrages avec une première liste « DPGF ».";
+  const quantitiesS = "Quantités";
+  const quantitiesCaptionS =
+    "Active le module Quantités avec une première liste.";
+  const phasesS = "Phases";
+  const phasesCaptionS =
+    "Active le module Phasage avec un premier phasage — les phases des travaux.";
   const carnetDetailS = "Carnet de détail";
   const carnetDetailCaptionS =
     "Folios de détails liés aux repères — active le module Carnet de plans et l'outil Ressources.";
@@ -176,10 +182,10 @@ export default function DialogKrtoRecap({
   ];
 
   // modules togglable at creation — the ones the configuration declares
-  // optional (generic scope: both)
+  // optional (generic scope: Quantités, Phases, Carnet de détail)
   const optionalModules = configuration
     ? (configuration.optionalModules ?? [])
-    : ["DPGF", "CARNET_DETAIL", "COMMENTS"];
+    : ["QUANTITY", "PHASING", "CARNET_DETAIL"];
 
   // Prompt IA configuration: the base maps / source sections give way to the
   // dropped-zip card (left), the illustration to the request card (right:
@@ -659,6 +665,18 @@ export default function DialogKrtoRecap({
               key: "dpgf",
               label: dpgfS,
               caption: dpgfCaptionS,
+            })}
+          {optionalModules.includes("QUANTITY") &&
+            renderModuleRow({
+              key: "quantities",
+              label: quantitiesS,
+              caption: quantitiesCaptionS,
+            })}
+          {optionalModules.includes("PHASING") &&
+            renderModuleRow({
+              key: "phases",
+              label: phasesS,
+              caption: phasesCaptionS,
             })}
           {optionalModules.includes("CARNET_DETAIL") &&
             renderModuleRow({
