@@ -44,8 +44,65 @@ function describeBaseMap(baseMap) {
   const scale = baseMap.widthMeters
     ? `, ${baseMap.widthMeters} m de large`
     : ", non calibré";
-  return `- ${files} — « ${baseMap.name ?? "Fond de plan"} »${folder}, \`id\` \`${baseMap.id}\`${scale}`;
+  const zooms = baseMap.zooms?.length ? `, ${baseMap.zooms.length} zooms` : "";
+  return `- ${files} — « ${baseMap.name ?? "Fond de plan"} »${folder}, \`id\` \`${baseMap.id}\`${scale}${zooms}`;
 }
+
+// The zoom tiles are the only way a model without code execution reads a
+// plan at full resolution: the procedure is imposed, not suggested.
+function buildZoomsSection(context) {
+  const zoomed = context.baseMaps.find((baseMap) => baseMap.zooms?.length);
+  if (!zoomed) return null;
+  const zoom = zoomed.zooms[0];
+  const pdfAllowed = context.output.coordinateSpaces.includes("pdf_user_space");
+  return [
+    "## Zooms haute définition",
+    "",
+    "Tu vois une image entière réduite à ta résolution d'entrée : sur la vue",
+    "d'ensemble `plan-NN-….png`, un sommet n'est lisible qu'à plusieurs",
+    "centimètres près. Chaque fond est donc aussi fourni en **zooms** :",
+    "`plan-NN-…-zoom-L<ligne>C<colonne>.png`, des découpes du même fond à pleine",
+    "résolution, lignes comptées du haut vers le bas et colonnes de gauche à",
+    "droite, qui se recouvrent légèrement.",
+    "",
+    "`contexte.json` → `baseMaps[].zooms[]` donne pour chaque zoom son fichier,",
+    "sa taille en pixels et son cadre `frame` (`x0`, `y0`, `x1`, `y1`) dans le",
+    "fond, en coordonnées normalisées `[0, 1]`.",
+    "",
+    '**Procédure obligatoire** pour toute annotation en espace `"image"` :',
+    "",
+    "1. Regarde la vue d'ensemble pour comprendre le plan et décider quoi",
+    "   dessiner. **Ne relève aucun sommet dessus.**",
+    "2. Ouvre **tous** les zooms qui couvrent la zone à annoter, un par un.",
+    "3. Relève chaque sommet sur un zoom, en coordonnées normalisées `(u, v)`",
+    "   **dans ce zoom** (origine en haut à gauche du zoom).",
+    "4. Ramène-le dans le fond : `x = x0 + u × (x1 − x0)` et",
+    "   `y = y0 + v × (y1 − y0)`, avec le `frame` du zoom. Écris `x` et `y` avec",
+    "   au moins 5 décimales.",
+    "5. Un sommet visible dans deux zooms voisins (zone de recouvrement) doit",
+    "   donner les **mêmes** `x`, `y` par les deux : sers-t'en pour te contrôler.",
+    "",
+    `Exemple : \`${zoom.file}\` a pour cadre \`x0 = ${zoom.frame.x0}\`,`,
+    `\`y0 = ${zoom.frame.y0}\`, \`x1 = ${zoom.frame.x1}\`, \`y1 = ${zoom.frame.y1}\`. Un sommet lu au`,
+    "centre de ce zoom (`u = 0.5`, `v = 0.5`) a pour coordonnées",
+    `\`x = ${formatCoord((zoom.frame.x0 + zoom.frame.x1) / 2)}\`, \`y = ${formatCoord((zoom.frame.y0 + zoom.frame.y1) / 2)}\`.`,
+    "",
+    "Une annotation qui traverse plusieurs zooms reste **une seule** annotation :",
+    "enchaîne ses sommets, relevés chacun sur le zoom où il est le plus net. Les",
+    "coordonnées de ta réponse sont toujours celles du **fond entier**, jamais",
+    "celles d'un zoom.",
+    ...(pdfAllowed
+      ? [
+          "",
+          'Si tu lis les tracés vectoriels du PDF par code (`"pdf_user_space"`),',
+          "les sommets viennent du PDF : les zooms ne servent alors qu'à comprendre",
+          "le plan et à contrôler ton résultat.",
+        ]
+      : []),
+  ];
+}
+
+const formatCoord = (v) => String(Math.round(v * 1e5) / 1e5);
 
 function describeAttachment(attachment) {
   const pages = attachment.pageCount ? `, ${attachment.pageCount} page(s)` : "";
@@ -230,6 +287,11 @@ function buildChecks(context) {
           "- chaque `baseMapId` est un `id` de `contexte.json` → `baseMaps` ;",
           "- chaque `annotationTemplateId` existe dans la liste de l'annotation et les types concordent ;",
           "- en espace `image`, toutes les coordonnées sont dans `[0, 1]` ;",
+          ...(context.baseMaps.some((baseMap) => baseMap.zooms?.length)
+            ? [
+                "- en espace `image`, chaque sommet a été relevé sur un zoom puis ramené dans le fond entier ;",
+              ]
+            : []),
           "- les `id` de modèle et d'annotation sont uniques dans tout le fichier ;",
         ]
       : []),
@@ -308,6 +370,8 @@ export default function buildPromptIaScopeInstructions({
     return section;
   });
 
+  const zoomsSection = buildZoomsSection(context);
+
   const projectS = [context.project?.clientRef, context.project?.name]
     .filter(Boolean)
     .join(" — ");
@@ -348,6 +412,7 @@ export default function buildPromptIaScopeInstructions({
     ],
     ["---"],
     [scopeBody.trim()],
+    ...(requested.annotations && zoomsSection ? [zoomsSection] : []),
     ...sections.map((section) => [section]),
     ...(hasObjects
       ? [

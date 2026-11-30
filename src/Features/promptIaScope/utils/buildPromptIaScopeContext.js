@@ -48,6 +48,20 @@ function describeBaseMap(baseMap) {
     meterByPx: meterByPx > 0 ? meterByPx : null,
     // pixels of the PNG per centimetre of the real plan
     pixelsPerCm: widthMeters ? round4(image.width / (widthMeters * 100)) : null,
+    // crops of the picture at full resolution; `frame` = normalized [0, 1]
+    // frame of the crop in the base map
+    ...(baseMap.zooms?.length
+      ? {
+          zooms: baseMap.zooms.map((zoom) => ({
+            file: zoom.file,
+            row: zoom.row,
+            col: zoom.col,
+            width: zoom.width,
+            height: zoom.height,
+            frame: zoom.frame,
+          })),
+        }
+      : {}),
     source: source
       ? {
           file: source.file,
@@ -72,7 +86,8 @@ function describeBaseMap(baseMap) {
  * @param {"zip"|"json"} params.format - how the model must answer
  * @param {Array<Object>} params.baseMaps - {id, name, folder, image: {file,
  *   width, height}, refSize, meterByPx, source: {file, pageNumber,
- *   sourcePageNumber, rotation, bboxInRatio, page} | null}
+ *   sourcePageNumber, rotation, bboxInRatio, page} | null, zooms?: [{file,
+ *   row, col, width, height, frame: {x0, y0, x1, y1}}]}
  * @param {Array<{name: string, templates: Object[]}>} [params.existingListings]
  * @param {Array<Object>} [params.attachments] - {name, file, mime, byteSize,
  *   pageCount?, pages?, csvs?}
