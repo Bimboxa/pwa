@@ -18,7 +18,10 @@ import useSetBusinessObjectAnnotationExclusions from "../hooks/useSetBusinessObj
 
 import { getBusinessObjectTypeKeyFromModuleKey } from "../utils/businessObjectModuleKeys";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
-import { getBusinessObjectAncestors } from "../utils/buildBusinessObjectsTree";
+import buildBusinessObjectsTree, {
+  getBusinessObjectAncestors,
+  getBusinessObjectsTreeDisplayMeta,
+} from "../utils/buildBusinessObjectsTree";
 import { isTemplateLinked } from "../utils/linkedTemplateIds";
 import { isAnnotationExcluded } from "../utils/excludedAnnotationIds";
 import { isBusinessObjectClosed } from "../utils/getBusinessObjectStatus";
@@ -32,7 +35,8 @@ import selectedBusinessObjectBgcolor from "../utils/selectedBusinessObjectBgcolo
 // ---------------------------------------------------------------------------
 // SectionLinkedBusinessObjectsInToolbar — business-objects modules, at the
 // bottom of ToolbarEditAnnotation(s): one row per object of the module's
-// type the selected annotation(s) feed (label, ancestors path, the quantity
+// type the selected annotation(s) feed, in the tree order (number + label,
+// the truncated ancestors path underneath, the quantity
 // they represent in the object's unit — the object's formula for their
 // template, else the unit's default rule —, « annotation − » to unlink the
 // rel or exclude / re-include a link by template), then the module's ACTIVE
@@ -40,6 +44,18 @@ import selectedBusinessObjectBgcolor from "../utils/selectedBusinessObjectBgcolo
 // selection does not feed it yet: the quantity it would add and an
 // « annotation + » that links by annotation. Renders nothing without rows.
 // ---------------------------------------------------------------------------
+
+// ancestors path: the nearest parents only, each label shortened (the full
+// path stays in the tooltip)
+const PATH_MAX_ANCESTORS = 2;
+const PATH_MAX_LABEL_LENGTH = 32;
+const PATH_SEPARATOR = " › ";
+
+function truncateLabel(label) {
+  return label.length > PATH_MAX_LABEL_LENGTH
+    ? `${label.slice(0, PATH_MAX_LABEL_LENGTH - 1).trimEnd()}…`
+    : label;
+}
 
 const QTY_SX = {
   fontFamily: "monospace",
@@ -112,14 +128,47 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
   }, [typeObjects, listingsById]);
   const hasQuantities = Boolean(type.features?.quantities);
 
-  function pathLabelOf(businessObject) {
+  // position of every object in its listing's tree: {order, number} —
+  // `number` is the tree numbering (autoNumbering types) or the stored code
+  const treeInfoById = useMemo(() => {
+    const byId = {};
+    let order = 0;
+    [...new Set(typeObjects.map((o) => o.listingId))].forEach((listingId) => {
+      const listingType = getBusinessObjectTypeOfListing(
+        listingsById?.[listingId]
+      );
+      const hasAutoNumbering = Boolean(listingType.features?.autoNumbering);
+      const flat = buildBusinessObjectsTree(
+        typeObjects.filter((o) => o.listingId === listingId)
+      );
+      const metas = getBusinessObjectsTreeDisplayMeta(flat);
+      flat.forEach(({ businessObject }, i) => {
+        byId[businessObject.id] = {
+          order: order++,
+          number: hasAutoNumbering
+            ? (metas[i]?.number ?? null)
+            : businessObject.code || null,
+        };
+      });
+    });
+    return byId;
+  }, [typeObjects, listingsById]);
+
+  // ancestors path: {short, full} — `short` keeps the nearest parents with
+  // shortened labels, `full` goes to the tooltip
+  function pathOf(businessObject) {
     const listingObjects = typeObjects.filter(
       (o) => o.listingId === businessObject.listingId
     );
-    return getBusinessObjectAncestors(listingObjects, businessObject.id)
+    const labels = getBusinessObjectAncestors(listingObjects, businessObject.id)
       .map((o) => o.label)
-      .filter(Boolean)
-      .join(" › ");
+      .filter(Boolean);
+    const kept = labels.slice(-PATH_MAX_ANCESTORS).map(truncateLabel);
+    if (labels.length > kept.length) kept.unshift("…");
+    return {
+      short: kept.join(PATH_SEPARATOR),
+      full: labels.join(PATH_SEPARATOR),
+    };
   }
 
   // quantity of some annotations in an object's unit: the object's formula
@@ -166,7 +215,12 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
           row.excluded.push(annotation);
       });
     });
-    return Object.values(rowById).map((row) => {
+    const orderOf = (row) =>
+      treeInfoById[row.businessObject.id]?.order ?? Infinity;
+    const sortedRows = Object.values(rowById).sort(
+      (a, b) => orderOf(a) - orderOf(b)
+    );
+    return sortedRows.map((row) => {
       const fedIds = new Set(row.rels.map((r) => r.annotationId));
       const excludedIds = new Set(row.excluded.map((a) => a.id));
       row.byTemplate.forEach((a) => {
@@ -180,11 +234,12 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
           row.rels.length === 0 &&
           row.byTemplate.length > 0 &&
           row.excluded.length === row.byTemplate.length,
-        pathLabel: pathLabelOf(row.businessObject),
+        number: treeInfoById[row.businessObject.id]?.number ?? null,
+        path: pathOf(row.businessObject),
         qtyLabel: qtyLabelOf(row.businessObject, fed),
       };
     });
-  }, [rels, typeObjects, targets, hasQuantities]);
+  }, [rels, typeObjects, targets, hasQuantities, treeInfoById]);
 
   // the module's active object, offered at the bottom while the selection
   // does not feed it entirely (types with quantities only)
@@ -201,27 +256,36 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
     return {
       businessObject,
       toLink,
-      pathLabel: pathLabelOf(businessObject),
+      number: treeInfoById[businessObject.id]?.number ?? null,
+      path: pathOf(businessObject),
       qtyLabel: qtyLabelOf(businessObject, toLink),
     };
-  }, [hasQuantities, activeBusinessObjectId, typeObjects, rows, targets]);
+  }, [
+    hasQuantities,
+    activeBusinessObjectId,
+    typeObjects,
+    rows,
+    targets,
+    treeInfoById,
+  ]);
 
   // strings
 
   const byTemplateS = "lié par modèle";
   const excludedS = "exclue";
 
+  // {short, full}: the displayed second line and its tooltip
   function secondaryOf(row) {
-    const parts = [];
-    if (row.pathLabel) parts.push(row.pathLabel);
     const kinds = [];
     if (row.rels.length === 0 && row.byTemplate.length > 0)
       kinds.push(byTemplateS);
     if (row.isOut) kinds.push(excludedS);
     if (targets.length > 1)
       kinds.push(`${row.fed.length}/${targets.length} liées`);
-    if (kinds.length) parts.push(kinds.join(", "));
-    return parts.join(" · ");
+    const kindsLabel = kinds.join(", ");
+    const join = (pathLabel) =>
+      [pathLabel, kindsLabel].filter(Boolean).join(" · ");
+    return { short: join(row.path.short), full: join(row.path.full) };
   }
 
   function removeTitleOf(row) {
@@ -287,7 +351,7 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
     py: 0.75,
   };
 
-  function renderTexts(businessObject, secondary, strike) {
+  function renderTexts(businessObject, number, secondary, strike) {
     return (
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography
@@ -301,17 +365,30 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
           }}
           title={businessObject.label}
         >
+          {number && (
+            <Box
+              component="span"
+              sx={{
+                fontFamily: "monospace",
+                fontSize: "0.85em",
+                color: strike ? "text.disabled" : "text.secondary",
+                mr: 1,
+              }}
+            >
+              {number}
+            </Box>
+          )}
           {businessObject.label}
         </Typography>
-        {secondary && (
+        {secondary?.short && (
           <Typography
             variant="caption"
             color="text.secondary"
             noWrap
             sx={{ display: "block", lineHeight: 1.2 }}
-            title={secondary}
+            title={secondary.full}
           >
-            {secondary}
+            {secondary.short}
           </Typography>
         )}
       </Box>
@@ -342,6 +419,7 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
           >
             {renderTexts(
               businessObject,
+              row.number,
               secondaryOf(row),
               isBusinessObjectClosed(businessObject) || row.isOut
             )}
@@ -372,7 +450,12 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
             bgcolor: selectedBusinessObjectBgcolor(theme),
           })}
         >
-          {renderTexts(activeRow.businessObject, activeRow.pathLabel, false)}
+          {renderTexts(
+            activeRow.businessObject,
+            activeRow.number,
+            activeRow.path,
+            false
+          )}
           {activeRow.qtyLabel && (
             <Typography variant="caption" noWrap sx={QTY_SX}>
               {`+ ${activeRow.qtyLabel}`}
