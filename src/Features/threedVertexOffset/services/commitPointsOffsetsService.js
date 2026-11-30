@@ -1,4 +1,7 @@
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import syncAutoInnerLinesService from "Features/innerLines/services/syncAutoInnerLinesService";
 
 const FIELDS = ["offsetTop", "offsetBottom"];
 
@@ -8,7 +11,8 @@ const FIELDS = ["offsetTop", "offsetBottom"];
 //   offsetsByPointId: { [pointId]: { offsetTop?, offsetBottom? } }
 //
 // Every ref of each point is patched: the outer ring, the cut rings, the
-// inner points (keyed `id`) and the guide lines (keyed `pointId`).
+// inner points (keyed `id`) and the guide lines (keyed `pointId`). The auto
+// inner lines of a POLYGON are then re-synced (syncAutoInnerLinesService).
 // db.points is never touched (offsets live on the annotation's refs, see
 // docs/threed/POINTS_AND_TRANSFORMS.md). Returns true when something was
 // written.
@@ -56,6 +60,11 @@ export default async function commitPointsOffsetsService({
     }));
   }
   if (!touched) return false;
-  await db.annotations.update(annotationId, updates);
+  // The heights changed: the folds of the 3D faces may have too (auto inner
+  // lines added / removed) — same undo step.
+  await withUndoGroup(async () => {
+    await db.annotations.update(annotationId, updates);
+    await syncAutoInnerLinesService({ annotationId });
+  });
   return true;
 }

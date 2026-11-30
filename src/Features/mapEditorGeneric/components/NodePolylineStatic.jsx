@@ -1504,6 +1504,7 @@ function NodePolylineStatic({
           a,
           b,
           isoHeight: Boolean(line.isoHeight),
+          isAuto: Boolean(line.isAuto),
         };
       })
       .filter(Boolean);
@@ -2505,7 +2506,14 @@ function NodePolylineStatic({
                   ? STYLE_CONSTANTS.COLORS.SELECTED_PART
                   : "#263238"
               }
-              strokeWidth={isSelectedLine || isHoveredLine ? 3 : 1.5}
+              // Auto lines (folds of the 3D faces, not drawn by the user)
+              // read lighter than the drawn ones.
+              strokeWidth={
+                isSelectedLine || isHoveredLine ? 3 : line.isAuto ? 1 : 1.5
+              }
+              strokeOpacity={
+                line.isAuto && !isSelectedLine && !isHoveredLine ? 0.55 : 1
+              }
               strokeDasharray={line.isoHeight ? "6 4" : undefined}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"

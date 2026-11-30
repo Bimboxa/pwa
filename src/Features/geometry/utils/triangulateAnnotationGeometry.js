@@ -571,6 +571,11 @@ export default function triangulateAnnotationGeometry({
     // 3D ridge segments along the shell profiles ([ax,ay,az, bx,by,bz][]),
     // null when no shell profiles were passed.
     shellProfileSegments,
+    // Top face as built: { points, tris } — `points` are the vertex objects
+    // (x, y, offsets, and the `id` of the input point they come from, when
+    // any), `tris` index triplets over them. Lets a caller read the mesh
+    // edges back in terms of point ids (computeAutoInnerLineEdges).
+    topMesh: { points: flatPts, tris },
     // True when the inner-line partition replaced the top triangulation.
     innerPartitionApplied,
     // 3D segments of the inner lines ([ax,ay,az, bx,by,bz][]) at the top

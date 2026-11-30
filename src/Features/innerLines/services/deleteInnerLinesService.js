@@ -1,4 +1,7 @@
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import syncAutoInnerLinesService from "./syncAutoInnerLinesService";
 
 // Removes inner lines from a POLYGON. An interior vertex left without any
 // line is removed with them — unless it carries a height (it then stays as a
@@ -35,6 +38,11 @@ export default async function deleteInnerLinesService({
       updates.innerPoints = innerPoints;
     }
   }
-  await db.annotations.update(annotationId, updates);
+  // The faces changed: auto lines are re-synced (a deleted AUTO line that is
+  // still a fold of the 3D surface comes back — it is geometry, not a choice).
+  await withUndoGroup(async () => {
+    await db.annotations.update(annotationId, updates);
+    await syncAutoInnerLinesService({ annotationId });
+  });
   return true;
 }

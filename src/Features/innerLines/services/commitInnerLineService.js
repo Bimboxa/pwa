@@ -4,6 +4,7 @@ import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
 
 import buildInnerLineCommit from "../utils/buildInnerLineCommit";
+import syncAutoInnerLinesService from "./syncAutoInnerLinesService";
 
 // Commits a drawn polyline as inner lines of a POLYGON (« Ligne intérieure »
 // command — see buildInnerLineCommit for the rules). `drawnPoints` are in
@@ -66,10 +67,12 @@ export default async function commitInnerLineService({
   );
 
   await withUndoGroup(() =>
-    db.transaction("rw", db.points, db.annotations, async () => {
-      if (pointRows.length) await db.points.bulkAdd(pointRows);
-      await db.annotations.update(annotationId, updates);
-    })
+    db
+      .transaction("rw", db.points, db.annotations, async () => {
+        if (pointRows.length) await db.points.bulkAdd(pointRows);
+        await db.annotations.update(annotationId, updates);
+      })
+      .then(() => syncAutoInnerLinesService({ annotationId }))
   );
   return commit.lineIds;
 }

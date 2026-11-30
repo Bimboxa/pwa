@@ -230,8 +230,8 @@ export default function buildInnerLineCommit({
     const n = contour.length;
     return (i + 1) % n === j || (j + 1) % n === i;
   };
-  const hasLine = (a, b) =>
-    lines.some((line) => {
+  const findLine = (a, b) =>
+    lines.find((line) => {
       const [c, d] = lineEnds(line);
       return (c === a && d === b) || (c === b && d === a);
     });
@@ -245,7 +245,18 @@ export default function buildInnerLineCommit({
   while (queue.length > 0) {
     if (++guard > 5000) return null;
     const [a, b] = queue.shift();
-    if (a === b || isContourEdge(a, b) || hasLine(a, b)) continue;
+    if (a === b || isContourEdge(a, b)) continue;
+    // Drawn over an AUTO line: it becomes the user's (tag dropped).
+    const existing = findLine(a, b);
+    if (existing) {
+      if (existing.isAuto) {
+        const adopted = { ...existing };
+        delete adopted.isAuto;
+        lines[lines.indexOf(existing)] = adopted;
+        createdLineIds.push(adopted.id);
+      }
+      continue;
+    }
     const pa = at(a);
     const pb = at(b);
 

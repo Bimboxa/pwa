@@ -40,8 +40,11 @@ export default async function setInnerLineIsoHeightService({
         innerLines: lines.map((l) => {
           if (l?.id !== lineId) return l;
           const next = { ...l };
-          if (nextIso) next.isoHeight = true;
-          else delete next.isoHeight;
+          if (nextIso) {
+            next.isoHeight = true;
+            // Flagged by the user: the line is theirs from now on.
+            delete next.isAuto;
+          } else delete next.isoHeight;
           return next;
         }),
       });
