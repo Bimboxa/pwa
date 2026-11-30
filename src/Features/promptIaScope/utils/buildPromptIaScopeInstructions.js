@@ -23,7 +23,11 @@ const TYPE_LABELS = {
   QUANTITY: "liste de quantités",
 };
 
-function describeRequest({ annotations, businessObjectListingTypes, issues }) {
+export function describeRequest({
+  annotations,
+  businessObjectListingTypes,
+  issues,
+}) {
   return [
     annotations &&
       "- des **listes d'annotations** : modèles et annotations dessinées sur les fonds de plan (`listings`)",
@@ -112,7 +116,7 @@ function describeAttachment(attachment) {
   return `- \`${attachment.file}\`${pages}${csvs}`;
 }
 
-function buildTemplateLinksSection({ annotations, hasQuantity }) {
+export function buildTemplateLinksSection({ annotations, hasQuantity }) {
   if (!annotations)
     return [
       "## Liens avec les annotations",
