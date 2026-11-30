@@ -226,6 +226,15 @@ export default function useRightPanelTools() {
       // the relay in appConfig.features.assistantRelay.
       disabled: appConfig?.features?.assistantRelay?.enabled !== true,
     },
+    PROMPT_IA_SCOPE: {
+      label: "Prompt IA",
+      icon: <AutoAwesome />,
+      // Whole-Krto Prompt IA (Features/promptIaScope): zip of the base maps
+      // of the active folders for an external AI chat, then import of its
+      // answer. SCOPE module only — the per-listing Prompt IA lives in the
+      // « Dessin auto » band.
+      viewers: ["SCOPE"],
+    },
     OBJECTS_LIBRARY: {
       label: "Bibliothèque",
       icon: <Category />,

@@ -29,7 +29,11 @@ export const MAX_BUSINESS_OBJECTS = 5000;
 export const MAX_ISSUES = 500;
 // Types of the business-object listings the json may create. The ISSUE
 // listing is not one of them: it is made from `scopes[].issues`.
-export const BUSINESS_OBJECT_LISTING_TYPES = ["STANDARD", "NOMENCLATURE"];
+export const BUSINESS_OBJECT_LISTING_TYPES = [
+  "STANDARD",
+  "NOMENCLATURE",
+  "QUANTITY",
+];
 
 export const MIN_PLACEMENT_POINTS = 2;
 export const SITE_REFERENCE_TYPES = ["SATELLITE", "BASE_MAP"];
@@ -423,7 +427,16 @@ function parseBaseMaps(
 export function parseListing(
   listing,
   where,
-  { baseMapIdMap, newId, annotationIdMap, warnings, allowImages = false }
+  {
+    baseMapIdMap,
+    newId,
+    annotationIdMap,
+    warnings,
+    allowImages = false,
+    // scope-wide author template id → new id, for the template links of the
+    // business objects (first listing wins on a duplicate id)
+    templateIdMapOut = null,
+  }
 ) {
   if (!isObject(listing)) return fail(`${where} doit être un objet.`);
   const name = cleanString(listing.name);
@@ -452,6 +465,8 @@ export function parseListing(
       );
     const id = newId();
     templateIdMap.set(authorId, id);
+    if (templateIdMapOut && !templateIdMapOut.has(authorId))
+      templateIdMapOut.set(authorId, id);
     annotationTemplates.push({ ...tpl, id });
   }
 
@@ -578,6 +593,18 @@ function parseAnnotationLinks(raw, { annotationIdMap, missing }) {
   return [...ids];
 }
 
+// « Lien par modèle »: every annotation of the template feeds the object.
+// → ids of the parsed templates, unknown ones counted in `missing`
+function parseTemplateLinks(raw, { templateIdMapOut, missing }) {
+  const ids = new Set();
+  for (const authorId of Array.isArray(raw) ? raw : []) {
+    const id = templateIdMapOut?.get(cleanString(authorId));
+    if (id) ids.add(id);
+    else missing.templates += 1;
+  }
+  return [...ids];
+}
+
 // A link to a document: the whole file, or one of its titles / passages
 // (`title`, looked up in the text of the page at import time).
 function parseDocumentLinks(raw, { documentIdMap, missing }) {
@@ -635,6 +662,9 @@ function parseBusinessObjectListing(listing, where, options) {
       ...item,
       id,
       annotationIds: parseAnnotationLinks(raw?.annotationIds, options),
+      linkedTemplateIds: item.isTitle
+        ? []
+        : parseTemplateLinks(raw?.annotationTemplateIds, options),
       documentLinks: parseDocumentLinks(raw?.documentLinks, options),
     };
   });
@@ -703,7 +733,13 @@ function parseScopes(rawScopes, options) {
       ...options,
       annotationIdMap: new Map(),
       businessObjectIdMap: new Map(),
-      missing: { annotations: 0, documents: 0, businessObjects: 0 },
+      templateIdMapOut: new Map(),
+      missing: {
+        annotations: 0,
+        documents: 0,
+        businessObjects: 0,
+        templates: 0,
+      },
     };
     const listings = [];
     for (const [listingIndex, listing] of rawListings.entries()) {
@@ -740,6 +776,7 @@ function parseScopes(rawScopes, options) {
     const { missing } = scopeOptions;
     const missingS = [
       missing.annotations && `${missing.annotations} annotation(s)`,
+      missing.templates && `${missing.templates} modèle(s)`,
       missing.businessObjects && `${missing.businessObjects} ouvrage(s)`,
       missing.documents && `${missing.documents} document(s)`,
     ].filter(Boolean);
@@ -773,7 +810,16 @@ function parseScopes(rawScopes, options) {
  */
 export default function parsePromptIaProjectOutput(
   json,
-  { pdfPaths, imagePaths = [], filePaths = pdfPaths, newId }
+  {
+    pdfPaths,
+    imagePaths = [],
+    filePaths = pdfPaths,
+    newId,
+    // ids of base maps already in the database: accepted as-is in
+    // `annotations[].baseMapId`, without a `baseMaps` entry (Prompt IA of an
+    // existing Krto)
+    existingBaseMapIds = [],
+  }
 ) {
   if (!isObject(json)) return fail("Le JSON doit être un objet.");
 
@@ -802,7 +848,10 @@ export default function parsePromptIaProjectOutput(
   if (!parsedDocuments.ok) return parsedDocuments;
 
   const parsedScopes = parseScopes(json.scopes, {
-    baseMapIdMap: parsedBaseMaps.idMap,
+    baseMapIdMap: new Map([
+      ...[...existingBaseMapIds].map((id) => [id, id]),
+      ...parsedBaseMaps.idMap,
+    ]),
     documentIdMap: parsedDocuments.idMap,
     allowImages: coordinateSpace === "image",
     newId,

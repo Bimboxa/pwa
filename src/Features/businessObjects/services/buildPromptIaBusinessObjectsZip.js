@@ -40,7 +40,7 @@ function toCsvField(text) {
 
 // One CSV per non-empty sheet, computed formula values: a model that cannot
 // open the workbook still reads the rows.
-async function buildWorkbookCsvs(file) {
+export async function buildWorkbookCsvs(file) {
   const workbook = await fileToWorkbook(file);
   const csvs = [];
   workbook.eachSheet((sheet) => {

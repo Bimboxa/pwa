@@ -1,0 +1,126 @@
+// Validation of the JSON an external AI chat returns for an EXISTING Krto
+// (`projet.json`, pasted or in a zip): the project contract restricted to one
+// scope, with annotations pointing at base maps already in the database.
+//
+// Pure: relative imports only, so it runs under `node --test`.
+
+import parsePromptIaProjectOutput from "../../promptIaProject/utils/parsePromptIaProjectOutput.js";
+import normalizePromptIaScopeOutput from "../../promptIaProject/utils/normalizePromptIaScopeOutput.js";
+
+const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
+
+/**
+ * @param {Object} json - the object read from the answer
+ * @param {Object} options
+ * @param {Iterable<string>} options.existingBaseMapIds - base maps the
+ *   annotations may target
+ * @param {{id: string, name: string}} options.scope - the Krto completed
+ * @param {string[]} options.businessObjectListingTypes - types whose module
+ *   is active in the scope; the listings of another type are dropped
+ * @param {boolean} options.issuesEnabled - false: the issues are dropped
+ * @param {() => string} options.newId
+ * @returns {{ok: true, data: Object, scope: Object, warnings: string[], chips: string[]}
+ *   | {ok: false, error: string}}
+ */
+export default function preparePromptIaScopeOutput(
+  json,
+  {
+    existingBaseMapIds,
+    scope,
+    businessObjectListingTypes = [],
+    issuesEnabled = false,
+    newId,
+  }
+) {
+  if (!json || typeof json !== "object" || Array.isArray(json))
+    return { ok: false, error: "Le JSON doit être un objet." };
+
+  // The base maps exist already: whatever the model wrote about them, the
+  // project, the site or documents is not for this flow.
+  const { baseMaps, documents, site, project, ...rest } = json;
+  (void baseMaps, documents, site, project);
+  // a model answering with the bare scope keys still gets through
+  const input = Array.isArray(rest.scopes)
+    ? rest
+    : rest.listings || rest.businessObjectListings || rest.issues
+      ? {
+          version: rest.version,
+          coordinateSpace: rest.coordinateSpace,
+          note: rest.note,
+          scopes: [{ ...rest, name: rest.name ?? scope.name }],
+        }
+      : rest;
+  if (Array.isArray(input.scopes))
+    input.scopes = input.scopes.map((s) =>
+      s && typeof s === "object" && !s.name ? { ...s, name: scope.name } : s
+    );
+
+  const parsed = parsePromptIaProjectOutput(input, {
+    pdfPaths: [],
+    newId,
+    existingBaseMapIds,
+  });
+  if (!parsed.ok) return parsed;
+
+  const normalized = normalizePromptIaScopeOutput(parsed.data, {
+    scopeId: scope.id,
+    scopeName: scope.name,
+  });
+  const warnings = [...parsed.data.warnings];
+  if (parsed.data.scopes.length > 1) warnings.push(...normalized.warnings);
+
+  const allowedTypes = new Set(businessObjectListingTypes);
+  const kept = normalized.scope.businessObjectListings.filter((listing) =>
+    allowedTypes.has(listing.type)
+  );
+  const droppedListings =
+    normalized.scope.businessObjectListings.length - kept.length;
+  if (droppedListings > 0)
+    warnings.push(
+      `${plural(droppedListings, "liste ignorée", "listes ignorées")} : son module n'est pas actif dans ce Krto.`
+    );
+  const issues = issuesEnabled ? normalized.scope.issues : [];
+  if (!issuesEnabled && normalized.scope.issues.length > 0)
+    warnings.push(
+      `${plural(normalized.scope.issues.length, "point d'attention ignoré", "points d'attention ignorés")} : le module n'est pas actif dans ce Krto.`
+    );
+
+  const result = {
+    ...normalized.scope,
+    businessObjectListings: kept,
+    issues,
+  };
+
+  const { listings } = result;
+  const templates = listings.reduce(
+    (n, l) => n + l.annotationTemplates.length,
+    0
+  );
+  const annotations = listings.reduce((n, l) => n + l.annotations.length, 0);
+  const objects = kept.reduce(
+    (n, l) => n + l.items.filter((item) => !item.isTitle).length,
+    0
+  );
+  const linked = kept.reduce(
+    (n, l) =>
+      n +
+      l.items.filter(
+        (item) => item.linkedTemplateIds?.length || item.annotationIds?.length
+      ).length,
+    0
+  );
+  if (listings.length === 0 && kept.length === 0 && issues.length === 0)
+    return { ok: false, error: "Le JSON ne contient rien à importer." };
+
+  const chips = [
+    listings.length > 0 && plural(listings.length, "liste", "listes"),
+    templates > 0 && plural(templates, "modèle", "modèles"),
+    annotations > 0 && plural(annotations, "annotation", "annotations"),
+    objects > 0 && plural(objects, "article", "articles"),
+    linked > 0 && plural(linked, "article relié", "articles reliés"),
+    issues.length > 0 &&
+      plural(issues.length, "point d'attention", "points d'attention"),
+  ].filter(Boolean);
+
+  return { ok: true, data: parsed.data, scope: result, warnings, chips };
+}
