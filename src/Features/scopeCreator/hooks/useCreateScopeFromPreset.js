@@ -176,6 +176,8 @@ export default function useCreateScopeFromPreset({ projectId }) {
       : { scope: null, warnings: [] };
 
     const dpgf = Boolean(options?.dpgf);
+    const quantities = Boolean(options?.quantities);
+    const phases = Boolean(options?.phases);
     const carnetDetail = Boolean(options?.carnetDetail);
     const portfolio = Boolean(options?.portfolio);
     const comments = Boolean(options?.comments);
@@ -265,23 +267,42 @@ export default function useCreateScopeFromPreset({ projectId }) {
     const promptIaBusinessData = isPromptIa && hasBusinessData(promptIaScope);
     const optionEnabledModuleKeys = [
       ...(dpgf || promptIaBusinessData ? [getBusinessObjectsModuleKey()] : []),
+      ...(quantities ? [getBusinessObjectsModuleKey("QUANTITY")] : []),
+      ...(phases ? [getBusinessObjectsModuleKey("PHASING")] : []),
       ...(carnetDetail || portfolio ? ["PORTFOLIO"] : []),
       ...(comments ? [COMMENTS_MODULE_KEY] : []),
     ];
     const optionEnabledToolKeys = [...(carnetDetail ? ["RESOURCES"] : [])];
 
-    if (configuration?.scopeConfig || optionEnabledModuleKeys.length > 0) {
+    // Generic scope ("Krto vide" card of the configuration flow, no
+    // configuration): the org default modules apply, minus Photos and Carnet
+    // de plans (PORTFOLIO — on only through its creation options) — the row
+    // is always materialized to carry that.
+    const genericDisabledModuleKeys =
+      !configuration && usesConfigurationFlow && !presetScopeKey
+        ? ["PHOTOS", "PORTFOLIO"]
+        : [];
+
+    if (
+      configuration?.scopeConfig ||
+      optionEnabledModuleKeys.length > 0 ||
+      genericDisabledModuleKeys.length > 0
+    ) {
       const baseScopeConfig = resolveConfigurationScopeConfig(
         configuration?.scopeConfig,
         appConfig
       );
       const scopeConfigProps =
-        optionEnabledModuleKeys.length > 0
+        optionEnabledModuleKeys.length > 0 ||
+        genericDisabledModuleKeys.length > 0
           ? {
               ...baseScopeConfig,
-              disabledModuleKeys: (
-                baseScopeConfig.disabledModuleKeys ?? []
-              ).filter((k) => !optionEnabledModuleKeys.includes(k)),
+              disabledModuleKeys: [
+                ...new Set([
+                  ...(baseScopeConfig.disabledModuleKeys ?? []),
+                  ...genericDisabledModuleKeys,
+                ]),
+              ].filter((k) => !optionEnabledModuleKeys.includes(k)),
               // materialize the filtered tool list explicitly: with an
               // undefined disabledToolKeys, createScopeConfig would re-apply
               // the app defaults, which contain RESOURCES.
@@ -641,6 +662,27 @@ export default function useCreateScopeFromPreset({ projectId }) {
         scopeId: scope.id,
         name: "DPGF",
         typeKey: DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
+        appConfig,
+      });
+    }
+
+    // Quantités / Phases options: seed the first listing of the type (its
+    // module is already enabled by the scopeConfig row above).
+    if (quantities) {
+      await createBusinessObjectListingService({
+        projectId,
+        scopeId: scope.id,
+        name: "Quantités",
+        typeKey: "QUANTITY",
+        appConfig,
+      });
+    }
+    if (phases) {
+      await createBusinessObjectListingService({
+        projectId,
+        scopeId: scope.id,
+        name: "Phasage",
+        typeKey: "PHASING",
         appConfig,
       });
     }

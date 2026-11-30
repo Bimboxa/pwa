@@ -131,12 +131,16 @@ export default function DialogCreateScopeFromPreset({
   });
   // creation options — dpgf: BUSINESS_OBJECTS module (STANDARD business
   // object type) + first "DPGF" listing;
+  // quantities: Quantités module (QUANTITY type) + first listing;
+  // phases: Phasage module (PHASING type) + first phasing;
   // carnetDetail: PORTFOLIO module + DIVERS annotation library (skipped when
   // the configuration already provides a DETAIL template);
   // portfolio: PORTFOLIO module alone;
   // comments: COMMENTS module + first "Infos" listing.
   const [options, setOptions] = useState({
     dpgf: false,
+    quantities: false,
+    phases: false,
     carnetDetail: false,
     portfolio: false,
     comments: false,
@@ -209,12 +213,19 @@ export default function DialogCreateScopeFromPreset({
     const configuration = krtoConfigurations?.items?.find((c) => c.key === key);
     const optionKeywords = configuration?.keywords?.options ?? [];
     // only the modules declared optional by the configuration are togglable —
-    // and only those get prechecked (generic scope: both available).
+    // and only those get prechecked (generic scope: Quantités, Phases,
+    // Carnet de détail available).
     const optionalModules = configuration
       ? (configuration.optionalModules ?? [])
-      : ["DPGF", "CARNET_DETAIL", "COMMENTS"];
+      : ["QUANTITY", "PHASING", "CARNET_DETAIL"];
     setOptions({
       dpgf: optionalModules.includes("DPGF") && optionKeywords.includes("DPGF"),
+      quantities:
+        optionalModules.includes("QUANTITY") &&
+        optionKeywords.includes("Quantités"),
+      phases:
+        optionalModules.includes("PHASING") &&
+        optionKeywords.includes("Phases"),
       carnetDetail:
         optionalModules.includes("CARNET_DETAIL") &&
         optionKeywords.includes("Carnet de détail"),
