@@ -373,6 +373,7 @@ import resolveCuts from "Features/annotations/utils/resolveCuts";
 import resolveGuideLine from "Features/annotations/utils/resolveGuideLine";
 import resolveProfileLine from "Features/annotations/utils/resolveProfileLine";
 import applyGuideLineRampToRings from "Features/annotations/utils/applyGuideLineRampToRings";
+import resolveIsoDrivenGuideLines from "Features/annotations/utils/resolveIsoDrivenGuideLines";
 import {
   SEGMENT_FLAG_FIELDS,
   getAnnotationRingClosed,
@@ -1047,12 +1048,13 @@ export default function useAnnotationsV2(options) {
     // way round. Unknown ids pass (resolved, or dropped, further down). Not
     // in the SCOPE module: its grid shows the sheets of both families.
     const mainIsBlocksBaseMap = Boolean(baseMap?.isBlocksBaseMap);
-    const extraBaseMapIds = filterByMainBaseMap && !ignoreHiddenListings
-      ? requestedExtraBaseMapIds.filter((id) => {
-          const extra = baseMapById?.[id];
-          return !extra || isInBlocksContext(extra, mainIsBlocksBaseMap);
-        })
-      : requestedExtraBaseMapIds;
+    const extraBaseMapIds =
+      filterByMainBaseMap && !ignoreHiddenListings
+        ? requestedExtraBaseMapIds.filter((id) => {
+            const extra = baseMapById?.[id];
+            return !extra || isInBlocksContext(extra, mainIsBlocksBaseMap);
+          })
+        : requestedExtraBaseMapIds;
     const extraBaseMapIdsKey = extraBaseMapIds.join("-");
 
     // helper - selected items
@@ -2059,6 +2061,19 @@ export default function useAnnotationsV2(options) {
             // isoHeightLines / profileLines take precedence: when present
             // they drive the surface heights, so the guideLine ramp bake is
             // skipped.
+            // Iso-driven guideLines ("Ajouter une pente" on isoHeight
+            // edges): their slope / absolute start height are derived here
+            // from the STORED iso heights, before the ramp overwrites them.
+            if (_annotation.guideLines?.some((g) => g?.isoStart || g?.isoEnd)) {
+              _annotation.guideLines = resolveIsoDrivenGuideLines({
+                guideLines: _annotation.guideLines,
+                points: _annotation.points,
+                innerPoints: _annotation.innerPoints,
+                innerLines: _annotation.innerLines,
+                isoHeightSegmentsIdx: _annotation.isoHeightSegmentsIdx,
+                meterByPx,
+              });
+            }
             if (
               !hasProfileLines &&
               !hasIsoHeightLines &&
@@ -2066,7 +2081,9 @@ export default function useAnnotationsV2(options) {
                 (g) => g?.isStairs && g?.points?.length >= 2
               ) &&
               _annotation.guideLines?.some(
-                (g) => g?.points?.length >= 2 && g?.slopePct
+                (g) =>
+                  g?.points?.length >= 2 &&
+                  (g?.slopePct || Number.isFinite(g?.startHeight))
               )
             ) {
               const ramped = applyGuideLineRampToRings({
@@ -3558,9 +3575,7 @@ export default function useAnnotationsV2(options) {
             return !hiddenRevolutionAxisIdSet.has(a.id);
           // (a standalone placement is its own axis)
           if (a.type === "REVOLUTION_AXIS_PLACEMENT")
-            return !hiddenRevolutionAxisIdSet.has(
-              a.revolutionAxisId ?? a.id
-            );
+            return !hiddenRevolutionAxisIdSet.has(a.revolutionAxisId ?? a.id);
           if (a.isRevolutionFootprint)
             return !hiddenRevolutionAxisIdSet.has(a.revolutionAxisId);
           return true;

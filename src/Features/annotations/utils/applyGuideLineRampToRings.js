@@ -11,6 +11,11 @@ import getGuideLinesRampOffsets from "Features/annotations/utils/getGuideLinesRa
 //
 // All inputs are in pixel space (resolved). Returns { points, cuts, innerPoints }
 // with `offsetTop` overwritten per the ramp; everything else is preserved.
+//
+// Iso-driven lines (resolveIsoDrivenGuideLines: `startHeight`, `isoStart` /
+// `isoEnd`): the ends of the iso edges a line hangs on KEEP their stored
+// offsetTop — the iso is honoured exactly, even when the line does not cross
+// it at a perfect right angle.
 export default function applyGuideLineRampToRings({
   points,
   cuts,
@@ -22,13 +27,16 @@ export default function applyGuideLineRampToRings({
   const usable =
     Array.isArray(guideLines) &&
     guideLines.some(
-      (g) => Array.isArray(g?.points) && g.points.length >= 2 && g?.slopePct
+      (g) =>
+        Array.isArray(g?.points) &&
+        g.points.length >= 2 &&
+        (g?.slopePct || Number.isFinite(g?.startHeight))
     );
   if (!usable) return result;
 
   const polygonPts = [
     ...(points || []),
-    ...((cuts || []).flatMap((c) => c?.points || [])),
+    ...(cuts || []).flatMap((c) => c?.points || []),
     ...(innerPoints || []),
   ].filter((p) => p && p.id != null && typeof p.x === "number");
 
@@ -39,9 +47,18 @@ export default function applyGuideLineRampToRings({
   });
   if (offsetMap.size === 0) return result;
 
+  const pinnedIds = new Set();
+  for (const g of guideLines) {
+    if (!Number.isFinite(g?.startHeight)) continue;
+    for (const id of g?.isoStart?.pointIds || []) pinnedIds.add(id);
+    for (const id of g?.isoEnd?.pointIds || []) pinnedIds.add(id);
+  }
+
   const applyRing = (ring) =>
     (ring || []).map((p) =>
-      offsetMap.has(p?.id) ? { ...p, offsetTop: offsetMap.get(p.id) } : p
+      offsetMap.has(p?.id) && !pinnedIds.has(p.id)
+        ? { ...p, offsetTop: offsetMap.get(p.id) }
+        : p
     );
 
   result.points = applyRing(points);
