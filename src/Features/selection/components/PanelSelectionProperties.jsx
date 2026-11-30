@@ -185,7 +185,7 @@ export default function PanelSelectionProperties() {
     // sets, with shortcuts to narrow down to one kind.
     type = "POINTS_AND_SEGMENTS";
   } else if (
-    isCanvasViewer &&
+    (isCanvasViewer || isThreedViewer) &&
     selectedPointIds.length > 0 &&
     selectedItem?.type === "NODE"
   ) {
@@ -194,7 +194,7 @@ export default function PanelSelectionProperties() {
     // point-level properties instead of the annotation/multi-annotation panel.
     type = "POINTS";
   } else if (
-    isCanvasViewer &&
+    (isCanvasViewer || isThreedViewer) &&
     selectedItem?.type === "NODE" &&
     ["SEG", "CUT_SEG"].includes(
       String(selectedItem?.partId || "").split("::")[1]

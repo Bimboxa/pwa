@@ -522,6 +522,10 @@ const threedEditorInitialState = {
     vertexIndex: null, // index in annotation.points[] (for label)
     // For EDGE: second vertex index (vertexIndex == first one).
     vertexIndexB: null,
+    // Every sub-selected element (Shift+click adds / removes one); the
+    // fields above describe the LAST one. Addressed by point ids:
+    // [{ kind, pointIds, innerLineId }] — innerLineId on an inner line edge.
+    items: [],
   },
 };
 
@@ -769,8 +773,54 @@ export const threedEditorSlice = createSlice({
       state.subSelection.pointIds = p.pointIds ?? [];
       state.subSelection.vertexIndex = p.vertexIndex ?? null;
       state.subSelection.vertexIndexB = p.vertexIndexB ?? null;
+      state.subSelection.items =
+        p.annotationId && p.kind
+          ? [
+              {
+                kind: p.kind,
+                pointIds: p.pointIds ?? [],
+                innerLineId: p.innerLineId ?? null,
+              },
+            ]
+          : [];
+    },
+    // Shift+click: adds the element to the sub-selection, or removes it when
+    // it is already in. Same payload as setSubSelection.
+    toggleSubSelectionItem: (state, action) => {
+      const p = action.payload || {};
+      if (!p.annotationId || !p.kind) return;
+      const sub = state.subSelection;
+      const keyOf = (item) =>
+        `${item.kind}|${[...(item.pointIds ?? [])].sort().join("|")}`;
+      const item = {
+        kind: p.kind,
+        pointIds: p.pointIds ?? [],
+        innerLineId: p.innerLineId ?? null,
+      };
+      let items = sub.annotationId === p.annotationId ? sub.items ?? [] : [];
+      const key = keyOf(item);
+      const wasIn = items.some((it) => keyOf(it) === key);
+      items = wasIn
+        ? items.filter((it) => keyOf(it) !== key)
+        : [...items, item];
+      sub.items = items;
+      if (items.length === 0) {
+        sub.annotationId = null;
+        sub.kind = null;
+        sub.pointIds = [];
+        sub.vertexIndex = null;
+        sub.vertexIndexB = null;
+        return;
+      }
+      sub.annotationId = p.annotationId;
+      const last = items[items.length - 1];
+      sub.kind = last.kind;
+      sub.pointIds = last.pointIds;
+      sub.vertexIndex = wasIn ? null : p.vertexIndex ?? null;
+      sub.vertexIndexB = wasIn ? null : p.vertexIndexB ?? null;
     },
     clearSubSelection: (state) => {
+      state.subSelection.items = [];
       state.subSelection.annotationId = null;
       state.subSelection.kind = null;
       state.subSelection.pointIds = [];
@@ -1645,6 +1695,7 @@ export const {
   bumpAnnotationsLoadTick,
   bumpBaseMapsLoadTick,
   setSubSelection,
+  toggleSubSelectionItem,
   clearSubSelection,
   setRevolutionSectionSide,
   setRevolutionSectionFillIn3d,

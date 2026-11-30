@@ -82,7 +82,9 @@ import createImageAnnotation3D from "./createImageAnnotation3D";
 import getAnnotationVerticalLift from "./getAnnotationVerticalLift";
 import isAntiAliasingShrinkEnabled from "./isAntiAliasingShrinkEnabled";
 import getRectangleCorners from "Features/rectangles/utils/getRectangleCorners";
-import getInnerLineEdges from "Features/innerLines/utils/getInnerLineEdges";
+import getInnerLineEdges, {
+  getValidInnerLines,
+} from "Features/innerLines/utils/getInnerLineEdges";
 
 // Screen-space thickness (px) of the vertical "trait" rendered for a POINT
 // annotation with a height (the in-progress trait of DrawingOverlayThreed is
@@ -1611,10 +1613,14 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
 
   // For closed faces (POLYGON / RECTANGLE), expose a vertexRefs array on
   // userData so the hover/click raycaster can address individual vertices /
-  // edges by their pointId. Order matches annotation.points[] (extrudeClosedShape
-  // / triangulateAnnotationGeometry preserve this order). Positions are in
-  // basemap-local space; convert with annoObject.localToWorld at consumption.
+  // edges by their pointId. The contour comes first, in annotation.points[]
+  // order, then the inner points of a POLYGON (`source: "INNER"`). Positions
+  // are in basemap-local space, on the TOP sheet (the height handles act on
+  // offsetTop); convert with annoObject.localToWorld at consumption.
+  // `edgeRefs` lists the pickable edges as index pairs: the contour ring,
+  // then the inner lines (`innerLineId`).
   let vertexRefs = null;
+  let edgeRefs = null;
   if (
     (annotation.type === "POLYGON" || annotation.type === "RECTANGLE") &&
     !annotation.isMesh3d
@@ -1627,15 +1633,49 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
     // Basemap-local space: X/Y are planar, Z is the normal (offsetTop /
     // verticalLift apply to Z). The basemap group's rotation then maps
     // local Z to world Y at render time.
-    vertexRefs = localPts.map((local, i) => ({
-      pointId: sourcePoints[i]?.id ?? null,
+    const toRef = (local, pointId, index, source) => ({
+      pointId: pointId ?? null,
       position: {
         x: local.x,
         y: local.y,
-        z: (local.z ?? 0) + verticalLift + (local.offsetTop ?? 0),
+        z:
+          (local.z ?? 0) +
+          verticalLift +
+          height +
+          (local.offsetBottom ?? 0) +
+          (local.offsetTop ?? 0),
       },
-      index: i,
+      index,
+      source,
+    });
+    vertexRefs = localPts.map((local, i) =>
+      toRef(local, sourcePoints[i]?.id, i, "CONTOUR")
+    );
+    const ringCount = vertexRefs.length;
+    edgeRefs = vertexRefs.map((_, i) => ({
+      a: i,
+      b: (i + 1) % ringCount,
+      innerLineId: null,
     }));
+    if (annotation.type === "POLYGON") {
+      const innerSource = annotation.innerPoints || [];
+      pointsToLocal(innerSource, baseMap).forEach((local, i) => {
+        vertexRefs.push(
+          toRef(local, innerSource[i]?.id, vertexRefs.length, "INNER")
+        );
+      });
+      const indexById = new Map();
+      vertexRefs.forEach((ref) => {
+        if (ref.pointId && !indexById.has(ref.pointId))
+          indexById.set(ref.pointId, ref.index);
+      });
+      for (const line of getValidInnerLines(annotation)) {
+        const a = indexById.get(line.points[0].pointId);
+        const b = indexById.get(line.points[1].pointId);
+        if (a == null || b == null) continue;
+        edgeRefs.push({ a, b, innerLineId: line.id });
+      }
+    }
   }
 
   // No applyBaseMapTransform here: the annotation is attached as a child of
@@ -1654,6 +1694,7 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
     annotationTemplateId:
       annotation.systemSourceTemplateId ?? annotation.annotationTemplateId,
     vertexRefs: annotation.systemSourceAnnotationId ? [] : vertexRefs,
+    edgeRefs: annotation.systemSourceAnnotationId ? [] : edgeRefs,
     // Child of a component (Features/annotationComponents): its own id, for
     // the hover tooltip (the pick itself resolves to the component).
     ...(annotation.componentSourceAnnotationId
