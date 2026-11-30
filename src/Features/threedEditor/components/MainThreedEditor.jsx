@@ -231,7 +231,10 @@ import VertexOffsetOverlayThreed from "Features/threedVertexOffset/components/Ve
 import useVertexOffsetPointerHandlers from "Features/threedVertexOffset/hooks/useVertexOffsetPointerHandlers";
 import useVertexDragPointerHandlers from "Features/threedVertexDrag/hooks/useVertexDragPointerHandlers";
 import VertexDragOverlayThreed from "Features/threedVertexDrag/components/VertexDragOverlayThreed";
-import { isVertexDragGestureActive } from "Features/threedVertexDrag/services/vertexDragGestureStore";
+import {
+  isVertexDragGestureActive,
+  wouldVertexDragGrab,
+} from "Features/threedVertexDrag/services/vertexDragGestureStore";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
 import useDeleteMesh3dPartsOnKeyboard from "Features/annotationMesh3d/hooks/useDeleteMesh3dPartsOnKeyboard";
 import Mesh3dPartsHighlightThreed from "Features/annotationMesh3d/components/Mesh3dPartsHighlightThreed";
@@ -2651,10 +2654,13 @@ export default function MainThreedEditor() {
       // setOrbitPoint preserves the current view, so there is no jump —
       // harmless for a plain selection click too. Skipped for the shift+lasso
       // branch below.
+      // Shift+press on a sub-selected vertex / edge is a height drag
+      // (useVertexDragPointerHandlers), not a lasso.
       const isLasso =
         event.shiftKey &&
         event.button === 0 &&
-        editorModeRef.current !== "BASEMAP_POSITION";
+        editorModeRef.current !== "BASEMAP_POSITION" &&
+        !wouldVertexDragGrab(event);
       const controlsManager =
         threedEditorRef.current?.sceneManager?.controlsManager;
       if (!isLasso && controlsManager?.isPivotGesture(event)) {

@@ -19,6 +19,7 @@ import commitPointsOffsetsService from "Features/threedVertexOffset/services/com
 import buildTransientOffsetMesh from "../services/buildTransientOffsetMesh";
 import {
   setVertexDragGestureActive,
+  setVertexDragGrabTest,
   setVertexDragOverlay,
 } from "../services/vertexDragGestureStore";
 import getVertexDragTargets from "../utils/getVertexDragTargets";
@@ -60,7 +61,7 @@ const hasGuideRamp = (annotation) =>
 // the 3D editor: changes their height (`offsetTop`) along the base map
 // normal.
 //
-// - pointerdown (left button, no modifier, no tool mode) on a vertex or an
+// - pointerdown (left button, alone or with Shift, no tool mode) on a vertex or an
 //   edge that is ALREADY sub-selected (click, Shift+click for several): the
 //   camera controls are held. Requiring the sub-selection keeps a plain
 //   orbit started on the annotation from moving anything.
@@ -204,27 +205,31 @@ export default function useVertexDragPointerHandlers({
       return true;
     }
 
-    function onPointerDown(e) {
-      if (e.button !== 0 || drag) return;
-      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    // What a pointerdown at `e` grabs: { annotationId, object, anchorLocal,
+    // targets, cursor } or null. No side effect (also the grab test asked by
+    // the Shift lasso). Shift is allowed: on a sub-selected element it drags
+    // like a plain press, the lasso stands down.
+    function resolveGrab(e) {
+      if (e.button !== 0) return null;
+      if (e.ctrlKey || e.metaKey || e.altKey) return null;
       const params = paramsRef.current;
-      if (params.getIsBlocked?.()) return;
+      if (params.getIsBlocked?.()) return null;
       const annotationId = params.getSoloAnnotationId?.();
-      if (!annotationId) return;
+      if (!annotationId) return null;
 
       const sub = store.getState().threedEditor.subSelection;
-      if (sub?.annotationId !== annotationId || !sub.items?.length) return;
+      if (sub?.annotationId !== annotationId || !sub.items?.length) return null;
       const object = annotationsManager.annotationsObjectsMap?.[annotationId];
       const refs = object?.userData?.vertexRefs;
-      if (!refs?.length) return;
+      if (!refs?.length) return null;
       const source = annotationsManager.getAnnotationSource?.(annotationId);
-      if (source?.type !== "POLYGON" || source.isMesh3d) return;
-      if (hasGuideRamp(source)) return;
+      if (source?.type !== "POLYGON" || source.isMesh3d) return null;
+      if (hasGuideRamp(source)) return null;
       if (params.canEditAnnotation && !params.canEditAnnotation(annotationId))
-        return;
+        return null;
 
       const rect = setRayFromEvent(e);
-      if (!rect) return;
+      if (!rect) return null;
       const cursor = { x: e.clientX, y: e.clientY };
       const camera = sceneManager.camera;
       // The element under the cursor must be one of the sub-selected ones.
@@ -245,7 +250,7 @@ export default function useVertexDragPointerHandlers({
       );
       if (vertexHit) {
         const ref = refs[vertexHit.index];
-        if (!isSelected("VERTEX", [ref.pointId])) return;
+        if (!isSelected("VERTEX", [ref.pointId])) return null;
         anchorLocal = ref.position;
       } else {
         const edgeHit = findClosestEdgeToCursor(
@@ -255,10 +260,10 @@ export default function useVertexDragPointerHandlers({
           rect,
           EDGE_PICK_PX
         );
-        if (!edgeHit) return;
+        if (!edgeHit) return null;
         const a = refs[edgeHit.indexA];
         const b = refs[edgeHit.indexB];
-        if (!isSelected("EDGE", [a.pointId, b.pointId])) return;
+        if (!isSelected("EDGE", [a.pointId, b.pointId])) return null;
         anchorLocal = {
           x: (a.position.x + b.position.x) / 2,
           y: (a.position.y + b.position.y) / 2,
@@ -270,7 +275,15 @@ export default function useVertexDragPointerHandlers({
         annotation: source,
         items: sub.items,
       });
-      if (targets.size === 0) return;
+      if (targets.size === 0) return null;
+      return { annotationId, object, anchorLocal, targets, cursor };
+    }
+
+    function onPointerDown(e) {
+      if (drag) return;
+      const grab = resolveGrab(e);
+      if (!grab) return;
+      const { annotationId, object, anchorLocal, targets, cursor } = grab;
 
       // Hold the camera for the whole gesture; a plain click releases it
       // untouched on pointerup.
@@ -394,8 +407,10 @@ export default function useVertexDragPointerHandlers({
     // pointerdown work (disabling the controls is what keeps the camera
     // still — see useMesh3dLabelDragHandlers).
     dom.addEventListener("pointerdown", onPointerDown, true);
+    setVertexDragGrabTest((e) => Boolean(resolveGrab(e)));
     return () => {
       dom.removeEventListener("pointerdown", onPointerDown, true);
+      setVertexDragGrabTest(null);
       cancelDrag();
       unsubscribeReady?.();
       for (const id of [...held.keys()]) releaseHeld(id);
