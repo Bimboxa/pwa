@@ -131,7 +131,7 @@ export default function DialogCreateScopeFromPreset({
   });
   // creation options — dpgf: BUSINESS_OBJECTS module (STANDARD business
   // object type) + first "DPGF" listing;
-  // quantities: Quantités module (QUANTITY type) + first listing;
+  // quantities: Quantités module (QUANTITY type), no listing seeded;
   // phases: Phasage module (PHASING type) + first phasing;
   // carnetDetail: PORTFOLIO module + DIVERS annotation library (skipped when
   // the configuration already provides a DETAIL template);

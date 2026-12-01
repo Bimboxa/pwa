@@ -666,22 +666,14 @@ export default function useCreateScopeFromPreset({ projectId }) {
       });
     }
 
-    // Quantités / Phases options: seed the first listing of the type (its
-    // module is already enabled by the scopeConfig row above) — unless the
-    // Prompt IA already brought one of that type.
+    // Phases option: seed the first listing of the type (its module is
+    // already enabled by the scopeConfig row above) — unless the Prompt IA
+    // already brought one of that type. The Quantités option only enables
+    // its module: no listing is seeded.
     const hasPromptIaListingOfType = (typeKey) =>
       (promptIaScope?.businessObjectListings ?? []).some(
         (listing) => listing.type === typeKey && listing.items?.length > 0
       );
-    if (quantities && !hasPromptIaListingOfType("QUANTITY")) {
-      await createBusinessObjectListingService({
-        projectId,
-        scopeId: scope.id,
-        name: "Quantités",
-        typeKey: "QUANTITY",
-        appConfig,
-      });
-    }
     if (phases && !hasPromptIaListingOfType("PHASING")) {
       await createBusinessObjectListingService({
         projectId,

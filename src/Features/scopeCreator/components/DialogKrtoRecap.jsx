@@ -105,8 +105,7 @@ export default function DialogKrtoRecap({
   const dpgfCaptionS =
     "Active le module Ouvrages avec une première liste « DPGF ».";
   const quantitiesS = "Quantités";
-  const quantitiesCaptionS =
-    "Active le module Quantités avec une première liste.";
+  const quantitiesCaptionS = "Active le module Quantités.";
   const phasesS = "Phases";
   const phasesCaptionS =
     "Active le module Phasage avec un premier phasage — les phases des travaux.";
