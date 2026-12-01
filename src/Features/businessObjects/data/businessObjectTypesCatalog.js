@@ -219,7 +219,7 @@ const BUSINESS_OBJECT_TYPES = [
     // NOMENCLATURE), no module hotkey.
     key: "QUANTITY",
     defaultLabel: "Quantités",
-    defaultIconKey: "inventory",
+    defaultIconKey: "qty",
     editors: ["MAP", "THREED"],
     strings: QUANTITY_STRINGS,
     features: {

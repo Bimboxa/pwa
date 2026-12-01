@@ -24,10 +24,12 @@ import {
   Tab,
   Tabs,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import {
   ArrowBack as Back,
+  BugReport,
   CloudDownload,
   LocationOff,
 } from "@mui/icons-material";
@@ -629,20 +631,20 @@ export default function PanelBusinessObjectProperties() {
             {businessObject.label}
           </Typography>
         </Box>
-        <Button
-          size="small"
-          onClick={handleDebugCopy}
-          title={debugTitleS}
-          sx={{
-            color: "text.disabled",
-            textTransform: "none",
-            fontSize: 12,
-            minWidth: 0,
-            px: 0.5,
-          }}
-        >
-          debug
-        </Button>
+        <Tooltip title={debugTitleS}>
+          <IconButton
+            size="small"
+            onClick={handleDebugCopy}
+            sx={{
+              flexShrink: 0,
+              color: "text.disabled",
+              opacity: 0.4,
+              "&:hover": { opacity: 1, bgcolor: "action.hover" },
+            }}
+          >
+            <BugReport sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
         {canPull &&
           (pulling ? (
             <CircularProgress size={18} sx={{ mx: 1 }} />
