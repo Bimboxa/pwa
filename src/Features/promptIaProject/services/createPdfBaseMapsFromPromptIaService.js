@@ -5,6 +5,12 @@ import ensurePdfPageResources from "Features/resources/services/ensurePdfPageRes
 import renderTempBaseMapImage from "Features/baseMapCreator/utils/renderTempBaseMapImage";
 import { PDFJS_DOC_PARAMS } from "Features/pdf/utils/pdfjsParams";
 
+import { timePromptIaPhase } from "../utils/promptIaTimings";
+
+const RENDER_STEP = "Base maps: PDF page rendering";
+const RESOURCES_STEP = "Base maps: PDF pages kept as resources";
+const WRITE_STEP = "Base maps: database write";
+
 const errorMessage = (e) => e?.message ?? String(e);
 
 function groupBy(items, getKey) {
@@ -62,10 +68,14 @@ export default async function createPdfBaseMapsFromPromptIaService({
     const pdfFile = pdfFilesByPath.get(path);
     let pdfDocument = null;
     try {
-      pdfDocument = await getDocument({
-        data: await pdfFile.arrayBuffer(),
-        ...PDFJS_DOC_PARAMS,
-      }).promise;
+      pdfDocument = await timePromptIaPhase(
+        "Base maps: PDF opening",
+        async () =>
+          getDocument({
+            data: await pdfFile.arrayBuffer(),
+            ...PDFJS_DOC_PARAMS,
+          }).promise
+      );
     } catch (e) {
       errors.push(`PDF « ${path} » illisible : ${errorMessage(e)}`);
       pathBaseMaps.forEach((b) => tick(`Fond de plan « ${b.name} » ignoré`));
@@ -89,15 +99,19 @@ export default async function createPdfBaseMapsFromPromptIaService({
           const blueprintScale = getBlueprintScale
             ? getBlueprintScale(baseMap, { ...page, rotate })
             : baseMap.blueprintScale;
-          const { imageFile, meterByPx, dpi } = await renderTempBaseMapImage({
-            pdfFile,
-            pdfDocument,
-            page: pageNumber,
-            bboxInRatio,
-            rotate,
-            blueprintScale,
-            resolution: null, // AUTO
-          });
+          const { imageFile, meterByPx, dpi } = await timePromptIaPhase(
+            RENDER_STEP,
+            () =>
+              renderTempBaseMapImage({
+                pdfFile,
+                pdfDocument,
+                page: pageNumber,
+                bboxInRatio,
+                rotate,
+                blueprintScale,
+                resolution: null, // AUTO
+              })
+          );
           rendered.push({
             baseMap,
             imageFile,
@@ -115,14 +129,16 @@ export default async function createPdfBaseMapsFromPromptIaService({
       }
 
       const failures = [];
-      const pageResources = await ensurePdfPageResources({
-        pdfFile,
-        pdfDocument,
-        pageNumbers: rendered.map((r) => r.baseMap.source.pageNumber),
-        projectId,
-        createdBy,
-        failures,
-      });
+      const pageResources = await timePromptIaPhase(RESOURCES_STEP, () =>
+        ensurePdfPageResources({
+          pdfFile,
+          pdfDocument,
+          pageNumbers: rendered.map((r) => r.baseMap.source.pageNumber),
+          projectId,
+          createdBy,
+          failures,
+        })
+      );
       if (failures.length > 0)
         errors.push(
           `PDF « ${path} » non conservé : la régénération depuis le PDF ne sera pas disponible.`
@@ -151,34 +167,60 @@ export default async function createPdfBaseMapsFromPromptIaService({
     }
   }
 
-  // One call per base map, in the order of the json: a record always maps
-  // to its payload entry, even when a neighbour fails.
+  // ONE call per listing (a single transaction and a single refresh of the
+  // app for all its base maps, instead of one per base map — each refresh
+  // reloads every base map image of the project).
+  const recordByItem = new Map();
+  const itemsByListing = new Map();
   for (const item of prepared) {
     const listing = getListing(item.baseMap);
     if (!listing) {
       errors.push("Aucune liste de fonds de plan dans le projet.");
       break;
     }
-    let [record] = await createBaseMaps(
-      [
-        {
+    if (!itemsByListing.has(listing.id))
+      itemsByListing.set(listing.id, { listing, items: [] });
+    itemsByListing.get(listing.id).items.push(item);
+  }
+  for (const { listing, items } of itemsByListing.values()) {
+    const records = await timePromptIaPhase(WRITE_STEP, () =>
+      createBaseMaps(
+        items.map((item) => ({
           name: item.baseMap.name,
           imageFile: item.imageFile,
           meterByPx: item.meterByPx,
           createdFrom: item.createdFrom,
-        },
-      ],
-      { listing }
+        })),
+        { listing }
+      )
     );
+    // The records come back in input order, minus the ones that could not be
+    // built: walk both lists together so a record always maps to its payload
+    // entry, even when a neighbour fails.
+    const exact = records.length === items.length;
+    let next = 0;
+    for (const [index, item] of items.entries()) {
+      const record = exact ? records[index] : records[next];
+      if (exact || record?.name === item.baseMap.name) {
+        recordByItem.set(item, record);
+        next += 1;
+      }
+    }
+  }
+
+  // In the order of the json.
+  for (const item of prepared) {
+    let record = recordByItem.get(item);
     if (!record) {
-      errors.push(`Fond de plan « ${item.baseMap.name} » non créé.`);
+      // no listing: reported once above
+      if (itemsByListing.size > 0)
+        errors.push(`Fond de plan « ${item.baseMap.name} » non créé.`);
       continue;
     }
     if (item.baseMap.scene3d) {
       try {
-        const { default: attachPromptIaGlb } = await import(
-          "./attachPromptIaGlbService"
-        );
+        const { default: attachPromptIaGlb } =
+          await import("./attachPromptIaGlbService");
         record = await attachPromptIaGlb({
           record,
           scene: item.baseMap.scene3d,
