@@ -7,6 +7,8 @@ import { Box, IconButton, Tab, Tabs, Tooltip } from "@mui/material";
 import { EditNote, AccountTree } from "@mui/icons-material";
 
 import LeftDrawerPanelHeader from "Features/leftPanel/components/LeftDrawerPanelHeader";
+import ToggleContentMode from "Features/popperMapListings/components/ToggleContentMode";
+import PanelDrawing from "Features/panelDrawing/components/PanelDrawing";
 
 import useBusinessObjectListings from "../hooks/useBusinessObjectListings";
 import useBusinessObjectCountsByListingId from "../hooks/useBusinessObjectCountsByListingId";
@@ -34,6 +36,10 @@ const PANEL_TABS = [
 // card (objects tree, quick editor or work packages) — the selected listing
 // row and the content card share the same secondary left border, reading
 // as one. Only the listings of `typeKey` are listed.
+// Docked, the panel takes over the floating PopperMapListings (like the
+// Dessin panel): the header becomes the popper's toggle "<module> |
+// Annotations | Fonds de plan" (shared popperMapListings.viewerContentMode),
+// the last two sides being the Dessin panel itself (PanelDrawing).
 export default function PanelBusinessObjects({
   typeKey = DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
 }) {
@@ -48,6 +54,8 @@ export default function PanelBusinessObjects({
     (s) => s.businessObjects.selectedListingId
   );
   const panelTabKey = useSelector((s) => s.businessObjects.panelTabKey);
+  const leftPanelDocked = useSelector((s) => s.leftPanel.leftPanelDocked);
+  const contentMode = useSelector((s) => s.popperMapListings.viewerContentMode);
 
   // state
 
@@ -64,6 +72,11 @@ export default function PanelBusinessObjects({
     getBusinessObjectTypeOfListing(activeListing).features?.workPackages
   );
   const showWorkPackages = hasWorkPackages && panelTabKey === "WORK_PACKAGES";
+
+  // Docked: sides of the popper toggle. Any mode but "OBJECTS" shows the
+  // annotations / base maps sides, like the toggle's own fallback.
+  const toggleProps = { showObjects: true, objectsLabel: moduleLabel };
+  const showDrawingSides = leftPanelDocked && contentMode !== "OBJECTS";
 
   // Content card of the active listing: same white accent card as its
   // selected row above (activeListingCardSx). `clip`, not `hidden`: the tree's
@@ -96,6 +109,10 @@ export default function PanelBusinessObjects({
 
   // render
 
+  if (showDrawingSides) {
+    return <PanelDrawing toggleProps={toggleProps} helpersInPanel={false} />;
+  }
+
   return (
     <Box
       sx={{
@@ -111,7 +128,13 @@ export default function PanelBusinessObjects({
         borderColor: "divider",
       }}
     >
-      <LeftDrawerPanelHeader title={moduleLabel} />
+      {leftPanelDocked ? (
+        <LeftDrawerPanelHeader>
+          <ToggleContentMode {...toggleProps} />
+        </LeftDrawerPanelHeader>
+      ) : (
+        <LeftDrawerPanelHeader title={moduleLabel} />
+      )}
 
       <Box sx={{ flexShrink: 0 }}>
         <BandActiveBusinessObjectListing

@@ -51,9 +51,16 @@ import { selectDuplicatesDetectionActive } from "Features/duplicatesDetection/du
 // side, the base maps list on the other one. Replaces the floating
 // PopperMapListings in this module; while a drawing mode is armed the panel
 // content swaps to the drawing helper.
+//
+// Also embedded by the docked panel of the business-objects modules
+// (PanelBusinessObjects) for its "Annotations" / "Fonds de plan" sides:
+// `toggleProps` adds the module's sides to the header toggle
+// (ToggleContentMode props), `helpersInPanel` false keeps the paste / drawing
+// / duplicates helpers out of the panel (those modules keep the floating
+// helpers of PopperMapListings).
 // ---------------------------------------------------------------------------
 
-export default function PanelDrawing() {
+export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   // data
 
   const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
@@ -74,6 +81,7 @@ export default function PanelDrawing() {
   // (mounting a second drawing helper here would duplicate the loupe
   // container).
   const leftPanelDocked = useSelector((s) => s.leftPanel.leftPanelDocked);
+  const helpersDocked = leftPanelDocked && helpersInPanel;
   const effectiveViewerKey = useSelector(selectEffectiveViewerKey);
   const hiddenListingsIds = useSelector(
     (s) => s.listings.hiddenListingsIds || []
@@ -331,7 +339,7 @@ export default function PanelDrawing() {
         borderColor: "divider",
       }}
     >
-      {pasteClipboard && leftPanelDocked ? (
+      {pasteClipboard && helpersDocked ? (
         <>
           <LeftDrawerPanelHeader title="Dessin d'annotations" />
           <SectionPanelPasteHelper />
@@ -339,12 +347,12 @@ export default function PanelDrawing() {
       ) : (enabledDrawingMode ||
           activeThreedTool ||
           sectionBaseMapPlacementActive) &&
-        leftPanelDocked ? (
+        helpersDocked ? (
         <>
           <LeftDrawerPanelHeader title="Dessin d'annotations" />
           <SectionPanelDrawingHelper />
         </>
-      ) : duplicatesActive && leftPanelDocked ? (
+      ) : duplicatesActive && helpersDocked ? (
         <>
           <LeftDrawerPanelHeader title="Dessin d'annotations" />
           <SectionPanelDuplicatesHelper />
@@ -375,9 +383,12 @@ export default function PanelDrawing() {
         />
       ) : (
         <>
-          {hasBaseMapsSide ? (
+          {hasBaseMapsSide || toggleProps ? (
             <LeftDrawerPanelHeader>
-              <ToggleContentMode />
+              <ToggleContentMode
+                {...toggleProps}
+                showBaseMaps={hasBaseMapsSide}
+              />
             </LeftDrawerPanelHeader>
           ) : (
             <LeftDrawerPanelHeader title="Annotations" />

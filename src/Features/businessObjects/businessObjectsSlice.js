@@ -47,15 +47,15 @@ const businessObjectsInitialState = {
   // Tree navigation (Krnet TreeList pattern, shared by the left panel, the
   // popper and the Viewer panel):
   // - treeMode: "CHILDREN" (children of the current level only, drill-down
-  //   buttons) | "DESCENDANTS" (every descendant of the level, indented). A
-  //   global display preference: never reset.
+  //   buttons) | "DESCENDANTS" (every descendant of the level, indented —
+  //   the default). A global display preference: never reset.
   // - treeScopeId: id of the current level (parent object), null = root.
   //   Reset on listing / module / panel tab switch. An id unknown to the
   //   displayed listing falls back to the root at read time.
   // - treeStateFilter: active chip of the state filter band — "ALL" |
   //   "OPEN" | "CLOSED" (types with a status, ISSUE) | a Krnet state id of
   //   the listing's primary state model. Reset with the scope.
-  treeMode: "CHILDREN",
+  treeMode: "DESCENDANTS",
   treeScopeId: null,
   treeStateFilter: "ALL",
   // picking mode: business object armed for link/unlink clicks on the map

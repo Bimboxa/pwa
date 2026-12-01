@@ -48,8 +48,13 @@ const popperMapListingsSlice = createSlice({
     // Photos tab is active) and both surfaces must agree.
     // A page refresh reopening the Maillage module lands on its "Maillage"
     // side, like entering the module does (extraReducers below).
+    // Same for a business-objects module and its "Objets" side.
     viewerContentMode:
-      getInitSelectedModuleKey() === "MESHES" ? "MESHES" : "ANNOTATIONS",
+      getInitSelectedModuleKey() === "MESHES"
+        ? "MESHES"
+        : isBusinessObjectsModuleKey(getInitSelectedModuleKey())
+          ? "OBJECTS"
+          : "ANNOTATIONS",
     // "Fonds de plan" list option (no UI any more, kept for the stored
     // state): relegate the
     // base maps without annotations — except the main one and those whose
@@ -135,10 +140,11 @@ const popperMapListingsSlice = createSlice({
         state.viewerContentMode === "QUANTITIES"
       )
         state.viewerContentMode = "ANNOTATIONS";
-      if (
-        state.viewerContentMode === "OBJECTS" &&
-        !isBusinessObjectsModuleKey(action.payload)
-      )
+      // Business-objects modules: the popper / docked panel lands on the
+      // module's own objects when the module is entered.
+      if (isBusinessObjectsModuleKey(action.payload))
+        state.viewerContentMode = "OBJECTS";
+      else if (state.viewerContentMode === "OBJECTS")
         state.viewerContentMode = "ANNOTATIONS";
       // "Maillage" side (Maillage module only): the popper lands on it when
       // the module is entered, and leaves it when the module is left.

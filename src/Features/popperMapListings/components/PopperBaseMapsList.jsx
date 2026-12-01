@@ -17,6 +17,7 @@ import usePanelResize from "Features/layout/hooks/usePanelResize";
 import selectIsBaseMapsLegendPopper from "Features/popperMapListings/utils/selectIsBaseMapsLegendPopper";
 import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtractPickMode";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
+import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/businessObjectModuleKeys";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 
 // ---------------------------------------------------------------------------
@@ -53,7 +54,13 @@ export default function PopperBaseMapsList() {
   const detached = useSelector(
     (s) =>
       s.popperMapListings.baseMapsListDetached &&
-      !(selectIsBaseMapsLegendPopper(s) && !s.baseMapEditor.showAnnotations)
+      !(selectIsBaseMapsLegendPopper(s) && !s.baseMapEditor.showAnnotations) &&
+      // Business-objects modules with the docked left panel: the panel owns
+      // the "Fonds de plan" side (PanelBusinessObjects), nothing floats.
+      !(
+        isBusinessObjectsModuleKey(s.viewers.selectedViewerKey) &&
+        s.leftPanel.leftPanelDocked
+      )
   );
   const viewerKey = useSelector((s) => s.viewers.selectedViewerKey);
   // Same helper chain as PopperMapListings (2D only).

@@ -2593,6 +2593,18 @@ export default function PopperMapListings() {
     return <PopperDuplicatesHelper />;
   }
 
+  // Business-objects modules with the docked left panel: the panel
+  // (PanelBusinessObjects) carries every side of this popper — only the
+  // helpers above keep floating, and the locate mode popper (templates of
+  // the active object's listing).
+  if (
+    isBusinessObjectsModule &&
+    leftPanelDocked &&
+    !isLocateBusinessObjectMode
+  ) {
+    return null;
+  }
+
   // in BASE_MAPS viewer, mounting is gated by the folded left panel (legend,
   // see MainMapEditorV3)
 

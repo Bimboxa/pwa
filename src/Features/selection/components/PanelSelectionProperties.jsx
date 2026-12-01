@@ -145,7 +145,7 @@ export default function PanelSelectionProperties() {
     // package's properties (tasks, hours, annotations).
     type = "WORK_PACKAGE";
   } else if (
-    isBusinessObjectsModuleKey(selectedViewerKey) &&
+    (isBusinessObjectsModuleKey(selectedViewerKey) || isScopeViewer) &&
     selectedItem?.type === "BUSINESS_OBJECT"
   ) {
     // Business object selected in the Ouvrages drawer: the object's
@@ -153,7 +153,8 @@ export default function PanelSelectionProperties() {
     // on the map replaces it like any other selection — the SOLO display and
     // the module's ACTIVE object are separate states and survive it. Scoped
     // to the module: leaving it keeps the item, and the other modules must
-    // fall through to their own default.
+    // fall through to their own default. The SCOPE module shows it too: its
+    // popper lists the quantities (read-only rows selecting the object).
     type = "BUSINESS_OBJECT";
   } else if (isScopeViewer && selectedItem?.type === "LISTING") {
     // SCOPE module: listings of every nature sit in the same panel, so the

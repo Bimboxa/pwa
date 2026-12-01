@@ -26,6 +26,7 @@ import {
 } from "@mui/icons-material";
 
 import IconFloorPlan from "Features/icons/IconFloorPlan";
+import IconQty from "Features/icons/IconQty";
 
 // Curated icons a scope can pick for a configurable left-band module
 // (scopeConfigs.moduleIconKeysByKey: {moduleKey: iconKey}). Same shape as
@@ -58,6 +59,8 @@ const moduleIconsMap = new Map([
   ["pushPin", PushPin],
   ["locationOn", LocationOn],
   ["floorPlan", IconFloorPlan],
+  // "Qté" text glyph (quantities module)
+  ["qty", IconQty],
 ]);
 
 export const MODULE_ICON_KEYS = [...moduleIconsMap.keys()];
