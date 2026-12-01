@@ -1,18 +1,7 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
 import {
@@ -39,7 +28,6 @@ import {
   ListItemButton,
   IconButton,
   InputBase,
-  Divider,
   Tooltip,
   Chip,
 } from "@mui/material";
@@ -155,7 +143,7 @@ import useSelectedZone from "Features/zonings/hooks/useSelectedZone";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useExtraBaseMapIdsIn3d from "Features/threedEditor/hooks/useExtraBaseMapIdsIn3d";
 import useUpdateAnnotationTemplate from "Features/annotations/hooks/useUpdateAnnotationTemplate";
-import useReorderAnnotationTemplates from "Features/annotations/hooks/useReorderAnnotationTemplates";
+import ListAnnotationTemplatesGrouped from "Features/annotations/components/ListAnnotationTemplatesGrouped";
 import useDrawFromTemplate from "Features/mapEditor/hooks/useDrawFromTemplate";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import usePanelResize from "Features/layout/hooks/usePanelResize";
@@ -166,7 +154,6 @@ import computeAnnotationTemplateQties from "Features/annotations/utils/computeAn
 import getAnnotationRowListingId from "Features/blocks/utils/getAnnotationRowListingId";
 import mergePaintedQtiesIntoTemplateQties from "Features/annotations/utils/mergePaintedQtiesIntoTemplateQties";
 import getStrokeWidthLabel from "Features/annotations/utils/getStrokeWidthLabel";
-import groupAnnotationTemplatesByGroupLabel from "Features/annotations/utils/groupAnnotationTemplatesByGroupLabel";
 import {
   getBusinessObjectTypeKeyFromModuleKey,
   isBusinessObjectsModuleKey,
@@ -186,6 +173,8 @@ const DIMENSION_SHAPES = ["COTE", "RULER"];
 
 function SortableAnnotationTemplateRow({
   RowComponent = AnnotationTemplateRow,
+  // the group of the template is being dragged (it moves with its header)
+  dimmed = false,
   ...props
 }) {
   const {
@@ -200,7 +189,7 @@ function SortableAnnotationTemplateRow({
   const sortableStyle = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.4 : 1,
+    opacity: isDragging || dimmed ? 0.4 : 1,
   };
 
   return (
@@ -971,7 +960,6 @@ function AnnotationTemplatesForListing({
     [allTemplates, visibleTemplateIds]
   );
   const spriteImage = useAnnotationSpriteImage();
-  const reorderAnnotationTemplates = useReorderAnnotationTemplates();
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
   const isThreedViewer = useSelector((s) =>
     isThreedFamilyViewerKey(s.viewers.selectedViewerKey)
@@ -993,41 +981,9 @@ function AnnotationTemplatesForListing({
     [annotations, annotationTemplateById, paintedQtiesByTemplateId]
   );
 
-  // helpers - grouped templates (with group headers inserted)
-
-  const groupedItems = useMemo(
-    () => groupAnnotationTemplatesByGroupLabel(annotationTemplates),
-    [annotationTemplates]
-  );
-
-  // helpers - sortable IDs (only real templates, not group headers)
-
-  const sortableIds = useMemo(
-    () => (annotationTemplates ?? []).map((t) => t.id),
-    [annotationTemplates]
-  );
-
   // state
 
   const [openCreateDialog, setOpenCreateDialog] = useState(false);
-
-  // dnd sensors
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  );
-
-  // dnd handlers
-
-  const handleDragEnd = useCallback(
-    (event) => {
-      if (readOnly) return;
-      // Reorder against the full sorted list (not the SELECT-mode filtered
-      // view) so the regenerated orderIndex keys cover the hidden templates.
-      reorderAnnotationTemplates(event, allTemplates);
-    },
-    [reorderAnnotationTemplates, allTemplates, readOnly]
-  );
 
   // helpers - empty listing: the explicit create-first-template box replaces
   // the rows + dashed add row (`allTemplates` is undefined while loading).
@@ -1044,80 +1000,45 @@ function AnnotationTemplatesForListing({
   return (
     <Box>
       {!showEmptyState && (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={sortableIds}
-            strategy={verticalListSortingStrategy}
-          >
-            <List dense disablePadding>
-              {groupedItems?.map((item, idx) => {
-                if (item.isGroupDivider) {
-                  return (
-                    <Divider
-                      key={`divider-${idx}`}
-                      sx={{ mx: 3, my: 0.5, borderColor: "divider" }}
-                    />
-                  );
+        <ListAnnotationTemplatesGrouped
+          listingId={listingId}
+          templates={annotationTemplates}
+          allTemplates={allTemplates}
+          readOnly={readOnly}
+          canManageGroups={canEdit}
+          renderTemplate={(item, { dimmed }) => {
+            if (item?.isDivider) return null;
+            // Section marks (BASE_MAP_LINK) belong to the Fonds de plan
+            // module: drawn from its « Dessiner un trait de coupe » command
+            // and located from SectionBaseMapSectionLines. A legacy
+            // template of that shape never shows as a drawable row.
+            if (resolveDrawingShape(item) === "BASE_MAP_LINK") return null;
+            const templateQties = qtiesById?.[item.id];
+            // Annotations + parts painted in 3D with the template: both
+            // are counted (colored main quantity).
+            const count =
+              (templateQties?.count || 0) + (templateQties?.paintedCount || 0);
+            const qtyLabel = templateQties?.mainQtyLabel;
+            return (
+              <SortableAnnotationTemplateRow
+                key={item.id}
+                annotationTemplate={item}
+                count={count}
+                qtyLabel={qtyLabel}
+                listingId={listingId}
+                spriteImage={spriteImage}
+                isVerticalBaseMap={isVerticalBaseMap}
+                forceDrawMode={
+                  isMeshesModule &&
+                  DIMENSION_SHAPES.includes(resolveDrawingShape(item))
                 }
-                if (item.isGroupHeader) {
-                  return (
-                    <Typography
-                      key={`group-${item.groupLabel}`}
-                      variant="caption"
-                      sx={{
-                        display: "block",
-                        pl: 3,
-                        pt: idx > 0 ? 1 : 0.5,
-                        pb: 0.5,
-                        color: "text.secondary",
-                        textTransform: "uppercase",
-                        fontWeight: 600,
-                        fontSize: "0.7rem",
-                        letterSpacing: 0.5,
-                      }}
-                    >
-                      {item.groupLabel}
-                    </Typography>
-                  );
-                }
-                if (item?.isDivider) return null;
-                // Section marks (BASE_MAP_LINK) belong to the Fonds de plan
-                // module: drawn from its « Dessiner un trait de coupe » command
-                // and located from SectionBaseMapSectionLines. A legacy
-                // template of that shape never shows as a drawable row.
-                if (resolveDrawingShape(item) === "BASE_MAP_LINK") return null;
-                const templateQties = qtiesById?.[item.id];
-                // Annotations + parts painted in 3D with the template: both
-                // are counted (colored main quantity).
-                const count =
-                  (templateQties?.count || 0) +
-                  (templateQties?.paintedCount || 0);
-                const qtyLabel = templateQties?.mainQtyLabel;
-                return (
-                  <SortableAnnotationTemplateRow
-                    key={item.id}
-                    annotationTemplate={item}
-                    count={count}
-                    qtyLabel={qtyLabel}
-                    listingId={listingId}
-                    spriteImage={spriteImage}
-                    isVerticalBaseMap={isVerticalBaseMap}
-                    forceDrawMode={
-                      isMeshesModule &&
-                      DIMENSION_SHAPES.includes(resolveDrawingShape(item))
-                    }
-                    readOnly={readOnly}
-                    locateListing={locateListing}
-                  />
-                );
-              })}
-            </List>
-          </SortableContext>
-        </DndContext>
+                readOnly={readOnly}
+                locateListing={locateListing}
+                dimmed={dimmed}
+              />
+            );
+          }}
+        />
       )}
 
       {showEmptyLibrary && (
