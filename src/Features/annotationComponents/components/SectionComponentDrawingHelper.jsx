@@ -74,7 +74,8 @@ export default function SectionComponentDrawingHelper() {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <ListComponentItemsToggles items={items} onToggle={handleToggle} />
         </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        {/* never shrunk: the labels of the list truncate instead */}
+        <Box sx={{ flexShrink: 0 }}>
           <SvgComponentPreview
             source={newAnnotation}
             componentTemplate={componentTemplate}

@@ -161,6 +161,7 @@ import {
 import canLocateBusinessObjects from "Features/businessObjects/utils/canLocateBusinessObjects";
 import getLocationTemplateListingIds from "Features/businessObjects/utils/getLocationTemplateListingIds";
 import useBusinessObjectsModuleLabel from "Features/businessObjects/hooks/useBusinessObjectsModuleLabel";
+import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 import SectionPopperBusinessObjects from "Features/popperMapListings/components/SectionPopperBusinessObjects";
 
 // Drawing shapes the Maillage module arms from their template row (they ride
@@ -615,8 +616,9 @@ function AnnotationTemplateRow({
                   lineHeight: 1.3,
                   userSelect: "none",
                   // a « Composant » template reads in italic
-                  ...(resolveDrawingShape(annotationTemplate) ===
-                    "COMPONENT" && { fontStyle: "italic" }),
+                  ...(isComponentShape(
+                    resolveDrawingShape(annotationTemplate)
+                  ) && { fontStyle: "italic" }),
                   ...(wrapLabel
                     ? {
                         whiteSpace: "normal",

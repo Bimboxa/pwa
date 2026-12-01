@@ -50,6 +50,11 @@ import {
   isPolylineLikeShape,
   resolveDrawingShape,
 } from "Features/annotations/constants/drawingShapeConfig";
+import {
+  COMPONENT_ITEM_TYPE_POLYGON,
+  COMPONENT_POLYGON_SHAPE,
+} from "Features/annotationComponents/constants/componentConstants";
+import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 import { MATERIAL3D_NONE_KEY } from "Features/photorealRender/utils/material3dPresets";
 import { getDrawingToolsByShape } from "Features/mapEditor/constants/drawingTools.jsx";
 
@@ -227,6 +232,26 @@ export default function FormAnnotationTemplateVariantBlock({
       blockId,
       ...(block?.label && !annotationTemplate?.label?.trim()
         ? { label: block.label }
+        : {}),
+    });
+  }
+
+  // « Composant » drawn as a line ↔ as a surface: the surface templates it
+  // includes only make sense for a surface.
+  function handleComponentShapeChange(newDrawingShape) {
+    const componentItems = annotationTemplate?.componentItems;
+    onChange({
+      ...annotationTemplate,
+      drawingShape: newDrawingShape,
+      ...getDefaultsForShape(newDrawingShape),
+      ...(Array.isArray(componentItems)
+        ? {
+            componentItems: componentItems.filter(
+              (item) =>
+                newDrawingShape === COMPONENT_POLYGON_SHAPE ||
+                item?.type !== COMPONENT_ITEM_TYPE_POLYGON
+            ),
+          }
         : {}),
     });
   }
@@ -641,11 +666,13 @@ export default function FormAnnotationTemplateVariantBlock({
           )}
 
           {/* Component items (COMPONENT): the templates it generates */}
-          {drawingShape === "COMPONENT" && (
+          {isComponentShape(drawingShape) && (
             <Box sx={{ width: 1 }}>
               <FieldAnnotationTemplateComponentItems
                 value={annotationTemplate?.componentItems}
                 onChange={handleComponentItemsChange}
+                shape={drawingShape}
+                onShapeChange={handleComponentShapeChange}
                 detectSurfacesWithSource={
                   annotationTemplate?.componentDetectSurfacesWithSource
                 }

@@ -638,7 +638,7 @@ export default function AnnotationTemplateIcon({
           </g>
         )}
         {/* « Composant » badge: a small secondary disc with a "C", top right */}
-        {shape === "COMPONENT" && (
+        {(shape === "COMPONENT" || shape === "COMPONENT_POLYGON") && (
           <g>
             <circle
               cx="15"

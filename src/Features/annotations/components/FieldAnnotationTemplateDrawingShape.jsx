@@ -13,10 +13,14 @@ import DRAWING_SHAPES from "Features/annotations/constants/drawingShapes.jsx";
 const PRIMARY_KEYS = ["POLYLINE", "POLYGON"];
 
 export default function FieldAnnotationTemplateDrawingShape({
-  value,
+  value: valueProp,
   onChange,
 }) {
   // data
+
+  // « Composant » is one entry, whether drawn as a line (COMPONENT) or as a
+  // surface (COMPONENT_POLYGON — picked in the « Composant » section).
+  const value = valueProp === "COMPONENT_POLYGON" ? "COMPONENT" : valueProp;
 
   const primaryShapes = PRIMARY_KEYS.map((key) =>
     DRAWING_SHAPES.find((shape) => shape.key === key)
@@ -40,7 +44,7 @@ export default function FieldAnnotationTemplateDrawingShape({
   // handlers
 
   function handleSelect(key) {
-    onChange(key);
+    if (key !== value) onChange(key);
     setAnchorEl(null);
   }
 

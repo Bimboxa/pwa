@@ -659,10 +659,22 @@ DRAWING_SHAPE_CONFIG.COMPONENT = {
   ),
 };
 
+// COMPONENT_POLYGON: the « Composant » drawn like a POLYGON (a surface, its
+// holes being the `cuts` of the drawn annotation). Same rules as COMPONENT.
+DRAWING_SHAPE_CONFIG.COMPONENT_POLYGON = {
+  ...DRAWING_SHAPE_CONFIG.POLYGON,
+  label: "Composant",
+  tools: DRAWING_SHAPE_CONFIG.POLYGON.tools.filter(
+    (key) => key !== MESH_BRUSH_TOOL_KEY
+  ),
+};
+
 // drawingShape carried by the ANNOTATIONS drawn with a template of the given
-// shape: the shape itself, except for COMPONENT (see above).
+// shape: the shape itself, except for the components (see above).
 export function getAnnotationDrawingShape(drawingShape) {
-  return drawingShape === "COMPONENT" ? "POLYLINE" : drawingShape;
+  if (drawingShape === "COMPONENT") return "POLYLINE";
+  if (drawingShape === "COMPONENT_POLYGON") return "POLYGON";
+  return drawingShape;
 }
 
 // A template shape drawn and styled as a line (POLYLINE, COMPONENT).
