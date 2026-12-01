@@ -22,7 +22,9 @@ export function getTemplateChangeTargets(annotations, template) {
 // template fields the merge actually changed, the new template's ids and
 // lock set, `type` only when it changes, a templateless row becomes a regular
 // listing annotation. Incompatible rows of a mixed selection are left
-// untouched. Returns the number of updated rows.
+// untouched. `componentItemsEnabled`: when `template` is a component, the
+// items each row (a new source) generates — see useComponentsSync. Returns
+// the number of updated rows.
 export default function useChangeAnnotationsTemplate() {
   const mainBaseMap = useMainBaseMap();
   const updateAnnotations = useUpdateAnnotations();
@@ -30,7 +32,7 @@ export default function useChangeAnnotationsTemplate() {
   return async function changeAnnotationsTemplate(
     annotations,
     template,
-    { baseMap } = {}
+    { baseMap, componentItemsEnabled } = {}
   ) {
     if (!template) return 0;
     const updates = getTemplateChangeTargets(annotations, template)
@@ -41,7 +43,10 @@ export default function useChangeAnnotationsTemplate() {
           baseMap: baseMap ?? mainBaseMap,
         })
       )
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((update) =>
+        componentItemsEnabled ? { ...update, componentItemsEnabled } : update
+      );
     if (updates.length > 0) await updateAnnotations(updates);
     return updates.length;
   };

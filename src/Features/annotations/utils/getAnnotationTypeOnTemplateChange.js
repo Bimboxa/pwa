@@ -1,6 +1,7 @@
 import {
   resolveDrawingShape,
   resolveDrawingShapeFromType,
+  getAnnotationDrawingShape,
   getAnnotationType,
   getGeometryKindFromType,
 } from "../constants/drawingShapeConfig";
@@ -33,7 +34,11 @@ export default function getAnnotationTypeOnTemplateChange(
   annotation,
   template
 ) {
-  const resolvedShape = resolveDrawingShape(template);
+  // A component template is drawn as a POLYLINE / POLYGON row: compared on
+  // that shape, so a STRIP given a line component stays a STRIP.
+  const resolvedShape = getAnnotationDrawingShape(
+    resolveDrawingShape(template)
+  );
   if (!resolvedShape) return null;
 
   const currentType = getEffectiveAnnotationType(annotation);

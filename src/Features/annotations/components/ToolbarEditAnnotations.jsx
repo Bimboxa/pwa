@@ -64,6 +64,8 @@ import DialogGeneric from "Features/layout/components/DialogGeneric";
 import usePanelResize from "Features/layout/hooks/usePanelResize";
 import PanelFooter from "Features/layout/components/PanelFooter";
 import DatagridAnnotations from "./DatagridAnnotations";
+import DialogApplyComponentTemplate from "Features/annotationComponents/components/DialogApplyComponentTemplate";
+import isComponentTemplate from "Features/annotationComponents/utils/isComponentTemplate";
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
 
 // Properties toolbar of SEVERAL selected annotations (template groups,
@@ -129,6 +131,9 @@ export default function ToolbarEditAnnotations({
     reset: resetSize,
   } = usePanelResize({ paperRef, widthFactor: 2 });
   const [templateAnchorEl, setTemplateAnchorEl] = useState(null);
+  // component template picked in the menu, awaiting its items dialog
+  const [pendingComponentTemplate, setPendingComponentTemplate] =
+    useState(null);
   const [pendingHeight, setPendingHeight] = useState(null);
   const [pendingOffsetZ, setPendingOffsetZ] = useState(null);
   const [pendingIsExt, setPendingIsExt] = useState(null);
@@ -362,11 +367,31 @@ export default function ToolbarEditAnnotations({
     );
     if (!template) return;
 
+    // A component: its items are picked in a dialog before anything is
+    // written (see DialogApplyComponentTemplate).
+    if (isComponentTemplate(template) && template.id !== commonTemplateId) {
+      handleTemplateDropdownClose();
+      setPendingComponentTemplate(template);
+      return;
+    }
+
     // Batch diff-only patch of the compatible rows (same path as the
     // single-selection toolbar and the « Changer de style » command).
     await changeAnnotationsTemplate(annotations, template, { baseMap });
     handleTemplateDropdownClose();
   }
+
+  async function handleComponentTemplateConfirm(componentItemsEnabled) {
+    await changeAnnotationsTemplate(annotations, pendingComponentTemplate, {
+      baseMap,
+      componentItemsEnabled,
+    });
+    setPendingComponentTemplate(null);
+  }
+
+  const pendingComponentTargets = pendingComponentTemplate
+    ? getTemplateTargets(pendingComponentTemplate)
+    : [];
 
   // The selected items this toolbar does not list (mailles, cut lines of a
   // mixed selection — their own sections, below): they survive its actions.
@@ -677,6 +702,15 @@ export default function ToolbarEditAnnotations({
           />
         </Menu>
       </Paper>
+
+      <DialogApplyComponentTemplate
+        open={Boolean(pendingComponentTemplate)}
+        onClose={() => setPendingComponentTemplate(null)}
+        onConfirm={handleComponentTemplateConfirm}
+        componentTemplate={pendingComponentTemplate}
+        annotation={pendingComponentTargets[0]}
+        count={pendingComponentTargets.length}
+      />
 
       <DialogGeneric
         title={countLabel}
