@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import downloadBlob from "Features/files/utils/downloadBlob";
 import extractPdfPage from "Features/pdf/utils/extractPdfPage";
 import { buildBaseMapSnapshotBlob } from "Features/assistantRelay/services/buildBaseMapSnapshotImage";
+import buildBaseMapZoomTiles from "Features/promptIaScope/services/buildBaseMapZoomTiles";
 
 import instructionsBody from "../docs/PROMPT_IA_INSTRUCTIONS.md?raw";
 import buildPromptIaContext from "./buildPromptIaContext";
@@ -14,10 +15,14 @@ import {
   getPromptIaAttachmentKind,
   isCompressibleAttachment,
 } from "../utils/promptIaAttachmentTypes";
+import buildPromptIaZoomsSection from "../utils/buildPromptIaZoomsSection";
 import summarizeDxf from "../utils/summarizeDxf";
 import summarizeIfc from "../utils/summarizeIfc";
 
-const ATTACHMENTS_DIR = "pieces-jointes";
+const INSTRUCTIONS_FILE = "INSTRUCTIONS.md";
+const CONTEXT_FILE = "contexte.json";
+const PLAN_IMAGE_FILE = "plan.png";
+const PLAN_PDF_FILE = "plan.pdf";
 export const RESULT_ZIP_FILE = "resultat.zip";
 export const RESULT_JSON_FILE = "resultat.json";
 export const HEIGHT_MAP_FILE = "hauteurs.png";
@@ -106,6 +111,11 @@ export function buildInstructionsMarkdown({ context, hasPdf }) {
             : ""
         }`
       : "- (pas de PDF source : travaille sur `plan.png`, voie B)",
+    ...(context.plan.zooms?.length
+      ? [
+          `- \`plan-zoom-L…C….png\` — ${context.plan.zooms.length} zooms haute définition du fond (\`plan.zooms\`, section « Zooms haute définition »)`,
+        ]
+      : []),
     ...(heightMap
       ? [
           `- \`${heightMap.file}\` — carte des hauteurs du scan, même taille que \`plan.png\` (0 → ${heightMap.zMax} m au-dessus du plan, encodage RG16, voir \`plan.heightMap\`)`,
@@ -168,10 +178,23 @@ export function buildInstructionsMarkdown({ context, hasPdf }) {
           "",
         ]
       : []),
-    "**Fichiers**",
+    "**Fichiers** (tous à la racine du zip, sans dossier)",
     "",
     ...files,
     "",
+    ...(context.plan.zooms?.length
+      ? [
+          ...buildPromptIaZoomsSection({
+            overviewFile: PLAN_IMAGE_FILE,
+            zoomFilePattern: "plan-zoom-L<ligne>C<colonne>.png",
+            contextPath: "plan.zooms[]",
+            zoom: context.plan.zooms[0],
+            pdfAllowed: hasPdf,
+            single: true,
+          }),
+          "",
+        ]
+      : []),
     "---",
     "",
     instructionsBody.trim(),
@@ -183,8 +206,10 @@ export function buildInstructionsMarkdown({ context, hasPdf }) {
 /**
  * Builds and downloads `prompt-ia-<plan>.zip`: INSTRUCTIONS.md, plan.png
  * (reference frame), plan.pdf when the source PDF is available locally,
- * contexte.json and the attached files under `pieces-jointes/` (PDF,
- * pictures, DXF / IFC sources with their digest in contexte.json).
+ * contexte.json and the attached files (PDF, pictures, DXF / IFC sources
+ * with their digest in contexte.json) — every entry at the ROOT of the zip,
+ * no folder. `zooms` adds the high-definition tiles of the plan
+ * (`plan-zoom-L<row>C<col>.png`, described in `plan.zooms`).
  *
  * `attachments` = [{ resource, file }] (file: File/Blob read from db.files).
  *
@@ -199,6 +224,7 @@ export default async function buildPromptIaZip({
   mode,
   attachments = [],
   detailBaseMaps = [],
+  zooms = false,
   download = true,
 }) {
   const picture = await buildBaseMapSnapshotBlob({
@@ -252,14 +278,39 @@ export default async function buildPromptIaZip({
     };
   }
 
-  const taken = new Set();
+  // every entry sits at the root: the attachments must not take a name of
+  // the zip's own files
+  const taken = new Set(
+    [
+      INSTRUCTIONS_FILE,
+      CONTEXT_FILE,
+      PLAN_IMAGE_FILE,
+      PLAN_PDF_FILE,
+      HEIGHT_MAP_FILE,
+      HEIGHT_MAP_PREVIEW_FILE,
+    ].map((name) => name.toLowerCase())
+  );
+
+  // High-definition tiles of the plan, in the frame of plan.png.
+  const tiles = [];
+  let zoomsReason = null;
+  if (zooms) {
+    try {
+      for (const tile of await buildBaseMapZoomTiles({ baseMap })) {
+        const file = `plan-zoom-${tile.key}.png`;
+        taken.add(file.toLowerCase());
+        tiles.push({ ...tile, file });
+      }
+    } catch (err) {
+      console.warn("[promptIa] zoom tiles failed", err);
+      zoomsReason = err?.message ?? String(err);
+    }
+  }
+
   const attached = [];
   for (const { resource, file } of attachments) {
     if (!resource?.id || !file) continue;
-    const entry = `${ATTACHMENTS_DIR}/${attachmentEntryName(
-      resource.name,
-      taken
-    )}`;
+    const entry = attachmentEntryName(resource.name, taken);
     const isPdf = resource.fileType === "PDF" || /\.pdf$/i.test(resource.name);
     let frames = { pageCount: null, pages: [] };
     if (isPdf) {
@@ -298,6 +349,14 @@ export default async function buildPromptIaZip({
     mode,
     attachments: attached,
     detailBaseMaps,
+    zooms: tiles.map((tile) => ({
+      file: tile.file,
+      row: tile.row,
+      col: tile.col,
+      width: tile.width,
+      height: tile.height,
+      frame: tile.frame,
+    })),
     heightMap: relief
       ? {
           file: HEIGHT_MAP_FILE,
@@ -316,11 +375,13 @@ export default async function buildPromptIaZip({
   });
 
   const zip = new JSZip();
-  zip.file("INSTRUCTIONS.md", instructions);
-  zip.file("contexte.json", JSON.stringify(context, null, 2));
+  zip.file(INSTRUCTIONS_FILE, instructions);
+  zip.file(CONTEXT_FILE, JSON.stringify(context, null, 2));
   // PNG / PDF are already compressed: store them as-is.
-  zip.file("plan.png", picture.blob, { compression: "STORE" });
-  if (planPdf) zip.file("plan.pdf", planPdf, { compression: "STORE" });
+  zip.file(PLAN_IMAGE_FILE, picture.blob, { compression: "STORE" });
+  if (planPdf) zip.file(PLAN_PDF_FILE, planPdf, { compression: "STORE" });
+  for (const tile of tiles)
+    zip.file(tile.file, tile.blob, { compression: "STORE" });
   if (relief) {
     zip.file(HEIGHT_MAP_FILE, relief.blob, { compression: "STORE" });
     zip.file(HEIGHT_MAP_PREVIEW_FILE, relief.previewBlob, {
@@ -345,10 +406,11 @@ export default async function buildPromptIaZip({
   return {
     fileName,
     files: [
-      "INSTRUCTIONS.md",
-      "contexte.json",
-      "plan.png",
-      ...(pdf.file ? ["plan.pdf"] : []),
+      INSTRUCTIONS_FILE,
+      CONTEXT_FILE,
+      PLAN_IMAGE_FILE,
+      ...(pdf.file ? [PLAN_PDF_FILE] : []),
+      ...tiles.map((tile) => tile.file),
       ...(relief ? [HEIGHT_MAP_FILE, HEIGHT_MAP_PREVIEW_FILE] : []),
       ...attached.map((a) => a.file),
     ],
@@ -357,6 +419,8 @@ export default async function buildPromptIaZip({
     hasHeightMap: Boolean(relief),
     heightMapZMax: relief?.zMax ?? null,
     heightMapReason,
+    zoomsCount: tiles.length,
+    zoomsReason,
     sizeBytes: blob.size,
     blob,
   };

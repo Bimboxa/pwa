@@ -209,6 +209,9 @@ export function pickExamples(existing, max = MAX_EXAMPLES) {
  * @param {Object|null} [p.heightMap] - height map picture of a scan base map
  *   (buildPromptIaHeightMapImages): {file, previewFile, width, height, zMax,
  *   coverage, cellSizeM}
+ * @param {Object[]} [p.zooms] - high-definition tiles of plan.png: {file,
+ *   row, col, width, height, frame: {x0, y0, x1, y1}} (frame normalized in
+ *   the plan)
  */
 export default function buildPromptIaContext({
   baseMap,
@@ -221,6 +224,7 @@ export default function buildPromptIaContext({
   attachments = [],
   detailBaseMaps = [],
   heightMap = null,
+  zooms = [],
 }) {
   const ref = baseMap.getImageSize?.() || baseMap.image?.imageSize;
   const refWidth = Math.round(ref.width);
@@ -270,6 +274,8 @@ export default function buildPromptIaContext({
       pixelsPerCm: widthMeters
         ? round4(image.width / (widthMeters * 100))
         : null,
+      // crops of plan.png at full resolution, each with its frame in the plan
+      ...(zooms.length ? { zooms } : {}),
       // Scan base map: heights above the plan, pixel for pixel with plan.png
       heightMap: heightMap ? summarizeHeightMap(heightMap, baseMap) : null,
     },

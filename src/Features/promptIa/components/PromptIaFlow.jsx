@@ -8,6 +8,7 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
+  Divider,
   FormControlLabel,
   Stack,
   Typography,
@@ -28,9 +29,7 @@ import ListPromptIaFiles from "./ListPromptIaFiles";
 import SectionPromptIaZipDownload from "./SectionPromptIaZipDownload";
 import StepperPromptIa from "./StepperPromptIa";
 
-import PROMPT_IA_STEPS, {
-  PROMPT_IA_COMPACT_STEPS,
-} from "../utils/promptIaSteps";
+import PROMPT_IA_STEPS from "../utils/promptIaSteps";
 
 import useApplyPromptIaOutput from "../hooks/useApplyPromptIaOutput";
 import usePromptIaAttachments from "../hooks/usePromptIaAttachments";
@@ -71,8 +70,8 @@ function plural(n, one, many) {
  * `hideHeader`: no close button / title / subtitle (the host dialog shows
  * them), only the stepper. `templatesOnly`: the mode is locked to the
  * detection from the listing's templates (no mode checkboxes) — the context
- * step keeps the description and the attachments. `compact`: two steps,
- * prompt (context + zip download, which jumps to the result) and result.
+ * step keeps the description and the attachments. `compact`: ONE page, no
+ * stepper — the prompt (context + zip download) then the result below it.
  * `onCreated(result)`: called once the result is applied (the dialog closes
  * on it).
  */
@@ -108,6 +107,8 @@ export default function PromptIaFlow({
   const [fromTemplates, setFromTemplates] = useState(true);
   const [free, setFree] = useState(false);
   const [details, setDetails] = useState(false);
+  // high-definition tiles of the plan in the zip (heavier zip)
+  const [zooms, setZooms] = useState(false);
   const [description, setDescription] = useState(initialDescription);
   const [attachErrors, setAttachErrors] = useState([]);
   const [attaching, setAttaching] = useState(false);
@@ -182,13 +183,13 @@ export default function PromptIaFlow({
       ? "Que faut-il repérer ? Facultatif. Exemple : repérer les acrotères et les relevés d’étanchéité, un détail par type…"
       : "Précisions (facultatif). Exemple : ne traiter que la zone nord du plan…";
 
-  // steps: full = context → zip → result; compact = prompt → result
-  const steps = compact ? PROMPT_IA_COMPACT_STEPS : PROMPT_IA_STEPS;
-  const zipStep = compact ? -1 : 1;
+  // steps: context → zip → result; compact shows everything on one page
+  const steps = PROMPT_IA_STEPS;
+  const zipStep = 1;
   const resultStep = steps.length - 1;
-  const completed = compact
-    ? [Boolean(built), Boolean(lastResult)]
-    : [valid, Boolean(built), Boolean(lastResult)];
+  const completed = [valid, Boolean(built), Boolean(lastResult)];
+  const showContext = compact || step === 0;
+  const showResult = compact || step === resultStep;
 
   const previewChips = preview
     ? [
@@ -289,7 +290,7 @@ export default function PromptIaFlow({
     // they are attachments wherever they land.
     e.preventDefault();
     e.stopPropagation();
-    if (step === 0) handleAttachFiles(e.dataTransfer?.files);
+    if (showContext) handleAttachFiles(e.dataTransfer?.files);
   }
 
   function handleDragOver(e) {
@@ -324,10 +325,9 @@ export default function PromptIaFlow({
         },
         attachments: await loadFiles(),
         detailBaseMaps: detailBaseMaps ?? [],
+        zooms,
       });
       setBuilt(result);
-      // compact: the zip is the prompt, next comes the AI's answer
-      if (compact) setStep(resultStep);
     } catch (err) {
       console.error("[promptIa] zip failed", err);
       setBuildError(err?.message ?? String(err));
@@ -440,10 +440,31 @@ export default function PromptIaFlow({
         }.`
       : "";
 
-  // Zip download + its alerts: the zip step, or the end of the prompt step in
-  // compact mode (the download then jumps to the result step).
+  // Zip options, download and alerts: the zip step, or the end of the prompt
+  // part of the single page in compact mode.
   const zipSection = (
     <>
+      <FormControlLabel
+        sx={{ alignItems: "flex-start", mr: 0 }}
+        control={
+          <Checkbox
+            size="small"
+            sx={{ py: 0.25 }}
+            checked={zooms}
+            onChange={handleModeChange(setZooms)}
+            disabled={building}
+          />
+        }
+        label={
+          <Box>
+            <Typography variant="body2">Zooms haute définition</Typography>
+            <Typography variant="caption" color="text.secondary">
+              Découpes agrandies du fond, pour des sommets précis. Zip plus
+              lourd.
+            </Typography>
+          </Box>
+        }
+      />
       <SectionPromptIaZipDownload
         onDownload={download}
         disabled={!canDownload}
@@ -464,6 +485,23 @@ export default function PromptIaFlow({
               : ""}
           </Alert>
         )}
+        {built && zooms && (
+          <Alert
+            severity={
+              built.zoomsReason
+                ? "warning"
+                : built.zoomsCount > 0
+                  ? "success"
+                  : "info"
+            }
+          >
+            {built.zoomsReason
+              ? `Zooms non joints : ${built.zoomsReason}`
+              : built.zoomsCount > 0
+                ? `${plural(built.zoomsCount, "zoom haute définition joint", "zooms haute définition joints")}.`
+                : "Pas de zoom : le fond est déjà lisible à pleine résolution dans plan.png."}
+          </Alert>
+        )}
         {built && isScan && (
           <Alert severity={built.hasHeightMap ? "info" : "warning"}>
             {built.hasHeightMap
@@ -474,10 +512,23 @@ export default function PromptIaFlow({
         {buildError && <Alert severity="error">{buildError}</Alert>}
       </SectionPromptIaZipDownload>
       <Typography variant="caption" color="text.secondary">
-        Le zip contient les consignes, le plan en image, le PDF source s’il
-        existe, les modèles de la liste et les pièces jointes (PDF, DXF, IFC…).
+        Le zip contient, à plat, les consignes, le plan en image, le PDF source
+        s’il existe, les modèles de la liste et les pièces jointes (PDF, DXF,
+        IFC…).
       </Typography>
     </>
+  );
+
+  const createButton = (
+    <Button
+      variant="contained"
+      color="secondary"
+      onClick={handleCreate}
+      disabled={!canCreate}
+      startIcon={busy ? <CircularProgress size={14} color="inherit" /> : null}
+    >
+      {hasExtendedPreview ? "Créer" : "Créer les annotations"}
+    </Button>
   );
 
   return (
@@ -495,43 +546,48 @@ export default function PromptIaFlow({
         ...sx,
       }}
     >
-      <Box
-        sx={{
-          px: 1.5,
-          pt: hideHeader ? 2 : 1.5,
-          pb: 2,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        {!hideHeader && (
-          <>
-            {onClose && (
-              <Button size="small" color="inherit" onClick={onClose}>
-                {closeLabel}
-              </Button>
-            )}
-            <Typography variant="h6" sx={{ mt: 1 }}>
-              Prompt IA
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Faites détecter les annotations par l’outil de chat IA de votre
-              choix (ChatGPT, Claude…), sans connexion au relais.
-            </Typography>
-          </>
-        )}
-        <StepperPromptIa
-          activeStep={step}
-          onStepChange={setStep}
-          completed={completed}
-          disabled={busy}
-          steps={steps}
-          sx={{ mt: hideHeader ? 0 : 2.5, px: 1 }}
-        />
-      </Box>
+      {!(compact && hideHeader) && (
+        <Box
+          sx={{
+            px: 1.5,
+            pt: hideHeader ? 2 : 1.5,
+            pb: 2,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          {!hideHeader && (
+            <>
+              {onClose && (
+                <Button size="small" color="inherit" onClick={onClose}>
+                  {closeLabel}
+                </Button>
+              )}
+              <Typography variant="h6" sx={{ mt: 1 }}>
+                Prompt IA
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Faites détecter les annotations par l’outil de chat IA de votre
+                choix (ChatGPT, Claude…), sans connexion au relais.
+              </Typography>
+            </>
+          )}
+          {!compact && (
+            <StepperPromptIa
+              activeStep={step}
+              onStepChange={setStep}
+              completed={completed}
+              disabled={busy}
+              steps={steps}
+              sx={{ mt: hideHeader ? 0 : 2.5, px: 1 }}
+            />
+          )}
+        </Box>
+      )}
       <Stack spacing={1.5} sx={{ p: 2, flex: 1, overflowY: "auto" }}>
-        {step === 0 && (
+        {showContext && (
           <>
+            {compact && <Typography variant="subtitle2">1 · Prompt</Typography>}
             {!templatesOnly && (
               <>
                 <Typography variant="subtitle2">Que détecter ?</Typography>
@@ -672,10 +728,16 @@ export default function PromptIaFlow({
           </>
         )}
 
-        {step === zipStep && zipSection}
+        {!compact && step === zipStep && zipSection}
 
-        {step === resultStep && (
+        {showResult && (
           <>
+            {compact && (
+              <>
+                <Divider sx={{ pt: 1 }} />
+                <Typography variant="subtitle2">2 · Résultat</Typography>
+              </>
+            )}
             <FieldPromptIaResultJson
               value={pasted}
               onChange={handleResultChange}
@@ -826,33 +888,34 @@ export default function PromptIaFlow({
           </>
         )}
       </Stack>
-      <ActionsPromptIaSteps
-        activeStep={step}
-        onBack={() => setStep(step - 1)}
-        onNext={() => setStep(step + 1)}
-        // compact: the result step stays reachable with an answer in hand
-        nextDisabled={step === 0 && !compact && !canDownload}
-        backDisabled={busy}
-        steps={steps}
-        sx={{
-          p: 1.5,
-          borderTop: "1px solid",
-          borderColor: "divider",
-        }}
-        finalAction={
-          <Button
-            variant="contained"
-            color="secondary"
-            onClick={handleCreate}
-            disabled={!canCreate}
-            startIcon={
-              busy ? <CircularProgress size={14} color="inherit" /> : null
-            }
-          >
-            {hasExtendedPreview ? "Créer" : "Créer les annotations"}
-          </Button>
-        }
-      />
+      {compact ? (
+        <Box
+          sx={{
+            p: 1.5,
+            display: "flex",
+            justifyContent: "flex-end",
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          {createButton}
+        </Box>
+      ) : (
+        <ActionsPromptIaSteps
+          activeStep={step}
+          onBack={() => setStep(step - 1)}
+          onNext={() => setStep(step + 1)}
+          nextDisabled={step === 0 && !canDownload}
+          backDisabled={busy}
+          steps={steps}
+          sx={{
+            p: 1.5,
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+          finalAction={createButton}
+        />
+      )}
       <DialogSelectPdfResource
         open={openResources}
         onClose={() => setOpenResources(false)}

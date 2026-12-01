@@ -23,8 +23,12 @@ Fichiers du zip :
 - `hauteurs.png` / `hauteurs-apercu.png` — quand le fond est un scan 3D : la
   carte des hauteurs au-dessus du plan, pixel pour pixel avec `plan.png`
   (`plan.heightMap` dans `contexte.json`, section « Relief et hauteurs (3D) »).
-- `pieces-jointes/…` — les fichiers joints par l'utilisateur (carnet de
-  détails en PDF, documents de référence, plans DXF, maquettes IFC), listés
+- `plan-zoom-L…C….png` — des découpes agrandies de `plan.png`, quand elles
+  sont fournies (`plan.zooms` dans `contexte.json`, section « Zooms haute
+  définition » en tête de ces instructions).
+- les fichiers joints par l'utilisateur (carnet de détails en PDF, documents
+  de référence, plans DXF, maquettes IFC), **à la racine du zip** comme tous
+  les autres fichiers, listés
   dans `contexte.json.attachments` avec leur identifiant `id`, leur chemin
   `file`, leur nature `kind` (`PDF`, `IMAGE`, `DXF`, `IFC`, `OTHER`) et, pour
   un PDF, la taille et la rotation de chaque page. Une pièce `DXF` ou `IFC`

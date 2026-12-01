@@ -16,8 +16,8 @@ import PromptIaFlow from "./PromptIaFlow";
  * procedure of the "Dessin auto" band (SectionListingProcedures): the flow
  * (context → zip → result) for the band's listing, its description
  * pre-filled with the listing's Prompt IA instructions, the mode locked to
- * the detection from the listing's templates, in two steps (prompt zip →
- * result). The zip is built from the displayed base map (`baseMapId` = the
+ * the detection from the listing's templates, on a single page (prompt and
+ * zip, then the result). The zip is built from the displayed base map (`baseMapId` = the
  * band's base map).
  */
 export default function DialogPromptIa({ open, onClose, listingId }) {
