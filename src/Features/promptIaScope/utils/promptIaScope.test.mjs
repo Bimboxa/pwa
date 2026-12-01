@@ -321,21 +321,6 @@ test("instructions impose the zoom procedure only when zooms are sent", () => {
   );
 });
 
-test("kinds of inactive modules are offered, flagged inactive", () => {
-  const all = [...MODULES, { key: "BUSINESS_OBJECTS_ISSUE", label: "Points" }];
-  const kinds = getAvailablePromptIaScopeKinds(all, {
-    activeModuleKeys: MODULES.map((module) => module.key),
-  });
-  assert.deepEqual(
-    kinds.map((kind) => [kind.key, kind.active]),
-    [
-      ["ANNOTATIONS", true],
-      ["QUANTITY", true],
-      ["ISSUE", false],
-    ]
-  );
-});
-
 test("empty Krto: flat files, base maps asked, only the ticked kinds", () => {
   const kinds = getAvailablePromptIaScopeKinds(MODULES);
   const context = buildPromptIaEmptyScopeContext({

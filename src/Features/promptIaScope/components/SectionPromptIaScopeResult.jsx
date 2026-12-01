@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Alert,
@@ -10,18 +10,21 @@ import {
   Typography,
 } from "@mui/material";
 
-import FieldPromptIaResultJson from "Features/promptIa/components/FieldPromptIaResultJson";
+import FieldPromptIaScopeResult from "./FieldPromptIaScopeResult";
+
+// pause after the last keystroke before the pasted text is read
+const READ_DELAY_MS = 400;
 
 /*
  * Result side of the « Prompt IA » tool of the SCOPE module: the answer of
- * the AI chat (JSON pasted, or a .json / zip dropped), its summary, then the
- * import into the Krto. `output` = useImportPromptIaScopeOutput.
+ * the AI chat (JSON pasted, or a .json / zip dropped), read at once into its
+ * summary, then the import into the Krto. `output` = useImportPromptIaScopeOutput.
  */
 export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
   // strings
 
-  const placeholderS = '{"version":"1.0","scopes":[…]}';
-  const readS = "Lire le JSON";
+  const placeholderS =
+    "Collez le JSON renvoyé par l'IA, ou glissez-déposez son zip.";
   const importS = `Importer dans le ${scopeLabel}`;
   const doneS = "Import terminé";
   const warningsS = "Avertissements";
@@ -30,6 +33,15 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
 
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
+
+  // the text is read on its own, shortly after it stops changing
+  const readRef = useRef(output.read);
+  readRef.current = output.read;
+  useEffect(() => {
+    if (!text.trim()) return undefined;
+    const timeout = setTimeout(() => readRef.current(text), READ_DELAY_MS);
+    return () => clearTimeout(timeout);
+  }, [text]);
 
   // helpers
 
@@ -64,10 +76,6 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
     if (next) output.read(next);
   }
 
-  function handleRead() {
-    output.read(text);
-  }
-
   async function handleImport() {
     const summary = await output.run();
     if (summary) {
@@ -80,29 +88,16 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-      <FieldPromptIaResultJson
+      <FieldPromptIaScopeResult
         value={text}
         onChange={handleTextChange}
         file={file}
         onFile={handleFile}
         placeholder={placeholderS}
-        disabled={busy}
+        loading={output.reading}
+        disabled={output.running}
       />
 
-      {!file && !prepared && (
-        <Box>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={handleRead}
-            disabled={busy || !text.trim()}
-          >
-            {readS}
-          </Button>
-        </Box>
-      )}
-
-      {output.reading && <LinearProgress />}
       {Boolean(output.error) && <Alert severity="error">{output.error}</Alert>}
 
       {(prepared || result) && (

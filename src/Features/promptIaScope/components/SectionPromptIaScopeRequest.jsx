@@ -48,7 +48,6 @@ export default function SectionPromptIaScopeRequest({
     ? "Krto sans fond de plan : déposez vos plans ci-dessus, l'IA crée les fonds de plan."
     : `${baseMapsCount} fond${baseMapsCount > 1 ? "s" : ""} de plan joint${baseMapsCount > 1 ? "s" : ""} (dossiers actifs), en PNG et page PDF.`;
   const noFileS = "Déposez au moins un plan.";
-  const inactiveS = "Module inactif : activé à l'import.";
   const zoomsS = "Zooms haute définition";
   const zoomsHintS =
     "Découpes agrandies de chaque fond, pour des sommets précis. Zip plus lourd.";
@@ -159,9 +158,7 @@ export default function SectionPromptIaScopeRequest({
               <Box>
                 <Typography variant="body2">{kind.label}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {kind.active
-                    ? kind.description
-                    : `${kind.description} — ${inactiveS}`}
+                  {kind.description}
                 </Typography>
               </Box>
             }
