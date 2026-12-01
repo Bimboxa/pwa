@@ -107,6 +107,8 @@ export default function PromptIaFlow({
   const [fromTemplates, setFromTemplates] = useState(true);
   const [free, setFree] = useState(false);
   const [details, setDetails] = useState(false);
+  // templates deduced from the articles of an attached DPGF
+  const [fromDpgf, setFromDpgf] = useState(false);
   // high-definition tiles of the plan in the zip (heavier zip)
   const [zooms, setZooms] = useState(false);
   const [description, setDescription] = useState(initialDescription);
@@ -148,14 +150,19 @@ export default function PromptIaFlow({
     }
   }, []);
 
+  const hasAttachment = attachments.some((a) => a.hasFile);
+  // With a DPGF the listing may start empty: its templates come from the
+  // articles, the existing ones (if any) are reused.
+  const useTemplates = fromTemplates && (hasVisibleTemplates || !fromDpgf);
   const valid =
-    (fromTemplates || free || details) &&
-    (!fromTemplates || hasVisibleTemplates) &&
+    (useTemplates || free || details || fromDpgf) &&
+    (!useTemplates || hasVisibleTemplates) &&
     (!free || Boolean(description.trim())) &&
-    (!details || hasPdfAttachment);
+    (!details || hasPdfAttachment) &&
+    (!fromDpgf || hasAttachment);
   // Only the detection needs the scale (thicknesses in centimetres): a
   // carnet de détails alone places bubbles, whatever the calibration.
-  const needsScale = fromTemplates || free;
+  const needsScale = useTemplates || free || fromDpgf;
   const canDownload =
     valid &&
     (calibrated || !needsScale) &&
@@ -318,9 +325,10 @@ export default function PromptIaFlow({
         templates,
         annotations,
         mode: {
-          fromTemplates,
+          fromTemplates: useTemplates,
           free,
           details,
+          fromDpgf,
           description: description.trim(),
         },
         attachments: await loadFiles(),
@@ -671,6 +679,34 @@ export default function PromptIaFlow({
               ou tout document utile à l’IA : 50 Mo au plus par fichier. Les
               fichiers joints sont enregistrés dans les ressources du projet.
             </Typography>
+            <FormControlLabel
+              sx={{ alignItems: "flex-start", mr: 0 }}
+              control={
+                <Checkbox
+                  size="small"
+                  sx={{ py: 0.25 }}
+                  checked={fromDpgf}
+                  onChange={handleModeChange(setFromDpgf)}
+                />
+              }
+              label={
+                <Box>
+                  <Typography variant="body2">
+                    Créer les modèles à partir de la DPGF jointe
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    L’IA déduit les modèles des articles de la DPGF (un modèle
+                    par tracé, même s’il sert à plusieurs articles), puis
+                    dessine les annotations.
+                  </Typography>
+                </Box>
+              }
+            />
+            {fromDpgf && !hasAttachment && (
+              <Alert severity="info">
+                Joignez la DPGF (Excel, CSV ou PDF) dans le cadre ci-dessus.
+              </Alert>
+            )}
             {hasCadAttachment && (
               <Typography variant="caption" color="text.secondary">
                 Sources DXF / IFC : l’IA crée un fond de plan et une liste
@@ -698,7 +734,7 @@ export default function PromptIaFlow({
                 {message}
               </Alert>
             ))}
-            {fromTemplates && !hasVisibleTemplates && (
+            {useTemplates && !hasVisibleTemplates && (
               <Alert severity="warning">
                 Cette liste ne contient aucun modèle visible.{" "}
                 {templatesOnly

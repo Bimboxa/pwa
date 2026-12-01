@@ -111,6 +111,12 @@ Le préambule de ce fichier et `contexte.json.mode` indiquent le mode.
 **Les deux** : commence par les modèles existants, puis complète avec de
 nouveaux templates pour ce que la description demande en plus.
 
+**Modèles dérivés d'une DPGF** (`mode.fromDpgf`) : les modèles sont déduits
+des articles de la DPGF jointe, un modèle par tracé et non par article — voir
+la section « Modèles dérivés de la DPGF », en tête de ces instructions. Un
+template accepte alors la clé `description` (texte) : les articles qu'il
+mesure. Ce mode s'ajoute aux modèles existants quand la liste en a déjà.
+
 **Carnet de détails** (`mode.details`) : voir la section « Carnet de
 détails ». Ce mode peut être demandé seul (tu ne dessines alors que des
 pastilles et ne crées que des fonds de détail) ou avec une détection.

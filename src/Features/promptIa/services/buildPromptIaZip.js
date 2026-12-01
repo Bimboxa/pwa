@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import downloadBlob from "Features/files/utils/downloadBlob";
 import extractPdfPage from "Features/pdf/utils/extractPdfPage";
 import { buildBaseMapSnapshotBlob } from "Features/assistantRelay/services/buildBaseMapSnapshotImage";
+import { buildWorkbookCsvs } from "Features/businessObjects/services/buildPromptIaBusinessObjectsZip";
 import buildBaseMapZoomTiles from "Features/promptIaScope/services/buildBaseMapZoomTiles";
 
 import instructionsBody from "../docs/PROMPT_IA_INSTRUCTIONS.md?raw";
@@ -15,6 +16,7 @@ import {
   getPromptIaAttachmentKind,
   isCompressibleAttachment,
 } from "../utils/promptIaAttachmentTypes";
+import buildPromptIaDpgfSection from "../utils/buildPromptIaDpgfSection";
 import buildPromptIaZoomsSection from "../utils/buildPromptIaZoomsSection";
 import summarizeDxf from "../utils/summarizeDxf";
 import summarizeIfc from "../utils/summarizeIfc";
@@ -80,19 +82,31 @@ function describeCad(cad) {
   return "";
 }
 
+// the accents survive a spreadsheet opening
+const BOM = String.fromCharCode(0xfeff);
+
+const DPGF_MODE =
+  "Modèles dérivés de la DPGF jointe : déduis les modèles des articles (un modèle par tracé, pas par article), puis dessine (section « Modèles dérivés de la DPGF »).";
+
 const CARNET_MODE =
   "Carnet de détails : place une pastille DETAIL sur le plan pour chaque détail repéré et crée le fond de détail correspondant à partir des pièces jointes (section « Carnet de détails »).";
 
 function describeMode(mode) {
-  const detection = describeDetectionMode(mode);
-  if (!mode.details) return detection;
-  return detection ? `${detection} ${CARNET_MODE}` : CARNET_MODE;
+  return [
+    describeDetectionMode(mode),
+    mode.fromDpgf && DPGF_MODE,
+    mode.details && CARNET_MODE,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function describeDetectionMode(mode) {
   if (!mode.fromTemplates && !mode.free) return "";
   if (mode.fromTemplates && mode.free)
     return "Les deux : d’abord les modèles existants, puis de nouveaux modèles pour la description ci-dessous.";
+  if (mode.fromTemplates && mode.fromDpgf)
+    return "À partir des modèles existants (`templates` de `contexte.json`), complétés par ceux déduits de la DPGF.";
   if (mode.fromTemplates)
     return "À partir des modèles : uniquement les `templates` de `contexte.json`, sans en créer d’autres (sauf « À vérifier »).";
   return "Détection libre : définis les modèles nécessaires à la description ci-dessous.";
@@ -126,7 +140,11 @@ export function buildInstructionsMarkdown({ context, hasPdf }) {
       (a) =>
         `- \`${a.file}\` — pièce jointe \`${a.id}\`${
           a.pageCount ? `, ${a.pageCount} page(s)` : ""
-        }${describeCad(a.cad)}`
+        }${describeCad(a.cad)}${
+          a.csvs?.length
+            ? ` ; feuilles : ${a.csvs.map((csv) => `\`${csv.file}\``).join(", ")}`
+            : ""
+        }`
     ),
   ];
   const cadSources = context.attachments.filter(
@@ -182,6 +200,15 @@ export function buildInstructionsMarkdown({ context, hasPdf }) {
     "",
     ...files,
     "",
+    ...(context.mode.fromDpgf
+      ? [
+          ...buildPromptIaDpgfSection({
+            attachments: context.attachments,
+            hasTemplates: context.templates.length > 0,
+          }),
+          "",
+        ]
+      : []),
     ...(context.plan.zooms?.length
       ? [
           ...buildPromptIaZoomsSection({
@@ -325,7 +352,29 @@ export default async function buildPromptIaZip({
       }
     }
     const kind = getPromptIaAttachmentKind(resource.name);
+    // a model that cannot open the workbook still reads its rows
+    const csvs = [];
+    if (/\.xlsx$/i.test(entry)) {
+      try {
+        const stem = entry.replace(/\.xlsx$/i, "");
+        for (const { sheetName, lines } of await buildWorkbookCsvs(file)) {
+          csvs.push({
+            file: attachmentEntryName(
+              `${stem}__${slugify(sheetName)}.csv`,
+              taken
+            ),
+            sheetName,
+            rowCount: lines.length,
+            text: `${BOM}${lines.join("\n")}\n`,
+          });
+        }
+      } catch (err) {
+        // the workbook itself stays in the zip
+        console.warn("[promptIa] csv export failed", resource.name, err);
+      }
+    }
     attached.push({
+      csvs,
       id: resource.id,
       name: resource.name,
       kind,
@@ -389,10 +438,12 @@ export default async function buildPromptIaZip({
     });
   }
   // DXF / IFC are plain text: deflated (÷ 5 to 10), unlike PDF / pictures.
-  for (const a of attached)
+  for (const a of attached) {
     zip.file(a.file, a.blob, {
       compression: isCompressibleAttachment(a.name) ? "DEFLATE" : "STORE",
     });
+    for (const csv of a.csvs) zip.file(csv.file, csv.text);
+  }
 
   const blob = await zip.generateAsync({
     type: "blob",
@@ -412,7 +463,7 @@ export default async function buildPromptIaZip({
       ...(pdf.file ? [PLAN_PDF_FILE] : []),
       ...tiles.map((tile) => tile.file),
       ...(relief ? [HEIGHT_MAP_FILE, HEIGHT_MAP_PREVIEW_FILE] : []),
-      ...attached.map((a) => a.file),
+      ...attached.flatMap((a) => [a.file, ...a.csvs.map((csv) => csv.file)]),
     ],
     hasPdf: Boolean(pdf.file),
     pdfReason: pdf.reason,

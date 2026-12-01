@@ -201,7 +201,7 @@ export function pickExamples(existing, max = MAX_EXAMPLES) {
  * @param {{id:string,name:string}} p.listing
  * @param {Object[]} p.templates - project annotation templates
  * @param {Object[]} p.annotations - useAnnotationsV2 rows (reference pixels)
- * @param {{fromTemplates:boolean, free:boolean, details:boolean, description:string}} p.mode
+ * @param {{fromTemplates:boolean, free:boolean, details:boolean, fromDpgf?:boolean, description:string}} p.mode
  * @param {Object[]} [p.attachments] - files of the zip: {id, name, file,
  *   kind, mime, byteSize, pageCount, pages, cad}
  * @param {Object[]} [p.detailBaseMaps] - raw detail baseMap records of the
@@ -262,6 +262,8 @@ export default function buildPromptIaContext({
       fromTemplates: Boolean(mode.fromTemplates),
       free: Boolean(mode.free),
       details: Boolean(mode.details),
+      // templates deduced from the articles of an attached DPGF
+      fromDpgf: Boolean(mode.fromDpgf),
       description: mode.description ?? "",
     },
     plan: {
@@ -309,6 +311,16 @@ export default function buildPromptIaContext({
       byteSize: a.byteSize ?? null,
       pageCount: a.pageCount ?? null,
       pages: a.pages ?? [],
+      // one CSV per sheet of a workbook, next to it in the zip
+      ...(a.csvs?.length
+        ? {
+            csvs: a.csvs.map((csv) => ({
+              file: csv.file,
+              sheetName: csv.sheetName,
+              rowCount: csv.rowCount,
+            })),
+          }
+        : {}),
       // digest of a DXF / IFC source (summarizeDxf / summarizeIfc)
       ...(a.cad ? { cad: a.cad } : {}),
     })),
