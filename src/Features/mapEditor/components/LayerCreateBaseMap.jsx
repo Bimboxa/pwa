@@ -11,7 +11,6 @@ import { setSelectedItem } from "Features/selection/selectionSlice";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
-import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useListingById from "Features/listings/hooks/useListingById";
 
 import { Box } from "@mui/material";
@@ -27,7 +26,8 @@ import SectionCreateBaseMapFullscreen from "Features/mapEditor/components/Sectio
 // - s.baseMapEditor.creatingInListingId — "+" of a listing in the Fonds de
 //   plan module tree (BASE_MAPS module only, target listing forced).
 // - s.mapEditor.showCreateBaseMapSection — topbar chips "+", and the
-//   auto-open of a project without any base map (no close button then).
+//   auto-open of a project without any base map (closable too: the user
+//   can leave the section and work on the empty project).
 export default function LayerCreateBaseMap() {
   const dispatch = useDispatch();
 
@@ -41,10 +41,6 @@ export default function LayerCreateBaseMap() {
     (s) => s.baseMapEditor.creatingInListingId
   );
   const creatingListing = useListingById(creatingInListingId);
-
-  const projectId = useSelector((s) => s.projects.selectedProjectId);
-  const { value: baseMaps } =
-    useBaseMaps({ filterByProjectId: projectId }) ?? {};
 
   // helpers
 
@@ -109,7 +105,7 @@ export default function LayerCreateBaseMap() {
         />
       ) : (
         <SectionCreateBaseMapFullscreen
-          showClose={baseMaps?.length > 0}
+          showClose
           onClose={handleCloseSection}
         />
       )}
