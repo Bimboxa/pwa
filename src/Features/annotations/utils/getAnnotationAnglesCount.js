@@ -1,9 +1,12 @@
 import { circleFromThreePoints } from "Features/geometry/utils/arcSampling";
+import getClosedByRepeatedPoint from "Features/geometry/utils/getClosedByRepeatedPoint";
 
 // Number of corners ("angles") of a POLYLINE / STRIP annotation.
 //
 // - Open line: interior vertices only; closed line (closeLine): every vertex,
 //   so a square counts 4.
+// - A line closed by repeating its first point ([A, B, C, D, A], no closeLine)
+//   is counted as a closed line.
 // - Arc control points (type "circle") are never corners. At an arc end the
 //   arc tangent is used, so a tangent straight → arc junction is not a corner.
 // - Collinear vertices (deviation below ANGLE_TOLERANCE_RAD) are not corners.
@@ -112,13 +115,22 @@ function getResolvedPoints(points) {
   );
 }
 
-export default function getAnnotationAnglesCount(annotation) {
+// Resolved points + closure of a POLYLINE / STRIP annotation, null otherwise.
+function getLinePath(annotation) {
   if (!["POLYLINE", "STRIP"].includes(annotation?.type)) return null;
 
   const points = getResolvedPoints(annotation.points);
   if (points.length < 2) return null;
 
-  const isClosed = Boolean(annotation.closeLine);
+  if (annotation.closeLine) return { points, isClosed: true };
+  return getClosedByRepeatedPoint(points);
+}
+
+export default function getAnnotationAnglesCount(annotation) {
+  const path = getLinePath(annotation);
+  if (!path) return null;
+
+  const { points, isClosed } = path;
   let count = countPathAngles(points, isClosed, annotation.hiddenSegmentsIdx);
 
   if (isClosed && Array.isArray(annotation.cuts)) {
@@ -130,4 +142,28 @@ export default function getAnnotationAnglesCount(annotation) {
   }
 
   return count;
+}
+
+// Number of ends ("extrémités") of a POLYLINE / STRIP annotation: 2 per
+// visible run of segments — 2 for an open line, 0 for a closed line, and 2
+// more for each gap opened by hidden segments. Returns null for other types.
+export function getAnnotationEndsCount(annotation) {
+  const path = getLinePath(annotation);
+  if (!path) return null;
+
+  const { points, isClosed } = path;
+  const edges = getEdges(points, isClosed, annotation.hiddenSegmentsIdx);
+
+  let runs = 0;
+  for (let k = 0; k < edges.length; k++) {
+    if (!edges[k].visible) continue;
+    const prev =
+      k > 0 ? edges[k - 1] : isClosed ? edges[edges.length - 1] : null;
+    if (!prev || !prev.visible) runs += 1;
+  }
+
+  // Fully visible closed line: a single run with no start, hence no end.
+  if (isClosed && edges.length > 0 && edges.every((e) => e.visible)) return 0;
+
+  return runs * 2;
 }

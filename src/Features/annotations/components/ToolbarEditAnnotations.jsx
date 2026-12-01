@@ -20,7 +20,10 @@ import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import stringifyAnnotationData from "../utils/stringifyAnnotationData";
 import getAnnotationQties from "../utils/getAnnotationQties";
 import getQtiesSurface from "../utils/getQtiesSurface";
-import getAnnotationAnglesCount from "../utils/getAnnotationAnglesCount";
+import getAnnotationAnglesCount, {
+  getAnnotationEndsCount,
+} from "../utils/getAnnotationAnglesCount";
+import getMergePreviewCounts from "../utils/getMergePreviewCounts";
 
 import {
   Box,
@@ -213,9 +216,12 @@ export default function ToolbarEditAnnotations({
 
       // Corner count — null for types other than POLYLINE / STRIP.
       const anglesCount = getAnnotationAnglesCount(annotation);
+      // End count — summed per annotation, touching ends are not paired.
+      const endsCount = getAnnotationEndsCount(annotation);
 
       if (existing) {
         existing.annotationIds.push(annotation.id);
+        existing.annotations.push(annotation);
         existing.count += 1;
         // A mesh 3D annotation always carries a surface (its faces).
         if (annotation.isMesh3d) existing.hasSurface = true;
@@ -229,12 +235,17 @@ export default function ToolbarEditAnnotations({
           existing.hasAngles = true;
           existing.totalAngles += anglesCount;
         }
+        if (endsCount != null) {
+          existing.hasEnds = true;
+          existing.totalEnds += endsCount;
+        }
       } else {
         groups.set(key, {
           templateId: key,
           annotation,
           blockId: isBlockInstance ? annotation.instanceOfBlockId : null,
           annotationIds: [annotation.id],
+          annotations: [annotation],
           count: 1,
           totalSurface: qties?.enabled ? getQtiesSurface(qties) || 0 : 0,
           totalLength: qties?.enabled ? qties.length || 0 : 0,
@@ -242,6 +253,8 @@ export default function ToolbarEditAnnotations({
           totalUnits: unitCount,
           hasAngles: anglesCount != null,
           totalAngles: anglesCount ?? 0,
+          hasEnds: endsCount != null,
+          totalEnds: endsCount ?? 0,
           hasSurface:
             Boolean(annotation.isMesh3d) ||
             ["RECTANGLE", "POLYGON", "STRIP"].includes(annotation.type),
@@ -249,7 +262,11 @@ export default function ToolbarEditAnnotations({
       }
     }
 
-    return Array.from(groups.values());
+    // Counts once merged — only when touching lines can be merged.
+    return Array.from(groups.values()).map((group) => ({
+      ...group,
+      mergePreview: getMergePreviewCounts(group.annotations),
+    }));
   }, [annotations, meterByPxByBaseMapId, baseMap?.meterByPx]);
 
   // handlers
@@ -693,6 +710,9 @@ function TemplateGroupRow({ group, blockLabel, onRemove }) {
     totalUnits,
     hasAngles,
     totalAngles,
+    hasEnds,
+    totalEnds,
+    mergePreview,
     hasSurface,
   } = group;
   // Block instances: the label of their block.
@@ -752,6 +772,8 @@ function TemplateGroupRow({ group, blockLabel, onRemove }) {
           layoutLength={totalLayoutLength > 0 ? totalLayoutLength : null}
           units={totalUnits > 0 ? totalUnits : null}
           angles={hasAngles ? totalAngles : null}
+          ends={hasEnds ? totalEnds : null}
+          mergePreview={mergePreview}
         />
       </Box>
 
