@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setDetailTemplateId } from "Features/panelDrawing/panelDrawingSlice";
+import { setSoloAnnotationTemplateId } from "Features/annotations/annotationsSlice";
 
 import {
   Box,
@@ -10,6 +11,7 @@ import {
   Tooltip,
   Chip,
   Popper,
+  alpha,
 } from "@mui/material";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import ChevronRight from "@mui/icons-material/ChevronRight";
@@ -52,7 +54,20 @@ export default function RowPanelDrawingTemplate({
 }) {
   const dispatch = useDispatch();
 
+  // strings
+
+  const soloS = "Solo";
+  const exitSoloS = "Quitter le solo";
+
   // data
+
+  // Template SOLO (transient render filter, see useAnnotationsV2): toggled
+  // from the row icon, same as the popper row.
+  const isSolo = useSelector(
+    (s) =>
+      Boolean(annotationTemplate?.id) &&
+      s.annotations.soloAnnotationTemplateId === annotationTemplate.id
+  );
 
   // Linked ANNOTATIONS_CREATOR procedures — same "Auto" chip + popper as the
   // popper row (the panel is the only Dessin entry point of the procedures).
@@ -117,6 +132,14 @@ export default function RowPanelDrawingTemplate({
   const handleToggleHidden = (e) => {
     e.stopPropagation();
     dispatch(toggleAnnotationTemplateHidden(annotationTemplate?.id));
+  };
+
+  const handleToggleSolo = (e) => {
+    // Keep the row click (detail navigation) out of it.
+    e.stopPropagation();
+    dispatch(
+      setSoloAnnotationTemplateId(isSolo ? null : annotationTemplate?.id)
+    );
   };
 
   const handleOpenDetail = () => {
@@ -186,38 +209,68 @@ export default function RowPanelDrawingTemplate({
           <DragIndicatorIcon sx={{ fontSize: 16, color: "panel.textLight" }} />
         </Box>
 
-        {/* Icon */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 28,
-            height: 28,
-            flexShrink: 0,
-            opacity: isHidden ? 0.4 : 1,
-            filter: isHidden ? "grayscale(100%)" : "none",
-          }}
-        >
-          <AnnotationTemplateIcon
-            template={annotationTemplate}
-            size={20}
-            spriteImage={spriteImage}
-          />
-        </Box>
+        {/* Template icon = SOLO toggle (icon-button shape on row hover) */}
+        <Tooltip title={isSolo ? exitSoloS : soloS} arrow placement="right">
+          <Box
+            onClick={handleToggleSolo}
+            sx={(theme) => ({
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              height: 28,
+              flexShrink: 0,
+              borderRadius: 1,
+              cursor: "pointer",
+              transition: "background-color 120ms, box-shadow 120ms",
+              ...(isSolo && {
+                bgcolor: alpha(theme.palette.secondary.main, 0.15),
+                boxShadow: `0 0 0 2px ${theme.palette.secondary.main}`,
+              }),
+              ...(isHovered && {
+                bgcolor: "background.paper",
+                boxShadow: isSolo
+                  ? `0 0 0 2px ${theme.palette.secondary.main}, ${theme.shadows[1]}`
+                  : `0 0 0 1px ${theme.palette.panel.border}, ${theme.shadows[1]}`,
+              }),
+              "&:hover": {
+                bgcolor: "background.paper",
+                boxShadow: isSolo
+                  ? `0 0 0 2px ${theme.palette.secondary.main}, ${theme.shadows[3]}`
+                  : `0 0 0 1px ${theme.palette.panel.border}, ${theme.shadows[3]}`,
+              },
+            })}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: isHidden ? 0.4 : 1,
+                filter: isHidden ? "grayscale(100%)" : "none",
+              }}
+            >
+              <AnnotationTemplateIcon
+                template={annotationTemplate}
+                size={20}
+                spriteImage={spriteImage}
+              />
+            </Box>
+          </Box>
+        </Tooltip>
 
         {/* Label + quantities */}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            {/* readOnly (Viewer): the label wraps instead of being truncated */}
+            {/* the label wraps instead of being truncated */}
             <Typography
               variant="body2"
-              noWrap={!readOnly}
               color={isHidden ? "text.disabled" : "text.primary"}
               sx={{
                 fontWeight: 600,
                 userSelect: "none",
-                ...(readOnly && { overflowWrap: "anywhere", minWidth: 0 }),
+                overflowWrap: "anywhere",
+                minWidth: 0,
               }}
             >
               {annotationTemplate.label}
