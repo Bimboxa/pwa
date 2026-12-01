@@ -8,7 +8,9 @@ import getAnnotationQties, {
 import getAnnotationPartQties from "../utils/getAnnotationPartQties";
 import useSubtractedSurfaceM2 from "../hooks/useSubtractedSurfaceM2";
 
-// angles: corner count (POLYLINE / STRIP), opt-in — only shown when passed.
+// angles / ends: corner and end counts (POLYLINE / STRIP), opt-in — only shown
+// when passed.
+// mergePreview: { angles, ends } once the selected lines are merged.
 export default function AnnotationMeasurements({
   annotation,
   surface,
@@ -17,6 +19,8 @@ export default function AnnotationMeasurements({
   layoutLength,
   part,
   angles,
+  ends,
+  mergePreview,
 }) {
   // data
 
@@ -87,6 +91,7 @@ export default function AnnotationMeasurements({
   const showLayoutLength =
     computedLayoutLength != null && computedLayoutLength > 0;
   const showAngles = Number.isFinite(angles);
+  const showEnds = Number.isFinite(ends);
 
   if (
     !enabled ||
@@ -94,7 +99,8 @@ export default function AnnotationMeasurements({
       !showLength &&
       !showUnits &&
       !showLayoutLength &&
-      !showAngles)
+      !showAngles &&
+      !showEnds)
   )
     return null;
 
@@ -147,6 +153,36 @@ export default function AnnotationMeasurements({
             }}
           >
             {angles} {angles > 1 ? "angles" : "angle"}
+          </Typography>
+        </Tooltip>
+      )}
+      {showEnds && (
+        <Tooltip title="Nombre d'extrémités">
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: "monospace",
+              color: "warning.main",
+              fontWeight: 500,
+            }}
+          >
+            {ends} {ends > 1 ? "extrémités" : "extrémité"}
+          </Typography>
+        </Tooltip>
+      )}
+      {mergePreview && (
+        <Tooltip
+          title={`Après fusion : ${mergePreview.angles} angle(s) + ${mergePreview.ends} extrémité(s)`}
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: "monospace",
+              color: "text.secondary",
+              fontWeight: 500,
+            }}
+          >
+            [{mergePreview.angles} + {mergePreview.ends} si fusion]
           </Typography>
         </Tooltip>
       )}

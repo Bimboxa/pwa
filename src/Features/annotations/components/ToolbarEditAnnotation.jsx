@@ -91,7 +91,9 @@ import useSelectedSurfacePieces from "Features/threedFaceCut/hooks/useSelectedSu
 import useSelectedMesh3dParts from "Features/annotationMesh3d/hooks/useSelectedMesh3dParts";
 
 import getAnnotationColor from "../utils/getAnnotationColor";
-import getAnnotationAnglesCount from "../utils/getAnnotationAnglesCount";
+import getAnnotationAnglesCount, {
+  getAnnotationEndsCount,
+} from "../utils/getAnnotationAnglesCount";
 
 // Properties toolbar of ONE selected annotation (template, measurements,
 // height / offset / 3D shape fields, layer, delete). The annotation COMMANDS
@@ -875,6 +877,7 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
               angles={
                 hasPart ? null : getAnnotationAnglesCount(selectedAnnotation)
               }
+              ends={hasPart ? null : getAnnotationEndsCount(selectedAnnotation)}
             />
           </Box>
         )}
