@@ -98,6 +98,9 @@ export default function PopperDrawingHelper() {
         zIndex: 10,
         width: "fit-content",
         maxWidth: 400,
+        // Never taller than the editor area (16px margin top and bottom): the
+        // header stays put and the content below scrolls.
+        maxHeight: "calc(100% - 32px)",
         display: "flex",
         flexDirection: "column",
         borderRadius: 2,
@@ -115,6 +118,7 @@ export default function PopperDrawingHelper() {
           pl: 1,
           pr: 0.75,
           py: 0.5,
+          flexShrink: 0,
           borderBottom: `1px solid ${alpha(theme.palette.secondary.main, 0.18)}`,
           cursor: "grab",
           "&:active": { cursor: "grabbing" },
@@ -145,7 +149,15 @@ export default function PopperDrawingHelper() {
       </Box>
 
       {locatingBusinessObjectId && draftBusinessObject && (
-        <Box sx={{ px: 1.5, pt: 1, display: "flex", flexDirection: "column" }}>
+        <Box
+          sx={{
+            px: 1.5,
+            pt: 1,
+            display: "flex",
+            flexDirection: "column",
+            flexShrink: 0,
+          }}
+        >
           <Typography variant="caption" color="text.secondary">
             L&apos;annotation dessinée devient l&apos;annotation principale de
             l&apos;ouvrage et porte son nom.
@@ -165,7 +177,9 @@ export default function PopperDrawingHelper() {
         </Box>
       )}
 
-      <SectionDrawingHelperContent />
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+        <SectionDrawingHelperContent />
+      </Box>
     </Paper>
   );
 }
