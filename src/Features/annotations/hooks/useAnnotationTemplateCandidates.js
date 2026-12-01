@@ -7,12 +7,14 @@ import { resolveShapeCategory } from "Features/annotations/constants/drawingShap
 import {
   resolveDrawingShape,
   resolveDrawingShapeFromType,
+  getAnnotationDrawingShape,
   getAnnotationType,
   getGeometryKindFromShape,
   getGeometryKindFromType,
 } from "Features/annotations/constants/drawingShapeConfig";
 import getEffectiveAnnotationType from "Features/annotations/utils/getEffectiveAnnotationType";
 import sortAnnotationTemplatesInPanelOrder from "Features/annotations/utils/sortAnnotationTemplatesInPanelOrder";
+import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 
 // Lines and surfaces share compatible geometry, so they are interchangeable.
 // Points can only clone to other points.
@@ -71,8 +73,17 @@ export function isTemplateCompatibleWithAnnotation(
   if (annotation?.isMesh3d && getAnnotationType(candidateShape) !== "POLYGON") {
     return false;
   }
+  // A mesh cannot be the source of a component (its children are generated
+  // on plain 2D rings).
+  if (annotation?.isMesh3d && isComponentShape(candidateShape)) return false;
   if (variant === "sameType") {
-    return referenceShape === candidateShape;
+    // Compared on the shape the ANNOTATIONS carry: a component template is
+    // drawn as a POLYLINE / POLYGON row, so a line may become the source of a
+    // line component, a surface the source of a surface one — and back.
+    return (
+      getAnnotationDrawingShape(referenceShape) ===
+      getAnnotationDrawingShape(candidateShape)
+    );
   }
   const currentCategory = resolveShapeCategory(referenceShape);
   const compatibleCategories =

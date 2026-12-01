@@ -26,6 +26,8 @@ import useSelectedAnnotationPart from "../hooks/useSelectedAnnotationPart";
 import RowSweepSourcesRefresh from "./RowSweepSourcesRefresh";
 import RowProfileLines from "./RowProfileLines";
 import RowComponentItems from "Features/annotationComponents/components/RowComponentItems";
+import DialogApplyComponentTemplate from "Features/annotationComponents/components/DialogApplyComponentTemplate";
+import isComponentTemplate from "Features/annotationComponents/utils/isComponentTemplate";
 import useDeleteAnnotation from "../hooks/useDeleteAnnotation";
 import useAnnotationTemplateCandidates from "../hooks/useAnnotationTemplateCandidates";
 import useChangeAnnotationTemplate from "../hooks/useChangeAnnotationTemplate";
@@ -135,6 +137,9 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   // state
 
   const [templateAnchorEl, setTemplateAnchorEl] = useState(null);
+  // component template picked in the menu, awaiting its items dialog
+  const [pendingComponentTemplate, setPendingComponentTemplate] =
+    useState(null);
 
   // helpers
 
@@ -219,8 +224,27 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
     const template = sameTypeCandidates?.find(
       (t) => t.id === annotationTemplateId
     );
+    // A component: its items are picked in a dialog before anything is
+    // written (see DialogApplyComponentTemplate).
+    if (
+      isComponentTemplate(template) &&
+      template.id !== selectedAnnotation?.annotationTemplateId
+    ) {
+      handleTemplateDropdownClose();
+      setPendingComponentTemplate(template);
+      return;
+    }
     await changeAnnotationTemplate(selectedAnnotation, template);
     handleTemplateDropdownClose();
+  }
+
+  async function handleComponentTemplateConfirm(componentItemsEnabled) {
+    await changeAnnotationTemplate(
+      selectedAnnotation,
+      pendingComponentTemplate,
+      { componentItemsEnabled }
+    );
+    setPendingComponentTemplate(null);
   }
 
   function handleClearSubSelection() {
@@ -959,6 +983,14 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
           />
         </Menu>
       </Paper>
+
+      <DialogApplyComponentTemplate
+        open={Boolean(pendingComponentTemplate)}
+        onClose={() => setPendingComponentTemplate(null)}
+        onConfirm={handleComponentTemplateConfirm}
+        componentTemplate={pendingComponentTemplate}
+        annotation={selectedAnnotation}
+      />
     </Box>
   );
 }

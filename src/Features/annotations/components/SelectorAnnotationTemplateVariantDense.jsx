@@ -15,6 +15,8 @@ import AvatarListing from "Features/listings/components/AvatarListing";
 import AnnotationTemplateIcon from "./AnnotationTemplateIcon";
 import useAnnotationSpriteImage from "../hooks/useAnnotationSpriteImage";
 import groupAnnotationTemplatesByGroupLabel from "../utils/groupAnnotationTemplatesByGroupLabel";
+import { resolveDrawingShape } from "../constants/drawingShapeConfig";
+import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 
 export default function SelectorAnnotationTemplateVariantDense({
     selectedAnnotationTemplateId,
@@ -110,7 +112,14 @@ export default function SelectorAnnotationTemplateVariantDense({
                 </ListItemIcon>
                 <Typography
                     variant="body2"
-                    sx={{ ml: 0, fontWeight: selected ? "bold" : "normal" }}
+                    sx={{
+                        ml: 0,
+                        fontWeight: selected ? "bold" : "normal",
+                        // a component reads in italic, as in the panel
+                        ...(isComponentShape(resolveDrawingShape(annotation)) && {
+                            fontStyle: "italic",
+                        }),
+                    }}
                 >
                     {annotation?.label}
                 </Typography>
