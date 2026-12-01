@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import useCreateAnnotationTemplate from "../hooks/useCreateAnnotationTemplate";
+import useAnnotationTemplateGroupActions from "../hooks/useAnnotationTemplateGroupActions";
 import useLogAppEvent from "Features/appLog/hooks/useLogAppEvent";
 
 import FormAnnotationTemplateVariantBlock from "./FormAnnotationTemplateVariantBlock";
@@ -11,9 +12,19 @@ import {
   STROKE_FIELDS,
 } from "Features/form/utils/styleFieldGroups";
 
-import { DialogTitle, Box } from "@mui/material";
+import {
+  DialogTitle,
+  Box,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import FieldTextV2 from "Features/form/components/FieldTextV2";
 import { getDefaultsForShape } from "Features/annotations/constants/drawingShapeConfig";
 
+// "Modèle" / "Groupe" toggle at the top (opens on "Modèle"): on "Groupe" the
+// dialog creates an empty template group in the listing instead of a
+// template — the form is reduced to the name.
 // templateDefaults: optional props merged into the initial draft (e.g. the
 // isBusinessObjectAnnotation flag of a business-objects listing's templates).
 export default function DialogCreateAnnotationTemplate({
@@ -25,11 +36,14 @@ export default function DialogCreateAnnotationTemplate({
   // strings
 
   const createS = "Créer";
-  const title = "Nouveau modèle";
+  const templateS = "Modèle";
+  const groupS = "Groupe";
+  const groupHelperS = "Un groupe rassemble des modèles sous un même titre.";
 
   // data
 
   const createAnnotationTemplate = useCreateAnnotationTemplate();
+  const { createGroup } = useAnnotationTemplateGroupActions();
   const logAppEvent = useLogAppEvent();
 
   // state
@@ -49,10 +63,21 @@ export default function DialogCreateAnnotationTemplate({
     initialAnnotationTemplate
   );
 
+  const [isGroup, setIsGroup] = useState(false);
+
+  // helpers
+
+  const title = isGroup ? "Nouveau groupe" : "Nouveau modèle";
+
   // handlers
 
   function handleChange(annotationTemplate) {
     setTempAnnotationTemplate(annotationTemplate);
+  }
+
+  function handleKindChange(e, kind) {
+    // exclusive toggle: a click on the selected button sends null
+    if (kind) setIsGroup(kind === "GROUP");
   }
 
   function handleClose() {
@@ -61,6 +86,11 @@ export default function DialogCreateAnnotationTemplate({
   }
 
   async function handleCreate() {
+    if (isGroup) {
+      await createGroup(listingId, tempAnnotationTemplate?.label);
+      onClose();
+      return;
+    }
     await createAnnotationTemplate(tempAnnotationTemplate, { listingId });
     logAppEvent("ANNOTATION_TEMPLATE_CREATED", {
       name: tempAnnotationTemplate?.label,
@@ -72,11 +102,59 @@ export default function DialogCreateAnnotationTemplate({
     <DialogGeneric open={open} onClose={onClose} width="350px">
       <DialogTitle>{title}</DialogTitle>
       <Box sx={{ bgcolor: "background.default", width: 1 }}>
-        <FormAnnotationTemplateVariantBlock
-          annotationTemplate={tempAnnotationTemplate}
-          onChange={handleChange}
-          compact
-        />
+        {/* Modèle / Groupe — a group needs a listing to live in */}
+        {Boolean(listingId) && (
+          <Box sx={{ px: 1, pt: 1 }}>
+            <ToggleButtonGroup
+              exclusive
+              fullWidth
+              size="small"
+              value={isGroup ? "GROUP" : "TEMPLATE"}
+              onChange={handleKindChange}
+              sx={{
+                bgcolor: "background.paper",
+                "& .MuiToggleButton-root": { py: 0.5, textTransform: "none" },
+              }}
+            >
+              <ToggleButton value="TEMPLATE">{templateS}</ToggleButton>
+              <ToggleButton value="GROUP">{groupS}</ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+        )}
+        {isGroup ? (
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              width: 1,
+              p: 1,
+            }}
+          >
+            <FieldTextV2
+              label="Libellé"
+              value={tempAnnotationTemplate?.label ?? ""}
+              onChange={(label) =>
+                handleChange({ ...tempAnnotationTemplate, label })
+              }
+              options={{
+                fullWidth: true,
+                placeholder: "Nom du groupe",
+                showAsField: true,
+                autoFocus: true,
+              }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {groupHelperS}
+            </Typography>
+          </Box>
+        ) : (
+          <FormAnnotationTemplateVariantBlock
+            annotationTemplate={tempAnnotationTemplate}
+            onChange={handleChange}
+            compact
+          />
+        )}
       </Box>
 
       <ButtonInPanelV2

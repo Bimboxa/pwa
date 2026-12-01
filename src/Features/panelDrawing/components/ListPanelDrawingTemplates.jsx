@@ -1,33 +1,21 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState } from "react";
 import { useSelector } from "react-redux";
 
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { Box, List, ListItemButton, Typography, Divider } from "@mui/material";
+import { Box, ListItemButton, Typography } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 
 import RowPanelDrawingTemplate from "./RowPanelDrawingTemplate";
+import ListAnnotationTemplatesGrouped from "Features/annotations/components/ListAnnotationTemplatesGrouped";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
 import SectionListingProcedures from "Features/annotationsAuto/components/SectionListingProcedures";
 import RowOrphanAnnotations from "Features/mapEditor/components/RowOrphanAnnotations";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
-import useReorderAnnotationTemplates from "Features/annotations/hooks/useReorderAnnotationTemplates";
 import useLinkedListings from "Features/listings/hooks/useLinkedListings";
-import groupAnnotationTemplatesByGroupLabel from "Features/annotations/utils/groupAnnotationTemplatesByGroupLabel";
 import activeListingCardSx from "Features/popperMapListings/utils/activeListingCardSx";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +24,7 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 // templates stay listed greyed.
 // ---------------------------------------------------------------------------
 
-function SortableRow({ ...props }) {
+function SortableRow({ dimmed = false, ...props }) {
   const {
     attributes,
     listeners,
@@ -49,7 +37,7 @@ function SortableRow({ ...props }) {
   const sortableStyle = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.4 : 1,
+    opacity: isDragging || dimmed ? 0.4 : 1,
   };
 
   const RowComponent = props.RowComponent ?? RowPanelDrawingTemplate;
@@ -73,7 +61,6 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
     sortByOrder: true,
   });
   const spriteImage = useAnnotationSpriteImage();
-  const reorderAnnotationTemplates = useReorderAnnotationTemplates();
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
   const { isLinkedListing } = useLinkedListings();
 
@@ -89,29 +76,6 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
   const accent = isLinkedListing(listingId)
     ? "listingFromOtherScope.main"
     : "secondary.main";
-
-  const groupedItems = useMemo(
-    () => groupAnnotationTemplatesByGroupLabel(templates ?? []),
-    [templates]
-  );
-
-  const sortableIds = useMemo(
-    () => (templates ?? []).map((t) => t.id),
-    [templates]
-  );
-
-  // dnd sensors
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
-  );
-
-  // dnd handlers
-
-  const handleDragEnd = useCallback(
-    (event) => reorderAnnotationTemplates(event, templates),
-    [reorderAnnotationTemplates, templates]
-  );
 
   // render - empty listing: explicit create-first-template section instead
   // of rows + the dashed add row (`templates` is undefined while loading).
@@ -132,52 +96,29 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
   }
 
   const rows = (
-    <List dense disablePadding>
-      {groupedItems?.map((item, idx) => {
-        if (item.isGroupDivider) {
-          return (
-            <Divider
-              key={`divider-${idx}`}
-              sx={{ mx: 2, my: 0.5, borderColor: "divider" }}
-            />
-          );
-        }
-        if (item.isGroupHeader) {
-          return (
-            <Typography
-              key={`group-${item.groupLabel}`}
-              variant="caption"
-              sx={{
-                display: "block",
-                pl: 2,
-                pt: idx > 0 ? 1 : 0.5,
-                pb: 0.5,
-                color: "text.secondary",
-                textTransform: "uppercase",
-                fontWeight: 600,
-                fontSize: "0.7rem",
-                letterSpacing: 0.5,
-              }}
-            >
-              {item.groupLabel}
-            </Typography>
-          );
-        }
+    <ListAnnotationTemplatesGrouped
+      listingId={listingId}
+      templates={templates}
+      readOnly={isLinkedListing(listingId)}
+      canManageGroups={!isLinkedListing(listingId)}
+      headerPl={3}
+      dividerMx={2}
+      rowHeight={40}
+      renderTemplate={(item, { dimmed }) => {
         if (item?.isDivider) return null;
-        const rowProps = {
-          annotationTemplate: item,
-          listingId,
-          qties: qtiesById?.[item.id],
-          spriteImage,
-          dndEnabled,
-        };
-        return dndEnabled ? (
-          <SortableRow key={item.id} {...rowProps} />
-        ) : (
-          <RowPanelDrawingTemplate key={item.id} {...rowProps} />
+        return (
+          <SortableRow
+            key={item.id}
+            annotationTemplate={item}
+            listingId={listingId}
+            qties={qtiesById?.[item.id]}
+            spriteImage={spriteImage}
+            dndEnabled={dndEnabled}
+            dimmed={dimmed}
+          />
         );
-      })}
-    </List>
+      }}
+    />
   );
 
   // Templates card of the active listing: the white accent card of its
@@ -192,22 +133,7 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
         ...activeListingCardSx(accent),
       }}
     >
-      {dndEnabled ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={sortableIds}
-            strategy={verticalListSortingStrategy}
-          >
-            {rows}
-          </SortableContext>
-        </DndContext>
-      ) : (
-        rows
-      )}
+      {rows}
 
       {/* « Annot. sans modèle » (orphan annotations of the listing) */}
       <RowOrphanAnnotations listingId={listingId} variant="panel" />
