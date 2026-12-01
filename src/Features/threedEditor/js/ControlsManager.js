@@ -44,6 +44,10 @@ const NEAR_MAX_M = 0.1;
 const WHEEL_BURST_GAP_MS = 300;
 const WHEEL_REANCHOR_MOVE_PX = 8;
 
+// Upper bound of the wait for a camera-controls transition (see
+// _waitForTransition).
+const TRANSITION_TIMEOUT_MS = 3000;
+
 // A pivot found on a fallback plane (the infinite extension of a base map,
 // the ground y=0 — see _computePivotPoint) is accepted only within this
 // multiple of the current orbit distance: a grazing hit hundreds of metres
@@ -136,6 +140,12 @@ export default class ControlsManager {
     // Regular range requested while a transition had lifted the limit (see
     // setRegularMaxDistance), applied when the transition ends.
     this._deferredMaxDistance = null;
+
+    // Programmatic camera animations lock the user input for their duration
+    // (see _lockInput): number of locks held, and `enabled` as it was before
+    // the first one.
+    this._inputLockCount = 0;
+    this._enabledBeforeInputLock = true;
 
     // Mouse navigation preset (device preference). Read from localStorage so
     // the editor starts on the right mapping; MainThreedEditor then keeps it
@@ -890,23 +900,24 @@ export default class ControlsManager {
 
     const position = center.clone().addScaledVector(dir, distance);
 
-    const prevEnabled = controls.enabled;
+    const unlockInput = this._lockInput();
     try {
-      controls.enabled = false; // ignore user input mid-flight
       // A stale focal offset (orbit-around-cursor setOrbitPoint calls) would
       // shift the framed center off the screen center.
       controls.setFocalOffset(0, 0, 0, false);
-      await controls.setLookAt(
-        position.x,
-        position.y,
-        position.z,
-        center.x,
-        center.y,
-        center.z,
-        true
+      await this._waitForTransition(
+        controls.setLookAt(
+          position.x,
+          position.y,
+          position.z,
+          center.x,
+          center.y,
+          center.z,
+          true
+        )
       );
     } finally {
-      controls.enabled = prevEnabled;
+      unlockInput();
     }
     // Orthographic: the distance above frames nothing by itself — show the
     // same visible height as the perspective camera would at that distance.
@@ -928,12 +939,14 @@ export default class ControlsManager {
     const center = box.getCenter(new Vector3());
     await this.animateToTopDown({ target: center });
     const padding = 0.5;
-    await this.cameraControls.fitToBox(box, true, {
-      paddingLeft: padding,
-      paddingRight: padding,
-      paddingTop: padding,
-      paddingBottom: padding,
-    });
+    await this._waitForTransition(
+      this.cameraControls.fitToBox(box, true, {
+        paddingLeft: padding,
+        paddingRight: padding,
+        paddingTop: padding,
+        paddingBottom: padding,
+      })
+    );
   };
 
   // Jump the camera to an explicit pose, no transition. The pose is EXACT
@@ -971,10 +984,9 @@ export default class ControlsManager {
     const camera = this._perspectiveCamera();
     if (!controls || !camera || !position || !target) return;
 
-    const prevEnabled = controls.enabled;
+    const unlockInput = this._lockInput();
     const prevMaxDistance = controls.maxDistance;
     try {
-      controls.enabled = false; // ignore user input mid-flight
       // The near-ortho start pose sits farther than the interactive dolly
       // limit; lift it for the duration of the transition.
       controls.maxDistance = Infinity;
@@ -1010,7 +1022,7 @@ export default class ControlsManager {
       // (a regular range set meanwhile — setRegularMaxDistance — wins).
       controls.maxDistance = this._deferredMaxDistance ?? prevMaxDistance;
       this._deferredMaxDistance = null;
-      controls.enabled = prevEnabled;
+      unlockInput();
     }
   };
 
@@ -1023,16 +1035,15 @@ export default class ControlsManager {
     const camera = this._perspectiveCamera();
     if (!controls || !camera) return;
 
-    const prevEnabled = controls.enabled;
+    const unlockInput = this._lockInput();
     try {
-      controls.enabled = false;
       if (this._stashedMaxDistance == null) {
         this._stashedMaxDistance = controls.maxDistance;
       }
       controls.maxDistance = Infinity;
       await this._animateFovKeepingScale({ fovTo, durationMs });
     } finally {
-      controls.enabled = prevEnabled;
+      unlockInput();
     }
   };
 
@@ -1117,9 +1128,8 @@ export default class ControlsManager {
     if (!controls || !target) return;
 
     const prevSmoothTime = controls.smoothTime;
-    const prevEnabled = controls.enabled;
+    const unlockInput = this._lockInput();
     try {
-      controls.enabled = false; // ignore user input mid-flight
       controls.smoothTime = smoothTime;
       // setOrbitPoint is immediate and view-preserving; the rotate below then
       // pivots around the new target.
@@ -1131,13 +1141,15 @@ export default class ControlsManager {
         2 *
           Math.PI *
           Math.round((controls.azimuthAngle - azimuthRad) / (2 * Math.PI));
-      await controls.rotateTo(azimuthNearest, polarRad, true);
+      await this._waitForTransition(
+        controls.rotateTo(azimuthNearest, polarRad, true)
+      );
       // The transition promise resolves at restThreshold (a few mrad off);
       // snap to the exact pose before anything is computed from it.
       controls.rotateTo(azimuthNearest, polarRad, false);
     } finally {
       controls.smoothTime = prevSmoothTime;
-      controls.enabled = prevEnabled;
+      unlockInput();
     }
   };
 
@@ -1153,21 +1165,68 @@ export default class ControlsManager {
     if (!controls || !target) return;
 
     const prevSmoothTime = controls.smoothTime;
-    const prevEnabled = controls.enabled;
+    const unlockInput = this._lockInput();
     try {
-      controls.enabled = false; // ignore user input mid-flight
       controls.smoothTime = smoothTime;
-      await Promise.all([
-        controls.setFocalOffset(0, 0, 0, true),
-        controls.setTarget(target.x, target.y, target.z, true),
-      ]);
+      await this._waitForTransition(
+        Promise.all([
+          controls.setFocalOffset(0, 0, 0, true),
+          controls.setTarget(target.x, target.y, target.z, true),
+        ])
+      );
       // Snap to the exact pose (the transition settles a hair off).
       controls.setFocalOffset(0, 0, 0, false);
       controls.setTarget(target.x, target.y, target.z, false);
     } finally {
       controls.smoothTime = prevSmoothTime;
-      controls.enabled = prevEnabled;
+      unlockInput();
     }
+  };
+
+  // Ignore the user input while a programmatic animation is in flight.
+  // Returns the release function (idempotent). The locks are counted: two
+  // animations may overlap (double click on a gizmo axis, a framing started
+  // during the 2D/3D switch), and each one saving / restoring `enabled` on
+  // its own left the controls disabled for good — the second one read
+  // `false` as the state to restore.
+  _lockInput = () => {
+    const controls = this.cameraControls;
+    if (!controls) return () => {};
+    if (this._inputLockCount === 0) {
+      this._enabledBeforeInputLock = controls.enabled;
+    }
+    this._inputLockCount += 1;
+    controls.enabled = false;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this._inputLockCount = Math.max(0, this._inputLockCount - 1);
+      if (this._inputLockCount === 0 && this.cameraControls) {
+        this.cameraControls.enabled = this._enabledBeforeInputLock;
+      }
+    };
+  };
+
+  // Wait for a camera-controls transition. Its promise resolves on the
+  // 'rest' event only; the input lock of the awaiting animation must never
+  // depend on that single event. Safety net: 'sleep' (the camera stopped
+  // moving) and a timeout also end the wait, so the animation always
+  // reaches its `finally`.
+  _waitForTransition = (transition) => {
+    const controls = this.cameraControls;
+    if (!controls) return Promise.resolve();
+    return new Promise((resolve) => {
+      let timer = null;
+      const done = () => {
+        clearTimeout(timer);
+        controls.removeEventListener("sleep", done);
+        resolve();
+      };
+      controls.addEventListener("sleep", done);
+      timer = setTimeout(done, TRANSITION_TIMEOUT_MS);
+      Promise.resolve(transition).then(done, done);
+    });
   };
 
   // Apply the controls' current internal state to the camera object right
