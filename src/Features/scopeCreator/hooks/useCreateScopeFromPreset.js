@@ -667,8 +667,13 @@ export default function useCreateScopeFromPreset({ projectId }) {
     }
 
     // Quantités / Phases options: seed the first listing of the type (its
-    // module is already enabled by the scopeConfig row above).
-    if (quantities) {
+    // module is already enabled by the scopeConfig row above) — unless the
+    // Prompt IA already brought one of that type.
+    const hasPromptIaListingOfType = (typeKey) =>
+      (promptIaScope?.businessObjectListings ?? []).some(
+        (listing) => listing.type === typeKey && listing.items?.length > 0
+      );
+    if (quantities && !hasPromptIaListingOfType("QUANTITY")) {
       await createBusinessObjectListingService({
         projectId,
         scopeId: scope.id,
@@ -677,7 +682,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
         appConfig,
       });
     }
-    if (phases) {
+    if (phases && !hasPromptIaListingOfType("PHASING")) {
       await createBusinessObjectListingService({
         projectId,
         scopeId: scope.id,

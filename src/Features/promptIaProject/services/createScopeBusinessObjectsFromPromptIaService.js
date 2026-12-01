@@ -3,6 +3,7 @@ import { nanoid } from "@reduxjs/toolkit";
 import db from "App/db/db";
 
 import createBusinessObjectListingService from "Features/businessObjects/services/createBusinessObjectListingService";
+import removeEmptyBusinessObjectListingsService from "Features/businessObjects/services/removeEmptyBusinessObjectListingsService";
 import createIssuesFromPromptIaService, {
   ISSUES_LISTING_NAME,
 } from "Features/businessObjects/services/createIssuesFromPromptIaService";
@@ -130,6 +131,8 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
   // business-object listings
 
   const createdObjects = [];
+  // listings created WITH objects: they replace the empty ones of their type
+  const filledListings = [];
   for (const parsedListing of scope.businessObjectListings ?? []) {
     try {
       const listing = await createBusinessObjectListingService({
@@ -145,6 +148,7 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
         newId: nanoid,
       });
       await db.businessObjects.bulkAdd(rows);
+      if (rows.length > 0) filledListings.push(listing);
       counts.listings += 1;
       counts.businessObjects += rows.length;
 
@@ -162,6 +166,25 @@ export default async function createScopeBusinessObjectsFromPromptIaService({
         `Liste « ${parsedListing.name} » (${scope.name}) : ${e?.message ?? String(e)}`
       );
     }
+  }
+
+  // The seed listing the Krto got with its module (« Quantités », « DPGF »…)
+  // is useless next to an imported one of the same type: empty listings of
+  // those types go, a listing holding objects is never touched.
+  try {
+    const removed = await removeEmptyBusinessObjectListingsService({
+      scopeId: scope.id,
+      typeKeys: filledListings.map((listing) => listing.businessObjectType),
+      keepIds: filledListings.map((listing) => listing.id),
+    });
+    if (removed.length > 0)
+      console.info(
+        "[promptIaProject] empty business-object listings removed",
+        removed.map((listing) => listing.name)
+      );
+  } catch (e) {
+    // never fatal: an empty listing left behind is harmless
+    console.warn("[promptIaProject] empty listings not removed", e);
   }
 
   // quantity gaps, from the links just built (not written yet)
