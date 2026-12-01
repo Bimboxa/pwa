@@ -88,11 +88,19 @@ import DialogBusinessObjectForm from "./DialogBusinessObjectForm";
 // configured avatar + primary + secondary texts instead.
 // `readOnly` (Viewer module): no creation, no dnd, no edition / linking
 // actions on the rows.
+// `expanded` (SCOPE module « Quantités » side, several listings stacked):
+// the whole tree from the root, every descendant indented, whatever the
+// shared level / mode / filter of redux — no search, no filter chips, no
+// level band.
 
 // sortable strategy keeping the non-dragged rows in place
 const noShiftStrategy = () => null;
 
-export default function BusinessObjectsTree({ listing, readOnly = false }) {
+export default function BusinessObjectsTree({
+  listing,
+  readOnly = false,
+  expanded = false,
+}) {
   const dispatch = useDispatch();
 
   // strings
@@ -200,7 +208,9 @@ export default function BusinessObjectsTree({ listing, readOnly = false }) {
   // current level: an id unknown to this listing (another listing's scope
   // shown by the Viewer panel, deleted object) reads as the root
   const scopeNode =
-    isTree && treeScopeId ? (objectById[treeScopeId] ?? null) : null;
+    isTree && treeScopeId && !expanded
+      ? (objectById[treeScopeId] ?? null)
+      : null;
   const scopeKey = scopeNode?.id ?? "ROOT";
 
   // full tree: numbering, codes layout, dnd direction
@@ -308,9 +318,10 @@ export default function BusinessObjectsTree({ listing, readOnly = false }) {
   }, [scopedTree, hasStatus, primaryStateModel, stateIdById]);
   const showStateFilter = hasStatus || Boolean(primaryStateModel);
   // a stored filter unknown to this listing reads as "Tous"
-  const stateFilter = filterOptions.some((o) => o.value === treeStateFilter)
-    ? treeStateFilter
-    : "ALL";
+  const stateFilter =
+    !expanded && filterOptions.some((o) => o.value === treeStateFilter)
+      ? treeStateFilter
+      : "ALL";
 
   const matchesStateFilter = (o) => {
     if (stateFilter === "ALL") return true;
@@ -323,7 +334,8 @@ export default function BusinessObjectsTree({ listing, readOnly = false }) {
 
   const query = searchText.trim();
   const filtering = Boolean(query) || stateFilter !== "ALL";
-  const effectiveMode = filtering || !isTree ? "DESCENDANTS" : treeMode;
+  const effectiveMode =
+    filtering || !isTree || expanded ? "DESCENDANTS" : treeMode;
   const childrenMode = effectiveMode === "CHILDREN";
 
   const rows = useMemo(() => {
@@ -581,42 +593,44 @@ export default function BusinessObjectsTree({ listing, readOnly = false }) {
     <Box>
       {/* Search, filter chips and level band stick to the top of the host's
           scroll area (the host card clips without scrolling). */}
-      <Box
-        ref={headerRef}
-        sx={{
-          position: "sticky",
-          top: 0,
-          zIndex: 1,
-          bgcolor: "background.paper",
-        }}
-      >
-        <Box sx={{ p: 1 }}>
-          <SearchBar
-            value={searchText}
-            onChange={setSearchText}
-            placeholder={searchS}
-            fullWidth
-          />
+      {!expanded && (
+        <Box
+          ref={headerRef}
+          sx={{
+            position: "sticky",
+            top: 0,
+            zIndex: 1,
+            bgcolor: "background.paper",
+          }}
+        >
+          <Box sx={{ p: 1 }}>
+            <SearchBar
+              value={searchText}
+              onChange={setSearchText}
+              placeholder={searchS}
+              fullWidth
+            />
+          </Box>
+
+          {showStateFilter && (
+            <ChipsBusinessObjectsStateFilter
+              options={filterOptions}
+              value={stateFilter}
+              onChange={handleStateFilterChange}
+            />
+          )}
+
+          {isTree && (
+            <BandBusinessObjectsTreeScope
+              title={scopeTitle}
+              subtitle={scopeSubtitle}
+              onBack={scopeNode ? handleBack : null}
+              mode={effectiveMode}
+              onModeChange={handleModeChange}
+            />
+          )}
         </Box>
-
-        {showStateFilter && (
-          <ChipsBusinessObjectsStateFilter
-            options={filterOptions}
-            value={stateFilter}
-            onChange={handleStateFilterChange}
-          />
-        )}
-
-        {isTree && (
-          <BandBusinessObjectsTreeScope
-            title={scopeTitle}
-            subtitle={scopeSubtitle}
-            onBack={scopeNode ? handleBack : null}
-            mode={effectiveMode}
-            onModeChange={handleModeChange}
-          />
-        )}
-      </Box>
+      )}
 
       <DndContext
         id={`business-objects-dnd-${listing.id}`}

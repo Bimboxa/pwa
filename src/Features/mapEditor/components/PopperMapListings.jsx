@@ -87,6 +87,8 @@ import SwitchGeneric from "Features/layout/components/SwitchGeneric";
 import ToggleContentMode from "Features/popperMapListings/components/ToggleContentMode";
 import ToggleButtonCompact from "Features/popperMapListings/components/ToggleButtonCompact";
 import SectionPopperScopeContent from "Features/popperMapListings/components/SectionPopperScopeContent";
+import SectionPopperScopeQuantities from "Features/popperMapListings/components/SectionPopperScopeQuantities";
+import useScopeQuantityListings from "Features/popperMapListings/hooks/useScopeQuantityListings";
 import BandAnnotationsSummary from "Features/popperMapListings/components/BandAnnotationsSummary";
 import BandBaseMapsSummary from "Features/popperMapListings/components/BandBaseMapsSummary";
 import IconButtonToggleCollapsed from "Features/layout/components/IconButtonToggleCollapsed";
@@ -2139,6 +2141,13 @@ export default function PopperMapListings() {
     moduleTypeKey ?? undefined
   );
   const showObjectsToggle = isBusinessObjectsModule && Boolean(moduleTypeKey);
+  // "Quantités" side (SCOPE module, only when the scope holds quantities
+  // lists with objects): their read-only recap, every list expanded.
+  const scopeQuantityListings = useScopeQuantityListings({
+    enabled: isScopeModule,
+  });
+  const quantitiesLabel = useBusinessObjectsModuleLabel("QUANTITY");
+  const showQuantitiesToggle = scopeQuantityListings.length > 0;
   // "Maillage" side (Maillage module, far left of the toggle): the mailles
   // list of the mailles drawer — only while that drawer is closed.
   const leftPanelDocked = useSelector((s) => s.leftPanel.leftPanelDocked);
@@ -2161,6 +2170,10 @@ export default function PopperMapListings() {
     showObjectsToggle && showContentToggle && popperContentMode === "OBJECTS";
   const showScopeContentBody =
     isScopeModule && showContentToggle && popperContentMode === "CONTENT";
+  const showScopeQuantitiesBody =
+    showQuantitiesToggle &&
+    showContentToggle &&
+    popperContentMode === "QUANTITIES";
   const showPhotosBody = showPhotosToggle && popperContentMode === "PHOTOS";
   const showBaseMapsBody =
     isBaseMapsListOnly ||
@@ -2172,6 +2185,7 @@ export default function PopperMapListings() {
     !collapsed &&
     !showBaseMapsBody &&
     !showScopeContentBody &&
+    !showScopeQuantitiesBody &&
     !showObjectsBody &&
     !showMeshesBody;
   // Side title row with the properties button: not in the Viewer / SCOPE
@@ -2688,6 +2702,8 @@ export default function PopperMapListings() {
             showObjects={showObjectsToggle}
             objectsLabel={objectsLabel}
             showContent={isScopeModule}
+            showQuantities={showQuantitiesToggle}
+            quantitiesLabel={quantitiesLabel}
             showPhotos={showPhotosToggle}
             showBaseMaps={!baseMapsListDetached}
             annotationsLabel="Annotations"
@@ -2842,6 +2858,12 @@ export default function PopperMapListings() {
         <Box sx={{ overflow: "auto", flex: 1 }}>
           <SectionPopperScopeContent />
         </Box>
+      )}
+
+      {/* "Quantités" side (SCOPE module): the quantities lists of the scope,
+          read-only, one under the other. */}
+      {!collapsed && showScopeQuantitiesBody && (
+        <SectionPopperScopeQuantities listings={scopeQuantityListings} />
       )}
 
       {/* "Fonds de plan" side: the base maps list replaces the whole body,
@@ -3203,6 +3225,7 @@ export default function PopperMapListings() {
       {(soloTemplateId || soloRevolutionAxisId) &&
         !showBaseMapsBody &&
         !showScopeContentBody &&
+        !showScopeQuantitiesBody &&
         !showObjectsBody &&
         !showMeshesBody && (
           <Box
