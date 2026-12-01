@@ -42,9 +42,8 @@ const sectionTitleSx = { fontWeight: 700, mb: 1 };
  * an external AI chat (flat zip: its base maps of the active folders, the
  * attached documents, the instructions) and imports the answer — annotation
  * listings, quantities linked to the templates, issues — into the Krto. The
- * kinds of listings offered are the modules of the app, ticked when active
- * in the scope; ticking another one asks for its listing, and importing that
- * listing enables the module.
+ * kinds of listings offered follow the modules shown in the left band of the
+ * scope: a module that is not there is neither offered nor created.
  *
  * EMPTY Krto (no base map in its shown folders): the user drops the plans
  * with the documents, and the answer — necessarily a zip — brings the base
@@ -65,8 +64,8 @@ export default function PanelPromptIaScope() {
   const appConfig = useAppConfig();
   const { value: project } = useSelectedProject();
   const { value: scope } = useSelectedScope();
-  const activeModules = useViewers();
-  const allModules = useViewers({ ignoreScopeConfig: true });
+  // the modules shown in the left band of the scope
+  const modules = useViewers();
   // hidden folders of the scope are already left out
   const { value: allBaseMaps } = useBaseMaps();
   const folders = useProjectBaseMapListings();
@@ -80,12 +79,8 @@ export default function PanelPromptIaScope() {
   const scopeLabel = appConfig?.strings?.scope?.nameSingular ?? "Krto";
 
   const kinds = useMemo(
-    () =>
-      getAvailablePromptIaScopeKinds(
-        allModules.filter((module) => !module.disabled),
-        { activeModuleKeys: activeModules.map((module) => module.key) }
-      ),
-    [allModules, activeModules]
+    () => getAvailablePromptIaScopeKinds(modules),
+    [modules]
   );
 
   // base maps filed in a folder, folder by folder
@@ -106,22 +101,19 @@ export default function PanelPromptIaScope() {
 
   // state
 
-  // user choice per kind; untouched = ticked when its module is active
-  const [kindChoices, setKindChoices] = useState({});
+  const [uncheckedKindKeys, setUncheckedKindKeys] = useState([]);
   const [format, setFormat] = useState("zip");
   const [zooms, setZooms] = useState(false);
 
   const isEmpty = baseMaps.length === 0;
   const selectedKindKeys = kinds
-    .filter((kind) => kindChoices[kind.key] ?? kind.active)
-    .map((kind) => kind.key);
+    .map((kind) => kind.key)
+    .filter((key) => !uncheckedKindKeys.includes(key));
   const requested = getPromptIaScopeRequest(kinds, selectedKindKeys);
-  // what the import accepts: the modules shown, plus the ones just asked for
+  // what the import accepts: every kind whose module shows in the scope
   const accepted = getPromptIaScopeRequest(
     kinds,
-    kinds
-      .filter((kind) => kind.active || selectedKindKeys.includes(kind.key))
-      .map((kind) => kind.key)
+    kinds.map((kind) => kind.key)
   );
 
   const input = usePromptIaProjectInput({
@@ -168,10 +160,11 @@ export default function PanelPromptIaScope() {
   }
 
   function handleToggleKind(key) {
-    setKindChoices((current) => ({
-      ...current,
-      [key]: !selectedKindKeys.includes(key),
-    }));
+    setUncheckedKindKeys((current) =>
+      current.includes(key)
+        ? current.filter((k) => k !== key)
+        : [...current, key]
+    );
   }
 
   // render
