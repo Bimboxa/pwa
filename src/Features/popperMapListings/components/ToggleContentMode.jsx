@@ -10,6 +10,8 @@ import { ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 // the module's objects (`showObjects`, labelled
 // after the business-objects module — "Ouvrages", "Quantités"…, far left) |
 // "Contenu" (`showContent`, the scope content of the SCOPE module) |
+// "Quantités" (`showQuantities`, the read-only quantities lists of the SCOPE
+// module, labelled after the quantities module) |
 // "Annotations" | "Photos" (Viewer module with photos, `showPhotos`) |
 // "Fonds de plan" (`showBaseMaps`, off in the popper while the base maps
 // list is detached). The
@@ -23,6 +25,8 @@ export default function ToggleContentMode({
   showObjects = false,
   objectsLabel = "Objets",
   showContent = false,
+  showQuantities = false,
+  quantitiesLabel = "Quantités",
   showPhotos = false,
   showBaseMaps = true,
   annotationsLabel = "Annotations",
@@ -46,6 +50,9 @@ export default function ToggleContentMode({
     ...(showMeshes ? [{ value: "MESHES", label: meshesS }] : []),
     ...(showObjects ? [{ value: "OBJECTS", label: objectsLabel }] : []),
     ...(showContent ? [{ value: "CONTENT", label: contentS }] : []),
+    ...(showQuantities
+      ? [{ value: "QUANTITIES", label: quantitiesLabel }]
+      : []),
     { value: "ANNOTATIONS", label: annotationsLabel },
     ...(showPhotos ? [{ value: "PHOTOS", label: photosS }] : []),
     ...(showBaseMaps ? [{ value: "BASE_MAPS", label: baseMapsS }] : []),

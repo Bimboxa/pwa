@@ -6,7 +6,8 @@ import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/busin
 // Header toggle of the popper / PanelDrawing: "MESHES" (the mailles list,
 // Maillage module with the mailles drawer closed, popper only) | "OBJECTS"
 // (the objects and listings of a business-objects module, popper only) |
-// "CONTENT" (scope content, SCOPE module only) | "ANNOTATIONS" | "PHOTOS"
+// "CONTENT" (scope content, SCOPE module only) | "QUANTITIES" (read-only
+// quantities lists of the scope, SCOPE module only) | "ANNOTATIONS" | "PHOTOS"
 // (Viewer module with photos) | "BASE_MAPS" (base maps list, every popper
 // and the docked Dessin panel). The drawing commands live in the
 // unified commands toolbar (Features/commandsToolbar). The annotation
@@ -16,6 +17,7 @@ const CONTENT_MODES = [
   "MESHES",
   "OBJECTS",
   "CONTENT",
+  "QUANTITIES",
   "ANNOTATIONS",
   "PHOTOS",
   "BASE_MAPS",
@@ -128,7 +130,10 @@ const popperMapListingsSlice = createSlice({
     // Same rule for the "Objets" side of the business-objects modules.
     builder.addCase("viewers/setSelectedViewerKey", (state, action) => {
       if (action.payload === "SCOPE") state.viewerContentMode = "ANNOTATIONS";
-      else if (state.viewerContentMode === "CONTENT")
+      else if (
+        state.viewerContentMode === "CONTENT" ||
+        state.viewerContentMode === "QUANTITIES"
+      )
         state.viewerContentMode = "ANNOTATIONS";
       if (
         state.viewerContentMode === "OBJECTS" &&

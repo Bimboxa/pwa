@@ -49,6 +49,12 @@ export default function getOverlayAnnotationNodeAtPoint(
   clientY
 ) {
   const wrapper = container?.querySelector(`[${OVERLAY_WRAPPER_ATTRIBUTE}]`);
+  return getAnnotationNodeAtPointIn(wrapper, clientX, clientY);
+}
+
+// Same geometric hit test inside any element holding non-interactive
+// annotation nodes (a sheet of the base maps grid).
+export function getAnnotationNodeAtPointIn(wrapper, clientX, clientY) {
   if (!wrapper) return null;
 
   const nodes = wrapper.querySelectorAll(ANNOTATION_SELECTOR);

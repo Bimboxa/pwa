@@ -45,6 +45,7 @@ import BaseMapSheetSvg, {
 } from "./BaseMapSheetSvg";
 import AddBaseMapSheetSvg from "./AddBaseMapSheetSvg";
 import BaseMapsGridGroupLabelSvg from "./BaseMapsGridGroupLabelSvg";
+import BaseMapsGridAnnotationsTooltip from "./BaseMapsGridAnnotationsTooltip";
 import ButtonBaseMapsGrid from "./ButtonBaseMapsGrid";
 import ButtonToggleThreedViewer from "Features/viewers/components/ButtonToggleThreedViewer";
 
@@ -823,6 +824,14 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
           ))}
         </MapEditorViewport>
       </Box>
+
+      {/* SCOPE module: hover card of the annotation under the pointer (the
+          sheets' content is not pointer-interactive) */}
+      {pinned && isOpen && !reorganizing && (
+        <BaseMapsGridAnnotationsTooltip
+          annotationsByBaseMapId={annotationsByBaseMapId}
+        />
+      )}
 
       <Box
         sx={{
