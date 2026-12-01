@@ -4,6 +4,7 @@ import { Box, Typography, Popover, ButtonBase, InputBase } from "@mui/material";
 import { ExpandMore, Add } from "@mui/icons-material";
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
+import useAnnotationTemplateGroups from "Features/annotations/hooks/useAnnotationTemplateGroups";
 
 import normalizeGroupLabel from "../utils/normalizeGroupLabel";
 
@@ -15,10 +16,20 @@ import normalizeGroupLabel from "../utils/normalizeGroupLabel";
 //
 //   value: groupLabel string
 //   onChange(nextGroupLabel)
-export default function SelectorAnnotationTemplateGroup({ value, onChange }) {
+//   listingId: optional — restricts the list to the groups of that listing
+//     (its templates' groups + its empty groups) instead of the project's.
+export default function SelectorAnnotationTemplateGroup({
+  value,
+  onChange,
+  listingId,
+}) {
   // data
 
-  const annotationTemplates = useAnnotationTemplates();
+  const annotationTemplates = useAnnotationTemplates(
+    listingId ? { filterByListingId: listingId } : undefined
+  );
+  // empty groups of the listing (registry) — none without a listingId
+  const listingGroups = useAnnotationTemplateGroups(listingId);
 
   // state
 
@@ -34,14 +45,18 @@ export default function SelectorAnnotationTemplateGroup({ value, onChange }) {
   // distinct existing groups (first casing wins), alphabetical
   const groups = useMemo(() => {
     const byNormalized = new Map();
-    (annotationTemplates ?? []).forEach((template) => {
-      const raw = template?.groupLabel?.trim();
+    const labels = [
+      ...(annotationTemplates ?? []).map((template) => template?.groupLabel),
+      ...listingGroups.map((group) => group?.label),
+    ];
+    labels.forEach((label) => {
+      const raw = label?.trim();
       if (!raw) return;
       const key = normalizeGroupLabel(raw);
       if (!byNormalized.has(key)) byNormalized.set(key, raw);
     });
     return [...byNormalized.values()].sort((a, b) => a.localeCompare(b));
-  }, [annotationTemplates]);
+  }, [annotationTemplates, listingGroups]);
 
   const query = search.trim();
   const filteredGroups = query
