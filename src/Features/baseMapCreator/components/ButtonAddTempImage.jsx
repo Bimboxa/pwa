@@ -67,7 +67,7 @@ export default function ButtonAddTempImage({ pdfFile, pdfDocument, blueprintScal
                 value={name}
                 onChange={(value) => dispatch(setBaseMapName(value))}
                 label="Nom du fond de plan"
-                options={{ fullWidth: true, showLabel: true }}
+                options={{ fullWidth: true, showLabel: true, changeOnBlur: true }}
             />
         </Box>
         <ButtonGeneric
