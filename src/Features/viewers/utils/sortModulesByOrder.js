@@ -4,14 +4,26 @@
 // does not know its key, and unknown keys are appended LAST below.
 export const PINNED_TOP_MODULE_KEYS = ["SCOPE"];
 
-// Hoists the pinned modules in front, keeping their catalog order between
-// themselves. Applied on both branches of sortModulesByOrder so the band, the
-// module selector and the Configuration mockup always agree.
+// Modules pinned at the bottom of the left band whatever the per-scope
+// order: the "3D" Viewer module (read-only overview) closes the list.
+export const PINNED_BOTTOM_MODULE_KEYS = ["THREED"];
+
+// Hoists the top-pinned modules in front and pushes the bottom-pinned ones
+// last, keeping their catalog order between themselves. Applied on both
+// branches of sortModulesByOrder so the band, the module selector and the
+// Configuration mockup always agree.
 function hoistPinnedModules(modules) {
-  const pinned = modules.filter((m) => PINNED_TOP_MODULE_KEYS.includes(m.key));
-  if (pinned.length === 0) return modules;
-  const rest = modules.filter((m) => !PINNED_TOP_MODULE_KEYS.includes(m.key));
-  return [...pinned, ...rest];
+  const top = modules.filter((m) => PINNED_TOP_MODULE_KEYS.includes(m.key));
+  const bottom = modules.filter((m) =>
+    PINNED_BOTTOM_MODULE_KEYS.includes(m.key)
+  );
+  if (top.length === 0 && bottom.length === 0) return modules;
+  const rest = modules.filter(
+    (m) =>
+      !PINNED_TOP_MODULE_KEYS.includes(m.key) &&
+      !PINNED_BOTTOM_MODULE_KEYS.includes(m.key)
+  );
+  return [...top, ...rest, ...bottom];
 }
 
 // Applies a per-scope module order (scopeConfigs.moduleOrder, a list of
@@ -20,7 +32,7 @@ function hoistPinnedModules(modules) {
 // object type added after the order was saved) in catalog order. Keys of the
 // stored order that match no module are ignored. null / empty order =>
 // catalog order (legacy scopes without the field). The pinned modules are
-// hoisted last so no stored order can push them down.
+// placed last so no stored order can move them.
 export default function sortModulesByOrder(modules, order) {
   if (!order?.length) return hoistPinnedModules(modules);
   const rankByKey = new Map(order.map((key, index) => [key, index]));

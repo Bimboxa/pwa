@@ -1,7 +1,10 @@
 import { useSelector } from "react-redux";
 
 import { LOCKED_MODULE_KEYS } from "Features/viewers/hooks/useViewers";
-import { PINNED_TOP_MODULE_KEYS } from "Features/viewers/utils/sortModulesByOrder";
+import {
+  PINNED_BOTTOM_MODULE_KEYS,
+  PINNED_TOP_MODULE_KEYS,
+} from "Features/viewers/utils/sortModulesByOrder";
 
 import useScopeConfigActions from "../hooks/useScopeConfigActions";
 import { selectDisabledModuleKeys } from "../utils/scopeConfigSelectors";
@@ -18,7 +21,8 @@ import ListSortableSwitchConfig from "./ListSortableSwitchConfig";
 // useViewers applies scopeConfigs.moduleOrder on every path) as one list.
 // The switch toggles the per-scope activation, the handle persists the
 // per-scope order of the band. Locked modules (Fonds de plan, Dessin) never
-// toggle; the pinned SCOPE module is not draggable.
+// toggle; the pinned SCOPE (top) and Viewer (bottom) modules are not
+// draggable.
 export default function SectionModulesConfig({ modules, onOpenSettings }) {
   // strings
 
@@ -34,12 +38,18 @@ export default function SectionModulesConfig({ modules, onOpenSettings }) {
 
   const items = modules.map((m) => {
     const locked = LOCKED_MODULE_KEYS.has(m.key);
+    let pin;
+    if (PINNED_TOP_MODULE_KEYS.includes(m.key)) pin = "top";
+    else if (PINNED_BOTTOM_MODULE_KEYS.includes(m.key)) pin = "bottom";
     return {
       key: m.key,
       icon: m.icon,
       label: m.label,
-      pin: PINNED_TOP_MODULE_KEYS.includes(m.key) ? "top" : undefined,
-      pinTooltip: "Toujours en haut du bandeau",
+      pin,
+      pinTooltip:
+        pin === "bottom"
+          ? "Toujours en bas du bandeau"
+          : "Toujours en haut du bandeau",
       checked: locked || !disabledModuleKeys.includes(m.key),
       switchDisabled: locked,
       switchTooltip: locked ? "Toujours actif" : undefined,
