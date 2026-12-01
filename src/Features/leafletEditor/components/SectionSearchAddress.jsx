@@ -1,26 +1,67 @@
 import React, { useState, useEffect, useMemo } from "react";
+
 import {
   Autocomplete,
+  Box,
   TextField,
   CircularProgress,
   Grid,
   Typography,
 } from "@mui/material";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
+import HistoryIcon from "@mui/icons-material/History";
 import { debounce } from "@mui/material/utils";
+
+import {
+  loadRecentAddressSearchesFromLocalStorage,
+  storeRecentAddressSearchInLocalStorage,
+} from "../services/recentAddressSearchesLocalStorage";
 
 // Géoplateforme geocoding API (BAN-compatible). The historical
 // api-adresse.data.gouv.fr endpoint was decommissioned in January 2026 and
 // only survives as a redirect to this URL.
 const SEARCH_URL = "https://data.geopf.fr/geocodage/search/";
 
+const TYPE_MY_LOCATION = "MY_LOCATION";
+const TYPE_RECENT = "RECENT";
+
 export default function SectionSearchAddress({ onLatLongChange }) {
+  // strings
+
+  const placeholderS = "Rechercher une adresse";
+  const myLocationS = "Ma localisation";
+  const recentSearchesS = "Recherches récentes";
+  const noOptionsS = "Aucune adresse trouvée";
+  const loadingS = "Chargement...";
+  const locationDeniedS = "Autorisation de localisation refusée";
+  const locationUnavailableS = "Localisation indisponible";
+
+  // state
+
   const [inputValue, setInputValue] = useState("");
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(null);
   const [value, setValue] = useState(null);
+  const [recentAddresses, setRecentAddresses] = useState(
+    loadRecentAddressSearchesFromLocalStorage
+  );
 
-  // Création du fetch avec debounce pour ne pas surcharger l'API
+  // helpers
+
+  // Options shown while the field is empty: "my location", then the last
+  // searches (they carry their coordinates, no geocoding request needed).
+  const emptyInputOptions = useMemo(
+    () => [
+      { type: TYPE_MY_LOCATION, label: myLocationS },
+      ...recentAddresses.map((address) => ({ ...address, type: TYPE_RECENT })),
+    ],
+    [recentAddresses]
+  );
+
+  // Debounced fetch so the API is not hit on every keystroke
   const fetchAddress = useMemo(
     () =>
       debounce((request, callback) => {
@@ -28,12 +69,11 @@ export default function SectionSearchAddress({ onLatLongChange }) {
         fetch(`${SEARCH_URL}?${params}`)
           .then((response) => response.json())
           .then((data) => {
-            // Transformation du GeoJSON en format utilisable par l'Autocomplete
             const formattedOptions = data.features?.map((feature) => ({
               label: feature.properties.label,
               city: feature.properties.city,
               postcode: feature.properties.postcode,
-              // Attention: GeoJSON renvoie [Longitude, Latitude]
+              // GeoJSON order: [longitude, latitude]
               coordinates: feature.geometry.coordinates,
             }));
             callback(formattedOptions);
@@ -42,7 +82,7 @@ export default function SectionSearchAddress({ onLatLongChange }) {
             console.error("Erreur API Adresse:", err);
             callback([]);
           });
-      }, 400), // Délai de 400ms après la frappe
+      }, 400),
     []
   );
 
@@ -50,7 +90,8 @@ export default function SectionSearchAddress({ onLatLongChange }) {
     let active = true;
 
     if (inputValue === "") {
-      setOptions(value ? [value] : []);
+      setOptions(emptyInputOptions);
+      setLoading(false);
       return undefined;
     }
 
@@ -73,7 +114,69 @@ export default function SectionSearchAddress({ onLatLongChange }) {
     return () => {
       active = false;
     };
-  }, [value, inputValue, fetchAddress]);
+  }, [value, inputValue, fetchAddress, emptyInputOptions]);
+
+  // handlers
+
+  function handleMyLocation() {
+    if (!navigator.geolocation) {
+      setLocationError(locationUnavailableS);
+      return;
+    }
+    setLocationError(null);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        const { latitude, longitude } = position.coords;
+        if (onLatLongChange) onLatLongChange(latitude, longitude);
+      },
+      (error) => {
+        setLocating(false);
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? locationDeniedS
+            : locationUnavailableS
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function handleInputChange(event, newInputValue, reason) {
+    event?.stopPropagation();
+    // "My location" is an action, not a selection: keep the field empty.
+    if (reason !== "input" && newInputValue === myLocationS) return;
+    setLocationError(null);
+    setInputValue(newInputValue);
+  }
+
+  function handleChange(event, newValue) {
+    if (newValue?.type === TYPE_MY_LOCATION) {
+      handleMyLocation();
+      return;
+    }
+
+    // drop the menu-only "type" marker from the selected value
+    let address = null;
+    if (newValue) {
+      const { label, city, postcode, coordinates } = newValue;
+      address = { label, city, postcode, coordinates };
+    }
+
+    setValue(address);
+
+    if (address?.coordinates) {
+      const [longitude, latitude] = address.coordinates;
+      setRecentAddresses(storeRecentAddressSearchInLocalStorage(address));
+      if (onLatLongChange) onLatLongChange(latitude, longitude);
+    } else if (onLatLongChange) {
+      // selection cleared
+      onLatLongChange(null, null);
+    }
+  }
+
+  // render
 
   return (
     <Autocomplete
@@ -83,47 +186,52 @@ export default function SectionSearchAddress({ onLatLongChange }) {
       getOptionLabel={(option) =>
         typeof option === "string" ? option : option.label
       }
-      filterOptions={(x) => x} // On désactive le filtre local car l'API filtre déjà
+      isOptionEqualToValue={(option, v) => option.label === v.label}
+      filterOptions={(x) => x} // no local filtering, the API already filters
       options={options}
+      groupBy={(option) => (option.type === TYPE_RECENT ? recentSearchesS : "")}
+      renderGroup={(params) => (
+        <li key={params.key}>
+          {params.group && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", px: 2, pt: 1, pb: 0.5 }}
+            >
+              {params.group}
+            </Typography>
+          )}
+          <Box component="ul" sx={{ p: 0 }}>
+            {params.children}
+          </Box>
+        </li>
+      )}
+      openOnFocus
       autoComplete
       includeInputInList
       filterSelectedOptions
       value={value}
-      noOptionsText="Aucune adresse trouvée"
+      inputValue={inputValue}
+      noOptionsText={noOptionsS}
       loading={loading}
-      loadingText="Chargement..."
-      // Gestion du changement de texte (ce que l'utilisateur tape)
-      onInputChange={(event, newInputValue) => {
-        event.stopPropagation();
-        setInputValue(newInputValue);
-      }}
-      // Gestion de la sélection finale
-      onChange={(event, newValue) => {
-        setOptions(newValue ? [newValue, ...options] : options);
-        setValue(newValue);
-
-        if (newValue && newValue.coordinates) {
-          // L'API renvoie [Lon, Lat], on renvoie souvent {lat, lng} ou [lat, lng]
-          // Ici je sépare bien les deux pour ton callback
-          const [longitude, latitude] = newValue.coordinates;
-          if (onLatLongChange) {
-            onLatLongChange(latitude, longitude);
-          }
-        } else {
-          // Si l'utilisateur efface la sélection
-          if (onLatLongChange) {
-            onLatLongChange(null, null);
-          }
-        }
-      }}
-      // Rendu de chaque option dans la liste déroulante
+      loadingText={loadingS}
+      onInputChange={handleInputChange}
+      onChange={handleChange}
       renderOption={(props, option) => {
         const { key, ...optionProps } = props;
+        const isMyLocation = option.type === TYPE_MY_LOCATION;
+        let Icon = LocationOnIcon;
+        if (isMyLocation) Icon = MyLocationIcon;
+        else if (option.type === TYPE_RECENT) Icon = HistoryIcon;
         return (
           <li key={key} {...optionProps}>
-            <Grid container alignItems="center">
+            <Grid container alignItems="center" sx={{ width: 1 }}>
               <Grid item sx={{ display: "flex", width: 44 }}>
-                <LocationOnIcon sx={{ color: "text.secondary" }} />
+                <Icon
+                  sx={{
+                    color: isMyLocation ? "primary.main" : "text.secondary",
+                  }}
+                />
               </Grid>
               <Grid
                 item
@@ -132,21 +240,23 @@ export default function SectionSearchAddress({ onLatLongChange }) {
                 <Typography variant="body1" color="text.primary">
                   {option.label}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {option.postcode} {option.city}
-                </Typography>
+                {!isMyLocation && (
+                  <Typography variant="body2" color="text.secondary">
+                    {option.postcode} {option.city}
+                  </Typography>
+                )}
               </Grid>
             </Grid>
           </li>
         );
       }}
-      // Rendu du champ texte principal
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder="Rechercher une adresse"
-          //label="Rechercher une adresse"
+          placeholder={placeholderS}
           fullWidth
+          error={Boolean(locationError)}
+          helperText={locationError}
           onKeyDown={(event) => {
             event.stopPropagation();
           }}
@@ -154,7 +264,7 @@ export default function SectionSearchAddress({ onLatLongChange }) {
             ...params.InputProps,
             endAdornment: (
               <React.Fragment>
-                {loading ? (
+                {loading || locating ? (
                   <CircularProgress color="inherit" size={20} />
                 ) : null}
                 {params.InputProps.endAdornment}
