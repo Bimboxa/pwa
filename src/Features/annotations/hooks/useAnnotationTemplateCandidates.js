@@ -12,6 +12,7 @@ import {
   getGeometryKindFromType,
 } from "Features/annotations/constants/drawingShapeConfig";
 import getEffectiveAnnotationType from "Features/annotations/utils/getEffectiveAnnotationType";
+import sortAnnotationTemplatesInPanelOrder from "Features/annotations/utils/sortAnnotationTemplatesInPanelOrder";
 
 // Lines and surfaces share compatible geometry, so they are interchangeable.
 // Points can only clone to other points.
@@ -113,7 +114,6 @@ export default function useAnnotationTemplateCandidates(
 
   const annotationTemplates = useAnnotationTemplates({
     filterByListingId,
-    sortByLabel: true,
   });
 
   const { value: listings } = useListings({
@@ -136,9 +136,13 @@ export default function useAnnotationTemplateCandidates(
         ids.add(t.id);
       }
     }
-    // Keep the sortByLabel order of the source list.
-    return annotationTemplates.filter((t) => ids.has(t.id));
-  }, [annotationOrAnnotations, annotationTemplates, variant]);
+    // Panel order (listing > group > template), so the selector shows each
+    // listing and each group once, in the order of the annotations panel.
+    return sortAnnotationTemplatesInPanelOrder(
+      annotationTemplates.filter((t) => ids.has(t.id)),
+      listings
+    );
+  }, [annotationOrAnnotations, annotationTemplates, listings, variant]);
 
   return { candidates, listings };
 }
