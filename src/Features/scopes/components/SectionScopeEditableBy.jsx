@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { Box, Chip, IconButton, Typography } from "@mui/material";
-import { Edit, Check, Close } from "@mui/icons-material";
+import { Box, Button, Chip, IconButton, Typography } from "@mui/material";
+import { Edit } from "@mui/icons-material";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useUpdateScope from "Features/scopes/hooks/useUpdateScope";
@@ -21,6 +21,8 @@ export default function SectionScopeEditableBy({ scope, isCreator }) {
   const appConfig = useAppConfig();
   const label = appConfig?.strings?.scope?.editableByLabel ?? "Modifiable par";
   const helperS = "Trigrammes séparés par ;";
+  const cancelS = "Annuler";
+  const saveS = "Enregistrer";
 
   // data
 
@@ -34,9 +36,16 @@ export default function SectionScopeEditableBy({ scope, isCreator }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
 
+  // helpers
+
+  // A click on the label or on the trigrams opens the text field.
+  const canStartEdit = isCreator && !editing;
+  const clickableSx = canStartEdit ? { cursor: "pointer" } : {};
+
   // handlers
 
   function handleStartEdit() {
+    if (!canStartEdit) return;
     setDraft(trigrams.join(";"));
     setEditing(true);
   }
@@ -64,32 +73,34 @@ export default function SectionScopeEditableBy({ scope, isCreator }) {
   return (
     <WhiteSectionGeneric>
       <Box
+        onClick={handleStartEdit}
         sx={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          minHeight: 30,
+          ...clickableSx,
         }}
       >
         <Typography variant="body2">{label}</Typography>
-        {isCreator && !editing && (
-          <IconButton size="small" onClick={handleStartEdit}>
+        {canStartEdit && (
+          <IconButton size="small">
             <Edit fontSize="small" />
           </IconButton>
-        )}
-        {isCreator && editing && (
-          <Box sx={{ display: "flex" }}>
-            <IconButton size="small" onClick={handleCommit}>
-              <Check fontSize="small" />
-            </IconButton>
-            <IconButton size="small" onClick={handleCancel}>
-              <Close fontSize="small" />
-            </IconButton>
-          </Box>
         )}
       </Box>
 
       {!editing && trigrams.length > 0 && (
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+        <Box
+          onClick={handleStartEdit}
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 0.5,
+            mt: 0.5,
+            ...clickableSx,
+          }}
+        >
           {trigrams.map((trigram) => (
             <Chip
               key={trigram}
@@ -103,7 +114,12 @@ export default function SectionScopeEditableBy({ scope, isCreator }) {
         </Box>
       )}
       {!editing && trigrams.length === 0 && (
-        <Typography variant="caption" color="text.secondary">
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          onClick={handleStartEdit}
+          sx={{ display: "block", ...clickableSx }}
+        >
           -
         </Typography>
       )}
@@ -126,6 +142,16 @@ export default function SectionScopeEditableBy({ scope, isCreator }) {
           >
             {helperS}
           </Typography>
+          <Box
+            sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 1 }}
+          >
+            <Button size="small" onClick={handleCancel}>
+              {cancelS}
+            </Button>
+            <Button size="small" variant="contained" onClick={handleCommit}>
+              {saveS}
+            </Button>
+          </Box>
         </>
       )}
     </WhiteSectionGeneric>
