@@ -25,10 +25,13 @@ import {
   Button,
   Paper,
   Divider,
+  Collapse,
 } from "@mui/material";
 import {
   CropLandscape as LandscapeIcon,
   Close as CloseIcon,
+  ExpandMore as ExpandMoreIcon,
+  ExpandLess as ExpandLessIcon,
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 
@@ -56,7 +59,6 @@ import DialogSelectPdfResource from "Features/resources/components/DialogSelectP
 import useResources from "Features/resources/hooks/useResources";
 import isLocalScanResource from "Features/localScans/utils/isLocalScanResource";
 
-import { selectDisabledBaseMapSourceKeys } from "Features/scopeConfig/utils/scopeConfigSelectors";
 import BASE_MAP_SOURCE_CATALOG from "Features/baseMaps/data/baseMapSourceCatalog";
 import { ORTHOPHOTOS_TOOL_KEY } from "Features/orthophotos/constants/orthophotosTool";
 import { RECONSTRUCTION_3D_TOOL_KEY } from "Features/reconstruction3d/constants/reconstruction3dTool";
@@ -67,9 +69,15 @@ import testIsImage from "Features/files/utils/testIsImage";
 import testIsDwg from "Features/files/utils/testIsDwg";
 import getBlankBaseMapGeometry from "Features/baseMaps/utils/getBlankBaseMapGeometry";
 
-const SCENE_3D_SOURCE = BASE_MAP_SOURCE_CATALOG.find(
-  (source) => source.key === "SCENE_3D"
+// files taken by the drop zone: every file-based source, DWG excepted (not
+// supported yet)
+const DROP_FILE_SOURCES = BASE_MAP_SOURCE_CATALOG.filter(
+  (source) => source.fileBased && source.key !== "DWG"
 );
+const DROP_ACCEPT = [
+  ...new Set(DROP_FILE_SOURCES.flatMap((source) => source.extensions)),
+].join(",");
+const DROP_FORMATS = DROP_FILE_SOURCES.flatMap((source) => source.formats);
 const SCENE_3D_FILE_REGEX = /\.(ply|laz|las|glb)$/i;
 
 const DialogCreateBaseMapFromDxf = lazy(
@@ -92,6 +100,7 @@ export default function SectionCreateBaseMapFullscreen({
   const newListingLabelS = "Nouveau dossier";
   const newListingHelperS = "Le dossier sera créé avec le premier fond de plan";
   const orCreateFromS = "OU CRÉER DEPUIS";
+  const otherMethodsS = "Autres méthodes";
   const closeS = "Fermer";
 
   const namePlaceholderS = "Nom du fond de plan";
@@ -129,8 +138,6 @@ export default function SectionCreateBaseMapFullscreen({
 
   const dwgSoonS = "Le format DWG arrive prochainement";
   const unsupportedS = "Format non pris en charge";
-  const sourceDisabledS =
-    "Source désactivée pour ce dossier (Configuration > Fonds de plan)";
   const blankA3NameS = "Page blanche A3";
 
   // refs
@@ -154,6 +161,7 @@ export default function SectionCreateBaseMapFullscreen({
   const [scene3dFiles, setScene3dFiles] = useState(null);
   const [openScanResource, setOpenScanResource] = useState(false);
   const [openPdfResource, setOpenPdfResource] = useState(false);
+  const [openOtherMethods, setOpenOtherMethods] = useState(false);
 
   // data
 
@@ -171,32 +179,10 @@ export default function SectionCreateBaseMapFullscreen({
   );
   // name of the folder to create with the first base map (no listing yet)
   const newListingName = useSelector((s) => s.mapEditor.newBaseMapListingName);
-  // per-scope creation sources (Configuration > Fonds de plan)
-  const disabledSourceKeys = useSelector(selectDisabledBaseMapSourceKeys);
 
   // helpers
 
-  const isSourceEnabled = (key) => !disabledSourceKeys.includes(key);
-  const isDxfEnabled = isSourceEnabled("DXF");
-  const enabledSources = BASE_MAP_SOURCE_CATALOG.filter((source) =>
-    isSourceEnabled(source.key)
-  );
-  const enabledFileSources = enabledSources.filter((s) => s.fileBased);
-  // a 3D scene (.ply / .glb) is always accepted by the drop zone: the
-  // configuration only hides its card
-  const dropAccept = [
-    ...new Set([
-      ...enabledFileSources.flatMap((source) => source.extensions),
-      ...SCENE_3D_SOURCE.extensions,
-    ]),
-  ].join(",");
-  // formats line: the enabled sources (the 3D scene ones when it is the only
-  // thing the drop zone still takes)
-  const dropFormats = enabledFileSources.flatMap((source) => source.formats);
-  const dropSubtitleS = `${(dropFormats.length > 0
-    ? dropFormats
-    : SCENE_3D_SOURCE.formats
-  ).join(" · ")} — ${dropSubtitleSuffixS}`;
+  const dropSubtitleS = `${DROP_FORMATS.join(" · ")} — ${dropSubtitleSuffixS}`;
 
   // resolved target listing for the new baseMap
   const listing =
@@ -230,10 +216,6 @@ export default function SectionCreateBaseMapFullscreen({
   }
 
   // effects
-
-  useEffect(() => {
-    if (!isDxfEnabled) setDxfFile(null);
-  }, [isDxfEnabled]);
 
   useEffect(() => {
     if (imageFile && !name) {
@@ -285,8 +267,8 @@ export default function SectionCreateBaseMapFullscreen({
 
   function handleDropZoneFiles(files) {
     const droppedFiles = (files ?? []).filter(Boolean);
-    // 3D scene: never gated by the configuration, and the whole drop goes to
-    // the dialog (a mesh .ply comes with its texture images)
+    // 3D scene: the whole drop goes to the dialog (a mesh .ply comes with
+    // its texture images)
     if (droppedFiles.some((f) => SCENE_3D_FILE_REGEX.test(f.name))) {
       setScene3dResource(null);
       setScene3dFiles(droppedFiles);
@@ -296,31 +278,13 @@ export default function SectionCreateBaseMapFullscreen({
     const file = droppedFiles[0];
     if (!file) return;
     if (/\.dxf$/i.test(file.name)) {
-      if (!isDxfEnabled) {
-        dispatch(setToaster({ message: sourceDisabledS, severity: "warning" }));
-        return;
-      }
       setDxfFile(file);
     } else if (testIsPdf(file)) {
-      if (!isSourceEnabled("PDF")) {
-        dispatch(setToaster({ message: sourceDisabledS, severity: "warning" }));
-        return;
-      }
       handlePdfFile(file);
     } else if (testIsImage(file)) {
-      if (!isSourceEnabled("IMAGE")) {
-        dispatch(setToaster({ message: sourceDisabledS, severity: "warning" }));
-        return;
-      }
       handleImageFile(file);
     } else if (testIsDwg(file)) {
-      const dwgEnabled = isSourceEnabled("DWG");
-      dispatch(
-        setToaster({
-          message: dwgEnabled ? dwgSoonS : sourceDisabledS,
-          severity: dwgEnabled ? "info" : "warning",
-        })
-      );
+      dispatch(setToaster({ message: dwgSoonS, severity: "info" }));
     } else {
       dispatch(setToaster({ message: unsupportedS, severity: "warning" }));
     }
@@ -422,6 +386,10 @@ export default function SectionCreateBaseMapFullscreen({
     onClose?.();
   }
 
+  function handleToggleOtherMethods() {
+    setOpenOtherMethods((open) => !open);
+  }
+
   function handleNameChange(e) {
     setName(e.target.value);
   }
@@ -509,7 +477,6 @@ export default function SectionCreateBaseMapFullscreen({
           >
             {/* Main drop zone */}
 
-            {/* always shown: a 3D scene can be dropped whatever the sources */}
             <Paper
               elevation={3}
               sx={{ width: 1, maxWidth: 560, borderRadius: "12px", p: 2 }}
@@ -517,7 +484,7 @@ export default function SectionCreateBaseMapFullscreen({
               <ContainerFilesSelectorV2
                 callToActionLabel={dropTitleS}
                 subLabel={dropSubtitleS}
-                accept={dropAccept}
+                accept={DROP_ACCEPT}
                 onFilesChange={handleDropZoneFiles}
                 sxDropZone={{
                   minHeight: 220,
@@ -590,19 +557,17 @@ export default function SectionCreateBaseMapFullscreen({
               </Box>
             )}
 
-            {/* Other creation options — cards of the enabled sources only
-                (Configuration > Fonds de plan > Sources de fonds de plan) */}
+            {/* Other creation options: main methods, then the collapsible
+                « Autres méthodes » sub-section */}
 
-            {enabledSources.length > 0 && (
-              <Divider sx={{ width: 1, maxWidth: 720, my: 1 }}>
-                <Typography
-                  variant="overline"
-                  sx={{ color: "text.disabled", letterSpacing: 1 }}
-                >
-                  {orCreateFromS}
-                </Typography>
-              </Divider>
-            )}
+            <Divider sx={{ width: 1, maxWidth: 720, my: 1 }}>
+              <Typography
+                variant="overline"
+                sx={{ color: "text.disabled", letterSpacing: 1 }}
+              >
+                {orCreateFromS}
+              </Typography>
+            </Divider>
 
             <Box
               sx={{
@@ -613,115 +578,124 @@ export default function SectionCreateBaseMapFullscreen({
                 maxWidth: 1000,
               }}
             >
-              {isDxfEnabled && (
-                <CardCreateBaseMapOption
-                  title="Fichier DXF"
-                  subtitle="Calques et annotations 2D"
-                  illustration={<IllustrationDwg />}
-                  actions={
+              <CardCreateBaseMapOption
+                title={pdfTitleS}
+                subtitle={pdfSubtitleS}
+                illustration={<IllustrationPdf />}
+                actions={
+                  <>
                     <Button
                       variant="outlined"
                       color="inherit"
                       size="small"
-                      onClick={() => dxfInputRef.current?.click()}
+                      onClick={() => pdfInputRef.current?.click()}
                     >
                       {computerS}
                     </Button>
-                  }
-                />
-              )}
-              {isSourceEnabled("DWG") && (
-                <CardCreateBaseMapOption
-                  title={dwgTitleS}
-                  subtitle={dwgSubtitleS}
-                  illustration={<IllustrationDwg />}
-                  badge={soonS}
-                  disabled
-                  actions={
                     <Button
                       variant="outlined"
                       color="inherit"
                       size="small"
-                      disabled
+                      onClick={() => setOpenPdfResource(true)}
                     >
-                      {computerS}
+                      {resourcesS}
                     </Button>
-                  }
-                />
-              )}
-              {isSourceEnabled("PDF") && (
-                <CardCreateBaseMapOption
-                  title={pdfTitleS}
-                  subtitle={pdfSubtitleS}
-                  illustration={<IllustrationPdf />}
-                  actions={
-                    <>
-                      <Button
-                        variant="outlined"
-                        color="inherit"
-                        size="small"
-                        onClick={() => pdfInputRef.current?.click()}
-                      >
-                        {computerS}
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        color="inherit"
-                        size="small"
-                        onClick={() => setOpenPdfResource(true)}
-                      >
-                        {resourcesS}
-                      </Button>
-                    </>
-                  }
-                />
-              )}
-              {isSourceEnabled("IMAGE") && (
-                <CardCreateBaseMapOption
-                  title={imageTitleS}
-                  subtitle={imageSubtitleS}
-                  illustration={<IllustrationImage />}
-                  actions={
+                  </>
+                }
+              />
+              <CardCreateBaseMapOption
+                title={imageTitleS}
+                subtitle={imageSubtitleS}
+                illustration={<IllustrationImage />}
+                actions={
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    size="small"
+                    onClick={() => imageInputRef.current?.click()}
+                  >
+                    {computerS}
+                  </Button>
+                }
+              />
+              <CardCreateBaseMapOption
+                title={blankTitleS}
+                subtitle={blankSubtitleS}
+                illustration={<IllustrationBlankPage />}
+                actions={
+                  <>
                     <Button
                       variant="outlined"
                       color="inherit"
                       size="small"
-                      onClick={() => imageInputRef.current?.click()}
+                      startIcon={<LandscapeIcon />}
+                      onClick={handleCreateBlankA3}
                     >
-                      {computerS}
+                      {a3S}
                     </Button>
-                  }
-                />
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => setOpenBlank(true)}
+                    >
+                      {otherS}
+                    </Button>
+                  </>
+                }
+              />
+              <CardCreateBaseMapOption
+                title={satelliteTitleS}
+                subtitle={satelliteSubtitleS}
+                illustration={<IllustrationSatellite />}
+                actions={
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    size="small"
+                    onClick={() => setOpenSatellite(true)}
+                  >
+                    {chooseZoneS}
+                  </Button>
+                }
+              />
+            </Box>
+
+            {/* Complementary methods */}
+
+            <Box
+              onClick={handleToggleOtherMethods}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+                cursor: "pointer",
+                color: "text.secondary",
+                userSelect: "none",
+                "&:hover": { color: "text.primary" },
+              }}
+            >
+              <Typography variant="overline" sx={{ letterSpacing: 1 }}>
+                {otherMethodsS}
+              </Typography>
+              {openOtherMethods ? (
+                <ExpandLessIcon fontSize="small" />
+              ) : (
+                <ExpandMoreIcon fontSize="small" />
               )}
-              {isSourceEnabled("BLANK_PAGE") && (
-                <CardCreateBaseMapOption
-                  title={blankTitleS}
-                  subtitle={blankSubtitleS}
-                  illustration={<IllustrationBlankPage />}
-                  actions={
-                    <>
-                      <Button
-                        variant="outlined"
-                        color="inherit"
-                        size="small"
-                        startIcon={<LandscapeIcon />}
-                        onClick={handleCreateBlankA3}
-                      >
-                        {a3S}
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        color="inherit"
-                        size="small"
-                        onClick={() => setOpenBlank(true)}
-                      >
-                        {otherS}
-                      </Button>
-                    </>
-                  }
-                />
-              )}
-              {isSourceEnabled("ORTHOPHOTO") && (
+            </Box>
+
+            <Collapse in={openOtherMethods} unmountOnExit sx={{ width: 1 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  gap: 3,
+                  maxWidth: 1000,
+                  mx: "auto",
+                }}
+              >
                 <CardCreateBaseMapOption
                   title={orthophotoTitleS}
                   subtitle={orthophotoSubtitleS}
@@ -737,8 +711,6 @@ export default function SectionCreateBaseMapFullscreen({
                     </Button>
                   }
                 />
-              )}
-              {isSourceEnabled("RECONSTRUCTION_3D") && (
                 <CardCreateBaseMapOption
                   title={reconstructionTitleS}
                   subtitle={reconstructionSubtitleS}
@@ -754,25 +726,6 @@ export default function SectionCreateBaseMapFullscreen({
                     </Button>
                   }
                 />
-              )}
-              {isSourceEnabled("SATELLITE") && (
-                <CardCreateBaseMapOption
-                  title={satelliteTitleS}
-                  subtitle={satelliteSubtitleS}
-                  illustration={<IllustrationSatellite />}
-                  actions={
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      size="small"
-                      onClick={() => setOpenSatellite(true)}
-                    >
-                      {chooseZoneS}
-                    </Button>
-                  }
-                />
-              )}
-              {isSourceEnabled("SCENE_3D") && (
                 <CardCreateBaseMapOption
                   title={scene3dTitleS}
                   subtitle={scene3dSubtitleS}
@@ -800,26 +753,56 @@ export default function SectionCreateBaseMapFullscreen({
                     </>
                   }
                 />
-              )}
-            </Box>
+                <CardCreateBaseMapOption
+                  title="Fichier DXF"
+                  subtitle="Calques et annotations 2D"
+                  illustration={<IllustrationDwg />}
+                  actions={
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => dxfInputRef.current?.click()}
+                    >
+                      {computerS}
+                    </Button>
+                  }
+                />
+                <CardCreateBaseMapOption
+                  title={dwgTitleS}
+                  subtitle={dwgSubtitleS}
+                  illustration={<IllustrationDwg />}
+                  badge={soonS}
+                  disabled
+                  actions={
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      disabled
+                    >
+                      {computerS}
+                    </Button>
+                  }
+                />
+              </Box>
+            </Collapse>
           </Box>
         </Box>
 
         {/* Hidden per-card file inputs */}
 
-        {isDxfEnabled && (
-          <input
-            ref={dxfInputRef}
-            type="file"
-            accept=".dxf"
-            style={{ display: "none" }}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file && isDxfEnabled) setDxfFile(file);
-            }}
-          />
-        )}
+        <input
+          ref={dxfInputRef}
+          type="file"
+          accept=".dxf"
+          style={{ display: "none" }}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) setDxfFile(file);
+          }}
+        />
 
         <input
           ref={pdfInputRef}
@@ -837,8 +820,8 @@ export default function SectionCreateBaseMapFullscreen({
         />
       </Box>
 
-      {/* Load the DXF import module only for an enabled, requested import. */}
-      {isDxfEnabled && dxfFile && (
+      {/* Load the DXF import module only for a requested import. */}
+      {dxfFile && (
         <Suspense fallback={null}>
           <DialogCreateBaseMapFromDxf
             file={dxfFile}

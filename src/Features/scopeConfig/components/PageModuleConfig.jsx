@@ -15,13 +15,10 @@ import {
   selectDisabledToolKeysByModule,
   selectModuleLabelsByKey,
   selectModuleIconKeysByKey,
-  selectDisabledBaseMapSourceKeys,
   selectLayersMode,
   selectIsLoupeEnabled,
   selectMeshExportSuffixes,
 } from "../utils/scopeConfigSelectors";
-
-import BASE_MAP_SOURCE_CATALOG from "Features/baseMaps/data/baseMapSourceCatalog";
 
 import { Box, Divider, TextField, Typography } from "@mui/material";
 
@@ -47,9 +44,6 @@ export default function PageModuleConfig({ module, tools }) {
   const disabledToolKeysByModule = useSelector(selectDisabledToolKeysByModule);
   const moduleLabelsByKey = useSelector(selectModuleLabelsByKey);
   const moduleIconKeysByKey = useSelector(selectModuleIconKeysByKey);
-  const disabledBaseMapSourceKeys = useSelector(
-    selectDisabledBaseMapSourceKeys
-  );
 
   const layersMode = useSelector(selectLayersMode);
   // Dessin-only: loupe card of the 2D drawing helper (per scope).
@@ -60,7 +54,6 @@ export default function PageModuleConfig({ module, tools }) {
   const {
     toggleModule,
     toggleToolInModule,
-    toggleBaseMapSource,
     setLayersMode,
     setLoupeEnabled,
     setMeshExportSuffixes,
@@ -228,26 +221,6 @@ export default function PageModuleConfig({ module, tools }) {
           />
         );
       })}
-
-      {module.key === "BASE_MAPS" && (
-        <>
-          <Divider sx={{ my: 2 }} />
-
-          <Typography variant="subtitle2" sx={{ mb: 1 }}>
-            Sources de fonds de plan
-          </Typography>
-
-          {BASE_MAP_SOURCE_CATALOG.map((source) => (
-            <RowSwitchConfig
-              key={source.key}
-              label={source.label}
-              caption={source.caption}
-              checked={!disabledBaseMapSourceKeys.includes(source.key)}
-              onChange={() => toggleBaseMapSource(source.key)}
-            />
-          ))}
-        </>
-      )}
 
       {module.key === "MAP" && (
         <>
