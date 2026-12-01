@@ -9,6 +9,9 @@ import buildPromptIaScopeInstructions, {
   ISSUES_SECTION,
 } from "./buildPromptIaScopeInstructions.js";
 import extractMarkdownSection from "./extractMarkdownSection.js";
+import applyPromptIaImportOptions, {
+  getBaseMapsWithoutAnnotations,
+} from "./filterPromptIaBaseMaps.js";
 import getPromptIaZoomTiles, {
   getZoomTileFrame,
 } from "./getPromptIaZoomTiles.js";
@@ -419,4 +422,32 @@ test("an answer that creates its base maps lands in the Krto", () => {
   );
   assert.equal(plansOnly.ok, true);
   assert.deepEqual(plansOnly.chips, ["1 fond de plan"]);
+});
+
+test("import option: base maps without annotations are left out", () => {
+  const data = {
+    baseMaps: [{ id: "b1" }, { id: "b2" }, { id: "b3" }, { id: "b4" }],
+    site: { reference: { type: "BASE_MAP", baseMapId: "b3" } },
+  };
+  const scope = {
+    listings: [
+      { annotations: [{ baseMapId: "b1" }, { baseMapId: "b1" }] },
+      { annotations: [] },
+    ],
+  };
+  assert.deepEqual(
+    getBaseMapsWithoutAnnotations(data, scope).map((b) => b.id),
+    ["b2", "b4"]
+  );
+  // option off: untouched
+  assert.equal(applyPromptIaImportOptions(data, scope), data);
+  const filtered = applyPromptIaImportOptions(data, scope, {
+    skipBaseMapsWithoutAnnotations: true,
+  });
+  // the placement reference is kept
+  assert.deepEqual(
+    filtered.baseMaps.map((b) => b.id),
+    ["b1", "b3"]
+  );
+  assert.equal(data.baseMaps.length, 4);
 });
