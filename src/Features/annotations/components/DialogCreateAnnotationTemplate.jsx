@@ -5,6 +5,8 @@ import useAnnotationTemplateGroupActions from "../hooks/useAnnotationTemplateGro
 import useLogAppEvent from "Features/appLog/hooks/useLogAppEvent";
 
 import FormAnnotationTemplateVariantBlock from "./FormAnnotationTemplateVariantBlock";
+import SelectorAnnotationTemplateGroup from "./SelectorAnnotationTemplateGroup";
+import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 import ButtonInPanelV2 from "Features/layout/components/ButtonInPanelV2";
 import {
@@ -68,6 +70,27 @@ export default function DialogCreateAnnotationTemplate({
   // helpers
 
   const title = isGroup ? "Nouveau groupe" : "Nouveau modèle";
+
+  // "Groupe" row under the label: an existing group of the listing, or a new
+  // one (created with the template, which is its first member).
+  const groupField = (
+    <WhiteSectionGeneric>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Typography variant="body2" sx={{ fontWeight: "bold" }} noWrap>
+          {groupS}
+        </Typography>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <SelectorAnnotationTemplateGroup
+            value={tempAnnotationTemplate?.groupLabel}
+            onChange={(groupLabel) =>
+              handleChange({ ...tempAnnotationTemplate, groupLabel })
+            }
+            listingId={listingId}
+          />
+        </Box>
+      </Box>
+    </WhiteSectionGeneric>
+  );
 
   // handlers
 
@@ -153,6 +176,7 @@ export default function DialogCreateAnnotationTemplate({
             annotationTemplate={tempAnnotationTemplate}
             onChange={handleChange}
             compact
+            slotAfterLabel={listingId ? groupField : null}
           />
         )}
       </Box>

@@ -58,6 +58,9 @@ export default function FormAnnotationTemplateVariantBlock({
   onChange,
   tab,
   compact = false,
+  // ReactNode rendered right under the "Libellé" field (creation dialog:
+  // the group picker).
+  slotAfterLabel = null,
 }) {
   // strings
 
@@ -437,6 +440,7 @@ export default function FormAnnotationTemplateVariantBlock({
               changeOnBlur: true,
             }}
           />
+          {slotAfterLabel}
 
           <FieldAnnotationTemplateDrawingShape
             value={drawingShape}
