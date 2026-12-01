@@ -2429,6 +2429,14 @@ const InteractionLayer = forwardRef(({
           pushCandidate(p, unbounded);
         }
       }
+      // Cut (opening) vertices: dragging one must X/Y-align with the other
+      // vertices of its own cut, of sibling cuts and of other annotations' cuts.
+      for (const cut of ann?.cuts || []) {
+        for (const p of cut?.points || []) {
+          if (excludeSet?.has(p?.id)) continue;
+          pushCandidate(p, unbounded);
+        }
+      }
       // A RECTANGLE is stored as bbox + rotation: it has no `points`, so its
       // four corners are derived here (same helper as the vertex snap in
       // getBestSnap). Skipped when `_snapPoints` already carries them
