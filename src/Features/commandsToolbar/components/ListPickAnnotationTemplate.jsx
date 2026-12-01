@@ -5,19 +5,7 @@ import { Box, Typography } from "@mui/material";
 import SelectorAnnotationTemplateVariantDense from "Features/annotations/components/SelectorAnnotationTemplateVariantDense";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useListings from "Features/listings/hooks/useListings";
-import sortAnnotationTemplatesByOrder from "Features/annotations/utils/sortAnnotationTemplatesByOrder";
-
-// Templates in the display order of the annotations panel
-// (PopperMapListings): listing after listing in the listings order, each
-// listing's templates in their own order (orderIndex, groups consolidated).
-function sortInPanelOrder(templates, listings) {
-  if (!templates || !listings) return templates;
-  return listings.flatMap((listing) =>
-    sortAnnotationTemplatesByOrder(
-      templates.filter((t) => t.listingId === listing.id)
-    )
-  );
-}
+import sortInPanelOrder from "Features/annotations/utils/sortAnnotationTemplatesInPanelOrder";
 
 // Template picker list of the commands that create annotations from a chosen
 // template (Découper en segments, Contours, Fermer l'enveloppe, Transformer,
