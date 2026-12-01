@@ -44,14 +44,26 @@ export async function buildWorkbookCsvs(file) {
   const workbook = await fileToWorkbook(file);
   const csvs = [];
   workbook.eachSheet((sheet) => {
-    const lines = [];
+    // A sheet often spreads over far more columns than it fills (technical
+    // codes parked hundreds of columns to the right, formatting dragged
+    // along): the columns holding no value in ANY row are left out, so no
+    // line carries hundreds of empty separators.
+    const rows = [];
+    const usedColumns = new Set();
     const columnCount = sheet.columnCount;
     sheet.eachRow({ includeEmpty: false }, (row) => {
       const fields = [];
-      for (let c = 1; c <= columnCount; c++)
-        fields.push(toCsvField(cellToText(row.getCell(c))));
-      if (fields.some(Boolean)) lines.push(fields.join(CSV_SEPARATOR));
+      for (let c = 1; c <= columnCount; c++) {
+        const field = toCsvField(cellToText(row.getCell(c)));
+        if (field) usedColumns.add(c - 1);
+        fields.push(field);
+      }
+      if (fields.some(Boolean)) rows.push(fields);
     });
+    const kept = [...usedColumns].sort((x, y) => x - y);
+    const lines = rows.map((fields) =>
+      kept.map((index) => fields[index]).join(CSV_SEPARATOR)
+    );
     if (lines.length > 0) csvs.push({ sheetName: sheet.name, lines });
   });
   return csvs;
