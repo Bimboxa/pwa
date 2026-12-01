@@ -34,6 +34,10 @@ import { PDFJS_DOC_PARAMS } from "Features/pdf/utils/pdfjsParams";
 import computeBaseMapPlacementFromPointPairs from "../utils/computeBaseMapPlacementFromPointPairs";
 import getSatelliteReferenceGeometry from "../utils/getSatelliteReferenceGeometry";
 import { groupBy } from "../utils/promptIaImportTasks";
+import {
+  reportPromptIaTimings,
+  timePromptIaPhase,
+} from "../utils/promptIaTimings";
 
 GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -488,13 +492,15 @@ export default function useImportPromptIaContent() {
     let satellite = null;
     if (data.site?.reference?.type === "SATELLITE") {
       tick(SATELLITE_NAME);
-      satellite = await createSatelliteReference({
-        reference: data.site.reference,
-        referenceImageFile,
-        projectId,
-        hiddenListingIds,
-        errors,
-      });
+      satellite = await timePromptIaPhase("Satellite reference", () =>
+        createSatelliteReference({
+          reference: data.site.reference,
+          referenceImageFile,
+          projectId,
+          hiddenListingIds,
+          errors,
+        })
+      );
     }
 
     const baseMaps = await createProjectBaseMaps({
@@ -510,26 +516,30 @@ export default function useImportPromptIaContent() {
     counts.baseMaps = baseMaps.size + (satellite?.created ? 1 : 0);
 
     try {
-      await placeProjectBaseMaps({
-        data,
-        baseMaps,
-        satellite,
-        tick,
-        errors,
-        counts,
-      });
+      await timePromptIaPhase("Base maps: placement", () =>
+        placeProjectBaseMaps({
+          data,
+          baseMaps,
+          satellite,
+          tick,
+          errors,
+          counts,
+        })
+      );
     } catch (e) {
       console.error("[promptIaProject] placements failed", e);
       errors.push(`Positionnement des fonds de plan : ${errorMessage(e)}`);
     }
 
-    const documents = await createProjectDocuments({
-      data,
-      documentFilesByPath,
-      projectId,
-      tick,
-      errors,
-    });
+    const documents = await timePromptIaPhase("Documents", () =>
+      createProjectDocuments({
+        data,
+        documentFilesByPath,
+        projectId,
+        tick,
+        errors,
+      })
+    );
     counts.documents = documents.size;
 
     return {
@@ -555,10 +565,10 @@ export default function useImportPromptIaContent() {
 
     for (const listing of scope.listings) {
       try {
-        counts.templates += await createListingTemplates({
-          listing,
-          projectId,
-        });
+        counts.templates += await timePromptIaPhase(
+          "Annotation templates",
+          () => createListingTemplates({ listing, projectId })
+        );
       } catch (e) {
         errors.push(
           `Liste « ${listing.name} » (${scope.name}) : ${errorMessage(e)}`
@@ -581,14 +591,18 @@ export default function useImportPromptIaContent() {
           continue; // its base map failed, already reported
         }
         try {
-          const { placed, dropped } = await importListingAnnotations({
-            listing,
-            annotations,
-            target,
-            coordinateSpace: data.coordinateSpace,
-            projectId,
-            placedAnnotationById,
-          });
+          const { placed, dropped } = await timePromptIaPhase(
+            "Annotations",
+            () =>
+              importListingAnnotations({
+                listing,
+                annotations,
+                target,
+                coordinateSpace: data.coordinateSpace,
+                projectId,
+                placedAnnotationById,
+              })
+          );
           counts.annotations += placed;
           counts.skipped += dropped;
         } catch (e) {
@@ -600,26 +614,32 @@ export default function useImportPromptIaContent() {
       }
     }
 
-    if (!scope.businessObjectListings?.length && !scope.issues?.length) return;
+    if (!scope.businessObjectListings?.length && !scope.issues?.length) {
+      reportPromptIaTimings(scope.name);
+      return;
+    }
     tick(`Ouvrages et points d'attention (${scope.name})`);
-    const created = await createScopeBusinessObjectsFromPromptIaService({
-      scope,
-      projectId,
-      appConfig,
-      placedAnnotationById,
-      baseMapById: new Map(
-        [...baseMaps.values()].map(({ record }) => [record.id, record])
-      ),
-      documentById: documents,
-      errors,
-      createQtyGapIssues,
-    });
+    const created = await timePromptIaPhase("Business objects and issues", () =>
+      createScopeBusinessObjectsFromPromptIaService({
+        scope,
+        projectId,
+        appConfig,
+        placedAnnotationById,
+        baseMapById: new Map(
+          [...baseMaps.values()].map(({ record }) => [record.id, record])
+        ),
+        documentById: documents,
+        errors,
+        createQtyGapIssues,
+      })
+    );
     counts.businessObjects += created.businessObjects;
     counts.issues += created.issues;
     counts.qtyGapIssues += created.qtyGapIssues;
     dispatch(triggerBusinessObjectsUpdate());
     dispatch(triggerRelsBusinessObjectAnnotationUpdate());
     dispatch(triggerRelsBusinessObjectResourceUpdate());
+    reportPromptIaTimings(scope.name);
   }
 
   return { importProjectContent, importScopeContent };
