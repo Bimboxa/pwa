@@ -2074,15 +2074,20 @@ export default function PopperMapListings() {
     }, {});
   }, [countedAnnotations, annotationTemplateById]);
 
-  // SCOPE module "Fonds de plan" rows: counts narrowed like the legend.
+  // SCOPE module "Fonds de plan" rows, scope grid open: counts narrowed like
+  // the legend (every sheet of the grid is loaded, the grid's listing filter
+  // applies). Grid closed: no override — `allAnnotations` only holds the
+  // base maps displayed in the editor, the others would read 0 — so the
+  // list falls back to the scope-wide count per base map, like the Viewer
+  // (useAnnotationsCountByBaseMapId).
   const scopeCountByBaseMapId = useMemo(() => {
-    if (!isScopeModule || !allAnnotations) return null;
+    if (!isScopeModule || !isScopeGridOpen || !allAnnotations) return null;
     return allAnnotations.reduce((acc, a) => {
       if (a.baseMapId && !isLegacyStyleRevolutionHelper(a))
         acc[a.baseMapId] = (acc[a.baseMapId] || 0) + 1;
       return acc;
     }, {});
-  }, [isScopeModule, allAnnotations]);
+  }, [isScopeModule, isScopeGridOpen, allAnnotations]);
 
   const annotationsByListingId = useMemo(() => {
     if (!countedAnnotations) return {};
