@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
+import AvatarListing from "Features/listings/components/AvatarListing";
 import AnnotationTemplateIcon from "./AnnotationTemplateIcon";
 import useAnnotationSpriteImage from "../hooks/useAnnotationSpriteImage";
 import groupAnnotationTemplatesByGroupLabel from "../utils/groupAnnotationTemplatesByGroupLabel";
@@ -138,14 +139,28 @@ export default function SelectorAnnotationTemplateVariantDense({
                             subheader={
                                 <ListSubheader
                                     sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 1,
                                         lineHeight: "32px",
                                         fontWeight: 600,
-                                        fontSize: "0.75rem",
-                                        color: "text.secondary",
-                                        bgcolor: "action.hover",
+                                        fontSize: "0.8rem",
+                                        color: "secondary.main",
+                                        bgcolor: "background.paper",
                                     }}
                                 >
-                                    {listing.name ?? listing.label ?? "Liste"}
+                                    <AvatarListing listing={listing} size={20} />
+                                    <Box
+                                        component="span"
+                                        sx={{
+                                            minWidth: 0,
+                                            overflow: "hidden",
+                                            textOverflow: "ellipsis",
+                                            whiteSpace: "nowrap",
+                                        }}
+                                    >
+                                        {listing.name ?? listing.label ?? "Liste"}
+                                    </Box>
                                 </ListSubheader>
                             }
                         >
