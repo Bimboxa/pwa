@@ -10,8 +10,13 @@ import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 
 import applyComponentService from "../services/applyComponentService";
 import deleteComponentChildrenService from "../services/deleteComponentChildrenService";
+import getComponentChildSpecs, {
+  getComponentChildKey,
+  getComponentChildKeyOfRow,
+} from "../utils/getComponentChildSpecs";
 import getComponentItems from "../utils/getComponentItems";
 import getComponentSignature, {
+  getCutsRefsKey,
   getPointRefsKey,
 } from "../utils/getComponentSignature";
 import isComponentTemplate from "../utils/isComponentTemplate";
@@ -31,7 +36,7 @@ const EMPTY = { sources: [], childCounts: {} };
  *     items toggled, item templates edited: the children are RECONCILED in
  *     place. Moving a vertex needs nothing — the points are shared;
  *   - a child is missing / in excess, or its point refs drifted from the
- *     source: same;
+ *     contour of the source it follows (holes included): same;
  *   - source deleted or no longer a component: the children are DELETED.
  *
  * A source = an annotation whose template is a COMPONENT template — whatever
@@ -90,22 +95,34 @@ export default function useComponentsSync() {
           componentTemplateIds.has(a.annotationTemplateId)
       )
       .map((source) => {
-        const refsKey = getPointRefsKey(source.points);
         const children = childrenBySourceId.get(source.id) ?? [];
+        const items = getComponentItems(
+          templateById.get(source.annotationTemplateId),
+          templateById,
+          source.componentItemsEnabled
+        );
+        // expected point refs of every child, by element key + part
+        const specByKey = new Map(
+          getComponentChildSpecs({ source, items }).map((spec) => [
+            getComponentChildKey(spec),
+            spec,
+          ])
+        );
         return {
           id: source.id,
           appliedSignature: source.componentApplied?.signature ?? null,
           appliedCount: source.componentApplied?.count ?? null,
-          // a child whose point refs are no longer those of the source
-          drifted: children.some((c) => getPointRefsKey(c.points) !== refsKey),
-          signature: getComponentSignature({
-            source,
-            items: getComponentItems(
-              templateById.get(source.annotationTemplateId),
-              templateById,
-              source.componentItemsEnabled
-            ),
+          // a child whose point refs are no longer those of its contour
+          drifted: children.some((child) => {
+            const spec = specByKey.get(getComponentChildKeyOfRow(child));
+            // unexpected child: the count / signature checks handle it
+            if (!spec) return false;
+            return (
+              getPointRefsKey(child.points) !== getPointRefsKey(spec.points) ||
+              getCutsRefsKey(child.cuts) !== getCutsRefsKey(spec.cuts)
+            );
           }),
+          signature: getComponentSignature({ source, items }),
         };
       });
     return { sources, childCounts };

@@ -12,7 +12,12 @@ import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/ut
 import { getPrintZonePxPerPt } from "Features/baseMaps/utils/printZone";
 import { STRIP_DASH_DEFAULTS } from "Features/geometry/utils/getStripePolygons";
 
-import { COMPONENT_ITEM_TYPE_STRIP } from "../constants/componentConstants";
+import {
+  COMPONENT_ITEM_TYPE_POLYGON,
+  COMPONENT_ITEM_TYPE_STRIP,
+} from "../constants/componentConstants";
+import getComponentChildSpecs from "../utils/getComponentChildSpecs";
+import { isPolygonComponentTemplate } from "../utils/isComponentTemplate";
 
 // Screen px of each of the two drawings (source / result).
 const VIEW_WIDTH_PX = 72;
@@ -28,6 +33,43 @@ const OFFSET_LINE_TEXT_BOX_PADDING_Y_PT = 1;
 const STRIP_DEFAULT_WIDTH_PX = 20;
 // Image px = cm when the base map has no scale (nothing is to scale then).
 const FALLBACK_METER_BY_PX = 0.01;
+
+// Schematic geometry, in units of the half extent of the drawing. Line: one
+// segment, bottom to top. Surface: a square and a centered square hole.
+const LINE_UNIT_POINTS = {
+  p0: { x: 0, y: 1 },
+  p1: { x: 0, y: -1 },
+};
+const SURFACE_HOLE_RATIO = 0.4;
+const SURFACE_UNIT_POINTS = {
+  o0: { x: -1, y: -1 },
+  o1: { x: 1, y: -1 },
+  o2: { x: 1, y: 1 },
+  o3: { x: -1, y: 1 },
+  h0: { x: -SURFACE_HOLE_RATIO, y: -SURFACE_HOLE_RATIO },
+  h1: { x: SURFACE_HOLE_RATIO, y: -SURFACE_HOLE_RATIO },
+  h2: { x: SURFACE_HOLE_RATIO, y: SURFACE_HOLE_RATIO },
+  h3: { x: -SURFACE_HOLE_RATIO, y: SURFACE_HOLE_RATIO },
+};
+// Share of the view the square of a surface component takes (room is left
+// for the bands drawn on its outer side).
+const SURFACE_FILL_RATIO = 0.6;
+// Screen px of each drawing of a surface component (a square view).
+const SURFACE_VIEW_SIZE_PX = 60;
+
+const toRefs = (ids) => ids.map((id) => ({ id }));
+
+// 1 when the ring has a positive signed area (same rule as
+// applyComponentService: a band of orientation 1 lies inside such a ring).
+function getWindingSign(refs, coordById) {
+  let area = 0;
+  for (let i = 0; i < refs.length; i++) {
+    const a = coordById[refs[i].id];
+    const b = coordById[refs[(i + 1) % refs.length].id];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area >= 0 ? 1 : -1;
+}
 
 // Lateral extent of an annotation around its line: `scaled` in image px
 // (real-world cm, page pt), `screen` in screen px (PX widths, constant on
@@ -49,9 +91,7 @@ function getLateralExtent(annotation, meterByPx) {
     const pageScale = getCotePageScale(annotation);
     // real-world cm through the base map scale, page pt otherwise
     const pxPerUnit =
-      offsetLine.offsetUnit === "CM" && hasScale
-        ? 0.01 / meterByPx
-        : pageScale;
+      offsetLine.offsetUnit === "CM" && hasScale ? 0.01 / meterByPx : pageScale;
     const textPx =
       offsetLine.labelSource === "NONE"
         ? 0
@@ -64,9 +104,11 @@ function getLateralExtent(annotation, meterByPx) {
   return { scaled, screen };
 }
 
-// Schematic preview of a « Composant »: two vertical segments, both drawn
-// from bottom to top. Left = the SOURCE annotation (line, or band on its
-// side); right = the annotations the ENABLED items generate on that segment.
+// Schematic preview of a « Composant »: two drawings of the same geometry —
+// a vertical segment drawn from bottom to top for a component drawn as a
+// line, a square with a hole for a component drawn as a surface. Left = the
+// SOURCE annotation (line, band on its side, or surface); right = the
+// annotations the ENABLED items generate on it.
 //
 // The annotations are rendered by the nodes of the map editor
 // (NodeAnnotationStatic), in the image px of the current base map: bands,
@@ -121,51 +163,87 @@ export default function SvgComponentPreview({
         },
         componentTemplate
       );
-      // same rows as applyComponentService
-      const rawChildren = (items ?? [])
-        .filter((item) => item.enabled)
-        .map((item) =>
-          resolve(
+      // same rows as applyComponentService, on the schematic geometry
+      const isSurface = isPolygonComponentTemplate(componentTemplate);
+      const unitById = isSurface ? SURFACE_UNIT_POINTS : LINE_UNIT_POINTS;
+      const sourceGeometry = isSurface
+        ? {
+            type: "POLYGON",
+            points: toRefs(["o0", "o1", "o2", "o3"]),
+            cuts: [{ points: toRefs(["h0", "h1", "h2", "h3"]) }],
+          }
+        : { type: rawSource.type, points: toRefs(["p0", "p1"]) };
+      const specs = getComponentChildSpecs({ source: sourceGeometry, items });
+      const rawChildren = specs.map((spec) => {
+        let strip = {};
+        if (spec.type === COMPONENT_ITEM_TYPE_STRIP) {
+          const side = spec.ring
+            ? getWindingSign(spec.points, unitById) *
+              (spec.ring === "HOLE" ? -1 : 1)
+            : sourceOrientation;
+          strip = { stripOrientation: side * (spec.stripOrientation ?? 1) };
+        }
+        return {
+          spec,
+          annotation: resolve(
             {
-              ...getNewAnnotationPropsFromAnnotationTemplate(item.template),
-              id: `component-preview-${item.annotationTemplateId}`,
-              type: item.type,
-              ...(item.type === COMPONENT_ITEM_TYPE_STRIP
-                ? {
-                    stripOrientation:
-                      sourceOrientation * (item.stripOrientation ?? 1),
-                  }
-                : {}),
+              ...getNewAnnotationPropsFromAnnotationTemplate(spec.template),
+              id: `component-preview-${spec.key}-${spec.part ?? "main"}`,
+              type: spec.type,
+              closeLine: spec.closeLine,
+              ...strip,
             },
-            item.template
-          )
-        );
+            spec.template
+          ),
+        };
+      });
 
       // zoom (image px per screen px) fitting the widest drawing
       let scaled = 0;
       let screen = 0;
-      for (const annotation of [rawSource, ...rawChildren]) {
+      for (const annotation of [
+        rawSource,
+        ...rawChildren.map((child) => child.annotation),
+      ]) {
         const extent = getLateralExtent(annotation, hasScale ? meterByPx : 0);
         scaled = Math.max(scaled, extent.scaled);
         screen = Math.max(screen, extent.screen);
       }
+      // room left to the lateral content: around the segment of a line,
+      // outside the square of a surface
+      const viewWidthPx = isSurface ? SURFACE_VIEW_SIZE_PX : VIEW_WIDTH_PX;
       const freeHalfWidthPx = Math.max(
-        VIEW_WIDTH_PX / 2 / (1 + FIT_MARGIN) - screen,
+        ((viewWidthPx / 2) * (isSurface ? 1 - SURFACE_FILL_RATIO : 1)) /
+          (1 + FIT_MARGIN) -
+          screen,
         MIN_SCALED_HALF_WIDTH_PX
       );
       const k = scaled > 0 ? scaled / freeHalfWidthPx : 1;
 
-      // bottom to top
-      const halfLength = ((VIEW_HEIGHT_PX - 2 * SEGMENT_MARGIN_PX) / 2) * k;
-      const points = [
-        { id: "component-preview-p0", x: 0, y: halfLength },
-        { id: "component-preview-p1", x: 0, y: -halfLength },
-      ];
+      const halfExtent = isSurface
+        ? (SURFACE_VIEW_SIZE_PX / 2) * SURFACE_FILL_RATIO * k
+        : ((VIEW_HEIGHT_PX - 2 * SEGMENT_MARGIN_PX) / 2) * k;
+      const toPoints = (refs) =>
+        refs.map((ref) => ({
+          id: `component-preview-${ref.id}`,
+          x: unitById[ref.id].x * halfExtent,
+          y: unitById[ref.id].y * halfExtent,
+        }));
 
       // A PX band is sized against the camera zoom of the map editor
       // (NodeStripStatic): handed over in cm, at the zoom of the preview.
-      const finalize = (annotation) => {
-        const next = { ...annotation, points };
+      const finalize = (annotation, geometry) => {
+        const next = {
+          ...annotation,
+          points: toPoints(geometry.points),
+          ...(geometry.cuts
+            ? {
+                cuts: geometry.cuts.map((cut) => ({
+                  points: toPoints(cut.points),
+                })),
+              }
+            : {}),
+        };
         const isCm = annotation.strokeWidthUnit === "CM" && hasScale;
         if (annotation.type !== COMPONENT_ITEM_TYPE_STRIP || isCm) return next;
         const toCm = (px) => px * k * meterByPx * 100;
@@ -184,13 +262,24 @@ export default function SvgComponentPreview({
         };
       };
 
-      const children = rawChildren.map(finalize);
+      const children = rawChildren.map(({ annotation, spec }) =>
+        finalize(annotation, spec)
+      );
+      const ofType = (type) => children.filter((a) => a.type === type);
       return {
-        sourceAnnotation: finalize(rawSource),
-        // bands first: the lines stay readable on top of them
+        sourceAnnotation: finalize(
+          isSurface ? { ...rawSource, type: "POLYGON" } : rawSource,
+          sourceGeometry
+        ),
+        // surfaces, then bands: the lines stay readable on top of them
         childAnnotations: [
-          ...children.filter((a) => a.type === COMPONENT_ITEM_TYPE_STRIP),
-          ...children.filter((a) => a.type !== COMPONENT_ITEM_TYPE_STRIP),
+          ...ofType(COMPONENT_ITEM_TYPE_POLYGON),
+          ...ofType(COMPONENT_ITEM_TYPE_STRIP),
+          ...children.filter(
+            (a) =>
+              a.type !== COMPONENT_ITEM_TYPE_POLYGON &&
+              a.type !== COMPONENT_ITEM_TYPE_STRIP
+          ),
         ],
         imagePxByScreenPx: k,
       };
@@ -204,15 +293,18 @@ export default function SvgComponentPreview({
       pagePxPerPt,
     ]);
 
-  const viewWidth = VIEW_WIDTH_PX * imagePxByScreenPx;
-  const viewHeight = VIEW_HEIGHT_PX * imagePxByScreenPx;
+  const isSurfaceView = isPolygonComponentTemplate(componentTemplate);
+  const viewWidthPx = isSurfaceView ? SURFACE_VIEW_SIZE_PX : VIEW_WIDTH_PX;
+  const viewHeightPx = isSurfaceView ? SURFACE_VIEW_SIZE_PX : VIEW_HEIGHT_PX;
+  const viewWidth = viewWidthPx * imagePxByScreenPx;
+  const viewHeight = viewHeightPx * imagePxByScreenPx;
   const viewBox = `${-viewWidth / 2} ${-viewHeight / 2} ${viewWidth} ${viewHeight}`;
 
   function renderView(annotations) {
     return (
       <svg
-        width={VIEW_WIDTH_PX}
-        height={VIEW_HEIGHT_PX}
+        width={viewWidthPx}
+        height={viewHeightPx}
         viewBox={viewBox}
         style={{ display: "block", pointerEvents: "none", flexShrink: 0 }}
       >
@@ -240,8 +332,6 @@ export default function SvgComponentPreview({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: 0,
-        overflow: "hidden",
       }}
     >
       {renderView([sourceAnnotation])}

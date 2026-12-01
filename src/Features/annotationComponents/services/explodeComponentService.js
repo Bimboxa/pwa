@@ -19,12 +19,12 @@ const POINT_AUDIT_FIELDS = [
  * independent annotations:
  *
  *   - their component tags (`componentSourceAnnotationId`,
- *     `componentElementKey`) are removed, so neither the sync
+ *     `componentElementKey`, `componentElementPart`) are removed, so neither the sync
  *     (useComponentsSync) nor the display filter (applyComponentDisplay)
  *     knows them any more;
- *   - they stop sharing their points: the first child of a source keeps the
- *     point rows of the source, every other child gets its own copies
- *     (db.points, same normalized coordinates) — moving a vertex of one no
+ *   - they stop sharing their points (holes included): the first child
+ *     referencing a point row of the source keeps it, every other child gets
+ *     its own copy (db.points, same normalized coordinates) — moving a vertex of one no
  *     longer moves the others.
  *
  * The caller then deletes the sources (useDeleteAnnotations: with no child
@@ -56,39 +56,59 @@ export default async function explodeComponentService({ sourceIds }) {
     });
     if (children.length === 0) continue;
 
+    const refsOf = (child) => [
+      ...(child.points ?? []),
+      ...(child.cuts ?? []).flatMap((cut) => cut?.points ?? []),
+    ];
     const pointIds = [
-      ...new Set(
-        children.flatMap((c) => (c.points ?? []).map((ref) => ref?.id))
-      ),
+      ...new Set(children.flatMap((c) => refsOf(c).map((ref) => ref?.id))),
     ].filter(Boolean);
     const pointRows = pointIds.length ? await db.points.bulkGet(pointIds) : [];
     const pointById = new Map(
       pointRows.filter((p) => p && !p.deletedAt).map((p) => [p.id, p])
     );
 
-    children.forEach((child, index) => {
+    // point ids already owned by a previous child of this source
+    const ownedPointIds = new Set();
+
+    for (const child of children) {
       const changes = {
         componentSourceAnnotationId: undefined,
         componentElementKey: undefined,
+        componentElementPart: undefined,
       };
-      if (index > 0) {
-        // one copy per shared point (a closing ref repeating an id keeps
-        // pointing at the same copy); a ref without a row is left as is
-        const copyIdByPointId = new Map();
-        changes.points = (child.points ?? []).map((ref) => {
-          const row = ref?.id ? pointById.get(ref.id) : null;
-          if (!row) return ref;
-          let copyId = copyIdByPointId.get(row.id);
-          if (!copyId) {
-            copyId = nanoid();
-            copyIdByPointId.set(row.id, copyId);
-            const copy = { ...row, id: copyId, listingId: child.listingId };
-            POINT_AUDIT_FIELDS.forEach((field) => delete copy[field]);
-            pointsToAdd.push(copy);
-          }
-          return { ...ref, id: copyId };
-        });
+      // one copy per point shared with a previous child (a ref repeating an
+      // id keeps pointing at the same copy); a ref without a row is left as
+      // is
+      const copyIdByPointId = new Map();
+      let copied = false;
+      const detachRef = (ref) => {
+        const row = ref?.id ? pointById.get(ref.id) : null;
+        if (!row || !ownedPointIds.has(row.id)) return ref;
+        let copyId = copyIdByPointId.get(row.id);
+        if (!copyId) {
+          copyId = nanoid();
+          copyIdByPointId.set(row.id, copyId);
+          const copy = { ...row, id: copyId, listingId: child.listingId };
+          POINT_AUDIT_FIELDS.forEach((field) => delete copy[field]);
+          pointsToAdd.push(copy);
+        }
+        copied = true;
+        return { ...ref, id: copyId };
+      };
+      const points = (child.points ?? []).map(detachRef);
+      const cuts = Array.isArray(child.cuts)
+        ? child.cuts.map((cut) => ({
+            ...cut,
+            points: (cut?.points ?? []).map(detachRef),
+          }))
+        : null;
+      if (copied) {
+        changes.points = points;
+        if (cuts) changes.cuts = cuts;
       }
+      refsOf(child).forEach((ref) => ref?.id && ownedPointIds.add(ref.id));
+
       annotationUpdates.push({ key: child.id, changes });
       detached.push({
         id: child.id,
@@ -96,7 +116,7 @@ export default async function explodeComponentService({ sourceIds }) {
         listingId: child.listingId,
         annotationTemplateId: child.annotationTemplateId,
       });
-    });
+    }
   }
 
   if (annotationUpdates.length === 0) return [];

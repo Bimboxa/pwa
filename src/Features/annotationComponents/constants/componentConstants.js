@@ -18,9 +18,29 @@
 //     the component moves them all, with nothing to recompute. Their geometry
 //     is never edited directly.
 //
+// « Composant surface » (`drawingShape: "COMPONENT_POLYGON"`): same model,
+// drawn like a POLYGON. The source is a regular POLYGON row, its holes are
+// its `cuts`. Its items take line templates AND surface templates:
+//
+//   - a line item (POLYLINE / STRIP) follows the exterior contour
+//     (`onExterior`, on unless `false`) and / or every hole (`onInterior`,
+//     off unless `true`), as closed lines. `stripOrientation` of a STRIP item
+//     is then relative to the SURFACE: 1 = band on the surface side of the
+//     contour, -1 = opposite side;
+//   - a surface item (POLYGON) covers the drawn surface, holes included, or
+//     — `inOpenings: true` — fills every hole (one surface per hole).
+//
+// An item may thus generate several children: they all carry the id of the
+// template as `componentElementKey`, plus `componentElementPart` — absent
+// for the exterior contour / the whole surface, "cut:<index>" for a hole.
+// They share the point refs of the ring they follow (see
+// utils/getComponentChildSpecs).
+//
 // Display (applyComponentDisplay): the children stand for the component; the
 // source is only drawn once selected, in place of its children.
 export const COMPONENT_SHAPE = "COMPONENT";
+export const COMPONENT_POLYGON_SHAPE = "COMPONENT_POLYGON";
 
 export const COMPONENT_ITEM_TYPE_POLYLINE = "POLYLINE";
 export const COMPONENT_ITEM_TYPE_STRIP = "STRIP";
+export const COMPONENT_ITEM_TYPE_POLYGON = "POLYGON";

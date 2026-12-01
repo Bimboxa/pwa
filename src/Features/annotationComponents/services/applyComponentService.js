@@ -8,6 +8,9 @@ import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/ut
 import collectComponentChildren from "./collectComponentChildren";
 import { deleteComponentChildRowsInTx } from "./deleteComponentChildrenService";
 import { COMPONENT_ITEM_TYPE_STRIP } from "../constants/componentConstants";
+import getComponentChildSpecs, {
+  getComponentChildKeyOfRow,
+} from "../utils/getComponentChildSpecs";
 import getComponentItems from "../utils/getComponentItems";
 import getComponentSignature from "../utils/getComponentSignature";
 import isComponentTemplate from "../utils/isComponentTemplate";
@@ -37,15 +40,43 @@ function diffChanges(existing, next) {
   return changes;
 }
 
+// Winding sign (1 = positive signed area, see the polygon → band conversion
+// of useCloneAnnotationAndEntity: the band of a closed line of orientation 1
+// lies inside it) of the rings the band specs of a surface component follow,
+// keyed by the `points` array of each spec.
+async function getWindingSignByRing(specs) {
+  const signByRing = new Map();
+  const ringSpecs = specs.filter(
+    (spec) => spec.ring && spec.type === COMPONENT_ITEM_TYPE_STRIP
+  );
+  if (!ringSpecs.length) return signByRing;
+  const ids = [
+    ...new Set(ringSpecs.flatMap((spec) => spec.points.map((ref) => ref.id))),
+  ];
+  const rows = await db.points.bulkGet(ids);
+  const pointById = new Map(rows.filter(Boolean).map((p) => [p.id, p]));
+  for (const spec of ringSpecs) {
+    const pts = spec.points.map((ref) => pointById.get(ref.id)).filter(Boolean);
+    let area = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const next = pts[(i + 1) % pts.length];
+      area += pts[i].x * next.y - next.x * pts[i].y;
+    }
+    signByRing.set(spec.points, area >= 0 ? 1 : -1);
+  }
+  return signByRing;
+}
+
 /**
  * (Re)generates the children of a component from its source annotation (see
- * constants/componentConstants.js): one annotation per ENABLED item of the
- * component template, built from the template of the item and carrying the
- * very point refs of the source (shared db.points rows — nothing is copied,
- * see docs/annotations/POINTS_STORAGE.md).
+ * constants/componentConstants.js): the annotations of the ENABLED items of
+ * the component template (utils/getComponentChildSpecs — one per item for a
+ * line, one per item and per contour for a surface), built from the template
+ * of the item and carrying the very point refs of the source (shared
+ * db.points rows — nothing is copied, see docs/annotations/POINTS_STORAGE.md).
  *
  * Existing children are RECONCILED by `componentElementKey` (the id of their
- * template): updated in place, the others deleted — without their points,
+ * template) + `componentElementPart` (the contour): updated in place, the others deleted — without their points,
  * which belong to the source. Everything lands in one transaction without
  * undo entry (tx.skipUndo): the rows are derived, undoing the source edit
  * re-derives them (useComponentsSync). The signature the rows were generated
@@ -88,11 +119,11 @@ export default async function applyComponentService({ sourceId, dispatch }) {
 
   // --- desired rows
 
-  const refs = (source.points ?? []).filter((ref) => ref?.id);
-  const enabledItems = refs.length >= 2 ? items.filter((i) => i.enabled) : [];
-  const desired = enabledItems.map(({ template, type, stripOrientation }) => ({
-    template,
-    row: {
+  const specs = getComponentChildSpecs({ source, items });
+  const windingSignByRing = await getWindingSignByRing(specs);
+  const desired = specs.map((spec) => {
+    const { template, type } = spec;
+    const row = {
       ...getNewAnnotationPropsFromAnnotationTemplate(template),
       annotationTemplateProps: { label: template.label },
       projectId: source.projectId,
@@ -100,31 +131,37 @@ export default async function applyComponentService({ sourceId, dispatch }) {
       listingId: template.listingId ?? source.listingId,
       layerId: source.layerId,
       type,
-      closeLine: Boolean(source.closeLine),
-      ...(type === COMPONENT_ITEM_TYPE_STRIP
-        ? {
-            // side of the component's band, flipped for an "opposite" item
-            stripOrientation:
-              (source.stripOrientation ?? 1) * (stripOrientation ?? 1),
-          }
-        : {}),
-      points: refs.map((ref) => ({ ...ref })),
+      closeLine: spec.closeLine,
+      points: spec.points,
+      // the segments deleted on the source stay deleted on its children
+      hiddenSegmentsPointIds: spec.hiddenSegmentsPointIds,
       componentSourceAnnotationId: sourceId,
-      componentElementKey: template.id,
-    },
-  }));
+      componentElementKey: spec.key,
+      componentElementPart: spec.part,
+    };
+    if (spec.cuts) row.cuts = spec.cuts;
+    if (type === COMPONENT_ITEM_TYPE_STRIP) {
+      // line source: side of the component's band, flipped for an "opposite"
+      // item. Surface source: the surface side of the ring — inside the
+      // exterior contour, outside a hole — from the winding of the ring.
+      const side = spec.ring
+        ? (windingSignByRing.get(spec.points) ?? 1) *
+          (spec.ring === "HOLE" ? -1 : 1)
+        : (source.stripOrientation ?? 1);
+      row.stripOrientation = side * (spec.stripOrientation ?? 1);
+    }
+    return { template, row };
+  });
 
   // --- reconcile with the existing rows (by element key)
 
   const existingByKey = new Map();
   const toDelete = [];
   for (const child of existing) {
-    if (
-      !child.componentElementKey ||
-      existingByKey.has(child.componentElementKey)
-    )
+    const childKey = getComponentChildKeyOfRow(child);
+    if (!child.componentElementKey || existingByKey.has(childKey))
       toDelete.push(child);
-    else existingByKey.set(child.componentElementKey, child);
+    else existingByKey.set(childKey, child);
   }
 
   const annotationsToAdd = [];
@@ -133,20 +170,23 @@ export default async function applyComponentService({ sourceId, dispatch }) {
   const keptKeys = new Set();
 
   for (const { row, template } of desired) {
-    const current = existingByKey.get(row.componentElementKey);
+    const rowKey = getComponentChildKeyOfRow(row);
+    const current = existingByKey.get(rowKey);
     const reusable =
       current &&
       current.annotationTemplateId === template.id &&
       current.type === row.type;
     if (reusable) {
-      keptKeys.add(row.componentElementKey);
+      keptKeys.add(rowKey);
       const changes = diffChanges(current, row);
       if (Object.keys(changes).length)
         annotationUpdates.push({ key: current.id, changes });
       continue;
     }
     const id = nanoid();
-    annotationsToAdd.push({ ...row, id });
+    const added = { ...row, id };
+    if (!added.componentElementPart) delete added.componentElementPart;
+    annotationsToAdd.push(added);
     for (const entry of template.mappingCategories ?? []) {
       const mc = parseMappingCategory(entry);
       if (!mc) continue;

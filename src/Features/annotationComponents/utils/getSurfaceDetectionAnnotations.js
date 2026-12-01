@@ -6,8 +6,9 @@
 // the source annotation by getAnnotationPropsFromAnnotationTemplateProps):
 //
 //   - ON: the component bounds a surface by its DRAWN LINE — the source is
-//     fed as a thin line (no band, no stroke width) and its children are left
-//     out, so a surface drawn against a component fills up to its line
+//     fed as a thin line (no band, no stroke width; as it is for a component
+//     drawn as a surface: its contour and its holes) and its children are
+//     left out, so a surface drawn against a component fills up to its line
 //     instead of stopping at the edge of a generated band;
 //   - OFF: the generated annotations bound the surface (what is displayed);
 //     the hidden source is left out.
@@ -17,6 +18,8 @@
 const lineCache = new WeakMap();
 
 function getSourceLine(source) {
+  // a surface component already is its drawn contour (exterior + holes)
+  if (source.type === "POLYGON") return source;
   let line = lineCache.get(source);
   if (!line) {
     line = { ...source, type: "POLYLINE", strokeWidth: 0 };
