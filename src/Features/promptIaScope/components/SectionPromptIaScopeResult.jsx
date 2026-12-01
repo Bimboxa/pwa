@@ -5,7 +5,9 @@ import {
   Box,
   Button,
   Chip,
+  Checkbox,
   CircularProgress,
+  FormControlLabel,
   LinearProgress,
   Typography,
 } from "@mui/material";
@@ -28,6 +30,10 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
   const importS = `Importer dans le ${scopeLabel}`;
   const doneS = "Import terminé";
   const warningsS = "Avertissements";
+  const optionsS = "Options d'import";
+  const emptyCount = output.baseMapsWithoutAnnotationsCount;
+  const skipEmptyS = "Ne pas créer les fonds de plan sans annotations";
+  const skipEmptyHintS = `${emptyCount} fond${emptyCount > 1 ? "s" : ""} de plan sur ${output.baseMapsCount} ${emptyCount > 1 ? "ne portent" : "ne porte"} aucune annotation.`;
 
   // state
 
@@ -124,6 +130,39 @@ export default function SectionPromptIaScopeResult({ output, scopeLabel }) {
             </Typography>
           )}
         </Alert>
+      )}
+
+      {prepared && emptyCount > 0 && (
+        <Box sx={{ display: "flex", flexDirection: "column" }}>
+          <Typography variant="caption" sx={{ fontWeight: 600 }}>
+            {optionsS}
+          </Typography>
+          <FormControlLabel
+            sx={{ alignItems: "flex-start", mr: 0, mt: 0.5 }}
+            control={
+              <Checkbox
+                size="small"
+                sx={{ py: 0.25 }}
+                checked={output.options.skipBaseMapsWithoutAnnotations}
+                onChange={(e) =>
+                  output.setOption(
+                    "skipBaseMapsWithoutAnnotations",
+                    e.target.checked
+                  )
+                }
+                disabled={busy}
+              />
+            }
+            label={
+              <Box>
+                <Typography variant="body2">{skipEmptyS}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {skipEmptyHintS}
+                </Typography>
+              </Box>
+            }
+          />
+        </Box>
       )}
 
       {prepared && (

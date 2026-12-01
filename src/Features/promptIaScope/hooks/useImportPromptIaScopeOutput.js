@@ -33,6 +33,9 @@ import {
 } from "Features/promptIaProject/utils/promptIaImportTasks";
 import { RESULT_JSON_FILE } from "../utils/buildPromptIaScopeInstructions";
 import { GENERIC_BASE_MAP_LISTING_NAME } from "Features/scopeCreator/utils/genericBaseMapListing";
+import applyPromptIaImportOptions, {
+  getBaseMapsWithoutAnnotations,
+} from "../utils/filterPromptIaBaseMaps";
 import preparePromptIaScopeOutput, {
   preparePromptIaScopeCreationOutput,
 } from "../utils/preparePromptIaScopeOutput";
@@ -109,6 +112,10 @@ export default function useImportPromptIaScopeOutput({
   // state
 
   const [prepared, setPrepared] = useState(null);
+  // import options, kept from one answer to the next
+  const [options, setOptions] = useState({
+    skipBaseMapsWithoutAnnotations: false,
+  });
   const [reading, setReading] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, step: "" });
@@ -290,7 +297,10 @@ export default function useImportPromptIaScopeOutput({
     setRunning(true);
     setError(null);
 
-    const { data, scope: parsedScope, files } = prepared;
+    const { scope: parsedScope, files } = prepared;
+    const data = files
+      ? applyPromptIaImportOptions(prepared.data, parsedScope, options)
+      : prepared.data;
     const scopeData = { ...data, scopes: [parsedScope] };
     // + 1: the annotation listings
     const total = 1 + countPromptIaImportTasks(scopeData);
@@ -419,6 +429,10 @@ export default function useImportPromptIaScopeOutput({
     }
   }
 
+  function setOption(key, value) {
+    setOptions((current) => ({ ...current, [key]: value }));
+  }
+
   function reset() {
     setPrepared(null);
     setError(null);
@@ -430,6 +444,13 @@ export default function useImportPromptIaScopeOutput({
     run,
     reset,
     prepared,
+    options,
+    setOption,
+    // an answer creating its base maps: how many carry no annotation
+    baseMapsCount: prepared?.files ? prepared.data.baseMaps.length : 0,
+    baseMapsWithoutAnnotationsCount: prepared?.files
+      ? getBaseMapsWithoutAnnotations(prepared.data, prepared.scope).length
+      : 0,
     reading,
     running,
     progress,
