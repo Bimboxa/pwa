@@ -6,7 +6,6 @@ import {
   selectDefaultDisabledModuleKeys,
   getEffectiveDisabledModuleKeys,
   DEFAULT_DISABLED_TOOL_KEYS,
-  DEFAULT_DISABLED_BASE_MAP_SOURCE_KEYS,
 } from "../utils/scopeConfigSelectors";
 
 import upsertScopeConfigService from "../services/upsertScopeConfigService";
@@ -72,20 +71,6 @@ export default function useScopeConfigActions() {
             toolKey
           ),
         },
-      })),
-    [upsert]
-  );
-
-  // BaseMap creation sources of the Fonds de plan module (cards + drop zone
-  // of the creation section).
-  const toggleBaseMapSource = useCallback(
-    (sourceKey) =>
-      upsert((row) => ({
-        disabledBaseMapSourceKeys: toggleKey(
-          row?.disabledBaseMapSourceKeys ??
-            DEFAULT_DISABLED_BASE_MAP_SOURCE_KEYS,
-          sourceKey
-        ),
       })),
     [upsert]
   );
@@ -166,7 +151,6 @@ export default function useScopeConfigActions() {
     toggleModule,
     toggleToolRoot,
     toggleToolInModule,
-    toggleBaseMapSource,
     setLayersMode,
     setLoupeEnabled,
     setMeshExportSuffixes,
