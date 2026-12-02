@@ -90,6 +90,16 @@ apply, plan picture or PDF to upload).
   waiting for at attach time (`waitingFor`) triggers a plan upload.
 - What the row already counted (turns finished before the reload) is kept:
   the runner's `offset` is added by `finalizeAiSessionService`.
+- The same path serves a **remount without reload**: the app tree is remounted
+  when the network status flips (`MainApp`, `key` on the Clerk provider) while
+  the Redux store, hence the runners, survives. A runner unmounted in the
+  middle of a turn removes itself from the slice and leaves the row `RUNNING`
+  (no finalize); `useResumeAiSessions` then re-attaches as after a reload.
+  A runner remounted while idle keeps `runner.started` and never sends the
+  first turn again.
+- Between the two, the row is displayed as "Reprise…" (`RESUMING`,
+  `resolveAiSessionStatus` with `canResume`): launcher's device, `relayTurnId`
+  known, turn not reported lost (`lostAiSessionIds`).
 - "Stop" calls `POST /chat/turns/:id/cancel`; closing the page no longer
   stops anything.
 - A relay older than detached turns refuses the field (400): the turn is sent

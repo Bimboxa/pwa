@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSelector, useStore } from "react-redux";
 
-import { addRunner } from "../aiSessionsSlice";
+import { addRunner, markAiSessionLost } from "../aiSessionsSlice";
 
 import db from "App/db/db";
 
@@ -13,8 +13,10 @@ import createAiChatSession from "../utils/createAiChatSession";
 
 const RETRY_MS = 15_000;
 
-// After a (re)load: re-attach to the AI sessions of the selected scope this
-// user left running. Their turns are DETACHED on the relay (`relayTurnId`):
+// After a (re)load, or after the runners were unmounted mid-turn (the app
+// tree remounts when the network status flips, see AiSessionRunner):
+// re-attach to the AI sessions of the selected scope this user left running
+// and that no runner carries. Their turns are DETACHED on the relay (`relayTurnId`):
 // they went on without the page, or wait for it to apply their drawings.
 // For each one, a chat session and a runner in `attach` mode are created —
 // the runner replays the turn's journal, then follows it.
@@ -29,7 +31,7 @@ export default function useResumeAiSessions({ enabled }) {
   const hasToken = useSelector((s) => Boolean(selectRelayToken(s)));
   const userIdMaster = getUserIdMaster(userProfile) ?? null;
 
-  // aiSessionIds settled for this page load (attached, or lost).
+  // aiSessionIds whose turn is lost (404): not asked again.
   const settled = useRef(new Set());
 
   useEffect(() => {
@@ -54,22 +56,23 @@ export default function useResumeAiSessions({ enabled }) {
           (row.createdBy?.idMaster ?? null) !== userIdMaster
         )
           continue;
-        const runners = store.getState().aiSessions.runnersByChatSessionId;
-        if (Object.values(runners).some((r) => r.aiSessionId === row.id)) {
-          settled.current.add(row.id);
-          continue;
-        }
+        const hasRunner = () =>
+          Object.values(
+            store.getState().aiSessions.runnersByChatSessionId
+          ).some((r) => r.aiSessionId === row.id);
+        if (hasRunner()) continue;
         let turn;
         try {
           turn = await fetchChatTurn(row.relayTurnId);
         } catch (e) {
-          if (e?.status === 404) settled.current.add(row.id);
-          else retry = true; // relay unreachable for now
+          if (e?.status === 404) {
+            settled.current.add(row.id);
+            store.dispatch(markAiSessionLost(row.id));
+          } else retry = true; // relay unreachable for now
           continue;
         }
         if (cancelled) return;
-        if (!turn) continue;
-        settled.current.add(row.id);
+        if (!turn || hasRunner()) continue;
         const { chatSessionId } = createAiChatSession(store, {
           sessionName: row.name,
           levelId: row.level?.id ?? null,
