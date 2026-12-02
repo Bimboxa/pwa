@@ -35,6 +35,10 @@ const COLOR_EDGE = "#2e7d32";
 const COLOR_PLANE = "#1565c0";
 const COLOR_CROSS = "#90a4ae";
 const COLOR_FREE = "#000000";
+// A node of the ground grid (« Grille » command): the grid's grey.
+const COLOR_GRID = "#505a69";
+// A plan hit within this distance (m) of the ground grid plane lies in it.
+const GRID_PLANE_EPS_M = 5e-3;
 
 const SNAP_CIRCLE_RADIUS_PX = 6;
 const SNAP_CIRCLE_STROKE_PX = 2;
@@ -102,6 +106,7 @@ export default function MoveAnnotationOverlayThreed() {
       if (snap.kind === "VERTEX") return COLOR_VERTEX;
       if (snap.kind === "EDGE") return COLOR_EDGE;
       if (snap.kind === "PLANE") return COLOR_PLANE;
+      if (snap.kind === "GRID") return COLOR_GRID;
       if (snap.kind === "AXIS") return AXIS_COLORS[snap.axis] ?? COLOR_FREE;
       return COLOR_FREE;
     }
@@ -229,7 +234,27 @@ export default function MoveAnnotationOverlayThreed() {
         const planeHit = intersectBaseMapPlane(editor, ndc, camera, {
           axes: getUserAxesWorldDirections(yawDegRef.current),
         });
-        if (planeHit) {
+        // Ground grid (« Grille » command, null while off): a node is a
+        // target where the grid is what the cursor points at — nothing under
+        // the cursor, or a plan lying in the grid plane.
+        const gridSnap =
+          editor.sceneManager?.groundGridManager?.findSnap(
+            ndc,
+            camera,
+            canvasSize
+          ) ?? null;
+        if (
+          gridSnap &&
+          (!planeHit ||
+            Math.abs(planeHit.position.y - gridSnap.position.y) <=
+              GRID_PLANE_EPS_M)
+        ) {
+          snap = {
+            position: gridSnap.position,
+            kind: "GRID",
+            ...(planeHit ? { baseMapId: planeHit.baseMapId } : {}),
+          };
+        } else if (planeHit) {
           snap = {
             position: planeHit.position,
             kind: "PLANE",

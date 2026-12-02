@@ -13,8 +13,8 @@ import {
   Typography,
 } from "@mui/material";
 
+import { setEditorGridEnabled } from "Features/editorGrid/editorGridSlice";
 import {
-  setShowGrid,
   setHideBaseMaps,
   setDisableOpacity,
   setAntiAliasingShrink,
@@ -41,7 +41,9 @@ import SectionCircleSegmentation3d from "./SectionCircleSegmentation3d";
 export default function PanelThreedProperties() {
   const dispatch = useDispatch();
 
-  const showGrid = useSelector((s) => s.threedEditor.showGrid);
+  // Ground grid: the « Grille » command of the toolbar (editorGrid slice,
+  // shared with the 2D editor).
+  const showGrid = useSelector((s) => s.editorGrid.enabled);
   const hideBaseMaps = useSelector((s) => s.threedEditor.hideBaseMaps);
   const disableOpacity = useSelector((s) => s.threedEditor.disableOpacity);
   const antiAliasingShrink = useSelector(
@@ -78,7 +80,9 @@ export default function PanelThreedProperties() {
               <Switch
                 size="small"
                 checked={showGrid}
-                onChange={(e) => dispatch(setShowGrid(e.target.checked))}
+                onChange={(e) =>
+                  dispatch(setEditorGridEnabled(e.target.checked))
+                }
               />
             }
             label={<Typography variant="body2">Afficher la grille</Typography>}

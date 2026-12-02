@@ -26,8 +26,15 @@ export default async function snapshotThreedCanvasForCapture(
   let dataUrl;
   try {
     if (pixelRatio !== prevRatio) renderer.setPixelRatio(pixelRatio);
-    sceneManager.renderScene();
-    dataUrl = canvasEl.toDataURL("image/png");
+    // The ground grid (« Grille » command) is a working helper: left out of
+    // the captures, like the 2D editor grid.
+    const snapshot = () => {
+      sceneManager.renderScene();
+      dataUrl = canvasEl.toDataURL("image/png");
+    };
+    if (sceneManager.groundGridManager) {
+      sceneManager.groundGridManager.withHidden(snapshot);
+    } else snapshot();
   } finally {
     if (renderer.getPixelRatio() !== prevRatio) {
       renderer.setPixelRatio(prevRatio);

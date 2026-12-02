@@ -29,6 +29,7 @@ import useNavigateCameraOnEvent from "../hooks/useNavigateCameraOnEvent";
 import useSelectAnnotationOnEvent from "../hooks/useSelectAnnotationOnEvent";
 import useSelectMainBaseMap from "../hooks/useSelectMainBaseMap";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import useEditorGrid from "Features/editorGrid/hooks/useEditorGrid";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useDisabledBaseMapIds from "Features/baseMaps/hooks/useDisabledBaseMapIds";
 import getBaseMapPlaneFrame from "../js/utilsImagesManager/getBaseMapPlaneFrame";
@@ -448,7 +449,11 @@ export default function MainThreedEditor() {
   // SETTINGS panel switches its content (3D view settings <-> 2D editor
   // settings) with the displayed editor, so nothing needs closing.
 
-  const showGrid = useSelector((s) => s.threedEditor.showGrid);
+  const {
+    enabled: gridEnabled,
+    stepM: gridStepM,
+    dynamic: gridDynamic,
+  } = useEditorGrid();
   // "Axes" section of the 3D view settings: orientation gizmo (DOM overlay),
   // in-scene axes helper + yaw of the displayed frame (purely visual).
   const axesSettings = useSelector((s) => s.threedEditor.axesSettings);
@@ -997,15 +1002,29 @@ export default function MainThreedEditor() {
     });
   }, []);
 
-  // Sync showGrid → sceneManager.grid.visible (and re-render)
+  // Sync the « Grille » command (editorGrid slice, shared with the 2D editor)
+  // and the user frame → sceneManager.groundGridManager: endless ground grid
+  // on the horizontal plane of the frame, lines along its axes.
   useEffect(() => {
     const editor = threedEditorRef.current;
     if (!editor || !rendererIsReady) return;
-    const grid = editor.sceneManager?.grid;
-    if (!grid) return;
-    grid.visible = showGrid;
+    const groundGrid = editor.sceneManager?.groundGridManager;
+    if (!groundGrid) return;
+    groundGrid.setSettings({ stepM: gridStepM, dynamic: gridDynamic });
+    groundGrid.setFrame({
+      origin: axesSettings.origin,
+      yawDeg: axesSettings.yawDeg,
+    });
+    groundGrid.setEnabled(gridEnabled);
     editor.renderScene();
-  }, [showGrid, rendererIsReady]);
+  }, [
+    gridEnabled,
+    gridStepM,
+    gridDynamic,
+    axesSettings.origin,
+    axesSettings.yawDeg,
+    rendererIsReady,
+  ]);
 
   // Sync the "Axes" settings → sceneManager.axes (visibility, yaw of the
   // displayed frame around world Y — same sense as a base map angleDeg —

@@ -21,6 +21,9 @@ const OCCLUSION_EPS_M = 5e-3;
 // A snap candidate further than this (m) from the LOCKED plane (either side)
 // would pull the point off the face the drawing is bound to.
 const LOCK_PLANE_EPS_M = 5e-3;
+// A surface hit within this distance (m) of the ground grid plane lies in it:
+// the grid nodes are then targets on that surface.
+const GRID_PLANE_EPS_M = 5e-3;
 
 // Default axis lines (raw world axes) when the caller passes no `axes` —
 // the drawing overlay passes the user axes of the gizmo frame
@@ -159,6 +162,11 @@ function snapToInProgress(
 // than a point off the face. The polygon being drawn locks its own plane the
 // same way once it has 3 points (computeDraftPlane).
 //
+// Ground grid (`findGridNode(mouseNdc, camera, canvasSize)` → { position } |
+// null — GroundGridManager.findSnap, null while the « Grille » command is
+// off): a grid node under the cursor reads "GRID". It comes after the vertex
+// / edge / scan snaps and before the ortho, axis and plane candidates.
+//
 // Returns { position, kind, meshKey?, nodeId?, axis?, lockedAxes?, baseMapId?,
 // axisA?, axisB?, axisKeys?, alignFrom?, faceNormal?, isNatural?,
 // isMidpoint? } or null
@@ -204,6 +212,7 @@ function computeSnapCandidate({
   lockedPlane = null,
   axes = WORLD_AXES,
   intersectFallbackPlane = null,
+  findGridNode = null,
 }) {
   // Plane / face / scan under the cursor — resolved once, on first need.
   let cachedPlaneHit;
@@ -438,6 +447,33 @@ function computeSnapCandidate({
       ...hitTags(hit),
     };
   };
+
+  // Ground grid (« Grille » command): its nodes come right after the exact
+  // snaps above (vertex, edge, scan) and before every lock below — the 2D
+  // rule, where the grid is the last resort before a free point. A node is
+  // only a target where the grid is what the cursor points at: nothing under
+  // the cursor, or a surface lying in the grid plane (a plan at another
+  // altitude, a wall or a face keep their own points).
+  const gridSnap = findGridNode?.(mouseNdc, camera, canvasSize) ?? null;
+  if (
+    gridSnap?.position &&
+    !isOffLockedPlane(gridSnap.position) &&
+    (!planeHit ||
+      Math.abs(planeHit.position.y - gridSnap.position.y) <= GRID_PLANE_EPS_M)
+  ) {
+    return withFace({
+      position: gridSnap.position,
+      kind: "GRID",
+      ...(planeHit
+        ? {
+            baseMapId: planeHit.baseMapId,
+            axisA: planeHit.axisA,
+            axisB: planeHit.axisB,
+            ...hitTags(planeHit),
+          }
+        : {}),
+    });
+  }
 
   if (!lastVertex) return planeHit ? refinePlaneHit() : null;
 
