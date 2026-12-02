@@ -822,8 +822,8 @@ export default function useAnnotationsV2(options) {
     // unless the caller opts in AND one of those modules is the active one
     // AND the "Traits de coupe" switch is on. There they are
     // always visible (no layer / listing / eye / solo filter applies).
-    // `onlyBaseMapLinks` keeps nothing else (Fonds de plan editor with its
-    // "Afficher les annotations" switch off).
+    // `onlyBaseMapLinks` keeps nothing else but the offset zones (Fonds de
+    // plan editor with its "Afficher les annotations" switch off).
     const includeBaseMapLinks = Boolean(options?.includeBaseMapLinks);
     const onlyBaseMapLinks = Boolean(options?.onlyBaseMapLinks);
     // In the 3D viewer, keep non-soloed annotations in the result (instead of
@@ -1401,8 +1401,11 @@ export default function useAnnotationsV2(options) {
       if (!showBaseMapLinks) {
         _annotations = _annotations.filter((a) => !isOffsetZone(a));
       }
+      // Offset zones follow the section lines switch alone: kept here too.
       if (onlyBaseMapLinks) {
-        _annotations = _annotations.filter(isBaseMapLinkAnnotation);
+        _annotations = _annotations.filter(
+          (a) => isBaseMapLinkAnnotation(a) || isOffsetZone(a)
+        );
       }
 
       // Template-linked revolution helpers are normal listing annotations and
