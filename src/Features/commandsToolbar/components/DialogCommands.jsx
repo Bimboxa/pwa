@@ -34,6 +34,8 @@ import DialogCommandHelper from "./DialogCommandHelper";
 import ListSortableShortcuts from "./ListSortableShortcuts";
 import ChipsCommandsModule from "./ChipsCommandsModule";
 import { COMMANDS_BY_KEY } from "../commands";
+import { isCommandOffered } from "../utils/getCommandState";
+import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import { getToolbarSections } from "../constants/toolbarLayout";
 import isCommandsToolbarModuleKey from "../utils/isCommandsToolbarModuleKey";
 import { DEFAULT_SHORTCUT_COMMAND_KEYS } from "../constants/defaultShortcuts";
@@ -82,6 +84,7 @@ export default function DialogCommands() {
   const open = useSelector(selectCommandsDialogOpen);
   const shortcutKeys = useSelector(selectShortcutCommandKeys);
   const hideDisabledCommands = useSelector(selectHideDisabledCommands);
+  const appConfig = useAppConfig();
   const { orgaCode, basePath, byKey: helpersByKey } = useCommandHelpers();
   const currentModuleKey = useSelector((s) => s.viewers.selectedViewerKey);
   const viewers = useViewers();
@@ -201,6 +204,8 @@ export default function DialogCommands() {
   function renderCommandRow(key, indent) {
     const command = COMMANDS_BY_KEY[key];
     if (!command) return null;
+    // Not offered by the organisation's configuration: not listed.
+    if (!isCommandOffered(command, appConfig)) return null;
     return (
       <RowCommand
         key={key}

@@ -24,12 +24,13 @@ const ZERO_DELTA = { x: 0, y: 0, z: 0 };
 // follows the cursor: ghosts vs the originals, at the last applied delta)
 // and replays the overlay so the pose and the badge follow the typed
 // distance at once — no pointer move needed. A revolution axis is never
-// copied: its `*N` tail is refused with a toast.
+// copied, nor the scale figure (« Personnage »): their `*N` tail is refused
+// with a toast.
 export default function setMoveCopyBufferService({ editor, buffer, dispatch }) {
   const grab = getMoveAnnotationGrab();
   if (!grab) return;
   let next = buffer ?? "";
-  if (grab.isRevolutionAxis && next.includes("*")) {
+  if ((grab.isRevolutionAxis || grab.isScaleFigure) && next.includes("*")) {
     dispatch(
       setToaster({
         message: MULTI_COPY_UNSUPPORTED_MESSAGE,

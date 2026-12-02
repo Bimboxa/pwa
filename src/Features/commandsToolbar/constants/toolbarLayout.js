@@ -22,11 +22,12 @@
 
 // editor grid: metric grid over the base map (2D editor) / endless ground
 // grid of the user frame (3D editor), snap target — always the very first
-// command of the toolbar
+// command of the toolbar — followed by the scale figure of the 3D editor
+// (« Personnage », only when the configuration provides characters)
 const GRID_SECTION = {
   key: "GRID",
   label: "Grille",
-  entries: ["TOGGLE_GRID"],
+  entries: ["TOGGLE_GRID", "TOGGLE_SCALE_FIGURE"],
 };
 
 // user frame (3D editor): orient / show / reset the axes

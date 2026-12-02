@@ -7,7 +7,10 @@
 //   shared selection slice, `ctx.selectedAnnotationIds`) only the ones
 //   tagged `usesSelection: true`.
 // An armed command (`state.active`) is always shown so it can be toggled off.
+// A command the configuration does not offer (`state.hidden`, see
+// getCommandState) is never shown, whatever the switch.
 export default function isCommandShown(item, ctx, { hideDisabledCommands }) {
+  if (item.state?.hidden) return false;
   if (!hideDisabledCommands) return true;
   if (item.state?.active) return true;
   const hasSelection = ctx.selectedAnnotationIds.length > 0;

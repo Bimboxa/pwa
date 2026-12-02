@@ -10,6 +10,7 @@ import {
   bumpSnapIndexEpoch,
 } from "Features/threedEditor/threedEditorSlice";
 import { setToaster } from "Features/layout/layoutSlice";
+import { setScaleFigurePosition } from "Features/scaleFigure/scaleFigureSlice";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
@@ -38,6 +39,13 @@ import getCarriedAnnotationIdsFromSelection from "../utils/getCarriedAnnotationI
 import pickGrabbedAnnotationId from "../utils/pickGrabbedAnnotationId";
 import { isTransformable3dType } from "../utils/annotationTransformTypes";
 import { restoreCarriedRootPoses } from "../utils/getCarriedAnnotationRoot";
+import {
+  buildScaleFigureGrab,
+  computeScaleFigureDelta,
+  getScaleFigurePositionAtDelta,
+  poseScaleFigure,
+  restoreScaleFigure,
+} from "../utils/scaleFigureGrab";
 import applyMoveAnnotationsPose, {
   computeMoveDeltaLocal,
 } from "../utils/applyMoveAnnotationsPose";
@@ -82,6 +90,7 @@ function restoreCarriedAnnotations() {
   disposeCopyGhosts(grab);
   restoreCarriedRootPoses(editor, grab);
   restoreRevolutionFollowers(grab.followers);
+  restoreScaleFigure(editor, grab);
   editor?.renderScene?.();
   clearMoveAnnotationGrab();
 }
@@ -111,6 +120,10 @@ function restoreCarriedAnnotations() {
 // (rearmMoveAnnotationAfterCommit); « Copier » (C): one copy per click,
 // repeat on (armMoveCopyThreedService). Shift (ortho lock) is handled by the
 // overlay.
+// The scale figure (« Personnage » command, Features/scaleFigure) is carried
+// too — grabbed anywhere on its card, by its feet (utils/scaleFigureGrab): a
+// view helper, its drop only updates the scaleFigure slice. Moved alone,
+// never copied.
 export default function useMoveAnnotationPointerHandlers({ annotations }) {
   const dispatch = useDispatch();
   const store = useStore();
@@ -317,6 +330,36 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       }
     }
 
+    // Grab of the scale figure: alone, whatever the selection. The typed
+    // distance is picked up, a `*N` tail refused.
+    function grabScaleFigure() {
+      const armedBuffer =
+        store.getState().threedEditor.moveAnnotationMode.copyBuffer ?? "";
+      const copyBuffer = getBufferValuePart(armedBuffer);
+      if (armedBuffer.includes("*")) toastCopiesRefused();
+      if (!buildScaleFigureGrab({ editor, copyBuffer })) return;
+      if (copyBuffer !== armedBuffer)
+        dispatch(setMoveAnnotationCopyBuffer(copyBuffer));
+    }
+
+    // Drop of the scale figure: its feet land on the target (altitude
+    // included on a real snap; a free drop stays on its horizontal plane —
+    // see the overlay). Nothing is written to the database.
+    function dropScaleFigureAtSnap(grab, snap) {
+      const delta = computeScaleFigureDelta(grab, snap.position, {
+        lengthM: getGrabMoveLength(grab),
+      });
+      poseScaleFigure(editor, grab, delta);
+      editor?.renderScene?.();
+      endCarry();
+      dispatch(
+        setScaleFigurePosition({
+          scopeId: store.getState().scopes.selectedScopeId,
+          position: getScaleFigurePositionAtDelta(grab, delta),
+        })
+      );
+    }
+
     function toastCopiesRefused() {
       dispatch(
         setToaster({
@@ -431,6 +474,10 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
     }
 
     async function dropAtSnap(grab, snap) {
+      if (grab.isScaleFigure) {
+        dropScaleFigureAtSnap(grab, snap);
+        return;
+      }
       if (getGrabCopyCount(grab) > 0) {
         await dropCopiesAtSnap(grab, snap);
         return;
@@ -523,7 +570,8 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       if (!grab) {
         // Grab click: an annotation vertex only.
         if (snap.kind !== "VERTEX") return;
-        grabAtSnap(snap);
+        if (snap.isScaleFigure) grabScaleFigure();
+        else grabAtSnap(snap);
       } else {
         await dropAtSnap(grab, snap);
       }
@@ -580,7 +628,7 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
           dispatch(setMoveAnnotationRepeat(!isRepeatOn()));
           // The badge shows / drops the ↻ mark at once.
           replayMoveOverlay();
-        } else if (grab?.isRevolutionAxis) {
+        } else if (grab?.isRevolutionAxis || grab?.isScaleFigure) {
           toastCopiesRefused();
         } else {
           armMoveCopyThreedService({ editor, store, dispatch });
@@ -605,7 +653,7 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
           setArmedCopyBuffer(appendToMoveBuffer(armedBuffer, e.key));
           return;
         }
-        if (grab.isRevolutionAxis && e.key === "*") {
+        if ((grab.isRevolutionAxis || grab.isScaleFigure) && e.key === "*") {
           toastCopiesRefused();
           return;
         }

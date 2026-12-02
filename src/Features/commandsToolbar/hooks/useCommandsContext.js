@@ -78,6 +78,9 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
   const viewerMode = useSelector((s) => s.urlParams.viewerMode);
   const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
+  // Organisation configuration: what the commands gated by it are offered
+  // from (command.isOffered — utils/getCommandState).
+  const appConfig = useSelector((s) => s.appConfig.value);
   // "+ Commentaire localisé" armed (Features/comments).
   const isLocatingComment = useSelector((s) => s.comments.isLocating);
   // Infos module enabled in the scope: its two creation commands are then
@@ -311,6 +314,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       showSceneAxes,
+      appConfig,
       axesFrameIsDefault,
       pasteClipboard,
       subtractPickAnnotationId,
@@ -377,6 +381,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       showSceneAxes,
+      appConfig,
       axesFrameIsDefault,
       pasteClipboard,
       subtractPickAnnotationId,

@@ -151,7 +151,8 @@ export default function MenuCommandShortcuts({ ctx, deps }) {
     .filter((key) => layoutKeys.has(key))
     .map((key) => COMMANDS_BY_KEY[key])
     .filter(Boolean)
-    .map((command) => toSlotItem(command, ctx, deps));
+    .map((command) => toSlotItem(command, ctx, deps))
+    .filter((item) => !item.state?.hidden);
 
   const open = Boolean(anchorPosition && anchorEl);
 
