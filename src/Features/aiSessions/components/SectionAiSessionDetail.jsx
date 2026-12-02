@@ -36,6 +36,8 @@ export default function SectionAiSessionDetail({ session, onBack }) {
   const newS = "nouveau gabarit";
   const noConversationS =
     "La conversation n'est plus disponible : session lancée par quelqu'un d'autre, ou serveur IA redémarré entre-temps.";
+  const resumingS =
+    "Reprise de la session en cours : la conversation revient dans un instant.";
   const followUpS = "Préciser, corriger, relancer…";
   const stopS = "Arrêter";
   const relaunchS = "Relancer la session";
@@ -47,6 +49,8 @@ export default function SectionAiSessionDetail({ session, onBack }) {
   const dispatch = useDispatch();
   const chatSessionId = session.chatSessionId;
   const running = session.displayStatus === "RUNNING";
+  // The relay turn still runs, this device is re-attaching to it.
+  const resuming = session.displayStatus === "RESUMING";
   const userProfile = useSelector((s) => s.auth.userProfile);
   const relaunchAiSession = useRelaunchAiSession();
   // The conversation is gone and the session is not running any more: only
@@ -54,6 +58,7 @@ export default function SectionAiSessionDetail({ session, onBack }) {
   const canRelaunch =
     chatSessionId == null &&
     !running &&
+    !resuming &&
     session.kind === "AUTO_DETECTION" &&
     (session.createdBy?.idMaster ?? null) ===
       (getUserIdMaster(userProfile) ?? null);
@@ -174,7 +179,7 @@ export default function SectionAiSessionDetail({ session, onBack }) {
             color="text.secondary"
             sx={{ display: "block" }}
           >
-            {noConversationS}
+            {resuming ? resumingS : noConversationS}
           </Typography>
           {canRelaunch && (
             <>

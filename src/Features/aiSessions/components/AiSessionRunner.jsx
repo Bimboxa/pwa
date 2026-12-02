@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 
 import { setSending } from "Features/chat/chatSlice";
-import { consumeTurn, setRunnerRunning } from "../aiSessionsSlice";
+import {
+  consumeTurn,
+  removeRunner,
+  setRunnerRunning,
+  setRunnerStarted,
+} from "../aiSessionsSlice";
 
 import db from "App/db/db";
 
@@ -31,6 +36,12 @@ import {
 //     replays what the page missed;
 //   - then sends the follow-up messages typed in the session detail;
 //   - closes the trace row (db.aiSessions) after every turn.
+//
+// The store outlives this component (the app tree remounts when the network
+// status flips): a remounted runner never sends the first turn again
+// (`runner.started`), and a runner unmounted in the middle of a turn hands
+// the session over to useResumeAiSessions (the runner is removed, the row
+// stays RUNNING, the detached turn is re-attached).
 export default function AiSessionRunner({ runner }) {
   const { chatSessionId, aiSessionId } = runner;
 
@@ -52,11 +63,12 @@ export default function AiSessionRunner({ runner }) {
   // state
 
   // FILES → READY (first turn may go) → STARTED
-  const [phase, setPhase] = useState("FILES");
+  const [phase, setPhase] = useState(runner.started ? "STARTED" : "FILES");
   const imagesRef = useRef([]);
-  const filesStarted = useRef(false);
+  const filesStarted = useRef(Boolean(runner.started));
   const busyRef = useRef(false);
   const stoppedRef = useRef(false);
+  const unmountedRef = useRef(false);
   const sendRef = useRef(sendChatTurn);
   sendRef.current = sendChatTurn;
 
@@ -90,6 +102,8 @@ export default function AiSessionRunner({ runner }) {
       thrown = e;
     }
     dispatch(setSending(false));
+    // Unmounted mid-turn: the turn is not over, the row stays RUNNING.
+    if (unmountedRef.current) return;
     try {
       const chatSession = store.getState().chat;
       const lastMessage = chatSession.messages[chatSession.messages.length - 1];
@@ -112,6 +126,17 @@ export default function AiSessionRunner({ runner }) {
       dispatch(setRunnerRunning({ chatSessionId, running: false }));
     }
   }
+
+  // effect - unmounted in the middle of a turn: hand the session over
+
+  useEffect(
+    () => () => {
+      if (!busyRef.current || stoppedRef.current) return;
+      unmountedRef.current = true;
+      dispatch(removeRunner(chatSessionId));
+    },
+    []
+  );
 
   // effect - join the files of the launch dialog (once)
 
@@ -144,12 +169,14 @@ export default function AiSessionRunner({ runner }) {
     if (runner.attach) {
       // The turn already runs on the relay: follow it.
       setPhase("STARTED");
+      dispatch(setRunnerStarted(chatSessionId));
       runTurn(runner.message, { attach: runner.attach });
       return;
     }
     // The detection reads the base map it was launched on.
     if (mainBaseMap?.id !== runner.baseMapId) return;
     setPhase("STARTED");
+    dispatch(setRunnerStarted(chatSessionId));
     runTurn(runner.message, {
       autoDetect: runner.autoDetect,
       images: imagesRef.current,
