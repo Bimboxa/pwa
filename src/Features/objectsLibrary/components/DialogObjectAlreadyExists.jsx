@@ -27,15 +27,15 @@ export default function DialogObjectAlreadyExists({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Modèle déjà présent</DialogTitle>
+      <DialogTitle>Gabarit déjà présent</DialogTitle>
       <DialogContent>
         <Typography variant="body2">
-          Un modèle <b>{getObjectFullLabel(object)}</b> existe déjà dans{" "}
+          Un gabarit <b>{getObjectFullLabel(object)}</b> existe déjà dans{" "}
           <b>{listingName}</b> : <b>{existingLabel}</b>.
         </Typography>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2, gap: 1, flexWrap: "wrap" }}>
-        <Button onClick={onCreateNew}>Créer un nouveau modèle</Button>
+        <Button onClick={onCreateNew}>Créer un nouveau gabarit</Button>
         <Button variant="contained" onClick={onUseExisting}>
           Utiliser «&nbsp;{existingLabel}&nbsp;»
         </Button>

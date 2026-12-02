@@ -31,11 +31,11 @@ export default function SectionListingSystem({ listing, annotationTemplates }) {
   const titleS = "Système";
   const switchS = "Cette liste définit un système";
   const helperS =
-    "Un système génère des annotations à partir d'une annotation source. La liste est alors masquée du dessin : on l'utilise via un modèle de forme « Système » dans une autre liste.";
+    "Un système génère des annotations à partir d'une annotation source. La liste est alors masquée du dessin : on l'utilise via un gabarit de forme « Système » dans une autre liste.";
   const procedureS = "Procédure";
   const noProcedureS = "Aucune procédure de système disponible.";
   const pickProcedureS = "Choisir…";
-  const rolesS = "Rôle des modèles";
+  const rolesS = "Rôle des gabarits";
   const sourceS = "Source";
   const noneS = "—";
   const paramsS = "Paramètres par défaut";

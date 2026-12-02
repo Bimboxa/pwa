@@ -18,6 +18,6 @@ export default createPolygonLineCommand({
       ? null
       : {
           enabled: false,
-          reason: "Le modèle de l'annotation n'a pas de calepinage",
+          reason: "Le gabarit de l'annotation n'a pas de calepinage",
         },
 });

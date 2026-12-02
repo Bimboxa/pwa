@@ -129,9 +129,9 @@ export default function DialogKrtoRecap({
   const hotkeyTooltipS = "Appuyez sur C pour créer";
   const noProjectS = "Sélectionnez d'abord un projet dans le tableau de bord.";
   const promptIaHelperS =
-    "Listes et modèles renvoyés par l'IA — ajustables après création.";
+    "Listes et gabarits renvoyés par l'IA — ajustables après création.";
   const promptIaEmptyS =
-    "Déposez le zip renvoyé par l'IA pour prévisualiser les modèles.";
+    "Déposez le zip renvoyé par l'IA pour prévisualiser les gabarits.";
 
   // data
 

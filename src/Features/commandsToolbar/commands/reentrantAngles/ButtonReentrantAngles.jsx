@@ -53,7 +53,7 @@ export default function ButtonReentrantAngles({
         onClose={() => setAnchorEl(null)}
         filterTemplate={(t) => resolveDrawingShape(t) === "POINT"}
         onChange={handleTemplateChange}
-        emptyText="Aucun modèle de point"
+        emptyText="Aucun gabarit de point"
       />
     </>
   );

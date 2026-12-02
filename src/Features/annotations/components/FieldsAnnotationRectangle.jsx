@@ -82,7 +82,7 @@ export default function FieldsAnnotationRectangle({ annotation }) {
               onChange={handleDimChange(row)}
             />
             {locked && (
-              <Tooltip title="Dimension verrouillée par le modèle">
+              <Tooltip title="Dimension verrouillée par le gabarit">
                 <LockIcon sx={{ fontSize: 14, color: "text.disabled" }} />
               </Tooltip>
             )}

@@ -37,8 +37,8 @@ export default function PopperBusinessObjectQtyGap({
   const refS = "Référence";
   const computedS = "Calculée";
   const gapS = "Écart";
-  const detailS = "Détail par modèle";
-  const noTemplateS = "Sans modèle";
+  const detailS = "Détail par gabarit";
+  const noTemplateS = "Sans gabarit";
 
   // data
 

@@ -269,7 +269,7 @@ export default function PanelPrint() {
 
             {/* Item: Données agrégées */}
             <DataExportItem
-              label="Données agrégées par modèle"
+              label="Données agrégées par gabarit"
               onOpenDatagrid={() => setOpenDatagridAggregated(true)}
               onDownloadExcel={handleDownloadExcelAggregated}
             />
@@ -306,7 +306,7 @@ export default function PanelPrint() {
 
       {/* Dialog: Données agrégées */}
       <DialogGeneric
-        title="Données agrégées par modèle d'annotation"
+        title="Données agrégées par gabarit"
         open={openDatagridAggregated}
         onClose={() => setOpenDatagridAggregated(false)}
         vw="90"

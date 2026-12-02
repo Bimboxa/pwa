@@ -35,7 +35,7 @@ export default function notifyProcedureRunResult(dispatch, result) {
     dispatch(
       setToaster({
         message:
-          "Aucune annotation créée. Vérifiez les catégories des modèles.",
+          "Aucune annotation créée. Vérifiez les catégories des gabarits.",
         severity: "warning",
       })
     );

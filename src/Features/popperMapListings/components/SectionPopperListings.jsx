@@ -300,7 +300,7 @@ export default function SectionPopperListings({
 
   // strings
 
-  const createListingS = "+ Liste de modèles d'annotations";
+  const createListingS = "+ Liste de gabarits";
   const emptyS = "Aucune liste d'annotations.";
 
   // data

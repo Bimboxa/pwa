@@ -324,7 +324,7 @@ export default function useSendChatTurn({
               !visibleTemplates.length))
         )
           throw new Error(
-            "Sélectionnez un fond et une liste contenant des modèles visibles."
+            "Sélectionnez un fond et une liste contenant des gabarits visibles."
           );
         let baseMap = null;
         if (mainBaseMap?.id) {

@@ -20,7 +20,7 @@ export default function FieldAnnotationSubtractOnContact({ annotation }) {
   // strings
 
   const labelS = "Soustraire au contact";
-  const fromTemplateS = "Défini par le modèle";
+  const fromTemplateS = "Défini par le gabarit";
 
   // helpers
 

@@ -29,7 +29,7 @@ export default function DialogChooseListingSource({ open, onClose }) {
   const emptyTitleS = "Nouvelle liste";
   const emptySubtitleS = "Une liste vide, à configurer.";
   const presetsTitleS = "Depuis une bibliothèque";
-  const presetsSubtitleS = "Des listes pré-configurées de modèles.";
+  const presetsSubtitleS = "Des listes pré-configurées de gabarits.";
   const favoritesTitleS = "Depuis mes favoris";
   const favoritesSubtitleS =
     "Les listes que vous avez marquées en favori (cœur).";

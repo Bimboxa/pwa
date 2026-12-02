@@ -451,7 +451,7 @@ export default function PanelPropertiesListingV2({ listing }) {
                   color="text.secondary"
                   sx={{ fontWeight: 600 }}
                 >
-                  Modèles
+                  Gabarits
                 </Typography>
                 <IconButton
                   size="small"
@@ -674,7 +674,7 @@ export default function PanelPropertiesListingV2({ listing }) {
         </BoxFlexVStretch>
       )}
 
-      {/* Annotations table (opened from the Modèles section) */}
+      {/* Annotations table (opened from the Gabarits section) */}
       <DialogGeneric
         title={listing?.name ?? "Annotations"}
         open={openTableDialog}

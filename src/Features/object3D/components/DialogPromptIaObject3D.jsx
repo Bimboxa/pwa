@@ -68,7 +68,7 @@ export default function DialogPromptIaObject3D({ open, onClose, objectName }) {
     "Joignez des photos, un croquis, une fiche technique ou un modèle 3D de référence : 50 Mo au plus par fichier. Les fichiers joints ne sont pas enregistrés dans le projet.";
   const downloadS = "Télécharger le zip du prompt";
   const followUpS =
-    "L’IA vous renverra un fichier .glb : glissez-le dans la zone « Objet 3D » du modèle.";
+    "L’IA vous renverra un fichier .glb : glissez-le dans la zone « Objet 3D » du gabarit.";
   const zipContentS =
     "Le zip contient les consignes de modélisation, votre description et les pièces jointes.";
 

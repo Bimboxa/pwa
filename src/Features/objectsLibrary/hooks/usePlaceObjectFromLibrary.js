@@ -22,7 +22,7 @@ import buildAnnotationTemplateFromObject from "../utils/buildAnnotationTemplateF
 import isObject3DEntry from "../utils/isObject3DEntry";
 
 // Fetch the bundled glb URL and build the object3D entity field (reusing the
-// same util as the "Nouveau modèle" form), keeping the raw File so createEntity
+// same util as the "Nouveau gabarit" form), keeping the raw File so createEntity
 // stores it into db.files and rewrites object3D.fileName to the db.files key.
 async function buildObject3DField(object) {
   if (!object?.file3dUrl) return null;

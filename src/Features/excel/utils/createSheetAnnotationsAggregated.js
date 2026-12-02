@@ -6,7 +6,7 @@ const columnsDef = [
   { key: "listingName", label: "Liste", width: 20 },
   { key: "baseMapName", label: "Fond de plan", width: 20 },
   { key: "layerName", label: "Calque", width: 20 },
-  { key: "templateLabel", label: "Modèle", width: 20 },
+  { key: "templateLabel", label: "Gabarit", width: 20 },
   { key: "height", label: "Hauteur", width: 15 },
   { key: "unit", label: "Unité", width: 10 },
   { key: "length", label: "Longueur", width: 15 },

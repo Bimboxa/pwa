@@ -16,7 +16,7 @@ const NO_TEMPLATE_KEY = "__none__";
 // section totals match it.
 //
 // Returns [{ key, template, label, count }] sorted by label; template-less
-// rows end up in one "Sans modèle" group.
+// rows end up in one "Sans gabarit" group.
 export default function useRevolutionAxisLinkedTemplates(axisId) {
   const projectId = useSelector((s) => s.projects.selectedProjectId);
   const annotationsUpdatedAt = useSelector(
@@ -60,7 +60,7 @@ export default function useRevolutionAxisLinkedTemplates(axisId) {
           key,
           template,
           label:
-            key === NO_TEMPLATE_KEY ? "Sans modèle" : (template?.label ?? "-"),
+            key === NO_TEMPLATE_KEY ? "Sans gabarit" : (template?.label ?? "-"),
           count,
         };
       })

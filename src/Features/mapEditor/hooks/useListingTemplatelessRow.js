@@ -8,7 +8,7 @@ import { getTemplatelessTemplateKey } from "Features/annotations/utils/templatel
 import useSelectAnnotationsOnMap from "Features/mapEditor/hooks/useSelectAnnotationsOnMap";
 
 // ---------------------------------------------------------------------------
-// useListingTemplatelessRow — actions of the « Sans modèle » row of a
+// useListingTemplatelessRow — actions of the « Sans gabarit » row of a
 // business-objects listing (RowListingTemplatelessAnnotations): solo / eye of
 // the listing's templateless annotations through the per-listing templateless
 // sentinel, and the click = select them all on the map. Twin of

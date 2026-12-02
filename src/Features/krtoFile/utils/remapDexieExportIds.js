@@ -416,7 +416,7 @@ export default function remapDexieExportIds(jsonData, opts) {
           ),
         }));
       }
-      // Business objects: whole-template links ("Lien par modèle").
+      // Business objects: whole-template links ("Lien par gabarit").
       if (
         tableName === "businessObjects" &&
         Array.isArray(row.linkedTemplateIds)

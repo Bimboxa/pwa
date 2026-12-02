@@ -23,7 +23,7 @@ import { softGradientCardSx } from "Features/dashboard/utils/dashboardStyles";
 // ---------------------------------------------------------------------------
 // PopperLinkBusinessObjectHelper — floating helper shown while the
 // business-object picking mode is armed (LINK: annotation clicks toggle a
-// rel; EXCLUDE: they toggle an exclusion from the "Lien par modèle").
+// rel; EXCLUDE: they toggle an exclusion from the "Lien par gabarit").
 //
 // Rendered by the helper chain of PopperMapListings IN PLACE of the listings
 // panel — the PopperDrawingHelper pattern (same card, drag handle and exit
@@ -83,7 +83,7 @@ export default function PopperLinkBusinessObjectHelper() {
   const modeS = isExcludeMode ? "Exclusion" : "Liaison";
   const titleS = `${modeS} — ${businessObject?.label ?? ""}`;
   const instructionS = isExcludeMode
-    ? "Cliquez sur une annotation d'un modèle lié pour l'exclure du calcul, un second clic la réintègre."
+    ? "Cliquez sur une annotation d'un gabarit lié pour l'exclure du calcul, un second clic la réintègre."
     : "Cliquez sur une annotation pour la lier à l'ouvrage, un second clic la délie.";
   const countS = isExcludeMode
     ? `${count} annotation${plural} exclue${plural}`

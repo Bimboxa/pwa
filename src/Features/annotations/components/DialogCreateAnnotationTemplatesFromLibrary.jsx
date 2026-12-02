@@ -17,7 +17,7 @@ export default function DialogCreateAnnotationTemplatesFromLibrary({
 }) {
   // strings
 
-  const titleS = "Sélectionnez les modèles à ajouter";
+  const titleS = "Sélectionnez les gabarits à ajouter";
   const createS = "Ajouter la sélection";
   const libraryS = "Bibliothèque";
 

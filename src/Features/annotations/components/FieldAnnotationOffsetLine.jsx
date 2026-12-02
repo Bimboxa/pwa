@@ -15,8 +15,8 @@ import FieldsOffsetLine from "./FieldsOffsetLine";
 // strings
 
 const titleS = "Ligne de déport";
-const inheritedS = "Hérité du modèle";
-const lockedS = "Verrouillé par le modèle";
+const inheritedS = "Hérité du gabarit";
+const lockedS = "Verrouillé par le gabarit";
 const resetS = "Réinit.";
 
 // Per-annotation "Ligne de déport" (POLYLINE / POLYGON / STRIP): a line drawn

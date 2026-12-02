@@ -152,7 +152,7 @@ export default function ToolPickerMenu({
             color: "panel.textMuted",
           }}
         >
-          Éditer le modèle
+          Éditer le gabarit
         </ListItemText>
       </MenuItem>
     </Menu>

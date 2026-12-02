@@ -48,17 +48,17 @@ export default function DialogDeleteAnnotationTemplateGroup({
   const messageS = `Supprimer le groupe « ${groupLabel} » ?`;
   const keepS =
     templateCount > 1
-      ? `Ses ${templateCount} modèles sont conservés, sans groupe.`
-      : "Son modèle est conservé, sans groupe.";
+      ? `Ses ${templateCount} gabarits sont conservés, sans groupe.`
+      : "Son gabarit est conservé, sans groupe.";
   const checkboxS =
     templateCount > 1
-      ? `Supprimer aussi les ${templateCount} modèles du groupe`
-      : "Supprimer aussi le modèle du groupe";
+      ? `Supprimer aussi les ${templateCount} gabarits du groupe`
+      : "Supprimer aussi le gabarit du groupe";
   const warningS =
     annotationCount > 1
-      ? `${annotationCount} annotations dessinées avec ces modèles seront supprimées.`
+      ? `${annotationCount} annotations dessinées avec ces gabarits seront supprimées.`
       : annotationCount === 1
-        ? "1 annotation dessinée avec ces modèles sera supprimée."
+        ? "1 annotation dessinée avec ces gabarits sera supprimée."
         : "";
 
   // effects

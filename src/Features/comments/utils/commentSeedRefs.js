@@ -94,7 +94,7 @@ export function commentToSeed(comment, context, warnings = []) {
       delete props.listingId;
       blocks.push({
         ...props,
-        templateRef: templateRef(annotationTemplateId, "modèle d'annotation"),
+        templateRef: templateRef(annotationTemplateId, "gabarit"),
       });
     } else if (block.type === COMMENT_BLOCK_TYPES.PROCEDURE_ACTION) {
       const { listingId, ...props } = rest;
@@ -104,7 +104,7 @@ export function commentToSeed(comment, context, warnings = []) {
       blocks.push({
         ...props,
         templateRefs: (annotationTemplateIds ?? [])
-          .map((id) => templateRef(id, "modèle d'annotation"))
+          .map((id) => templateRef(id, "gabarit"))
           .filter(Boolean),
       });
     } else {

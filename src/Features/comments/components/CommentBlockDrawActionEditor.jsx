@@ -16,7 +16,7 @@ import getCommentDrawActionTools from "../utils/getCommentDrawActionTools";
 export default function CommentBlockDrawActionEditor({ block, onChange }) {
   // strings
 
-  const labelS = "Libellé du bouton (nom du modèle par défaut)…";
+  const labelS = "Libellé du bouton (nom du gabarit par défaut)…";
 
   // data
 

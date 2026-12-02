@@ -14,7 +14,7 @@ import {
 // objects of the SAME listing are soft-deleted. Invariant: at most ONE live
 // rel per (annotationId, businessObjectId) pair — existing pairs are skipped.
 // Linking also lifts the object's exclusions of these annotations ("Lien par
-// modèle" exclusions, utils/excludedAnnotationIds): a rel and an exclusion
+// gabarit" exclusions, utils/excludedAnnotationIds): a rel and an exclusion
 // never coexist on a pair.
 // Returns the created rels.
 export default async function linkAnnotationsToBusinessObjectService({

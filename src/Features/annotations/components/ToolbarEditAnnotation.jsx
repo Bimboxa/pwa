@@ -555,7 +555,7 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                   {selectedAnnotation?.label || CUT_LINE_LABEL}
                 </Typography>
               ) : (
-                <Tooltip title="Changer le modèle">
+                <Tooltip title="Changer le gabarit">
                   <ButtonBase
                     onClick={handleTemplateDropdownClick}
                     onMouseDown={(e) => e.stopPropagation()}
@@ -637,7 +637,7 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                 </Tooltip>
               )}
 
-              <Tooltip title="Propriétés du modèle">
+              <Tooltip title="Propriétés du gabarit">
                 <IconButton
                   size="small"
                   onClick={handleOpenTemplateProperties}

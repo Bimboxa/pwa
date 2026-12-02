@@ -55,16 +55,16 @@ export const CONCEPTS = [
   },
   {
     key: "TEMPLATE",
-    label: () => "Modèle d'annotation",
+    label: () => "Gabarit",
     description: () =>
       "Le style et l'entrée de légende d'une annotation (« Partie courante », « Relevé », « EP »).",
     zones: [...TEMPLATE_ZONES, ...ANNOTATION_ZONES],
   },
   {
     key: "LISTING",
-    label: (v) => `Liste de modèles d'annotation (${v.listingsS})`,
+    label: (v) => `Liste de gabarits (${v.listingsS})`,
     description: () =>
-      "Un groupe de modèles d'annotation, par exemple un procédé.",
+      "Un groupe de gabarits, par exemple un procédé.",
     zones: ["listing-panel", "listing-a", "listing-b", ...TEMPLATE_ZONES],
   },
   {
@@ -78,7 +78,7 @@ export const CONCEPTS = [
     key: "CONFIGURATION",
     label: () => "Configuration",
     description: (v) =>
-      `Une liste de modèles d'annotation paramétrée, réutilisable pour créer un ${v.scopeS}.`,
+      `Une liste de gabarits paramétrée, réutilisable pour créer un ${v.scopeS}.`,
     zones: [
       "config-label",
       "config-bracket",

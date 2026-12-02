@@ -32,7 +32,7 @@ export default function SectionDuplicateAnnotationTemplates({
     if (countByTemplateKey[noTemplateKey] > 0) {
       rows.push({
         key: noTemplateKey,
-        label: "Sans modèle",
+        label: "Sans gabarit",
         template: null,
         count: countByTemplateKey[noTemplateKey],
       });

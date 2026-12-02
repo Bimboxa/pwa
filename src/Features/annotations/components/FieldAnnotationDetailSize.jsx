@@ -14,8 +14,8 @@ import getAnnotationDetailSizeConfig, {
 // strings
 
 const fontSizeS = "Taille du texte";
-const inheritedS = "Hérité du modèle";
-const lockedS = "Verrouillé par le modèle";
+const inheritedS = "Hérité du gabarit";
+const lockedS = "Verrouillé par le gabarit";
 const resetS = "Réinit.";
 
 const numberInputSx = {

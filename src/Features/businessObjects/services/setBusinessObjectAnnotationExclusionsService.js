@@ -6,7 +6,7 @@ import {
 } from "../utils/excludedAnnotationIds";
 
 // Excludes / re-includes annotations of a business object's "Lien par
-// modèle" (businessObject.excludedAnnotationIds, see
+// gabarit" (businessObject.excludedAnnotationIds, see
 // utils/excludedAnnotationIds). Excluding also soft-deletes the live rels of
 // the (annotation, object) pairs: a rel and an exclusion on the same pair
 // must not coexist (the rel would keep the annotation counted).

@@ -33,11 +33,11 @@ export default function FieldAnnotationTemplatePathArray({
 
   const titleS = "Calepinage";
   const stepS = "Longueur";
-  const pickTemplateS = "Choisir un modèle…";
-  const emptyS = "Aucun modèle de polyligne ou d'objet 3D";
+  const pickTemplateS = "Choisir un gabarit…";
+  const emptyS = "Aucun gabarit de polyligne ou d'objet 3D";
   const removeS = "Supprimer";
   const helperS =
-    "Les lignes dessinées avec ce modèle répètent le modèle choisi, par cordes de cette longueur.";
+    "Les lignes dessinées avec ce gabarit répètent le gabarit choisi, par cordes de cette longueur.";
 
   // data
 

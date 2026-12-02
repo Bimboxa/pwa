@@ -13,11 +13,11 @@ export default function IconButtonActionCreateAnnotationTemplate() {
 
   const menuItems = [
     {
-      label: "Créer un modèle",
+      label: "Créer un gabarit",
       onClick: handleOpenCreateTemplate,
     },
     {
-      label: "Ajouter des modèles d'une bibliothèque",
+      label: "Ajouter des gabarits d'une bibliothèque",
       onClick: handleOpenLibraryTemplates,
     },
   ];
@@ -57,7 +57,7 @@ export default function IconButtonActionCreateAnnotationTemplate() {
     <>
       <IconButtonAction
         icon={Add}
-        label="Créer un modèle d'annotation"
+        label="Créer un gabarit"
         onClick={handleClick}
       />
       {open && (

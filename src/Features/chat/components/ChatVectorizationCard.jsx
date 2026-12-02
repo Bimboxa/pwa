@@ -178,7 +178,7 @@ export default function ChatVectorizationCard({ message }) {
         <>
           <Typography variant="body2">
             {includedCount} annotation{includedCount > 1 ? "s" : ""} ·{" "}
-            {templates.length - excludedTemplateIds.length} modèle
+            {templates.length - excludedTemplateIds.length} gabarit
             {templates.length - excludedTemplateIds.length > 1 ? "s" : ""}
             {widthMeters
               ? ` · largeur ${Number(widthMeters).toFixed(2)} m`

@@ -44,7 +44,7 @@ const PINNED_TYPES = ["BASE_MAP", "LOCATED_ENTITY"];
 // The base maps and annotation listings groups are always on screen, even
 // empty (PINNED_TYPES): a fresh Krto has no listing at all, and the panel
 // must still offer the two things it starts with. An empty annotation
-// listings group shows a secondary "+ Liste de modèles d'annotations" button
+// listings group shows a secondary "+ Liste de gabarits" button
 // under its header (same chooser as the header's "+").
 //
 // A base map folder hidden in the scope (eye of its row,
@@ -87,7 +87,7 @@ export default function SelectorListingForViewer({
   // dossier"), configurable per organization through strings.scope.
   const titleS =
     appConfig?.strings?.scope?.contentTitle ?? "Contenu du dossier";
-  const createAnnotationListingS = "Liste de modèles d'annotations";
+  const createAnnotationListingS = "Liste de gabarits";
 
   const projectId = useSelector((s) => s.projects.selectedProjectId);
   const { value: listings, loading } = useListingsByScope({

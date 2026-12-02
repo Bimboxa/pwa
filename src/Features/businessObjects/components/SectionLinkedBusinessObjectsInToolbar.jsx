@@ -182,7 +182,7 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
   }
 
   // one row per linked object: rels of the targets to it, targets fed by its
-  // "Lien par modèle" (and the excluded ones among them)
+  // "Lien par gabarit" (and the excluded ones among them)
   const rows = useMemo(() => {
     const byId = {};
     typeObjects.forEach((o) => {
@@ -271,7 +271,7 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
 
   // strings
 
-  const byTemplateS = "lié par modèle";
+  const byTemplateS = "lié par gabarit";
   const excludedS = "exclue";
 
   // {short, full}: the displayed second line and its tooltip
@@ -293,7 +293,7 @@ export default function SectionLinkedBusinessObjectsInToolbar({ annotations }) {
     if (row.rels.length > 0) return `Délier de « ${label} »`;
     return row.isOut
       ? `Réintégrer dans « ${label} »`
-      : `Exclure de « ${label} » (lien par modèle)`;
+      : `Exclure de « ${label} » (lien par gabarit)`;
   }
 
   // handlers

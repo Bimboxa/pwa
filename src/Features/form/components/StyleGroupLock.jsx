@@ -86,7 +86,7 @@ export default function StyleGroupLock({
     <IconButton
       size="small"
       disabled
-      title={`Verrouillé par le modèle : ${labelsOf(lockedByTemplate)}`}
+      title={`Verrouillé par le gabarit : ${labelsOf(lockedByTemplate)}`}
       sx={{ "&.Mui-disabled": { color: "text.disabled" } }}
     >
       <LockIcon fontSize="small" />

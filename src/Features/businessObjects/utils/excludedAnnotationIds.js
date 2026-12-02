@@ -1,6 +1,6 @@
 import { isTemplateLinked } from "./linkedTemplateIds.js";
 
-// Annotations EXCLUDED from a business object's "Lien par modèle": the
+// Annotations EXCLUDED from a business object's "Lien par gabarit": the
 // template link feeds every annotation of the template (present and
 // future), an exclusion removes one of them from that expansion.
 //

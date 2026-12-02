@@ -111,11 +111,11 @@ export default function CommentBlocksEditor({
   const addLinkS = "Ajouter un lien";
   const addYoutubeS = "Ajouter une vidéo YouTube";
   const addDrawActionS = "Ajouter une action de dessin";
-  const noTemplateS = "Aucun modèle d'annotation dans ce plan de repérage";
+  const noTemplateS = "Aucun gabarit dans ce plan de repérage";
   const addProcedureActionS = "Ajouter un dessin auto";
   const noProcedureS =
     "Aucune procédure de dessin auto dans ce plan de repérage";
-  const addTemplatesListS = "Ajouter une liste de modèles";
+  const addTemplatesListS = "Ajouter une liste de gabarits";
   const editTemplatesListS = "Modifier la liste";
   const addCommandS = "Ajouter une commande";
   const addS = "Ajouter";

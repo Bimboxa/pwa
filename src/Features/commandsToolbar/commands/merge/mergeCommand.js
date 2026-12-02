@@ -15,7 +15,7 @@ const UNAVAILABLE_REASONS = {
   [MERGE_UNAVAILABLE.MIXED_BASE_MAPS]:
     "Les annotations doivent être sur le même fond de plan",
   [MERGE_UNAVAILABLE.MIXED_TEMPLATES]:
-    "Les annotations sélectionnées doivent partager un même modèle (ou n'en avoir aucun)",
+    "Les annotations sélectionnées doivent partager un même gabarit (ou n'en avoir aucun)",
   [MERGE_UNAVAILABLE.MESH_IN_2D]:
     "Fusion en maille disponible dans l'éditeur 3D",
   [MERGE_UNAVAILABLE.NOT_MERGEABLE]:

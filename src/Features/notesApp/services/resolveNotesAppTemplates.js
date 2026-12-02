@@ -82,7 +82,7 @@ export default async function resolveNotesAppTemplates({
     draft = {
       ...draft,
       isFromAnnotation: true,
-      // Same locking defaults as the "Nouveau modèle" dialog: the template
+      // Same locking defaults as the "Nouveau gabarit" dialog: the template
       // imposes its colors on annotations.
       overrideFields: [...FILL_FIELDS, ...STROKE_FIELDS],
       isBusinessObjectAnnotation: true,

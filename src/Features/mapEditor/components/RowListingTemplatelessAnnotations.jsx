@@ -17,9 +17,9 @@ import useListingTemplatelessRow from "Features/mapEditor/hooks/useListingTempla
 import { TEMPLATELESS_LABEL } from "Features/annotations/utils/templatelessAnnotations";
 
 // ---------------------------------------------------------------------------
-// RowListingTemplatelessAnnotations — « Sans modèle » row of a business-objects
+// RowListingTemplatelessAnnotations — « Sans gabarit » row of a business-objects
 // listing's templates list (PopperMapListings, locate mode), above the orphan
-// row and "Nouveau modèle": the annotations drawn without template on the
+// row and "Nouveau gabarit": the annotations drawn without template on the
 // listing's objects (« Dessin » command while an object is active), on the
 // main base map. Rendered only when there is at least one, or while the row's
 // sentinel is soloed / eye-hidden. Click selects them all on the map
@@ -58,7 +58,7 @@ export default function RowListingTemplatelessAnnotations({
   const hideS = "Masquer";
   const showS = "Afficher";
   const tooltipS =
-    "Annotations dessinées sans modèle sur les ouvrages — cliquer pour les sélectionner";
+    "Annotations dessinées sans gabarit sur les ouvrages — cliquer pour les sélectionner";
 
   // data
 

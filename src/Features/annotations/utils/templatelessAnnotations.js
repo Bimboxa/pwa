@@ -2,11 +2,11 @@
 // Templateless annotations — drawn from the "Dessin" tool (hotkey D): no
 // annotation template. Two populations, told apart by `listingId`:
 // - scope-level (no listing): they belong to a base map + a scope only
-//   (`baseMapId` + `scopeId`) — the « Annotations sans modèle » row of the
+//   (`baseMapId` + `scopeId`) — the « Annotations sans gabarit » row of the
 //   Dessin module;
 // - listing-bound: drawn while an object of a located business-objects
 //   listing is active, they carry that listing's id (+ scopeId) and are the
-//   object's main annotations — the « Sans modèle » row of the listing.
+//   object's main annotations — the « Sans gabarit » row of the listing.
 // Both carry their own style.
 //
 // Solo / eye reuse the template mechanisms (soloAnnotationTemplateId,
@@ -29,14 +29,14 @@ export function isCutLineAnnotation(annotation) {
 // Block instances (Features/blocks, type BLOCK_INSTANCE) are template-less
 // scope-level rows as well (isTemplateless + scopeId, no listing: they pass
 // the same scope / export rules), but they are not « Dessin » draws: they
-// get their own eye sentinel and stay out of the « Sans modèle » rows.
+// get their own eye sentinel and stay out of the « Sans gabarit » rows.
 export const BLOCK_INSTANCES_TEMPLATE_ID = "__BLOCK_INSTANCES__";
 
 export function isBlockInstanceAnnotation(annotation) {
   return annotation?.type === "BLOCK_INSTANCE";
 }
 
-export const TEMPLATELESS_LABEL = "Sans modèle";
+export const TEMPLATELESS_LABEL = "Sans gabarit";
 
 export const DEFAULT_TEMPLATELESS_DRAWING_SHAPE = "POLYLINE";
 
@@ -45,7 +45,7 @@ export function isTemplatelessAnnotation(annotation) {
 }
 
 // Sentinel template id of the templateless annotations: the global one, or
-// the per-listing one of a business-objects listing's « Sans modèle » row.
+// the per-listing one of a business-objects listing's « Sans gabarit » row.
 export function getTemplatelessTemplateKey(listingId) {
   return listingId
     ? `${TEMPLATELESS_TEMPLATE_ID}:${listingId}`
@@ -81,7 +81,7 @@ export function isTemplatelessAnnotationInScope(annotation, scopeId) {
 }
 
 // Templateless annotations drawn on the objects of a business-objects
-// listing (« Sans modèle » row of the listing).
+// listing (« Sans gabarit » row of the listing).
 export function isListingTemplatelessAnnotation(annotation, listingId) {
   return (
     isTemplatelessAnnotation(annotation) &&

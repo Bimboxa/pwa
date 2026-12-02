@@ -211,7 +211,7 @@ export default function PanelAnnotationsAuto() {
               onChange={(id) => dispatch(setSelectedAnnotationTemplateId(id))}
               annotationTemplates={filteredAnnotationTemplates}
               listings={candidatesListings}
-              placeholder="Sélectionner un modèle"
+              placeholder="Sélectionner un gabarit"
               fullWidth
               bgcolor="background.default"
             />

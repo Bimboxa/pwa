@@ -530,7 +530,7 @@ export default function SvgConceptsDiagram({
             fontWeight="600"
             fill={orange}
           >
-            Configuration = liste de modèles d&apos;annotation paramétrée
+            Configuration = liste de gabarits paramétrée
           </text>
         </>
       )}

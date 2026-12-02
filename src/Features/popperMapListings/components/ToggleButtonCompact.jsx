@@ -19,7 +19,7 @@ export default function ToggleButtonCompact() {
 
   const labelS = "Compact";
   const tooltipS =
-    "Afficher uniquement les listes et modèles visibles sur le fond de plan";
+    "Afficher uniquement les listes et gabarits visibles sur le fond de plan";
 
   // data
 

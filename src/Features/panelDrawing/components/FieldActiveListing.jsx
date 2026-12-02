@@ -214,10 +214,10 @@ export default function FieldActiveListing({
 
   const labelS = "Liste active";
   const addListingS = "Nouvelle liste";
-  const createListingS = "+ Liste de modèles d'annotations";
+  const createListingS = "+ Liste de gabarits";
   const autoVisibilityS = "Visibilité auto";
   const autoVisibilityTooltipS =
-    "Au changement de liste : masque les autres listes et affiche tous les modèles de la liste sélectionnée.";
+    "Au changement de liste : masque les autres listes et affiche tous les gabarits de la liste sélectionnée.";
 
   // data
 

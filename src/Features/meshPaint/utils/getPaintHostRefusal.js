@@ -37,7 +37,7 @@ export const PAINT_REFUSAL_LABELS = Object.freeze({
   PHOTO_PLAN: "Annotation de photo non peignable",
   IMAGE: "Image non peignable",
   MESH_CELL: "Maille non peignable",
-  OWN_TEMPLATE: "Annotation du modèle actif",
+  OWN_TEMPLATE: "Annotation du gabarit actif",
   TOO_DENSE: "Objet trop dense pour le pinceau",
   CURVED_SURFACE: "Surface courbe",
   INNER_FACE: "Face intérieure",
@@ -48,7 +48,7 @@ export const PAINT_REFUSAL_LABELS = Object.freeze({
   SCENE_ONE_BY_ONE: "Scène 3D : peindre face par face",
   NO_SCALE: "Fond de plan sans échelle",
   READ_ONLY: "Plan de repérage en lecture seule",
-  LINKED_LISTING: "Modèle d'une liste liée",
+  LINKED_LISTING: "Gabarit d'une liste liée",
 });
 
 /**

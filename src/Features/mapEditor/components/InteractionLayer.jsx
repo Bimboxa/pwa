@@ -6807,7 +6807,7 @@ const InteractionLayer = forwardRef(({
 
     // Business-object link mode ("Ouvrages"): each click on an annotation
     // toggles its N-N link to the armed object — or, in the EXCLUDE flavour,
-    // its exclusion from the object's "Lien par modèle". Multi-pick:
+    // its exclusion from the object's "Lien par gabarit". Multi-pick:
     // empty-space clicks do nothing, only Escape exits.
     if (linkingBusinessObjectId && !enabledDrawingMode) {
       const nativeTarget = event.nativeEvent?.target || event.target;

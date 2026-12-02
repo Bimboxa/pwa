@@ -33,7 +33,7 @@ export default function SectionAiSessionDetail({ session, onBack }) {
   const backS = "Sessions";
   const detectedS = "Annotations créées";
   const nothingDetectedS = "Aucune annotation créée pour l'instant.";
-  const newS = "nouveau modèle";
+  const newS = "nouveau gabarit";
   const noConversationS =
     "La conversation n'est plus disponible : session lancée par quelqu'un d'autre, ou serveur IA redémarré entre-temps.";
   const followUpS = "Préciser, corriger, relancer…";
@@ -153,7 +153,7 @@ export default function SectionAiSessionDetail({ session, onBack }) {
                 noWrap
                 sx={{ flex: 1, minWidth: 0 }}
               >
-                {[item.listingName, item.label ?? "Sans modèle"]
+                {[item.listingName, item.label ?? "Sans gabarit"]
                   .filter(Boolean)
                   .join(" · ")}
                 {item.isNew ? ` (${newS})` : ""}

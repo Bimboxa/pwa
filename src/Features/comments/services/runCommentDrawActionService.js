@@ -26,7 +26,7 @@ export default async function runCommentDrawActionService({
     ? await db.annotationTemplates.get(block.annotationTemplateId)
     : null;
   if (!template || template.deletedAt) {
-    return { ok: false, reason: "Modèle d'annotation introuvable" };
+    return { ok: false, reason: "Gabarit introuvable" };
   }
 
   // 1. module + editor (2D when the template's shape cannot be drawn in 3D).
@@ -47,7 +47,7 @@ export default async function runCommentDrawActionService({
     editor: selectDrawingToolsEditor(state),
   });
   if (!activeTool) {
-    return { ok: false, reason: "Aucun outil de dessin pour ce modèle" };
+    return { ok: false, reason: "Aucun outil de dessin pour ce gabarit" };
   }
 
   // 3. draft + drawing mode. In a business-objects module, the annotation is

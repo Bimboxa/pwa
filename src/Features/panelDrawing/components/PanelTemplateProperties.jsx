@@ -37,13 +37,13 @@ export default function PanelTemplateProperties({
   // strings
 
   const breadcrumbRootS = "Annotations";
-  const subtitleS = "Modèle d'annotation";
+  const subtitleS = "Gabarit";
   const seeListS = "voir la liste";
   const paintedPartsS = `+ ${paintedPartsCount} partie${
     paintedPartsCount > 1 ? "s" : ""
   } peinte${paintedPartsCount > 1 ? "s" : ""}`;
   const hintS =
-    `Les propriétés du modèle s'appliquent aux ${annotationsCount} ` +
+    `Les propriétés du gabarit s'appliquent aux ${annotationsCount} ` +
     "annotations de ce type. Les cadenas verrouillent une valeur pour " +
     "empêcher toute modification individuelle.";
 

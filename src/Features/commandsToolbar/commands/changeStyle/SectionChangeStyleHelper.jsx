@@ -37,7 +37,7 @@ export default function SectionChangeStyleHelper() {
   const hintS = "Cliquez sur une annotation pour la sélectionner";
   const emptyS = "Aucune annotation sélectionnée";
   const changeS = "Changer le style";
-  const noTemplateS = "Sans modèle";
+  const noTemplateS = "Sans gabarit";
 
   // data
 

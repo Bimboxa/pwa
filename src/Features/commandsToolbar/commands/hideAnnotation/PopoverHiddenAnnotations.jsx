@@ -45,7 +45,7 @@ export default function PopoverHiddenAnnotations({ open, anchorEl, onClose }) {
   const clearS = "Vider la liste";
   const showOneS = "Réafficher";
   const faceS = "Face";
-  const noTemplateS = "Sans modèle";
+  const noTemplateS = "Sans gabarit";
 
   // data
 

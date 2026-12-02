@@ -112,7 +112,7 @@ export default function ChatAutoButton({
                 label="Détection auto à partir de la liste en cours"
               />
               <Typography variant="body2" color="text.secondary">
-                Repérer les modèles visibles de la liste courante, avec leurs
+                Repérer les gabarits visibles de la liste courante, avec leurs
                 descriptions et les annotations déjà dessinées comme exemples.
               </Typography>
             </Box>
@@ -129,7 +129,7 @@ export default function ChatAutoButton({
               />
               <Typography variant="body2" color="text.secondary">
                 L’IA choisit les types d’annotations et définit les nouveaux
-                modèles à partir de votre description. Ils seront créés dans la
+                gabarits à partir de votre description. Ils seront créés dans la
                 liste courante.
               </Typography>
             </Box>
@@ -181,7 +181,7 @@ export default function ChatAutoButton({
               />
               <Typography variant="body2" color="text.secondary">
                 Copie fidèle du PDF source dans la liste courante, sans
-                interprétation : un modèle par style de trait, de surface,
+                interprétation : un gabarit par style de trait, de surface,
                 d’image et de texte, dans le groupe « Import PDF ». Aucun appel
                 au modèle IA ; les autres options sont ignorées.
               </Typography>
@@ -206,14 +206,14 @@ export default function ChatAutoButton({
             )}
             {!pdfContent && currentListing && autonomous && (
               <Alert severity="info">
-                L’IA commence par les modèles de la liste, puis peut en créer de
+                L’IA commence par les gabarits de la liste, puis peut en créer de
                 nouveaux dans le groupe « IA ».
               </Alert>
             )}
             {!pdfContent && currentListing && !hasVisibleTemplates && (
               <Alert severity="warning">
-                Cette liste ne contient aucun modèle visible. Choisissez la
-                détection autonome seule ou ajoutez des modèles.
+                Cette liste ne contient aucun gabarit visible. Choisissez la
+                détection autonome seule ou ajoutez des gabarits.
               </Alert>
             )}
             <Typography variant="caption" color="text.secondary">

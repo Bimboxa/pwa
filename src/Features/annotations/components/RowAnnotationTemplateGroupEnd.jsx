@@ -25,7 +25,7 @@ export default function RowAnnotationTemplateGroupEnd({
 }) {
   // strings
 
-  const emptyS = "Glisser un modèle ici";
+  const emptyS = "Glisser un gabarit ici";
 
   // data
 

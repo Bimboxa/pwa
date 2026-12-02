@@ -5,7 +5,7 @@ import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 // ---------------------------------------------------------------------------
 // useOpenTemplatelessAnnotationsPanel — "Propriétés" of the « Annotations
-// sans modèle » rows (Dessin popper / docked Dessin panel): opens the right
+// sans gabarit » rows (Dessin popper / docked Dessin panel): opens the right
 // panel on PanelTemplatelessAnnotations (selection item
 // TEMPLATELESS_ANNOTATIONS, keyed by the selected scope).
 // ---------------------------------------------------------------------------

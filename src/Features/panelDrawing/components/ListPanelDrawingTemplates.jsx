@@ -21,7 +21,7 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 
 // ---------------------------------------------------------------------------
 // ListPanelDrawingTemplates — template rows of the active listing (grouped by
-// groupLabel), with DnD reorder and the "Nouveau modèle" add row. Eye-hidden
+// groupLabel), with DnD reorder and the "Nouveau gabarit" add row. Eye-hidden
 // templates stay listed greyed.
 // ---------------------------------------------------------------------------
 
@@ -136,10 +136,10 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
     >
       {rows}
 
-      {/* « Annot. sans modèle » (orphan annotations of the listing) */}
+      {/* « Annot. sans gabarit » (orphan annotations of the listing) */}
       <RowOrphanAnnotations listingId={listingId} variant="panel" />
 
-      {/* + Nouveau modèle */}
+      {/* + Nouveau gabarit */}
       <ListItemButton
         onClick={() => setOpenCreateDialog(true)}
         sx={{
@@ -178,7 +178,7 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
           </Box>
         </Box>
         <Typography variant="body2" color="panel.textLight">
-          Nouveau modèle
+          Nouveau gabarit
         </Typography>
       </ListItemButton>
 

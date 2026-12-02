@@ -20,7 +20,7 @@ export default function IconButtonResetVisibilityFilters({
 
   // strings
 
-  const tooltipS = "Réafficher toutes les listes et tous les modèles";
+  const tooltipS = "Réafficher toutes les listes et tous les gabarits";
 
   // data
 

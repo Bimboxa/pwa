@@ -136,11 +136,11 @@ export default function DialogHollowOutAnnotation({ annotationId, onClose }) {
       ? "Aucune annotation visible ne recoupe cette ligne."
       : "Aucune annotation visible ne recoupe ce polygone.";
   } else if (enabledCandidates.length === 0) {
-    helperText = "Tous les modèles sont désactivés : rien à évider.";
+    helperText = "Tous les gabarits sont désactivés : rien à évider.";
   } else if (consumed) {
     helperText = isLine
-      ? "La ligne serait entièrement évidée : désactivez au moins un modèle."
-      : "Le polygone serait entièrement évidé : désactivez au moins un modèle.";
+      ? "La ligne serait entièrement évidée : désactivez au moins un gabarit."
+      : "Le polygone serait entièrement évidé : désactivez au moins un gabarit.";
   } else if (pieces.length > 1) {
     helperText = isLine
       ? `La ligne sera divisée en ${pieces.length} annotations.`

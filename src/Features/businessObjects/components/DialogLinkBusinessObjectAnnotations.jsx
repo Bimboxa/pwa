@@ -20,7 +20,7 @@ import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 // "+" of the "Annotations liées" section ("Quantités" tab): how to link
 // annotations to the business object. Step MODE: "Par annotation" (the
 // existing picking mode on the map, one rel per clicked annotation) or
-// "Par modèle" (whole-template link: every annotation of the template in the
+// "Par gabarit" (whole-template link: every annotation of the template in the
 // scope, present and future). Step TEMPLATE: the templates having
 // annotations in the scope, not linked by template yet — multi-select.
 // annotations: every annotation in scope; annotationTemplateById: templates
@@ -43,11 +43,11 @@ export default function DialogLinkBusinessObjectAnnotations({
   const byAnnotationS = "Par annotation";
   const byAnnotationHelperS =
     "Cliquez les annotations à lier sur le plan (mode liaison).";
-  const byTemplateS = "Par modèle";
+  const byTemplateS = "Par gabarit";
   const byTemplateHelperS =
-    "Toutes les annotations du modèle dans le scope, présentes et futures (exclusions possibles ensuite).";
-  const templateTitleS = "Lier par modèle";
-  const emptyS = "Aucun modèle à lier dans ce scope";
+    "Toutes les annotations du gabarit dans le scope, présentes et futures (exclusions possibles ensuite).";
+  const templateTitleS = "Lier par gabarit";
+  const emptyS = "Aucun gabarit à lier dans ce scope";
   const cancelS = "Annuler";
   const backS = "Retour";
   const linkS = "Lier";

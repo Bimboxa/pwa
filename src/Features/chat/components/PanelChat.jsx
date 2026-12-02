@@ -149,7 +149,7 @@ function ChatSessionPanel() {
   // strings
 
   const emptyS =
-    "Demandez un dessin, une liste, des modèles… joignez une image à reproduire, ou un PDF à consulter (carnet de détails).";
+    "Demandez un dessin, une liste, des gabarits… joignez une image à reproduire, ou un PDF à consulter (carnet de détails).";
   const dropS = "Déposer un PDF ou une image";
   const tooManyImagesS = `${MAX_CHAT_IMAGES} images au maximum par message.`;
   const unreadableImageS = "Image illisible.";

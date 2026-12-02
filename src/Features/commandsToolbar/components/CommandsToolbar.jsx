@@ -12,6 +12,7 @@ import {
 } from "../commandsToolbarSlice";
 
 import ButtonOpenCommandsDialog from "./ButtonOpenCommandsDialog";
+import ButtonToggleTemplatesPopper from "./ButtonToggleTemplatesPopper";
 import CommandGroupButton from "./CommandGroupButton";
 import CommandSlot from "./CommandSlot";
 import DialogCommands from "./DialogCommands";
@@ -48,7 +49,8 @@ const FLOATING_MAX_WIDTH = 640;
 // - FLOATING: absolute layer inside the editors area, dragged by its grip,
 //   wrapping on several lines; released near an edge it docks there.
 // Groups of constants/toolbarLayout.js and commands with variants render as
-// split buttons (CommandGroupButton). The last button opens the « Commandes »
+// split buttons (CommandGroupButton). The first button toggles the templates
+// popper (ButtonToggleTemplatesPopper). The last button opens the « Commandes »
 // dialog; the toolbar also renders the right-click shortcuts menu of the
 // editors (MenuCommandShortcuts), the only place owning ctx / deps — which it
 // publishes (commandsRuntimeRegistry) for the « Commande » block of an info.
@@ -300,6 +302,8 @@ export default function CommandsToolbar({
         }}
       >
         {grip}
+        <ButtonToggleTemplatesPopper />
+        {entryNodes.length > 0 && renderDivider("divider-templates-popper")}
         {entryNodes}
         {!smallScreen &&
           entryNodes.length > 0 &&

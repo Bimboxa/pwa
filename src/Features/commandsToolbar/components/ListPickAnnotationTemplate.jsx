@@ -23,7 +23,7 @@ export default function ListPickAnnotationTemplate({
   selectedAnnotationTemplateId = null,
   // multi-selection (checkbox rows), see SelectorAnnotationTemplateVariantDense
   selectedAnnotationTemplateIds = null,
-  emptyText = "Aucun modèle éligible",
+  emptyText = "Aucun gabarit éligible",
   getItemSuffix = null,
   panelOrder = false,
 }) {

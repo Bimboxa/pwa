@@ -61,11 +61,11 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const contextRequiredS =
     "Décrivez les autres objets à repérer (exemple : les trop-pleins, les lanterneaux…) et ajoutez vos précisions.";
   const contextHintS = "Glissez-déposez un PDF ou une image";
-  const templatesS = "Modèles à repérer";
-  const noTemplateS = "Cette liste ne contient aucun modèle.";
+  const templatesS = "Gabarits à repérer";
+  const noTemplateS = "Cette liste ne contient aucun gabarit.";
   const autonomousS = "Détecter d'autres types d'objets";
   const autonomousHelpS =
-    "L'IA définit elle-même les modèles manquants à partir du contexte ci-dessous et les crée dans le groupe « IA » de la liste.";
+    "L'IA définit elle-même les gabarits manquants à partir du contexte ci-dessous et les crée dans le groupe « IA » de la liste.";
   const cancelS = "Annuler";
   const launchS = "Lancer la détection";
   const noBaseMapS = "Ouvrez un fond de plan avant de lancer la détection.";
@@ -73,7 +73,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
     "Calibrez le fond de plan (échelle) avant de lancer le repérage automatique.";
   const relayOffS = "Le serveur IA n'est pas configuré pour ce Krto.";
   const nothingS =
-    "Cochez au moins un modèle, ou activez la détection d'autres types d'objets.";
+    "Cochez au moins un gabarit, ou activez la détection d'autres types d'objets.";
   const descriptionRequiredS =
     "Décrivez dans le contexte les autres objets à repérer.";
 

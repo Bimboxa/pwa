@@ -2,7 +2,7 @@
 // manifest declares one — "Polyligne" + "Longueur fixe" → "Polyligne — Longueur
 // fixe". The card / list row show the two parts stacked (label + subtitle); this
 // is the one-line form, used where the object must stay identifiable on its own
-// (the "modèle déjà présent" dialog).
+// (the "gabarit déjà présent" dialog).
 //
 // NOT for the created annotation template's label: that one keeps the main label
 // only, since the variant describes the drawing method ("Dessiner des bandes"),

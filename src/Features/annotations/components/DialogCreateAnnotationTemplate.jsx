@@ -24,7 +24,7 @@ import {
 import FieldTextV2 from "Features/form/components/FieldTextV2";
 import { getDefaultsForShape } from "Features/annotations/constants/drawingShapeConfig";
 
-// "Modèle" / "Groupe" toggle at the top (opens on "Modèle"): on "Groupe" the
+// "Gabarit" / "Groupe" toggle at the top (opens on "Gabarit"): on "Groupe" the
 // dialog creates an empty template group in the listing instead of a
 // template — the form is reduced to the name.
 // templateDefaults: optional props merged into the initial draft (e.g. the
@@ -38,9 +38,9 @@ export default function DialogCreateAnnotationTemplate({
   // strings
 
   const createS = "Créer";
-  const templateS = "Modèle";
+  const templateS = "Gabarit";
   const groupS = "Groupe";
-  const groupHelperS = "Un groupe rassemble des modèles sous un même titre.";
+  const groupHelperS = "Un groupe rassemble des gabarits sous un même titre.";
 
   // data
 
@@ -69,7 +69,7 @@ export default function DialogCreateAnnotationTemplate({
 
   // helpers
 
-  const title = isGroup ? "Nouveau groupe" : "Nouveau modèle";
+  const title = isGroup ? "Nouveau groupe" : "Nouveau gabarit";
 
   // "Groupe" row under the label: an existing group of the listing, or a new
   // one (created with the template, which is its first member).
@@ -125,7 +125,7 @@ export default function DialogCreateAnnotationTemplate({
     <DialogGeneric open={open} onClose={onClose} width="350px">
       <DialogTitle>{title}</DialogTitle>
       <Box sx={{ bgcolor: "background.default", width: 1 }}>
-        {/* Modèle / Groupe — a group needs a listing to live in */}
+        {/* Gabarit / Groupe — a group needs a listing to live in */}
         {Boolean(listingId) && (
           <Box sx={{ px: 1, pt: 1 }}>
             <ToggleButtonGroup

@@ -20,7 +20,7 @@ export default function SectionCreateAnnotationTemplateVariantBlock({
 }) {
   // strings
 
-  const titleS = "Nouveau modèle";
+  const titleS = "Nouveau gabarit";
   const createS = "Créer";
   const cancelS = "Annuler";
 

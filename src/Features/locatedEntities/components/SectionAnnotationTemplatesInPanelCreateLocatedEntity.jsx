@@ -52,7 +52,7 @@ export default function SectionAnnotationTemplatesInPanelCreateLocatedEntity({
 }) {
   const dispatch = useDispatch();
 
-  const helperNoTemplateS = "Aucun modèle";
+  const helperNoTemplateS = "Aucun gabarit";
   const helperSelectS = "Sélectionnez un objet";
 
   // data
@@ -241,7 +241,7 @@ export default function SectionAnnotationTemplatesInPanelCreateLocatedEntity({
         <ListItemButton onClick={() => setOpenCreate(true)} divider>
           <Add fontSize="small" />
           <Typography sx={{ ml: 1 }} variant="body2" color="secondary.main">
-            Nouveau modèle
+            Nouveau gabarit
           </Typography>
         </ListItemButton>
         <Collapse in={openCreate}>

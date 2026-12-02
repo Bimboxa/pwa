@@ -43,7 +43,7 @@ export default function buildAnnotationTemplateFromObject(
   return {
     id: nanoid(),
     // Library-model id: lets a listing detect it already holds a template for
-    // this object (see the "modèle déjà présent" dialog on "Localiser").
+    // this object (see the "gabarit déjà présent" dialog on "Localiser").
     modelIdMaster: object.modelIdMaster ?? null,
     drawingShape,
     defaultTool,

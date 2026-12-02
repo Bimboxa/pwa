@@ -5,7 +5,7 @@ import { alpha } from "@mui/material/styles";
 // SoloIconToggle — the row icon as the SOLO toggle, same affordance as the
 // template rows of PopperMapListings (AnnotationTemplateRow): a 24px icon
 // slot that takes a button shape when the row is hovered, a secondary ring
-// while soloed. Used by the « Annotations sans modèle » rows (popper and
+// while soloed. Used by the « Annotations sans gabarit » rows (popper and
 // docked Dessin panel) and, around the listing avatar, by the listing rows
 // of the Dessin popper (`title` / `size` overrides).
 // ---------------------------------------------------------------------------

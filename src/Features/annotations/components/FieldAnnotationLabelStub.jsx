@@ -22,8 +22,8 @@ import getAnnotationLabelFixedSizeConfig from "Features/annotations/utils/getAnn
 // strings
 
 const titleS = "Déport horizontal";
-const inheritedS = "Hérité du modèle";
-const lockedS = "Verrouillé par le modèle";
+const inheritedS = "Hérité du gabarit";
+const lockedS = "Verrouillé par le gabarit";
 const resetS = "Réinit.";
 
 const MODE_OPTIONS = [

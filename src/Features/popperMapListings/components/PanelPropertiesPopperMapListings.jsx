@@ -113,7 +113,7 @@ export default function PanelPropertiesPopperMapListings() {
             startIcon={<DeleteOutline />}
             onClick={handleOpenConfirm}
           >
-            Supprimer les modèles non utilisés
+            Supprimer les gabarits non utilisés
           </Button>
         </WhiteSectionGeneric>
 

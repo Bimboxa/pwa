@@ -39,7 +39,7 @@ export default function PanelAnnotationTemplateProperties() {
 
   // strings
 
-  const title = "Modèle d'annotation";
+  const title = "Gabarit";
 
   // data
 
@@ -198,7 +198,7 @@ export default function PanelAnnotationTemplateProperties() {
                 fontSize: (theme) => theme.typography.caption.fontSize,
               }}
             >
-              Modèle d'annotation
+              Gabarit
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: "bold" }}>
               {label}

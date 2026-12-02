@@ -148,7 +148,7 @@ export default function DialogHollowOutAnnotation3d({
   } else if (candidates.length === 0) {
     helperText = "Aucune annotation n'intersecte cette annotation en 3D.";
   } else if (enabledCandidates.length === 0) {
-    helperText = "Tous les modèles sont désactivés : rien à évider.";
+    helperText = "Tous les gabarits sont désactivés : rien à évider.";
   } else if (preview?.consumed) {
     helperText =
       "Les soustractions recouvrent toute la projection de l'annotation sur son fond de plan (elles peuvent ne l'entamer que sur une partie de son épaisseur).";

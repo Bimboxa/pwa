@@ -18,7 +18,7 @@ export const CHAT_TOOL_LABELS = {
   move_annotation_points: "Raccordement des extrémités",
   query_annotations: "Sélection des annotations",
   update_annotations_batch: "Modification des annotations",
-  create_annotation_templates: "Création de modèles d'annotation",
+  create_annotation_templates: "Création de gabarits",
   create_annotation_listing: "Création d'une liste",
   create_detail_base_maps: "Création de fonds de détail",
   render_attachment_pages: "Lecture d'une pièce jointe",

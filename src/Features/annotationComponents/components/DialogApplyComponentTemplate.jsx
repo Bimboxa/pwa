@@ -62,8 +62,8 @@ function DialogApplyComponentTemplateContent({
 
   const cancelS = "Annuler";
   const applyS = "Appliquer";
-  const helperS = "Modèles à créer";
-  const emptyS = "Ce composant ne contient aucun modèle.";
+  const helperS = "Gabarits à créer";
+  const emptyS = "Ce composant ne contient aucun gabarit.";
   const countS = `${count} annotations`;
 
   // data

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // IconTemplatelessPolygon — light grey irregular polygon, the row icon of the
-// « Annotations sans modèle » rows (Dessin popper and docked Dessin panel):
+// « Annotations sans gabarit » rows (Dessin popper and docked Dessin panel):
 // the mark of a shape drawn without template. Same 18px box as the template
 // row icons.
 // ---------------------------------------------------------------------------

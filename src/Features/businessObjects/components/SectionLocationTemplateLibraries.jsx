@@ -25,7 +25,7 @@ import db from "App/db/db";
 
 import getLocationTemplateListingIds from "../utils/getLocationTemplateListingIds";
 
-// « Bibliothèques » block of the « Modèles de localisation » card of a located
+// « Bibliothèques » block of the « Gabarits de localisation » card of a located
 // business-objects listing: the annotation listings of the scope whose
 // templates locate the objects too (listing.locationTemplateListingIds), next
 // to the listing's own templates. The "+" menu lists the candidates — the
@@ -40,7 +40,7 @@ export default function SectionLocationTemplateLibraries({ listing }) {
 
   const titleS = "Bibliothèques";
   const captionS =
-    "Listes d'annotations du scope dont les modèles localisent aussi les ouvrages. L'annotation dessinée reste dans sa liste et porte le nom de l'ouvrage.";
+    "Listes d'annotations du scope dont les gabarits localisent aussi les ouvrages. L'annotation dessinée reste dans sa liste et porte le nom de l'ouvrage.";
   const addS = "Ajouter une bibliothèque";
   const removeS = "Retirer la bibliothèque";
   const emptyS = "Aucune bibliothèque.";

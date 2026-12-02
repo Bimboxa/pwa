@@ -37,9 +37,9 @@ export const MERGE_FACES_REFUSED_MESSAGES = {
   [MERGE_FACES_REASONS.DIFFERENT_BASE_MAP]:
     "Les deux annotations doivent être sur le même fond de plan",
   [MERGE_FACES_REASONS.DIFFERENT_TYPE]:
-    "Seules des annotations de même type (même modèle) peuvent fusionner",
+    "Seules des annotations de même type (même gabarit) peuvent fusionner",
   [MERGE_FACES_REASONS.MIXED_TEMPLATES]:
-    "Les annotations à fusionner doivent partager un même modèle (ou n'en avoir aucun)",
+    "Les annotations à fusionner doivent partager un même gabarit (ou n'en avoir aucun)",
   [MERGE_FACES_REASONS.TOO_FEW]: "Sélectionnez au moins deux annotations",
   [MERGE_FACES_REASONS.HAS_RELATIONS]:
     "Fusion impossible : une des annotations porte des ouvertures ou une soustraction",

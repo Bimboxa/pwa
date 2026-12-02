@@ -168,7 +168,7 @@ export default function FieldStrokeCompact({
           disabled={colorDisabled && opacityDisabled}
           title={
             colorDisabled
-              ? "Couleur verrouillée par le modèle (opacité modifiable)"
+              ? "Couleur verrouillée par le gabarit (opacité modifiable)"
               : "Couleur et opacité"
           }
           sx={{
@@ -211,7 +211,7 @@ export default function FieldStrokeCompact({
           overrideFields={overrideFields}
           onOverrideFieldsChange={onOverrideFieldsChange}
           disabledFields={disabledFields}
-          lockTitle="Verrouiller le contour pour le modèle"
+          lockTitle="Verrouiller le contour pour le gabarit"
         />
       </Box>
 

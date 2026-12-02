@@ -1,5 +1,5 @@
 // Links of a business object to whole annotation TEMPLATES ("Lien par
-// modèle"): every annotation of a linked template in the scope, present and
+// gabarit"): every annotation of a linked template in the scope, present and
 // future, feeds the object's quantity (through the template's quantity
 // formula, see qtyFormula.js) — unlike the per-annotation links of
 // db.relsBusinessObjectAnnotation ("Lien par annotation").

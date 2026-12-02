@@ -4,7 +4,7 @@ const EMPTY = [];
 
 // Location templates of a business-objects listing = the listing's OWN
 // annotationTemplates (created from its properties panel with the same
-// "Nouveau modèle" dialog as the Dessin popper, flagged
+// "Nouveau gabarit" dialog as the Dessin popper, flagged
 // isBusinessObjectAnnotation). Drawing one from the Dessin popper (business-
 // object mode, located listings only — utils/canLocateBusinessObjects)
 // creates the selected object's main annotation.

@@ -6,7 +6,7 @@ const moduleDescriptions = {
     "Vue d'ensemble du dossier : ses listes, ses fonds de plan et les quantités repérées. Le point de départ pour organiser et contrôler le travail.",
   BASE_MAPS:
     "Gérez les plans qui servent de support au repérage : import, versions, échelle et position 3D. Réglez ici leur affichage global.",
-  MAP: "Dessinez les annotations sur le fond de plan à partir des modèles de vos listes. Longueurs, surfaces et quantités sont calculées automatiquement.",
+  MAP: "Dessinez les annotations sur le fond de plan à partir des gabarits de vos listes. Longueurs, surfaces et quantités sont calculées automatiquement.",
   THREED:
     "Consultez l'ensemble du repérage, en 3D ou en 2D, sans risque de le modifier. Idéal pour contrôler et présenter le travail réalisé.",
   PHOTOS:
