@@ -107,7 +107,8 @@ export default function ThreedAnnotationLabels({ annotations }) {
           !a.hidden &&
           !a.isMeshCell &&
           !a.isBaseMapAnnotation &&
-          !TYPES_WITHOUT_LABEL.includes(a.type)
+          !TYPES_WITHOUT_LABEL.includes(a.type) &&
+          !a.isOffsetZone
       ),
     [annotations]
   );
@@ -182,7 +183,10 @@ export default function ThreedAnnotationLabels({ annotations }) {
 
     labelAnnotations.forEach((annotation) => {
       const baseMap = imagesManager.baseMapsMap?.[annotation.baseMapId];
-      const parentGroup = imagesManager.getGroup?.(annotation.baseMapId);
+      // the group of its offset zone when it has one (same frame, shifted)
+      const parentGroup =
+        imagesManager.getAnnotationParentGroup?.(annotation) ??
+        imagesManager.getGroup?.(annotation.baseMapId);
       // Annotations reload after maps load, so a missing group self-heals on
       // the next run of this effect.
       if (!baseMap || !parentGroup) return;

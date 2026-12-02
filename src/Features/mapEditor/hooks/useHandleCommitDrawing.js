@@ -63,6 +63,13 @@ import {
     isBaseMapLinkDraft,
     isBaseMapLinkLocateDraft,
 } from "Features/baseMapLinks/utils/startBaseMapLinkTools";
+import {
+    isOffsetZone,
+    isOffsetZoneDraft,
+} from "Features/offsetZones/utils/offsetZonePredicates";
+import buildOffsetZoneRings from "Features/offsetZones/utils/buildOffsetZoneRings";
+import getNextOffsetZoneLabel from "Features/offsetZones/utils/getNextOffsetZoneLabel";
+import resolveOffsetZoneId from "Features/offsetZones/utils/resolveOffsetZoneId";
 import { computeKeepScaleClonePoints } from "Features/baseMaps/js/computeBaseMapLinkCloneGeometry";
 import {
     HEIGHT_CUT_SIDE_BOTTOM,
@@ -116,6 +123,8 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
     const linkedListingSourceByListingId = useSelector(selectLinkedListingSourceForSelectedScope);
     const newAnnotationInState = useSelector(s => s.annotations.newAnnotation);
     const openedPanel = useSelector(s => s.listings.openedPanel);
+    const viewerKey = useSelector(s => s.viewers.selectedViewerKey);
+    const selectedNodeId = useSelector(s => s.selection.selectedItems[0]?.nodeId ?? null);
     const autoMergeOnCommit = useSelector(s => s.mapEditor.autoMergeOnCommit);
     const heightCutOnCommit = useSelector(s => s.mapEditor.heightCutOnCommit);
     const heightCutDelta = useSelector(s => s.mapEditor.heightCutDelta);
@@ -183,7 +192,19 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         const isSectionMarkLocate = isBaseMapLinkLocateDraft(newAnnotation);
         const isScopeBoundSectionMark = isSectionMarkDraft
             && !newAnnotation?.annotationTemplateId;
-        const isBaseMapAnnotation = isBaseMapDetailPanelOpen && !isSectionMarkDraft;
+        // Offset zone ("zone décalée", Features/offsetZones): a POLYGON mask
+        // of the base map image — no template, no listing, no scope. An
+        // opening drawn on a zone (cutHostId) is not a zone draft.
+        const isZoneDraft = isOffsetZoneDraft(newAnnotation)
+            && !newAnnotation?.annotationTemplateId
+            && !newAnnotation?.isOpening
+            && !cutHostId;
+        const isZoneCutHost = Boolean(cutHostId) && isOffsetZone(
+            annotationsRef.current?.find((a) => a.id === cutHostId)
+        );
+        const isBaseMapAnnotation = isBaseMapDetailPanelOpen
+            && !isSectionMarkDraft
+            && !isZoneDraft;
 
         // Templateless draw ("Dessin" tool, hotkey D): no annotation template.
         // No listing either — the annotation belongs to the base map + the
@@ -203,7 +224,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
             && !newAnnotation?.annotationTemplateId;
         const listingId = isTemplateless
             ? (templatelessListingId ?? undefined)
-            : isScopeBoundRevolutionHelper || isScopeBoundSectionMark
+            : isScopeBoundRevolutionHelper || isScopeBoundSectionMark || isZoneDraft
                 ? undefined
                 // Source of a system instance (armed from a SYSTEM template,
                 // Features/systems): stored in the system listing its
@@ -285,7 +306,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // swallows its error. Base map annotations belong to the base map,
         // not to a scope. The tool stays armed (InteractionLayer already
         // cleared its local points): pick a scope and redraw.
-        if (!selectedScopeId && !isBaseMapAnnotation && !newAnnotation?.isScaleSegment) {
+        if (!selectedScopeId && !isBaseMapAnnotation && !newAnnotation?.isScaleSegment && !isZoneDraft && !isZoneCutHost) {
             dispatch(setToaster({ message: getSelectScopeRequiredMessage(appConfig), isError: true }));
             return;
         }
@@ -359,6 +380,10 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                     openingPx: rawPoints,
                     annotations: annotationsRef.current,
                     meterByPx: baseMap?.getMeterByPx?.(),
+                    // offset zones: the selected one, or any of them in the
+                    // Fonds de plan module (nothing else to cut there)
+                    allowedOffsetZoneId: selectedNodeId,
+                    allowOffsetZones: viewerKey === "BASE_MAPS",
                 });
             }
             _updatedAnnotation = _cutHostId
@@ -830,7 +855,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
             // Revolution helpers only resolve an EXISTING template (the row that
             // armed the tool): a template-less helper draft must not create a
             // garbage template out of its scalar fields.
-            if (newAnnotation && !_updatedAnnotation && !isBaseMapAnnotation && !skipTemplateCreation && !isTemplateless && !(isRevolutionHelper && !newAnnotation.annotationTemplateId) && !isScopeBoundSectionMark) {
+            if (newAnnotation && !_updatedAnnotation && !isBaseMapAnnotation && !skipTemplateCreation && !isTemplateless && !(isRevolutionHelper && !newAnnotation.annotationTemplateId) && !isScopeBoundSectionMark && !isZoneDraft) {
                 const existingAnnotationTemplates = await getTemplatesForListing(listingId);
                 // const existingAnnotationTemplate = getAnnotationTemplateFromNewAnnotation({
                 //     newAnnotation,
@@ -912,12 +937,14 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                 // keep the historical scope binding: without a template they
                 // cannot flow through the listing visibility filters, so
                 // useAnnotationsV2 keeps them visible through `scopeId`.
-                ...(isTemplateless
+                ...(isZoneDraft
+                    ? { listingId: null }
+                    : isTemplateless
                     ? { scopeId: selectedScopeId ?? null, listingId: templatelessListingId }
                     : (isRevolutionHelper && !newAnnotation.annotationTemplateId) || isScopeBoundSectionMark
                         ? { scopeId: selectedScopeId ?? null, listingId: null }
                         : { listingId }),
-                ...(activeLayerId && !isBaseMapAnnotation && !isSectionMarkDraft
+                ...(activeLayerId && !isBaseMapAnnotation && !isSectionMarkDraft && !isZoneDraft
                     ? { layerId: activeLayerId }
                     : {}),
 
@@ -1140,6 +1167,25 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                 delete _newAnnotation.height;
             }
 
+            // Offset zone: a flat mask of the image, named "Z-01", "Z-02"…
+            // per base map; its shift along the normal starts at 0.
+            if (isZoneDraft) {
+                delete _newAnnotation.offsetZ;
+                delete _newAnnotation.height;
+                delete _newAnnotation.annotationTemplateId;
+                delete _newAnnotation.shape3D;
+                _newAnnotation.zoneOffset = 0;
+                const zoneRows = (
+                    await db.annotations
+                        .where("baseMapId")
+                        .equals(baseMapId)
+                        .toArray()
+                ).filter((a) => !a.deletedAt && isOffsetZone(a));
+                _newAnnotation.label = getNextOffsetZoneLabel(
+                    zoneRows.map((a) => a.label)
+                );
+            }
+
             // « Révolution » switch of the drawing helper (on by default on a
             // base map carrying the clone of a revolution axis): the drawn
             // profile / point is revolved around that axis. A draft already
@@ -1336,6 +1382,21 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         }
 
 
+        // Offset zones: a fresh annotation is stamped with the zone holding the
+        // majority of its drawn vertices, in the commit transaction itself.
+        // Best effort from the drawn points — every later change (and the
+        // types without drawn contour) goes through requestOffsetZoneSync.
+        if (_newAnnotation && !_updatedAnnotation && !isZoneDraft && !isSectionMarkDraft && !isBaseMapAnnotation && rawPoints?.length) {
+            const zones = (annotationsRef.current ?? [])
+                .filter((a) => isOffsetZone(a) && a.baseMapId === baseMapId)
+                .map(buildOffsetZoneRings)
+                .filter(Boolean);
+            if (zones.length > 0) {
+                const zoneId = resolveOffsetZoneId(rawPoints, zones);
+                if (zoneId) _newAnnotation.offsetZoneId = zoneId;
+            }
+        }
+
         // Mise à jour Optimiste Redux
         //dispatch(addAnnotation(newAnnotation));
         // Sauvegarde DB — single transaction: deferred point rows + snap
@@ -1360,10 +1421,13 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // the DB roundtrip would delay the field by one liveQuery cycle.
         if (
             (_newAnnotation?.type === "FREE_TEXT" ||
+                isZoneDraft ||
                 (isSectionMarkDraft && !isSectionMarkLocate)) &&
             !_updatedAnnotation
         ) {
             dispatch(setEnabledDrawingMode(null));
+            // The zone draft must not leak into the next armed tool.
+            if (isZoneDraft) dispatch(setNewAnnotation({}));
             dispatch(
                 setSelectedItem({
                     id: _newAnnotation.id,

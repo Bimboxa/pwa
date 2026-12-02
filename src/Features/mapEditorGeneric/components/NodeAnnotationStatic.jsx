@@ -21,6 +21,7 @@ import NodeRevolutionAxisStatic from "./NodeRevolutionAxisStatic";
 import NodeDiscStatic from "./NodeDiscStatic";
 import NodeRevolutionAxisPlacementStatic from "./NodeRevolutionAxisPlacementStatic";
 import NodeOffsetLineStatic from "./NodeOffsetLineStatic";
+import NodeOffsetZoneStatic from "./NodeOffsetZoneStatic";
 
 import NodeBlockInstanceStatic from "Features/blocks/components/NodeBlockInstanceStatic";
 
@@ -140,6 +141,12 @@ function NodeAnnotationStatic({
     offsetLineConfig.enabled &&
     offsetLineConfig.hideMainLine &&
     !showHiddenMainLine;
+
+  // Offset zone (Features/offsetZones): a POLYGON drawn as its frontiers
+  // only, unless selected.
+  if (resolvedAnnotation.isOffsetZone && resolvedAnnotation.type === "POLYGON") {
+    return <NodeOffsetZoneStatic {...props} annotation={resolvedAnnotation} />;
+  }
 
   switch (resolvedAnnotation.type) {
     case "MARKER":

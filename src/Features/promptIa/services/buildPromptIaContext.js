@@ -212,6 +212,8 @@ export function pickExamples(existing, max = MAX_EXAMPLES) {
  * @param {Object[]} [p.zooms] - high-definition tiles of plan.png: {file,
  *   row, col, width, height, frame: {x0, y0, x1, y1}} (frame normalized in
  *   the plan)
+ * @param {Object[]} [p.offsetZones] - offset zones of the base map
+ *   (getOffsetZonesForPromptService): {label, offset, polygon, holes}
  */
 export default function buildPromptIaContext({
   baseMap,
@@ -225,6 +227,7 @@ export default function buildPromptIaContext({
   detailBaseMaps = [],
   heightMap = null,
   zooms = [],
+  offsetZones = [],
 }) {
   const ref = baseMap.getImageSize?.() || baseMap.image?.imageSize;
   const refWidth = Math.round(ref.width);
@@ -280,6 +283,9 @@ export default function buildPromptIaContext({
       ...(zooms.length ? { zooms } : {}),
       // Scan base map: heights above the plan, pixel for pixel with plan.png
       heightMap: heightMap ? summarizeHeightMap(heightMap, baseMap) : null,
+      // parts of the picture shifted along the normal of the plan (metres),
+      // rings normalized in [0, 1]
+      ...(offsetZones.length ? { offsetZones } : {}),
     },
     source: source
       ? {
@@ -349,6 +355,7 @@ export default function buildPromptIaContext({
         "baseMaps",
         "listings",
         "issues",
+        "offsetZones",
       ],
       // file-based answer, required as soon as a base map is created
       resultFile: "resultat.zip",

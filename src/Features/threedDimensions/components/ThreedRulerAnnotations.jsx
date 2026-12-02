@@ -191,7 +191,10 @@ export default function ThreedRulerAnnotations({ annotations }) {
       // delivers the updated row (no snap-back frame).
       const ruler = applyPendingDimensionPatch(rulerRow);
       const baseMap = imagesManager.baseMapsMap?.[ruler.baseMapId];
-      const parentGroup = imagesManager.getGroup?.(ruler.baseMapId);
+      // the group of its offset zone when it has one (same frame, shifted)
+      const parentGroup =
+        imagesManager.getAnnotationParentGroup?.(ruler) ??
+        imagesManager.getGroup?.(ruler.baseMapId);
       // Annotations reload after maps load, so a missing group self-heals on
       // the next run of this effect.
       if (!baseMap || !parentGroup) return;

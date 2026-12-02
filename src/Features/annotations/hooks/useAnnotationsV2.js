@@ -461,6 +461,9 @@ import {
   isBaseMapLinkClone,
   isScopeBoundBaseMapLink,
 } from "Features/baseMapLinks/utils/baseMapLinkPredicates";
+import { isOffsetZone } from "Features/offsetZones/utils/offsetZonePredicates";
+// Registers the table hooks keeping annotation.offsetZoneId in step.
+import "Features/offsetZones/services/requestOffsetZoneSync";
 import computeSubtractedSurfaceM2Async from "Features/threedEditor/js/utilsAnnotationsManager/computeSubtractedSurfaceM2Async";
 import getPhotoPlanAttachment from "Features/photoPlans/utils/getPhotoPlanAttachment";
 import mapPhotoPointsToPlane from "Features/photoPlans/utils/mapPhotoPointsToPlane";
@@ -1394,6 +1397,10 @@ export default function useAnnotationsV2(options) {
       if (!showBaseMapLinks) {
         _annotations = _annotations.filter((a) => !isBaseMapLinkAnnotation(a));
       }
+      // Offset zones (Features/offsetZones): same modules, same switch.
+      if (!showBaseMapLinks) {
+        _annotations = _annotations.filter((a) => !isOffsetZone(a));
+      }
       if (onlyBaseMapLinks) {
         _annotations = _annotations.filter(isBaseMapLinkAnnotation);
       }
@@ -1406,7 +1413,7 @@ export default function useAnnotationsV2(options) {
       // Rows that no layer / listing eye can hide: the pre-template
       // revolution helpers and every section mark (templated or not).
       const bypassesVisibilityFilters = (a) =>
-        isRevolutionHelper(a) || isBaseMapLinkAnnotation(a);
+        isRevolutionHelper(a) || isBaseMapLinkAnnotation(a) || isOffsetZone(a);
 
       // layer visibility filter
       _annotations = _annotations.filter((a) =>
@@ -1478,6 +1485,8 @@ export default function useAnnotationsV2(options) {
         );
         _annotations = _annotations.filter((a) => {
           if (a.isBaseMapAnnotation) return true;
+          // Offset zones belong to their base map: in every scope.
+          if (isOffsetZone(a)) return true;
           // Pre-template revolution helpers carry no listing (it would pollute
           // the listing counters) — they are scoped by their own `scopeId`
           // instead. Rows written before that field existed have none: keep
@@ -3225,7 +3234,8 @@ export default function useAnnotationsV2(options) {
       const baseMapLinkRows = [];
       const pipelineRows = [];
       annotations.forEach((annotation) => {
-        if (isBaseMapLinkAnnotation(annotation)) {
+        // offset zones ride along: no template, no eye, drawn on top
+        if (isBaseMapLinkAnnotation(annotation) || isOffsetZone(annotation)) {
           baseMapLinkRows.push(annotation);
         } else {
           pipelineRows.push(annotation);

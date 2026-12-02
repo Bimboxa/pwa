@@ -77,6 +77,8 @@ export default function buildExportScene(
       obj.userData?.isRevolutionAxisCircle ||
       // Ticks / arrows / labels of a section mark (BASE_MAP_LINK).
       obj.userData?.isSectionMarkDecoration ||
+      // Frontiers of an offset zone (Features/offsetZones): display-only.
+      obj.userData?.isOffsetZoneOutline ||
       // 3D base maps grid decorations (sheet outline, label, eye button).
       obj.userData?.isGridPlaceholder ||
       // Hatched fill band / lines: the full surface is exported instead.

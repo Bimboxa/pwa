@@ -14,6 +14,7 @@ import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtrac
 import { selectSweepPickAnnotationId } from "Features/mapEditor/utils/sweepPickMode";
 import selectEffectiveInteractionMode from "Features/popperMapListings/utils/selectEffectiveInteractionMode";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
+import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { getFaceCutLockedPart } from "Features/threedFaceCut/utils/resolveFaceCutLockedFace";
 import {
   MESH3D_EDGE_PART,
@@ -102,6 +103,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
     (s) => s.mapEditor.templatelessDrawingShape
   );
   const activeThreedTool = useSelector(selectActiveThreedTool);
+  const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   // Tool of the meshing mode (Maillage module), null while the mode is off.
   const meshingTool = useSelector((s) =>
     s.threedEditor.meshingMode.active ? s.threedEditor.meshingMode.tool : null
@@ -296,6 +298,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       // Type of the armed draft (DRAW_CUT_LINE tells its own draft apart
       // from the « Dessin » shapes).
       newAnnotationType: newAnnotation?.type ?? null,
+      // Offset zone draft armed by « Dessiner une zone décalée ».
+      isOffsetZoneDraft: Boolean(newAnnotation?.isOffsetZone),
       // CUT_LINE draft armed by « Plan de coupe » (DRAW_CUT_PLANE).
       isCutPlaneDraft: Boolean(newAnnotation?.cutPlane),
       // CUT_LINE draft armed by « Segment de coupe » (DRAW_CUT_SEGMENT).
@@ -307,6 +311,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       selectedToolKeyByTemplateId: selectedToolKeyByTemplateId ?? {},
       templatelessDrawingShape,
       activeThreedTool,
+      offsetZoneMoveActive,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
@@ -371,9 +376,11 @@ export default function useCommandsContext({ enabled = true } = {}) {
       enabledDrawingMode,
       newAnnotation?.isTemplateless,
       newAnnotation?.type,
+      newAnnotation?.isOffsetZone,
       selectedToolKeyByTemplateId,
       templatelessDrawingShape,
       activeThreedTool,
+      offsetZoneMoveActive,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,

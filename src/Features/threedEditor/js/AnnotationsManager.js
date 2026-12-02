@@ -564,9 +564,11 @@ export default class AnnotationsManager {
       // Attach to the basemap's group so transforms applied to the basemap
       // (translate/rotate from the BASEMAP_POSITION editor mode) propagate to
       // the annotations for free.
-      const group = this.sceneManager.imagesManager.getGroup(
-        annotation.baseMapId
-      );
+      // An annotation of an offset zone (Features/offsetZones) — and the zone
+      // itself — goes in the zone group, a child of the basemap group
+      // shifted along its normal: moving the zone never rebuilds it.
+      const group =
+        this.sceneManager.imagesManager.getAnnotationParentGroup(annotation);
       (group ?? this.scene).add(object);
       this._notifyAnnotationReady(annotation.id);
     };

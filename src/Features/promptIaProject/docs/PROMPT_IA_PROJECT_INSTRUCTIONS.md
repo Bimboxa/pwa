@@ -115,6 +115,8 @@ Clé racine `baseMaps`, un élément par fond de plan.
   pour les autres.
 - `placement` : les points homologues qui situent le fond dans l'espace
   (section « Localisation des fonds de plan »).
+- `offsetZones` (facultatif) : les parties de l'image décalées
+  perpendiculairement au fond (section « Zones décalées »).
 - `scene3d` (facultatif, pour un fond `PLAN`) : `file` désigne le GLB
   dans le zip. `bounds: [minX, minY, maxX, maxY]` donne le cadre complet
   du fond affiché et rogné, marges comprises, dans les unités du modèle.
@@ -127,6 +129,52 @@ Clé racine `baseMaps`, un élément par fond de plan.
 Pour mesurer une zone : rends la page affichée en image (par exemple PyMuPDF
 `page.set_rotation(r)` puis `page.get_pixmap()`), relève le cadre en pixels,
 puis divise par la largeur et la hauteur de cette image.
+
+## Zones décalées
+
+Clé `offsetZones` d'un fond de plan (facultative), surtout utile sur les
+fonds `ELEVATION`.
+
+Une **zone décalée** est une partie de l'image d'un fond de plan qui n'est
+pas dans le plan du fond : un retrait ou une avancée de façade sur une
+élévation, un décroché sur une coupe. C'est un polygone (avec d'éventuels
+trous) qui découpe l'image ; en 3D, ce morceau d'image et les annotations
+qui lui appartiennent sont décalés **perpendiculairement au fond**, sans
+aucun déplacement dans son plan (sur une élévation, les hauteurs ne changent
+pas).
+
+- `label` : le nom de la zone (`Z-01`, `Z-02`…), unique par fond.
+- `offset` : le décalage en **mètres** le long de la normale du fond.
+  Positif = vers l'observateur (vers le haut pour une vue en plan), négatif =
+  en retrait (derrière le plan du fond). `0` = zone délimitée, pas encore
+  décalée.
+- `polygon` : le contour, une liste de points `[x, y]` en coordonnées
+  **normalisées `[0, 1]` sur l'image du fond** (origine en haut à gauche, `y`
+  vers le bas), quel que soit le `coordinateSpace` des annotations. Au moins
+  3 points, sans répéter le premier.
+- `holes` (facultatif) : les trous de la zone, chacun une liste de points
+  `[x, y]` ; l'image d'un trou reste dans le plan du fond.
+
+Règles :
+
+- Les annotations se dessinent **toujours à plat sur l'image**, comme si la
+  zone n'existait pas : ne corrige jamais leurs coordonnées du décalage.
+- Tu ne rattaches pas les annotations aux zones : l'application le fait
+  seule. Une annotation appartient à la zone qui contient **strictement plus
+  de la moitié de ses sommets** (la plus petite si des zones s'emboîtent) ;
+  un sommet dans un trou ne compte pas.
+- Ne crée une zone que si le décalage est **lisible dans les documents**
+  (cote de retrait, coupe, plan d'étage) ; dis d'où vient la valeur dans
+  `note`. Dans le doute, n'en crée pas.
+
+```json
+{ "id": "bm_facade_sud", "name": "Façade sud", "listing": "ELEVATION", "source": { "file": "pdfs/facades.pdf", "pageNumber": 1 }, "blueprintScale": 100, "offsetZones": [ { "label": "Z-01", "offset": -0.4, "polygon": [[0.12, 0.3], [0.38, 0.3], [0.38, 0.82], [0.12, 0.82]] } ] }
+```
+
+Les coordonnées sont normalisées sur l'image du fond **après** rotation et
+recadrage (`source.rotation`, `source.bboxInRatio`), comme celles des
+annotations en espace `image`. Une zone inutilisable est ignorée avec un
+avertissement. 50 zones au plus par fond.
 
 ## Orthomosaïque à partir de photos
 

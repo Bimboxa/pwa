@@ -62,6 +62,7 @@ import {
 import { isStairsGuideLine } from "Features/annotations/utils/getGuideLineStairsLayout";
 
 import pixelToWorld from "./pixelToWorld";
+import buildOffsetZoneObject3D from "./buildOffsetZoneObject3D";
 import extrudeClosedShape from "./extrudeClosedShape";
 import buildStairsFromGuideLine from "./buildStairsFromGuideLine";
 import extrudePolylineWall from "./extrudePolylineWall";
@@ -870,7 +871,17 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
   const material = makeMaterial(annotation, options);
 
   let object = null;
-  switch (annotation.type) {
+  // An offset zone (Features/offsetZones) is a POLYGON drawn as its
+  // frontiers only.
+  switch (annotation.isOffsetZone ? "OFFSET_ZONE" : annotation.type) {
+    case "OFFSET_ZONE": {
+      object = buildOffsetZoneObject3D({
+        annotation,
+        baseMap,
+        resolution: options?.resolution, // Vector2 from AnnotationsManager
+      });
+      break;
+    }
     case "POLYGON": {
       // isMesh3d: the solid is the stored face mesh — annotation.points only
       // holds its plan projection (2D display), never the 3D geometry.

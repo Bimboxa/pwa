@@ -57,12 +57,16 @@ const pointInsidePolygon = (pt, polygon) => {
  * @param {Array<{x:number,y:number}>} args.openingPx  Drawn opening in pixel space.
  * @param {Array<Object>} args.annotations             Pixel-resolved visible annotations (useAnnotationsV2).
  * @param {number}   [args.meterByPx]                  Passed through to getAnnotationAsPolygons.
+ * @param {string}   [args.allowedOffsetZoneId]        Offset zone (Features/offsetZones) accepted as host — the selected one. The other zones are skipped: an opening drawn on an ordinary polygon must never pierce the zone around it.
+ * @param {boolean}  [args.allowOffsetZones]           Accept every offset zone (Fonds de plan module), after the ordinary hosts.
  * @returns {string|null} host annotation id, or null when none matches.
  */
 export default function findCutHostAnnotationId({
     openingPx,
     annotations,
     meterByPx,
+    allowedOffsetZoneId,
+    allowOffsetZones,
 }) {
     if (!openingPx || openingPx.length < 3 || !Array.isArray(annotations)) {
         return null;
@@ -73,9 +77,21 @@ export default function findCutHostAnnotationId({
 
     let bestId = null;
     let bestArea = Infinity;
+    // Offset zones are hosts of last resort: only when no ordinary polygon
+    // matches.
+    let bestZoneId = null;
+    let bestZoneArea = Infinity;
 
     for (const annotation of annotations) {
         if (!HOST_TYPES.includes(annotation?.type) || !annotation?.id) continue;
+        const isZone = Boolean(annotation.isOffsetZone);
+        if (
+            isZone &&
+            !allowOffsetZones &&
+            annotation.id !== allowedOffsetZoneId
+        ) {
+            continue;
+        }
 
         const polygons = getAnnotationAsPolygons(annotation, { meterByPx });
         for (const polygon of polygons) {
@@ -87,12 +103,17 @@ export default function findCutHostAnnotationId({
             if (!matches) continue;
 
             const area = ringArea(polygon.points);
-            if (area < bestArea) {
+            if (isZone) {
+                if (area < bestZoneArea) {
+                    bestZoneArea = area;
+                    bestZoneId = annotation.id;
+                }
+            } else if (area < bestArea) {
                 bestArea = area;
                 bestId = annotation.id;
             }
         }
     }
 
-    return bestId;
+    return bestId ?? bestZoneId;
 }

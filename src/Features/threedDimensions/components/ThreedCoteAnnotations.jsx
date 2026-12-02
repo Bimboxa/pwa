@@ -187,7 +187,10 @@ export default function ThreedCoteAnnotations({ annotations }) {
       // delivers the updated row (no snap-back frame).
       const cote = applyPendingDimensionPatch(coteRow);
       const baseMap = imagesManager.baseMapsMap?.[cote.baseMapId];
-      const parentGroup = imagesManager.getGroup?.(cote.baseMapId);
+      // the group of its offset zone when it has one (same frame, shifted)
+      const parentGroup =
+        imagesManager.getAnnotationParentGroup?.(cote) ??
+        imagesManager.getGroup?.(cote.baseMapId);
       // Annotations reload after maps load, so a missing group self-heals on
       // the next run of this effect.
       if (!baseMap || !parentGroup) return;

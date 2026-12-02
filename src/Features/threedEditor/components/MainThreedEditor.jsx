@@ -23,6 +23,7 @@ import useBaseMapClipBoxDragHandlers from "Features/baseMapClipping/hooks/useBas
 import ThreedBaseMapClipBoxes from "Features/baseMapClipping/components/ThreedBaseMapClipBoxes";
 import SliderBaseMapClipLevelsThreed from "Features/baseMapClipping/components/SliderBaseMapClipLevelsThreed";
 import useApplyBaseMapTransformsIn3d from "../hooks/useApplyBaseMapTransformsIn3d";
+import useApplyOffsetZonesIn3d from "Features/offsetZones/hooks/useApplyOffsetZonesIn3d";
 import useRevolutionSectionIn3d from "../hooks/useRevolutionSectionIn3d";
 import useSyncClippingPlanTo3D from "../hooks/useSyncClippingPlanTo3D";
 import useNavigateCameraOnEvent from "../hooks/useNavigateCameraOnEvent";
@@ -277,6 +278,7 @@ import getMesh3dComponentParts, {
 import useMoveBaseMapPointerHandlers from "Features/threedBaseMapMove/hooks/useMoveBaseMapPointerHandlers";
 import MoveBaseMapOverlayThreed from "Features/threedBaseMapMove/components/MoveBaseMapOverlayThreed";
 import MoveBaseMapToolbarThreed from "Features/threedBaseMapMove/components/MoveBaseMapToolbarThreed";
+import MoveOffsetZoneOverlayThreed from "Features/offsetZones/components/MoveOffsetZoneOverlayThreed";
 import useRotateBaseMapPointerHandlers from "Features/threedBaseMapMove/hooks/useRotateBaseMapPointerHandlers";
 import RotateBaseMapOverlayThreed from "Features/threedBaseMapMove/components/RotateBaseMapOverlayThreed";
 import RotateBaseMapToolbarThreed from "Features/threedBaseMapMove/components/RotateBaseMapToolbarThreed";
@@ -1234,6 +1236,8 @@ export default function MainThreedEditor() {
   useApplyBaseMapsScanModeIn3d({ rendererIsReady });
 
   useApplyBaseMapTransformsIn3d();
+  // Offset zones: masked image + shifted zone groups (Features/offsetZones).
+  useApplyOffsetZonesIn3d({ rendererIsReady });
 
   useApplyBaseMapClippingIn3d({ rendererIsReady });
   useBaseMapClipBoxDragHandlers({ rendererIsReady });
@@ -3964,6 +3968,8 @@ export default function MainThreedEditor() {
         </>
       )}
       {isThreedViewer && <MoveBaseMapOverlayThreed />}
+      {/* « Déplacer » on an offset zone: along the base map normal. */}
+      {isThreedViewer && <MoveOffsetZoneOverlayThreed />}
       {isThreedViewer && <RotateBaseMapOverlayThreed />}
       {isThreedViewer && <AxesPlacementOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}

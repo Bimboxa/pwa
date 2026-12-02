@@ -5,6 +5,7 @@ import extractPdfPage from "Features/pdf/utils/extractPdfPage";
 import { buildBaseMapSnapshotBlob } from "Features/assistantRelay/services/buildBaseMapSnapshotImage";
 import { buildWorkbookCsvs } from "Features/businessObjects/services/buildPromptIaBusinessObjectsZip";
 import buildBaseMapZoomTiles from "Features/promptIaScope/services/buildBaseMapZoomTiles";
+import getOffsetZonesForPromptService from "Features/offsetZones/services/getOffsetZonesForPromptService";
 
 import instructionsBody from "../docs/PROMPT_IA_INSTRUCTIONS.md?raw";
 import buildPromptIaContext from "./buildPromptIaContext";
@@ -398,6 +399,9 @@ export default async function buildPromptIaZip({
     mode,
     attachments: attached,
     detailBaseMaps,
+    offsetZones: await getOffsetZonesForPromptService({
+      baseMapId: baseMap.id,
+    }),
     zooms: tiles.map((tile) => ({
       file: tile.file,
       row: tile.row,

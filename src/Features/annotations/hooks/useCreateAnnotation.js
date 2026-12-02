@@ -44,6 +44,7 @@ function isAutoNumberExempt(annotation) {
   return Boolean(
     annotation?.isBaseMapAnnotation ||
     annotation?.isZoneAnnotation ||
+    annotation?.isOffsetZone ||
     annotation?.isBusinessObjectAnnotation ||
     annotation?.isScaleSegment ||
     annotation?.isMeshCell ||

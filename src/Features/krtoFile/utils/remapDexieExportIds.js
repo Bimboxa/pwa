@@ -47,6 +47,8 @@ export default function remapDexieExportIds(jsonData, opts) {
     sourceLinkAnnotationId: "annotations",
     // REVOLUTION_AXIS_PLACEMENT -> its plan axis.
     revolutionAxisId: "annotations",
+    // Annotation -> offset zone of its base map (Features/offsetZones).
+    offsetZoneId: "annotations",
     povId: "povs",
     listingId: "listings",
     annotationTemplateId: "annotationTemplates",

@@ -5,7 +5,14 @@ import { activateMoveTool } from "Features/threedVertexOffset/utils/resolveVerte
 
 import startToolGroupDraw from "../../utils/startToolGroupDraw";
 import {
+  startOffsetZoneMove,
+  stopOffsetZoneMove,
+} from "Features/offsetZones/offsetZoneMoveSlice";
+import { getZoneOffset } from "Features/offsetZones/utils/offsetZonePredicates";
+
+import {
   DRAW_IN_PROGRESS_REASON,
+  TOOL_IN_PROGRESS_REASON,
   getThreedToolState,
   getToolGroupState,
 } from "../../utils/drawToolCommandState";
@@ -25,6 +32,22 @@ export default {
   Icon: OpenWith,
   hotkey: { key: "m", plainOnly: true },
   getState(ctx) {
+    // Offset zone (Features/offsetZones) selected in the 3D editor: the tool
+    // slides it along the normal of its base map (Fonds de plan and Dessin
+    // modules), whatever the drawing tools gate says.
+    if (ctx.isThreedEditor && ctx.offsetZoneMoveActive) {
+      return { enabled: true, active: true };
+    }
+    if (ctx.isThreedEditor && ctx.selectedAnnotation?.isOffsetZone) {
+      if (ctx.readOnly) return { enabled: false, reason: ctx.readOnlyReason };
+      if (ctx.enabledDrawingMode) {
+        return { enabled: false, reason: DRAW_IN_PROGRESS_REASON };
+      }
+      if (ctx.activeThreedTool) {
+        return { enabled: false, reason: TOOL_IN_PROGRESS_REASON };
+      }
+      return { enabled: true };
+    }
     if (ctx.isThreedEditor) {
       return getThreedToolState(ctx, ["MOVE_ANNOTATION", "VERTEX_OFFSET"]);
     }
@@ -38,14 +61,34 @@ export default {
           ? { enabled: true, active: true }
           : { enabled: false, reason: DRAW_IN_PROGRESS_REASON };
       }
-      if (ctx.selectedAnnotation?.type !== "BASE_MAP_LINK") {
-        return { enabled: false, reason: "Sélectionnez un trait de coupe" };
+      if (
+        ctx.selectedAnnotation?.type !== "BASE_MAP_LINK" &&
+        !ctx.selectedAnnotation?.isOffsetZone
+      ) {
+        return {
+          enabled: false,
+          reason: "Sélectionnez un trait de coupe ou une zone décalée",
+        };
       }
       return { enabled: true };
     }
     return getToolGroupState(ctx, "MOVE_ANNOTATION");
   },
   run(ctx, { dispatch, store, getThreedEditor }) {
+    if (ctx.isThreedEditor && ctx.offsetZoneMoveActive) {
+      dispatch(stopOffsetZoneMove());
+      return;
+    }
+    if (ctx.isThreedEditor && ctx.selectedAnnotation?.isOffsetZone) {
+      dispatch(
+        startOffsetZoneMove({
+          zoneId: ctx.selectedAnnotation.id,
+          baseMapId: ctx.selectedAnnotation.baseMapId,
+          zoneOffset: getZoneOffset(ctx.selectedAnnotation),
+        })
+      );
+      return;
+    }
     if (ctx.isThreedEditor && ctx.viewerKey === "MESHES") {
       // Maillage module: the tool carries a cut line — never the vertex
       // offset mode a selected maille face would arm (activateMoveTool).

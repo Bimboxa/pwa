@@ -84,6 +84,7 @@ import drawCutSegmentCommand from "./drawCutSegment/drawCutSegmentCommand";
 import drawCutPlaneCommand from "./drawCutPlane/drawCutPlaneCommand";
 import drawCutAngleCommand from "./drawCutAngle/drawCutAngleCommand";
 import drawSectionLineCommand from "./drawSectionLine/drawSectionLineCommand";
+import drawOffsetZoneCommand from "./drawOffsetZone/drawOffsetZoneCommand";
 import createSectionBaseMapCommand from "./createSectionBaseMap/createSectionBaseMapCommand";
 import cutLinesPromptIaCommand from "./cutLinesPromptIa/cutLinesPromptIaCommand";
 import addMeshCommand from "./addMesh/addMeshCommand";
@@ -207,6 +208,7 @@ export const COMMANDS = [
   drawCutAngleCommand,
   cutLinesPromptIaCommand,
   drawSectionLineCommand,
+  drawOffsetZoneCommand,
   createSectionBaseMapCommand,
   // mailles (3D, Maillage module)
   addMeshCommand,

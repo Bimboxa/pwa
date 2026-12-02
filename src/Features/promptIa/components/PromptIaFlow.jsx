@@ -252,6 +252,9 @@ export default function PromptIaFlow({
         ...(preview.issues > 0
           ? [plural(preview.issues, "point d’attention", "points d’attention")]
           : []),
+        ...(preview.offsetZones > 0
+          ? [plural(preview.offsetZones, "zone décalée", "zones décalées")]
+          : []),
       ]
     : [];
   const hasExtendedPreview = Boolean(
