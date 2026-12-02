@@ -2,15 +2,16 @@ import { useEffect } from "react"
 import { useSelector, useDispatch } from "react-redux"
 
 import { setPageNumber } from "Features/baseMapCreator/baseMapCreatorSlice"
-import { setRotate, setPdfFile, setTempBaseMaps, setBlueprintScale, setBaseMapName, setOneBaseMapPerPage, setCreating } from "Features/baseMapCreator/baseMapCreatorSlice"
+import { setRotate, setPdfFile, setTempBaseMaps, setBlueprintScale, setBaseMapName, setOrientation, setOneBaseMapPerPage, setCreating } from "Features/baseMapCreator/baseMapCreatorSlice"
 
 import usePdfDocument from "Features/pdf/hooks/usePdfDocument"
 import usePdfThumbnails from "Features/pdf/hooks/usePdfThumbnails"
 import usePdfPageIntrinsicRotation from "Features/pdf/hooks/usePdfPageIntrinsicRotation"
 import usePdfPageImageUrl from "../hooks/usePdfPageImageUrl"
+import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings"
 
 // Ajout de Skeleton dans les imports
-import { Box, Typography, Skeleton, IconButton, Chip, CircularProgress, LinearProgress } from "@mui/material"
+import { Box, Typography, Skeleton, IconButton, Chip, CircularProgress, LinearProgress, ToggleButton, ToggleButtonGroup } from "@mui/material"
 import { Rotate90DegreesCcw as RotateCcw, Rotate90DegreesCw as RotateCw } from "@mui/icons-material";
 
 import BoxAlignToRight from "Features/layout/components/BoxAlignToRight"
@@ -34,6 +35,12 @@ export default function PageBaseMapCreator({ onClose }) {
     const rotate = useSelector(s => s.baseMapCreator.rotate);
     const blueprintScale = useSelector(s => s.baseMapCreator.blueprintScale);
     const creating = useSelector(s => s.baseMapCreator.creating);
+    const orientation = useSelector(s => s.baseMapCreator.orientation);
+    const listingId = useSelector(s => s.mapEditor.selectedBaseMapsListingId);
+    const projectBaseMapListings = useProjectBaseMapListings();
+    const isVerticalListing = Boolean(
+        projectBaseMapListings?.find((l) => l.id === listingId)?.verticalBaseMaps
+    );
     // "Régénérer depuis le PDF": single stored page, crop pre-filled,
     // rotation / scale locked, no temp images.
     const regenerate = useSelector(s => s.baseMapCreator.regenerate);
@@ -78,6 +85,11 @@ export default function PageBaseMapCreator({ onClose }) {
             : null;
 
 
+    // A "coupes & élévations" listing defaults the toggle to VERTICAL.
+    useEffect(() => {
+        if (isVerticalListing) dispatch(setOrientation("VERTICAL"));
+    }, [isVerticalListing]);
+
     // helpers
     const label = isRegenerate
         ? `Régénérer « ${regenerate.baseMapName} »${pdfFile ? ` — ${pdfFile.name}` : ""}`
@@ -100,6 +112,7 @@ export default function PageBaseMapCreator({ onClose }) {
             dispatch(setTempBaseMaps([]));
             dispatch(setBlueprintScale(""));
             dispatch(setBaseMapName(""));
+            dispatch(setOrientation("HORIZONTAL"));
             dispatch(setOneBaseMapPerPage(false));
             dispatch(setCreating(false));
         }
@@ -154,7 +167,7 @@ export default function PageBaseMapCreator({ onClose }) {
                             visibility: imageUrl ? "visible" : "hidden",
                             display: "flex",
                             alignItems: "center",
-
+                            gap: 1,
                         }}>
                             <IconButton onClick={() => handleRotate({ counter: false })} disabled={isRegenerate}>
                                 <RotateCw />
@@ -179,6 +192,22 @@ export default function PageBaseMapCreator({ onClose }) {
                                     }}
                                 />
                             </Box>
+                            {!isRegenerate && (
+                                <ToggleButtonGroup
+                                    exclusive
+                                    size="small"
+                                    value={orientation}
+                                    onChange={(_e, value) => { if (value) dispatch(setOrientation(value)); }}
+                                    sx={{ flexShrink: 0 }}
+                                >
+                                    <ToggleButton value="HORIZONTAL" sx={{ textTransform: "none", px: 1 }}>
+                                        Horiz.
+                                    </ToggleButton>
+                                    <ToggleButton value="VERTICAL" sx={{ textTransform: "none", px: 1 }}>
+                                        Vert.
+                                    </ToggleButton>
+                                </ToggleButtonGroup>
+                            )}
                             {!isRegenerate && (
                                 <ButtonAddTempImage pdfFile={pdfFile} pdfDocument={pdfDocument} blueprintScale={blueprintScale} />
                             )}
