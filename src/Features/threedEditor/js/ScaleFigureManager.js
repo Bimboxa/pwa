@@ -1,4 +1,5 @@
 import {
+  Box3,
   DoubleSide,
   Group,
   Mesh,
@@ -162,6 +163,20 @@ export default class ScaleFigureManager {
 
   isShown() {
     return Boolean(this.root?.visible);
+  }
+
+  // World box of the shown character, whatever its current yaw (the card
+  // turns with the camera: the box is the upright cylinder it sweeps). Null
+  // when the figure is not shown.
+  getBox3() {
+    if (!this.isShown()) return null;
+    const halfWidth = this.mesh.scale.x / 2;
+    const height = this.mesh.scale.y;
+    const { x, y, z } = this.root.position;
+    return new Box3(
+      new Vector3(x - halfWidth, y, z - halfWidth),
+      new Vector3(x + halfWidth, y + height, z + halfWidth)
+    );
   }
 
   // Selected state (selection slice): the card is tinted.

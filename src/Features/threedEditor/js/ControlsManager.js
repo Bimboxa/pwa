@@ -34,6 +34,11 @@ const DEFAULT_MAX_DISTANCE = 500;
 // plane at full zoom-in: everything between the camera and the pivot was
 // sliced away. Capped at the historical 0.1 m so wide views keep their depth
 // precision (the far plane reaches 2 x maxDistance).
+// Focus on the scale figure (fitToScaleFigure): view tilted 10° above the
+// horizontal, with a margin around the character.
+const SCALE_FIGURE_FOCUS_POLAR_RAD = (80 * Math.PI) / 180;
+const SCALE_FIGURE_FOCUS_PADDING_M = 0.4;
+
 const NEAR_DISTANCE_RATIO = 0.05;
 const NEAR_MIN_M = 0.005;
 const NEAR_MAX_M = 0.1;
@@ -838,6 +843,23 @@ export default class ControlsManager {
     // face (a vertical plan at 30°, a slanted mesh face).
     await this.fitToBox3FromAngles({ box, azimuthRad, polarRad });
     return appliedSide;
+  };
+
+  // Frame the scale figure (« Personnage ») as a person standing in front
+  // of it would see it: the camera keeps its side of the character (current
+  // azimuth) and comes down to a slightly raised, near-horizontal view. The
+  // orbit target lands on the middle of the character. Resolves false when
+  // the figure is not shown.
+  fitToScaleFigure = async () => {
+    const box = this.sceneManager.scaleFigureManager?.getBox3();
+    if (!this.cameraControls || !box) return false;
+    await this.fitToBox3FromAngles({
+      box,
+      azimuthRad: this.cameraControls.azimuthAngle,
+      polarRad: SCALE_FIGURE_FOCUS_POLAR_RAD,
+      padding: SCALE_FIGURE_FOCUS_PADDING_M,
+    });
+    return true;
   };
 
   // Frame a world-space Box3 from an explicit view direction (azimuth /

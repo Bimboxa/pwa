@@ -19,15 +19,19 @@ import {
   Typography,
 } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 
 import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
 import useScaleFigures from "Features/scaleFigure/hooks/useScaleFigures";
 
+import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
+
 // Button of « Personnage »: the toggle itself, plus — in the toolbar row — a
 // small arrow opening the list of the characters of the configuration.
-// Picking a character also shows it. In a menu (right-click shortcuts) only
+// Picking a character also shows it; the row of the shown character carries
+// a focus button zooming the 3D camera on it. In a menu (right-click shortcuts) only
 // the toggle is offered.
 export default function ButtonToggleScaleFigure({
   command,
@@ -41,6 +45,7 @@ export default function ButtonToggleScaleFigure({
   // strings
 
   const pickS = "Choisir le personnage";
+  const focusS = "Zoomer sur le personnage";
 
   // data
 
@@ -73,6 +78,12 @@ export default function ButtonToggleScaleFigure({
   function handlePick(key) {
     dispatch(setScaleFigureKey(key));
     dispatch(setScaleFigureEnabled(true));
+    setOpen(false);
+  }
+
+  function handleFocus(e) {
+    e.stopPropagation();
+    getActiveThreedEditor()?.fitToScaleFigure?.();
     setOpen(false);
   }
 
@@ -151,6 +162,18 @@ export default function ButtonToggleScaleFigure({
                 primary={item.label ?? item.key}
                 slotProps={{ primary: { variant: "body2" } }}
               />
+              {figureEnabled && item.key === figure?.key && (
+                <Tooltip title={focusS} placement="right">
+                  <IconButton
+                    size="small"
+                    onClick={handleFocus}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    sx={{ ml: 0.5 }}
+                  >
+                    <CenterFocusStrongIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
             </MenuItem>
           ))}
         </MenuList>
