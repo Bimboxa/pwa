@@ -26,6 +26,8 @@ import importAnnotationsInlineJsonService from "Features/importAnnotations/servi
 import useCreateListings from "Features/listings/hooks/useCreateListings";
 import useDeleteListing from "Features/listings/hooks/useDeleteListing";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import createOffsetZonesService from "Features/offsetZones/services/createOffsetZonesService";
+import parseOffsetZonesInput from "Features/offsetZones/utils/parseOffsetZonesInput";
 import useSelectedScope from "Features/scopes/hooks/useSelectedScope";
 
 import applyPromptIaExtendedResultService from "../services/applyPromptIaExtendedResultService";
@@ -49,7 +51,7 @@ const isZipFile = (file) =>
 // What the result will create, for the preview shown before the import.
 // `legacy` = the historical part (displayed base map + current listing),
 // `extended` = base maps / listings / issues the model adds to the scope.
-function buildPreview({ legacy, extended }) {
+function buildPreview({ legacy, extended, offsetZones }) {
   const data = legacy?.data ?? {};
   const templates = Array.isArray(data.annotationTemplates)
     ? data.annotationTemplates
@@ -78,7 +80,9 @@ function buildPreview({ legacy, extended }) {
     newPlanBaseMaps: (extended?.baseMaps ?? []).map((b) => b.name),
     newListings: listings.map((l) => l.name),
     issues: extended?.issues.length ?? 0,
-    warnings: extended?.warnings ?? [],
+    // offset zones added to the displayed base map
+    offsetZones: offsetZones?.zones.length ?? 0,
+    warnings: [...(extended?.warnings ?? []), ...(offsetZones?.warnings ?? [])],
     // something lands in the current listing, on the displayed base map
     hasLegacy: Boolean(legacy),
     dropped: legacy?.droppedIds.length ?? 0,
@@ -222,16 +226,31 @@ export default function useApplyPromptIaOutput({
         );
       setError(null);
       try {
-        let legacyJson = extracted.json;
+        // `offsetZones` (root): zones of the displayed base map, read
+        // apart from the historical and the extended keys.
+        let resultJson = extracted.json;
+        let offsetZones = { zones: [], warnings: [] };
+        if (
+          resultJson &&
+          typeof resultJson === "object" &&
+          !Array.isArray(resultJson) &&
+          resultJson.offsetZones != null
+        ) {
+          const { offsetZones: rawOffsetZones, ...rest } = resultJson;
+          resultJson = rest;
+          offsetZones = parseOffsetZonesInput(rawOffsetZones);
+        }
+
+        let legacyJson = resultJson;
         let extended = null;
-        if (hasExtendedKeys(extracted.json)) {
+        if (hasExtendedKeys(resultJson)) {
           // any resource of the project may be linked by an issue
           const attachmentIds = (
             await db.resources.where("projectId").equals(projectId).toArray()
           )
             .filter((r) => !r.deletedAt)
             .map((r) => r.id);
-          const parsed = parsePromptIaResult(extracted.json, {
+          const parsed = parsePromptIaResult(resultJson, {
             zipPaths: zip?.zipPaths ?? null,
             attachmentIds,
             newId: nanoid,
@@ -240,17 +259,25 @@ export default function useApplyPromptIaOutput({
           legacyJson = parsed.legacy;
           extended = { ...parsed, getFile: zip?.getFile ?? null };
         }
-        const legacy = legacyJson ? await prepareLegacy(legacyJson) : null;
+        // a result that only carries offset zones has no historical part
+        const zonesOnly =
+          offsetZones.zones.length > 0 &&
+          !extended &&
+          !legacyJson?.annotations?.length &&
+          !legacyJson?.baseMaps?.length;
+        const legacy =
+          legacyJson && !zonesOnly ? await prepareLegacy(legacyJson) : null;
 
         return {
           ok: true,
           prepared: {
             legacy,
             extended,
+            offsetZones: offsetZones.zones,
             // the preview only holds for this target
             listingId,
             baseMapId: mainBaseMap.id,
-            preview: buildPreview({ legacy, extended }),
+            preview: buildPreview({ legacy, extended, offsetZones }),
           },
         };
       } catch (err) {
@@ -327,6 +354,18 @@ export default function useApplyPromptIaOutput({
               placedAnnotationById.set(authorId, rowById.get(id));
         }
 
+        // offset zones of the displayed base map
+        let zoneIds = [];
+        if (prepared.offsetZones?.length) {
+          ({ zoneIds } = await createOffsetZonesService({
+            baseMapId: mainBaseMap.id,
+            projectId,
+            zones: prepared.offsetZones,
+            annotationProps: { promptIaBatchId: batchId },
+            dispatch,
+          }));
+        }
+
         let added = null;
         if (extended) {
           const debugAuth = getDebugAuthFromLocalStorage();
@@ -357,6 +396,7 @@ export default function useApplyPromptIaOutput({
           batchId,
           placedIds: [
             ...(result?.placed ?? []).map((a) => a.id),
+            ...zoneIds,
             ...(added?.placedIds ?? []),
           ],
           createdTemplateIds: [
@@ -377,7 +417,7 @@ export default function useApplyPromptIaOutput({
           droppedCount:
             (legacy?.droppedIds.length ?? 0) + (added?.dropped ?? 0),
           errors: added?.errors ?? [],
-          warnings: extended?.warnings ?? [],
+          warnings: prepared.preview?.warnings ?? extended?.warnings ?? [],
           coordinateSpace: legacy?.coordinateSpace ?? null,
           note: legacy?.note ?? extended?.note ?? null,
           listingId,

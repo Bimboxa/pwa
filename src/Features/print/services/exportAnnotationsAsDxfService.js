@@ -234,7 +234,13 @@ export default async function exportAnnotationsAsDxf({
 
   const validAnnotations = (annotations ?? []).filter(
     // The resolve pass can emit stray [] rows when a base map lacks imageSize.
-    (a) => a && !Array.isArray(a) && a.type && !SKIPPED_TYPES.includes(a.type)
+    (a) =>
+      a &&
+      !Array.isArray(a) &&
+      a.type &&
+      !SKIPPED_TYPES.includes(a.type) &&
+      // offset zones: masks of the base map image, not drawing content
+      !a.isOffsetZone
   );
 
   const dxf = new DxfWriter();

@@ -593,6 +593,9 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
     // describes the drawing, no quantities.
     if (annotation.type === "BASE_MAP_LINK") return { enabled: false };
 
+    // An offset zone is a mask of the base map image: no quantities.
+    if (annotation.isOffsetZone) return { enabled: false };
+
     // DETAIL is a callout bubble: counted (1 u), no length/surface.
     if (annotation.type === "DETAIL")
       return { enabled: true, length: 0, surface: 0 };

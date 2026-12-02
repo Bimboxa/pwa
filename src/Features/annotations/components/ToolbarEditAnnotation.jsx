@@ -58,6 +58,7 @@ import AnnotationTemplateIcon from "./AnnotationTemplateIcon";
 import AnnotationMeasurements from "./AnnotationMeasurements";
 import ToolbarEditRevolutionAxis from "./ToolbarEditRevolutionAxis";
 import ToolbarEditBaseMapLink from "./ToolbarEditBaseMapLink";
+import ToolbarEditOffsetZone from "Features/offsetZones/components/ToolbarEditOffsetZone";
 import ToolbarEditRevolutionAxisPlacement from "./ToolbarEditRevolutionAxisPlacement";
 import ToolbarAnnotationActions from "./ToolbarAnnotationActions";
 import ButtonAnnotationBaseMap from "./ButtonAnnotationBaseMap";
@@ -393,6 +394,11 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   // + direction), on the plan as on the vertical base map it is located on.
   if (selectedAnnotation?.type === "BASE_MAP_LINK") {
     return <ToolbarEditBaseMapLink onDragStart={onDragStart} />;
+  }
+  // Offset zone (Features/offsetZones): a template-less mask of the base
+  // map — its own toolbar (name + shift).
+  if (selectedAnnotation?.isOffsetZone) {
+    return <ToolbarEditOffsetZone onDragStart={onDragStart} />;
   }
   // Instance of a block (Features/blocks): it draws its block and carries no
   // geometry / template of its own — dedicated toolbar.

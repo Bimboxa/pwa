@@ -5,6 +5,7 @@ import parseDexieExportBlob from "Features/krtoFile/utils/parseDexieExportBlob";
 import getScopeRelevantListings from "Features/krtoFile/utils/getScopeRelevantListings";
 import collectReferencedPointIds from "Features/annotations/utils/collectReferencedPointIds";
 import { isScopeBoundAnnotationInScope } from "Features/annotations/utils/templatelessAnnotations";
+import { isOffsetZone } from "Features/offsetZones/utils/offsetZonePredicates";
 import upsertCurrentUserInDirectory from "Features/usersDirectory/services/upsertCurrentUserInDirectory";
 import generateImagePreview from "Features/images/utils/generateImagePreview";
 import JSZip from "jszip";
@@ -140,11 +141,22 @@ export default async function createKrtoZip(scopeId, options) {
     // the exported annotations (live + tombstones — the ZIP is a full
     // snapshot), via the same collectReferencedPointIds the read/purge paths
     // use. Unreferenced (orphan) points are intentionally dropped.
+    // Offset zones (Features/offsetZones) belong to their base map: no
+    // listing, no scope. They ship with the base maps of the zip.
+    const exportedBaseMapIds = new Set(
+        (await db.baseMaps.where("projectId").equals(projectId).toArray())
+            .filter((b) => listingIds.has(b.listingId))
+            .map((b) => b.id)
+    );
+    const isExportedOffsetZone = (a) =>
+        isOffsetZone(a) && exportedBaseMapIds.has(a.baseMapId);
+
     const exportedAnnotations = (
         await db.annotations.where("projectId").equals(projectId).toArray()
     ).filter(
         (a) =>
             listingIds.has(a.listingId) ||
+            isExportedOffsetZone(a) ||
             // templateless annotations ("Dessin" tool): no listing, scoped
             // by their own scopeId
             isScopeBoundAnnotationInScope(a, scopeId)
@@ -354,6 +366,11 @@ export default async function createKrtoZip(scopeId, options) {
                 table === "annotations" &&
                 isScopeBoundAnnotationInScope(value, scopeId)
             ) {
+                return value.projectId === projectId;
+            }
+
+            // Offset zones of the exported base maps: no listing, no scope
+            if (table === "annotations" && isExportedOffsetZone(value)) {
                 return value.projectId === projectId;
             }
 

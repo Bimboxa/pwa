@@ -79,6 +79,8 @@ import IconButtonMoreActionsBaseMapListing from "Features/baseMapEditor/componen
 import DialogCreateBaseMapVersion from "Features/baseMapEditor/components/DialogCreateBaseMapVersion";
 import RowPanelOptionCheckbox from "Features/layout/components/RowPanelOptionCheckbox";
 
+import useHasOffsetZones from "Features/offsetZones/hooks/useHasOffsetZones";
+
 import db from "App/db/db";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
 import useHideOtherBaseMaps from "../hooks/useHideOtherBaseMaps";
@@ -191,6 +193,9 @@ export default function SectionBaseMapsList({
   const sectionLinesS = "Traits de coupe";
   const sectionLinesTooltipS =
     "Affiche les traits de coupe sur les fonds de plan, en 2D et en 3D.";
+  const sectionLinesAndZonesS = "Traits de coupe et zones décalées";
+  const sectionLinesAndZonesTooltipS =
+    "Affiche les traits de coupe et les contours des zones décalées sur les fonds de plan, en 2D et en 3D.";
 
   // data
 
@@ -303,6 +308,8 @@ export default function SectionBaseMapsList({
   const isViewerModule = viewerKey === "THREED";
   const hasSectionLinesOption =
     viewerKey === "BASE_MAPS" || viewerKey === "MAP";
+  // The switch also drives the offset zones, named only when some exist.
+  const hasOffsetZones = useHasOffsetZones({ skip: !hasSectionLinesOption });
   // BaseMaps module: the image is edited in its 2D editor (no eye there,
   // same as the top bar — the 3D editor keeps the eyes), and the drawing
   // annotations are loaded only with the panel switch.
@@ -1012,8 +1019,12 @@ export default function SectionBaseMapsList({
         <>
           <Divider />
           <RowPanelOptionCheckbox
-            label={sectionLinesS}
-            tooltip={sectionLinesTooltipS}
+            label={hasOffsetZones ? sectionLinesAndZonesS : sectionLinesS}
+            tooltip={
+              hasOffsetZones
+                ? sectionLinesAndZonesTooltipS
+                : sectionLinesTooltipS
+            }
             checked={showSectionLines}
             onChange={(checked) => dispatch(setShowSectionLines(checked))}
           />

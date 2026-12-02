@@ -6622,10 +6622,12 @@ const InteractionLayer = forwardRef(({
       const target = event.target;
       const hit = target.closest?.("[data-node-type]");
       if (hit) {
-        const { nodeId, annotationType } =
+        const { nodeId, annotationType, offsetZoneOutline } =
           hit.dataset;
         // DISC hosts openings like a POLYGON (holes in db.points rings).
-        if (["POLYGON", "DISC"].includes(annotationType) && !cutHostId) {
+        // The outline of an unselected offset zone is never a host: only a
+        // selected zone (rendered as a filled polygon) is cut.
+        if (["POLYGON", "DISC"].includes(annotationType) && !cutHostId && !offsetZoneOutline) {
           setCutHostId(nodeId)
         }
       }

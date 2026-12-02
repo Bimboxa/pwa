@@ -77,7 +77,7 @@ export default function SectionLayers({ baseMapId }) {
       .toArray();
     // Section marks belong to the Fonds de plan module, never to a layer.
     let filtered = annotations.filter(
-      (a) => !a.deletedAt && a.type !== "BASE_MAP_LINK"
+      (a) => !a.deletedAt && a.type !== "BASE_MAP_LINK" && !a.isOffsetZone
     );
 
     // Resolve the listings referenced by these annotations to know which

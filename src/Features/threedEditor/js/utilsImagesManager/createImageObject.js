@@ -170,6 +170,11 @@ export function removeBaseMapPreviewMesh(group) {
 //   .applyBaseMapOpacity drives it with the faded opacity). A luminance
 //   mix in the fragment shader, driven by a uniform: one program shared by
 //   every basemap (customProgramCacheKey), nothing recompiles on toggle.
+// - uZoneMask / uZoneMaskOn (material.userData): mask of the offset zones
+//   (Features/offsetZones, see offsetZoneImages.js). The fragments inside a
+//   zone are DISCARDED — not blended out — so the hole writes no depth and
+//   the zone image shifted behind the plane shows through it. Same shared
+//   program: the mask is switched by a uniform.
 //
 // The material is born fully opaque: attachBaseMapMesh runs AFTER an await,
 // so it can't know the current slider value. ImagesManager owns the desired
@@ -189,17 +194,29 @@ export function createBaseMapMaterial(texture) {
     polygonOffsetUnits: 4,
   });
   material.userData.uDesaturate = { value: 0 };
+  material.userData.uZoneMask = { value: null };
+  material.userData.uZoneMaskOn = { value: 0 };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uDesaturate = material.userData.uDesaturate;
+    shader.uniforms.uZoneMask = material.userData.uZoneMask;
+    shader.uniforms.uZoneMaskOn = material.userData.uZoneMaskOn;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uDesaturate;"
+        [
+          "#include <common>",
+          "uniform float uDesaturate;",
+          "uniform sampler2D uZoneMask;",
+          "uniform float uZoneMaskOn;",
+        ].join("\n")
       )
       .replace(
         "#include <map_fragment>",
         [
           "#include <map_fragment>",
+          "#ifdef USE_MAP",
+          "if (uZoneMaskOn > 0.5 && texture2D(uZoneMask, vMapUv).g < 0.5) discard;",
+          "#endif",
           "diffuseColor.rgb = mix(",
           "  diffuseColor.rgb,",
           "  vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))),",
@@ -208,7 +225,7 @@ export function createBaseMapMaterial(texture) {
         ].join("\n")
       );
   };
-  material.customProgramCacheKey = () => "basemap-desaturate";
+  material.customProgramCacheKey = () => "basemap-desaturate-zonemask";
   return material;
 }
 

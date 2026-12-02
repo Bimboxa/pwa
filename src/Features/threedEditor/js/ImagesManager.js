@@ -1,4 +1,4 @@
-import { SRGBColorSpace, Vector2 } from "three";
+import { Group, SRGBColorSpace, Vector2 } from "three";
 
 import createImageObject, {
   attachBaseMapMesh,
@@ -21,6 +21,10 @@ import {
   disposeBaseMapSelectionOutline,
 } from "./utilsImagesManager/baseMapSelectionOutline";
 import getPreviewTextureAsync from "./utilsImagesManager/getPreviewTextureAsync";
+import syncOffsetZoneImages, {
+  clearOffsetZoneImages,
+  setOffsetZoneImageOffset,
+} from "./utilsImagesManager/offsetZoneImages";
 import { FADED_IMAGE_OPACITY } from "Features/baseMaps/constants/baseMapsImageMode";
 import attachScene3dToBaseMapGroup, {
   getScene3dGroupKey,
@@ -99,6 +103,11 @@ export default class ImagesManager {
     // ensureBaseMapPreview), kept for the session: id → { signature,
     // promise }.
     this.previewTextureById = {};
+    // Offset zones (Features/offsetZones) of each base map, mirrored from
+    // Dexie by useApplyOffsetZonesIn3d: baseMapId → [{id, zoneOffset, points,
+    // cuts}] (points normalized). Same record-then-apply contract as the
+    // opacity: re-applied after every async mesh attach / geometry rebuild.
+    this.offsetZonesByBaseMapId = {};
     // Point clouds of the base maps projected from a local scan, mirrored
     // from redux by useApplyBaseMapsScanModeIn3d (bottom bar « Scan 3D »)
     // and from the Scan 3D tool: display mode, resource shown by the tool
@@ -366,6 +375,7 @@ export default class ImagesManager {
         // The material only exists now — push the desired opacity before the
         // first draw so the mesh never flashes at full opacity.
         this.applyBaseMapOpacity(image.id);
+        this.applyOffsetZones(image.id);
         this.sceneManager.renderScene();
       })
       .catch((e) => {
@@ -585,6 +595,14 @@ export default class ImagesManager {
     const meshWrap = group.userData.meshWrap;
     const scanWrap = group.userData.scanWrap;
     const localScanWrap = group.userData.localScanWrap;
+    // empty zone groups do not keep the group alive
+    Object.entries(group.userData.zoneGroups ?? {}).forEach(
+      ([zoneId, zoneGroup]) => {
+        if (zoneGroup.children.length > 0) return;
+        group.remove(zoneGroup);
+        delete group.userData.zoneGroups[zoneId];
+      }
+    );
     if (
       group.children.some(
         (child) =>
@@ -616,7 +634,9 @@ export default class ImagesManager {
       return;
     }
     // Drop the current mesh (if any) — geometry AND texture may both change.
-    // A preview of the table goes too (its texture stays cached).
+    // A preview of the table goes too (its texture stays cached). The zone
+    // meshes share the texture: they go first, and come back with the mesh.
+    clearOffsetZoneImages(group);
     removeBaseMapPreviewMesh(group);
     const meshWrap = group.userData.meshWrap;
     meshWrap?.children
@@ -638,6 +658,7 @@ export default class ImagesManager {
         // desired opacity, otherwise a version switch silently resets the
         // basemap to fully opaque.
         this.applyBaseMapOpacity(image.id);
+        this.applyOffsetZones(image.id);
         this.sceneManager.renderScene();
       })
       .catch((e) => {
@@ -740,6 +761,111 @@ export default class ImagesManager {
     return this.imagesMap[baseMapId] ?? null;
   }
 
+  // -- Offset zones (Features/offsetZones) --
+  // A zone shifts a part of the image (zone mesh in the meshWrap, see
+  // offsetZoneImages.js) and the annotations it holds: those are attached to
+  // the ZONE GROUP, a child of the base map group translated by the zone
+  // offset along the local normal (+Z). Moving a zone is then one position
+  // write — no annotation is rebuilt.
+
+  _getRecordedZoneOffset(baseMapId, zoneId) {
+    const zone = (this.offsetZonesByBaseMapId[baseMapId] ?? []).find(
+      (z) => z.id === zoneId
+    );
+    return zone?.zoneOffset || 0;
+  }
+
+  // Zone group of a base map, created on demand: the annotations of a zone
+  // may be built before the zones themselves are known (the offset is then
+  // applied by setOffsetZones). Null when the base map group does not exist.
+  getZoneGroup(baseMapId, zoneId) {
+    const group = this.imagesMap[baseMapId];
+    if (!group || !zoneId) return null;
+    const zoneGroups = (group.userData.zoneGroups ??= {});
+    let zoneGroup = zoneGroups[zoneId];
+    if (!zoneGroup) {
+      zoneGroup = new Group();
+      zoneGroup.userData.kind = "offsetZone";
+      zoneGroup.userData.zoneId = zoneId;
+      zoneGroup.userData.baseMapId = baseMapId;
+      zoneGroup.position.z = this._getRecordedZoneOffset(baseMapId, zoneId);
+      zoneGroups[zoneId] = zoneGroup;
+      group.add(zoneGroup);
+    }
+    return zoneGroup;
+  }
+
+  // Parent of an annotation's 3D object: the group of its zone (the zone
+  // itself rides in its own group), else the base map group.
+  getAnnotationParentGroup(annotation) {
+    const baseMapId = annotation?.baseMapId;
+    const zoneId = annotation?.isOffsetZone
+      ? annotation.id
+      : annotation?.offsetZoneId;
+    return (
+      (zoneId ? this.getZoneGroup(baseMapId, zoneId) : null) ??
+      this.getGroup(baseMapId)
+    );
+  }
+
+  // Records the zones of a base map and applies them (zone groups, image
+  // mask, zone meshes).
+  setOffsetZones(baseMapId, zones) {
+    if (!baseMapId) return;
+    const previous = this.offsetZonesByBaseMapId[baseMapId] ?? [];
+    const next = zones ?? [];
+    if (next.length) this.offsetZonesByBaseMapId[baseMapId] = next;
+    else delete this.offsetZonesByBaseMapId[baseMapId];
+    // Same contours, other shifts (« Déplacer », properties field): the
+    // zones only slide — no mask, no geometry rebuilt.
+    const geometryKey = (list) =>
+      JSON.stringify(list.map((z) => [z.id, z.points, z.cuts]));
+    const group = this.imagesMap[baseMapId];
+    if (
+      group &&
+      group.userData.offsetZonesApplied &&
+      geometryKey(previous) === geometryKey(next)
+    ) {
+      next.forEach((zone) =>
+        this.setZoneOffsetLive(baseMapId, zone.id, zone.zoneOffset)
+      );
+      return;
+    }
+    this.applyOffsetZones(baseMapId);
+    this.sceneManager.renderScene();
+  }
+
+  applyOffsetZones(baseMapId) {
+    const group = this.imagesMap[baseMapId];
+    if (!group) return;
+    const zones = this.offsetZonesByBaseMapId[baseMapId] ?? [];
+    const zoneGroups = group.userData.zoneGroups ?? {};
+    const offsetById = new Map(zones.map((z) => [z.id, z.zoneOffset || 0]));
+    Object.entries(zoneGroups).forEach(([zoneId, zoneGroup]) => {
+      zoneGroup.position.z = offsetById.get(zoneId) ?? 0;
+      // A zone that no longer exists: its group goes once empty (its
+      // annotations are rebuilt on the base map group by the membership
+      // sync).
+      if (!offsetById.has(zoneId) && zoneGroup.children.length === 0) {
+        group.remove(zoneGroup);
+        delete zoneGroups[zoneId];
+      }
+    });
+    syncOffsetZoneImages(group, zones);
+    group.userData.offsetZonesApplied = true;
+  }
+
+  // Live pose of one zone (« Déplacer » preview): group + image, no rebuild.
+  // Not recorded — the commit goes through Dexie, then setOffsetZones.
+  setZoneOffsetLive(baseMapId, zoneId, zoneOffset) {
+    const group = this.imagesMap[baseMapId];
+    if (!group) return;
+    const zoneGroup = group.userData.zoneGroups?.[zoneId];
+    if (zoneGroup) zoneGroup.position.z = zoneOffset || 0;
+    setOffsetZoneImageOffset(group, zoneId, zoneOffset);
+    this.sceneManager.renderScene();
+  }
+
   // The inner mesh wrapper carrying the live `drawingOffset` translation
   // along the plane's local normal. Annotations stay outside of it.
   getMeshWrap(baseMapId) {
@@ -776,6 +902,7 @@ export default class ImagesManager {
         refitBaseMapSelectionOutline(child);
       }
     });
+    this.applyOffsetZones(baseMapId);
   }
 
   // Same as updateBaseMapGeometry, but also accepts a missing / invalid scale
@@ -796,6 +923,7 @@ export default class ImagesManager {
         refitBaseMapSelectionOutline(child);
       }
     });
+    this.applyOffsetZones(baseMapId);
   }
 
   deleteAllImagesObjects() {
@@ -812,6 +940,7 @@ export default class ImagesManager {
         // meshWrap to find the basemap mesh.
         group.userData.disposeScene3d?.();
         group.userData.localScan?.dispose();
+        clearOffsetZoneImages(group);
         this.scene.remove(group);
         group.traverse?.((child) => {
           if (child.userData?.isBasemap || child.userData?.isBasemapBorder) {

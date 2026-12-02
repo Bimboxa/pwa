@@ -23,6 +23,7 @@ import SectionAnnotationMesh3d from "Features/annotationMesh3d/components/Sectio
 import SectionAnnotationPaintedParts from "Features/meshPaint/components/SectionAnnotationPaintedParts";
 import SectionAnnotationSurfaceCuts from "Features/threedFaceCut/components/SectionAnnotationSurfaceCuts";
 import SectionBaseMapLinkProperties from "Features/baseMapLinks/components/SectionBaseMapLinkProperties";
+import SectionOffsetZoneProperties from "Features/offsetZones/components/SectionOffsetZoneProperties";
 
 // The label options ("Etiquette") are no longer a tab here: clicking the
 // label chip selects it (ANNOTATION_LABEL) and opens its own panel
@@ -122,8 +123,16 @@ export default function SectionAnnotationPropertiesBody({
             <SectionBaseMapLinkProperties annotation={annotation} />
           )}
 
+        {/* Offset zone (Features/offsetZones): its own short content. */}
         {!hasPart &&
           effectiveTab === "PROPERTIES" &&
+          annotation.isOffsetZone && (
+            <SectionOffsetZoneProperties annotation={annotation} />
+          )}
+
+        {!hasPart &&
+          effectiveTab === "PROPERTIES" &&
+          !annotation.isOffsetZone &&
           annotation.type !== "BASE_MAP_LINK" && (
           <>
             <SectionAnnotationPropertiesContent

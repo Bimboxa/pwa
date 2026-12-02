@@ -5,6 +5,7 @@
 import { COORDINATE_SPACES } from "../../promptIa/utils/parsePromptIaOutput.js";
 import parsePromptIaBusinessObjects from "../../businessObjects/utils/parsePromptIaBusinessObjects.js";
 import { validateImageImport } from "../../importAnnotations/utils/imageImport.js";
+import parseOffsetZonesInput from "../../offsetZones/utils/parseOffsetZonesInput.js";
 import computeQuadHomography from "../../orthophotos/utils/computeQuadHomography.js";
 
 export const BASE_MAP_LISTING_KINDS = ["PLAN", "ELEVATION"];
@@ -299,6 +300,14 @@ export function parseOrthophoto(raw, { where, name, imagePaths, warnings }) {
   return { value: { file, meterByPx, photos } };
 }
 
+// Offset zones of a base map (`baseMaps[].offsetZones`), normalized on its
+// image; the unusable ones are dropped with a warning.
+function parseBaseMapOffsetZones(bm, where, warnings) {
+  const parsed = parseOffsetZonesInput(bm.offsetZones, `${where}.offsetZones`);
+  warnings.push(...parsed.warnings);
+  return parsed.zones;
+}
+
 function parseBaseMaps(
   rawBaseMaps,
   { pdfPaths, imagePaths, filePaths, newId, warnings }
@@ -349,6 +358,7 @@ function parseBaseMaps(
         blueprintScale: null,
         isDetail: false,
         placement: parsePlacement(bm.placement, name, warnings),
+        offsetZones: parseBaseMapOffsetZones(bm, where, warnings),
       });
       continue;
     }
@@ -416,6 +426,7 @@ function parseBaseMaps(
       // import-time flag only: the record stays a regular base map
       isDetail: bm.isDetail === true,
       placement: parsePlacement(bm.placement, name, warnings),
+      offsetZones: parseBaseMapOffsetZones(bm, where, warnings),
       ...(scene3d && { scene3d }),
     });
   }

@@ -1,6 +1,7 @@
 import { nanoid } from "@reduxjs/toolkit";
 
 import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
+import createOffsetZonesService from "Features/offsetZones/services/createOffsetZonesService";
 import {
   triggerBusinessObjectsUpdate,
   triggerRelsBusinessObjectAnnotationUpdate,
@@ -373,6 +374,27 @@ export default async function applyPromptIaExtendedResultService({
     errors,
   });
   result.baseMapIds = [...recordById.values()].map((record) => record.id);
+
+  // offset zones of the created base maps (before their annotations: the
+  // membership follows from the table hooks)
+  for (const baseMap of parsed.baseMaps) {
+    const record = recordById.get(baseMap.id);
+    if (!record || !baseMap.offsetZones?.length) continue;
+    try {
+      const { zoneIds } = await createOffsetZonesService({
+        baseMapId: record.id,
+        projectId,
+        zones: baseMap.offsetZones,
+        annotationProps: { promptIaBatchId: batchId },
+        dispatch,
+      });
+      result.placedIds.push(...zoneIds);
+    } catch (e) {
+      errors.push(
+        `Fond de plan « ${baseMap.name} » : zones décalées non créées (${errorMessage(e)}).`
+      );
+    }
+  }
   const worldById = new Map(parsed.baseMaps.map((b) => [b.id, b.world]));
 
   // listings, templates, annotations

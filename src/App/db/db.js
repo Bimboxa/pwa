@@ -833,6 +833,8 @@ function assertScopeSelected(tableName, obj) {
   if (_skipOwnershipGuard) return;
   if (tableName !== "annotations") return;
   if (obj?.isBaseMapAnnotation || obj?.isScaleSegment) return;
+  // Offset zones (Features/offsetZones) belong to their base map too.
+  if (obj?.isOffsetZone) return;
   if (hasValidCurrentScope()) return;
   throw new NoScopeSelectedError(
     getSelectScopeRequiredMessage(store.getState()?.appConfig?.value)

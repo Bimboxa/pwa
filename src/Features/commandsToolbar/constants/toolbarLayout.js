@@ -61,11 +61,20 @@ const SECTION_LINES_SECTION = {
   entries: ["DRAW_SECTION_LINE", "CREATE_SECTION_BASE_MAP"],
 };
 
+// Offset zones ("zones décalées", Features/offsetZones): polygons masking a
+// part of the base map image, shifted along its normal in 3D.
+const OFFSET_ZONES_SECTION = {
+  key: "OFFSET_ZONES",
+  label: "Zones décalées",
+  entries: ["DRAW_OFFSET_ZONE"],
+};
+
 const DEFAULT_SECTIONS = [
   GRID_SECTION,
   AXES_SECTION,
   BASE_MAP_SECTION,
   SECTION_LINES_SECTION,
+  OFFSET_ZONES_SECTION,
   // « Dessin » — the templateless annotation types (the point-like types and
   // the measures packed as split buttons, point / cote as default slot),
   // then the revolution axis and its placement on a cut base map
@@ -263,11 +272,13 @@ const BASE_MAPS_SECTIONS = [
   AXES_SECTION,
   BASE_MAP_SECTION,
   SECTION_LINES_SECTION,
-  // « Déplacer » carries the selected section mark there (2D editor)
+  OFFSET_ZONES_SECTION,
+  // « Déplacer » carries the selected section mark or offset zone there;
+  // « Ouverture » cuts a hole in the selected offset zone (2D editor)
   {
     key: "SECTION_LINES_MOVE",
-    label: "Déplacer",
-    entries: ["MOVE_ANNOTATION"],
+    label: "Modifier",
+    entries: ["MOVE_ANNOTATION", "CUT"],
   },
 ];
 

@@ -14,6 +14,7 @@ import {
   parseListing,
   resolveZipPath,
 } from "../../promptIaProject/utils/parsePromptIaProjectOutput.js";
+import parseOffsetZonesInput from "../../offsetZones/utils/parseOffsetZonesInput.js";
 import { parseWorldFrame } from "./worldFrame.js";
 
 export const MAX_PLAN_BASE_MAPS = 20;
@@ -63,7 +64,7 @@ export function guessListingCoordinateSpace(annotations) {
   return seen ? "image" : "world";
 }
 
-function parsePlanBaseMaps(rawBaseMaps, { zipPaths, newId }) {
+function parsePlanBaseMaps(rawBaseMaps, { zipPaths, newId, warnings }) {
   const list = (rawBaseMaps ?? []).filter(isPlanBaseMap);
   if (list.length > MAX_PLAN_BASE_MAPS)
     return fail(`Import limité à ${MAX_PLAN_BASE_MAPS} fonds de plan créés.`);
@@ -97,11 +98,18 @@ function parsePlanBaseMaps(rawBaseMaps, { zipPaths, newId }) {
     const world = parseWorldFrame(bm.world);
     if (!world.ok) return fail(`${where} : ${world.error}`);
 
+    const offsetZones = parseOffsetZonesInput(
+      bm.offsetZones,
+      `${where} : offsetZones`
+    );
+    warnings.push(...offsetZones.warnings);
+
     const id = newId();
     idMap.set(authorId, id);
     baseMaps.push({
       id,
       authorId,
+      offsetZones: offsetZones.zones,
       name: cleanString(bm.name) || `Fond de plan ${index + 1}`,
       source: { file, isPdf, pageNumber: isPdf ? pageNumber : null },
       // attachment the base map was drawn from, when the model says so
@@ -139,7 +147,11 @@ export default function parsePromptIaResult(
 
   const warnings = [];
 
-  const parsedBaseMaps = parsePlanBaseMaps(json.baseMaps, { zipPaths, newId });
+  const parsedBaseMaps = parsePlanBaseMaps(json.baseMaps, {
+    zipPaths,
+    newId,
+    warnings,
+  });
   if (!parsedBaseMaps.ok) return parsedBaseMaps;
   const { baseMaps, idMap: baseMapIdMap } = parsedBaseMaps;
   const baseMapById = new Map(baseMaps.map((b) => [b.id, b]));

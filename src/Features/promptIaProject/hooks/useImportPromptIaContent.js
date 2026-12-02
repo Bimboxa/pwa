@@ -14,6 +14,7 @@ import db from "App/db/db";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useUserEmail from "Features/auth/hooks/useUserEmail";
 import useCreateBaseMaps from "Features/baseMapCreator/hooks/useCreateBaseMaps";
+import createOffsetZonesService from "Features/offsetZones/services/createOffsetZonesService";
 
 import getDebugAuthFromLocalStorage from "Features/auth/services/getDebugAuthFromLocalStorage";
 import fetchIgnStaticImage from "Features/satelliteMap/services/fetchIgnStaticImage";
@@ -514,6 +515,25 @@ export default function useImportPromptIaContent() {
       counts,
     });
     counts.baseMaps = baseMaps.size + (satellite?.created ? 1 : 0);
+
+    // offset zones of the created base maps
+    for (const baseMap of data.baseMaps) {
+      const record = baseMaps.get(baseMap.id)?.record;
+      if (!record || !baseMap.offsetZones?.length) continue;
+      try {
+        await createOffsetZonesService({
+          baseMapId: record.id,
+          projectId,
+          zones: baseMap.offsetZones,
+          dispatch,
+        });
+      } catch (e) {
+        console.error("[promptIaProject] offset zones failed", e);
+        errors.push(
+          `Fond de plan « ${baseMap.name} » : zones décalées non créées (${errorMessage(e)}).`
+        );
+      }
+    }
 
     try {
       await timePromptIaPhase("Base maps: placement", () =>
