@@ -35,6 +35,7 @@ import ButtonSaveCapture from "Features/mapEditor/components/ButtonSaveCapture";
 import ToolbarDrawingDraft from "Features/mapEditor/components/ToolbarDrawingDraft";
 import ToolbarStartDrawTemplate from "Features/panelDrawing/components/ToolbarStartDrawTemplate";
 import AssistantRelayRuntime from "Features/assistantRelay/components/AssistantRelayRuntime";
+import AiSessionsRuntime from "Features/aiSessions/components/AiSessionsRuntime";
 import LayerCreateBaseMap from "Features/mapEditor/components/LayerCreateBaseMap";
 import LayerPdfEditor from "Features/pdfEditor/components/LayerPdfEditor";
 import CommandsToolbar from "Features/commandsToolbar/components/CommandsToolbar";
@@ -257,6 +258,9 @@ export default function SectionViewer() {
           {/* ChatGPT relay: live jobs are applied whether or not the "Assistant
           IA" panel is open (renders nothing). */}
           <AssistantRelayRuntime />
+          {/* AI sessions ("Détection auto"): run whether or not the "IA"
+          panel is open (renders nothing). */}
+          <AiSessionsRuntime />
           {isScopeModule && <ScopeGridSheetsController />}
           <PanelShowable
             show={showMap}

@@ -71,7 +71,7 @@ export default function PageToolConfig({ tool, modules, onSelect }) {
       )}
 
       {/* The Chat server connection is an app-level setting, not per scope. */}
-      {tool.key === "CHAT" && (
+      {["CHAT", "IA"].includes(tool.key) && (
         <>
           <Divider sx={{ my: 2 }} />
           <Box

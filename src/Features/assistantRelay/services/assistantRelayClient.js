@@ -217,6 +217,55 @@ export async function streamChatTurn(input, { signal, onEvent } = {}) {
   await readEventStream(response, { signal, onEvent });
 }
 
+// ---- detached chat turns (AI sessions): a turn started with
+// `detached: true` keeps running on the relay without its client. Its
+// `session` event carries a `turnId`; every event has a sequence number
+// (second argument of onEvent).
+
+// Re-attach to a detached turn: replays its events after `after`, then
+// follows it. Resolves when the relay closes the stream (turn over, or
+// connection recycled — check for a terminal event and call again).
+export async function streamChatTurnEvents(
+  turnId,
+  { after = 0, signal, onEvent } = {}
+) {
+  const baseUrl = getRelayBaseUrl();
+  const token = getToken();
+  const identityHeaders = selectRelayIdentityHeaders(store.getState());
+  let response;
+  try {
+    response = await fetch(
+      `${baseUrl}/bridge/chat/turns/${turnId}/events?after=${after}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...identityHeaders,
+          Accept: "text/event-stream",
+        },
+        signal,
+      }
+    );
+  } catch (e) {
+    if (signal?.aborted) return;
+    throw new AssistantRelayError("NETWORK", 0, e?.message);
+  }
+  if (!response.ok) throw await toRelayError(response);
+  await readEventStream(response, { signal, onEvent });
+}
+
+// { turnId, sessionId, sessionName, status: running|done|failed|cancelled,
+//   waitingFor: job|image|pdf|null, waitingSnapshotId, message, lastSeq, … }
+// Rejects with status 404 when the relay no longer knows the turn (restart).
+export async function fetchChatTurn(turnId) {
+  const data = await relayFetch(`/chat/turns/${turnId}`);
+  return data?.turn ?? null;
+}
+
+// The only way to stop a detached turn (closing its stream does not).
+export function cancelChatTurn(turnId) {
+  return relayFetch(`/chat/turns/${turnId}/cancel`, { method: "POST" });
+}
+
 // Picture of a snapshot the relay only knows the context of: sent when a
 // chat turn says `need_image`. `image` = { mime, width, height, base64 }.
 export function uploadSnapshotImage(snapshotId, image) {
@@ -392,14 +441,17 @@ async function readEventStream(response, { signal, onEvent, onActivity }) {
       while ((cut = buffer.indexOf("\n\n")) !== -1) {
         const block = buffer.slice(0, cut);
         buffer = buffer.slice(cut + 2);
-        const data = block
-          .split("\n")
+        const lines = block.split("\n");
+        const data = lines
           .filter((l) => l.startsWith("data: "))
           .map((l) => l.slice(6))
           .join("\n");
         if (!data) continue; // heartbeat comment
+        // `id:` = rank of the event in the journal of a detached chat turn
+        // (what the client sends back to resume after it); null otherwise.
+        const id = Number(lines.find((l) => l.startsWith("id: "))?.slice(4));
         try {
-          onEvent?.(JSON.parse(data));
+          onEvent?.(JSON.parse(data), Number.isInteger(id) ? id : null);
         } catch (e) {
           console.log("[assistantRelay] bad SSE block", e);
         }

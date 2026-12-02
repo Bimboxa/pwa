@@ -75,6 +75,9 @@ export default async function createKrtoZip(scopeId, options) {
         // Blocks (Features/blocks): the block rows; their members ship with
         // their listing, their instances as scope-bound annotations.
         "blocks",
+        // AI sessions (Features/aiSessions): the trace of the AI sessions
+        // launched in the scope (launcher, tokens, cost, detected templates).
+        "aiSessions",
     ]);
 
     // Tables avec listingId (sans projectId)

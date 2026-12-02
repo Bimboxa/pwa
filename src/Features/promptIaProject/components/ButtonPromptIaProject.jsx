@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { Box } from "@mui/material";
-import { AutoAwesome } from "@mui/icons-material";
+import { SmartToyOutlined } from "@mui/icons-material";
 
 import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import DialogPromptIaProject from "./DialogPromptIaProject";
@@ -30,7 +30,7 @@ export default function ButtonPromptIaProject({
         size="small"
         variant="text"
         color="inherit"
-        startIcon={<AutoAwesome sx={{ fontSize: 16 }} />}
+        startIcon={<SmartToyOutlined sx={{ fontSize: 16 }} />}
         disabled={disabled}
         sx={{ color: "text.secondary" }}
       />

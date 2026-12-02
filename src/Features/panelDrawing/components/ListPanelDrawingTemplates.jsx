@@ -16,6 +16,7 @@ import RowOrphanAnnotations from "Features/mapEditor/components/RowOrphanAnnotat
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import useLinkedListings from "Features/listings/hooks/useLinkedListings";
+import BandAiSessionRunning from "Features/aiSessions/components/BandAiSessionRunning";
 import activeListingCardSx from "Features/popperMapListings/utils/activeListingCardSx";
 
 // ---------------------------------------------------------------------------
@@ -186,6 +187,9 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
         listingId={listingId}
         baseMapId={selectedBaseMapId}
       />
+
+      {/* AI session running on the listing ("Détection auto") */}
+      <BandAiSessionRunning listingId={listingId} sx={{ mx: 1, mb: 1 }} />
 
       {openCreateDialog && (
         <DialogCreateAnnotationTemplate

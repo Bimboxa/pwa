@@ -139,6 +139,7 @@ import useProjectPhotos from "Features/photos/hooks/useProjectPhotos";
 import SectionPopperPhotos from "Features/photos/components/SectionPopperPhotos";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
+import BandAiSessionRunning from "Features/aiSessions/components/BandAiSessionRunning";
 import useSelectedZone from "Features/zonings/hooks/useSelectedZone";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useExtraBaseMapIdsIn3d from "Features/threedEditor/hooks/useExtraBaseMapIdsIn3d";
@@ -1123,6 +1124,9 @@ function AnnotationTemplatesForListing({
           baseMapId={selectedBaseMapId}
         />
       )}
+
+      {/* AI session running on the listing ("Détection auto") */}
+      <BandAiSessionRunning listingId={listingId} sx={{ mx: 1, mb: 1 }} />
 
       {openCreateDialog && (
         <DialogCreateAnnotationTemplate

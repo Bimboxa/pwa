@@ -435,6 +435,29 @@ export default function remapDexieExportIds(jsonData, opts) {
         );
       }
 
+      // AI sessions (Features/aiSessions): nested template / listing refs of
+      // the trace (what was asked for, what was drawn).
+      if (tableName === "aiSessions") {
+        if (Array.isArray(row.request?.templateIds)) {
+          row.request = {
+            ...row.request,
+            templateIds: row.request.templateIds.map((id) =>
+              remapId("annotationTemplates", id)
+            ),
+          };
+        }
+        if (Array.isArray(row.detectedTemplates)) {
+          row.detectedTemplates = row.detectedTemplates.map((item) => ({
+            ...item,
+            listingId: remapId("listings", item?.listingId),
+            annotationTemplateId: remapId(
+              "annotationTemplates",
+              item?.annotationTemplateId
+            ),
+          }));
+        }
+      }
+
       // layerId may point at a GLOBAL layer (scope in layersMode "GLOBAL"):
       // the SIMPLE_FK pass above targets db.layers and falls through for an
       // unknown id, so a still-old id known to globalLayers is remapped here.

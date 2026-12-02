@@ -131,6 +131,9 @@ const chatSlice = createSlice({
     captureSessionContext(state, action) {
       if (state.conversation.navigationContext) return;
       state.conversation.navigationContext = action.payload;
+      // A name given explicitly (AI sessions: "Repérage auto <listing>") is
+      // kept as is.
+      if (state.conversation.sessionNameLocked) return;
       const name = action.payload.baseMapName;
       state.conversation.sessionName = name
         ? `[${name.slice(0, 90)}] Session ${state.sessionId + 1}`
