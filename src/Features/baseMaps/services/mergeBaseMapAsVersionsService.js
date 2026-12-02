@@ -49,15 +49,20 @@ export const LEGACY_SOURCE_VERSION_KEY = "__SOURCE__";
 
 const isPt = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
+// Base maps that carry more than an image, in a frame of their own.
 const SPECIAL_FLAGS = [
   "isBlocksBaseMap",
   "isDetail",
   "isPhoto",
-  "isOrthophoto",
   "isReconstruction3d",
   "scene3d",
   "localScan",
 ];
+
+// An orthomosaic keeps its frame (and its unit orthophotos) when it RECEIVES
+// a version: allowed as a target. As a source its unit orthophotos would be
+// left behind: refused.
+const SOURCE_ONLY_FLAGS = ["isOrthophoto"];
 
 // Why `source` cannot become a version of `target` (null = allowed). Pure on
 // the rows (BaseMap instances or raw records) so the lists can gate the drop.
@@ -71,6 +76,9 @@ export function getMergeBaseMapsIneligibilityReason(source, target) {
     if (SPECIAL_FLAGS.some((flag) => Boolean(baseMap[flag]))) {
       return "Seuls les fonds de plan image peuvent être convertis en version.";
     }
+  }
+  if (SOURCE_ONLY_FLAGS.some((flag) => Boolean(source[flag]))) {
+    return "Un fond de plan orthophoto ne peut pas être converti en version.";
   }
   return null;
 }

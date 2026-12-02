@@ -56,10 +56,10 @@ export function getReorderHoverId({ ids, draggedId, beforeId }) {
 // Row decoration of the current drop target.
 export function getDropIndicatorSx(position) {
   if (position === DROP_POSITIONS.INSIDE) {
+    // Highlighted, hover included (the row sets its own hover background).
     return {
-      outline: "2px solid",
-      outlineColor: "secondary.main",
-      outlineOffset: "-2px",
+      bgcolor: "secondary.light",
+      "&:hover": { bgcolor: "secondary.light" },
     };
   }
   if (position === DROP_POSITIONS.BEFORE) {
