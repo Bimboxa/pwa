@@ -7,6 +7,7 @@ import {
   selectRelayIdentityHeaders,
   selectRelayContextKey,
   normalizeRelayBaseUrl,
+  resolveOrgRelayBaseUrl,
 } from "./relayConnection.js";
 
 const makeState = () => ({
@@ -46,6 +47,57 @@ test("organization defaults initialize mode/URL; saved tool settings take preced
   state.appConfig.chatConnection = null;
   assert.equal(selectRelayBaseUrl(state), "https://new-default.example");
   assert.equal(selectRelayConnectionMode(state), "jwt");
+});
+
+test("organization relay URL follows the PWA hostname, with baseUrl as fallback", () => {
+  const connection = {
+    baseUrl: "https://fallback.example",
+    baseUrlByHost: {
+      "app-staging.example": "https://relay-staging.example",
+      "app.example": "https://relay.example",
+    },
+  };
+  assert.equal(
+    resolveOrgRelayBaseUrl(connection, "app-staging.example"),
+    "https://relay-staging.example"
+  );
+  assert.equal(
+    resolveOrgRelayBaseUrl(connection, "app.example"),
+    "https://relay.example"
+  );
+  for (const hostname of ["localhost", "toString", "", undefined]) {
+    assert.equal(
+      resolveOrgRelayBaseUrl(connection, hostname),
+      "https://fallback.example"
+    );
+  }
+  assert.equal(
+    resolveOrgRelayBaseUrl({ baseUrl: "https://only.example" }, "app.example"),
+    "https://only.example"
+  );
+  assert.equal(resolveOrgRelayBaseUrl(undefined, "app.example"), undefined);
+});
+
+test("host mapping sits between the saved device override and the fallback URL", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", {
+    value: { hostname: "app.example" },
+    configurable: true,
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "location", previous);
+    else delete globalThis.location;
+  });
+  const state = makeState();
+  state.appConfig.value.features.chat.connection.baseUrlByHost = {
+    "app.example": "https://relay.example",
+  };
+  assert.equal(selectRelayBaseUrl(state), "https://relay.example");
+  state.appConfig.chatConnection = {
+    mode: "PWA_KEY",
+    baseUrl: "http://localhost:3002",
+  };
+  assert.equal(selectRelayBaseUrl(state), "http://localhost:3002");
 });
 
 test("JWT never falls back to a stored PWA key and follows token refresh/logout", () => {

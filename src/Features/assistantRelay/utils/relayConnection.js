@@ -8,9 +8,24 @@ export const selectRelayConnectionMode = (state) =>
   selectSavedChatConnection(state)?.mode ??
   state.appConfig?.value?.features?.chat?.connection?.mode ??
   "PWA_KEY";
+// Organization default for the relay endpoint. A single build is deployed on
+// every environment, so `baseUrlByHost` maps the PWA hostname to its relay
+// (e.g. staging vs production); `baseUrl` is the fallback for other hosts.
+export function resolveOrgRelayBaseUrl(connection, hostname) {
+  const byHost = connection?.baseUrlByHost;
+  const hostUrl =
+    hostname && byHost && Object.hasOwn(byHost, hostname)
+      ? byHost[hostname]
+      : null;
+  return hostUrl || connection?.baseUrl;
+}
+
 export const selectRelayBaseUrl = (state) =>
   selectSavedChatConnection(state)?.baseUrl ??
-  state.appConfig?.value?.features?.chat?.connection?.baseUrl ??
+  resolveOrgRelayBaseUrl(
+    state.appConfig?.value?.features?.chat?.connection,
+    globalThis.location?.hostname
+  ) ??
   state.appConfig?.value?.features?.assistantRelay?.relayBaseUrl ??
   "";
 

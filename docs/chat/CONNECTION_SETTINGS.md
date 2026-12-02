@@ -19,9 +19,23 @@ features:
     connection:
       mode: "jwt" # or "PWA_KEY"
       baseUrl: "https://reperage-mcp.onrender.com"
+      # Optional: relay per PWA hostname (one build, several environments).
+      baseUrlByHost:
+        krto-kal.etandex.fr: "https://krtoai-kal.etandex.fr"
+        krto.etandex.fr: "https://krtoai.etandex.fr"
   assistantRelay:
     enabled: true
 ```
+
+The same build is deployed on every environment, so the relay endpoint is
+resolved at runtime from `window.location.hostname`
+(`resolveOrgRelayBaseUrl` in `assistantRelay/utils/relayConnection.js`).
+Precedence: saved device settings → `baseUrlByHost[hostname]` → `baseUrl` →
+legacy `assistantRelay.relayBaseUrl`. Hosts absent from the map (localhost,
+previews) use `baseUrl`; local development against a local relay keeps using
+the saved device settings, which are stored per origin and therefore never
+leak to another environment. Each relay must allow its PWA origin (CORS) and,
+in `jwt` mode, validate the JWT issued by the Krto API of the same environment.
 
 EDX defaults to `jwt`; the default organization uses `PWA_KEY`. For old configs,
 an absent connection mode means `PWA_KEY` and the endpoint falls back to
