@@ -24,6 +24,7 @@ import {
 
 import { Badge, Box } from "@mui/material";
 
+import IconAiSessionsTool from "Features/aiSessions/components/IconAiSessionsTool";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import IconCatStarEyes from "Features/icons/IconCatStarEyes";
 import IconExportPlan from "Features/icons/IconExportPlan";
@@ -229,7 +230,8 @@ export default function useRightPanelTools() {
     },
     IA: {
       label: "IA",
-      icon: <AutoAwesome />,
+      // Spins a progress ring around the icon while AI sessions run.
+      icon: <IconAiSessionsTool />,
       // AI sessions of the scope (Features/aiSessions): the "Détection auto"
       // sessions launched from the listings, their conversation and their
       // cost. Available in every module, bottom section. Same hard org gate

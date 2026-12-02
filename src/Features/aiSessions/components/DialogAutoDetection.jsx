@@ -9,10 +9,11 @@ import {
   DialogActions,
   Divider,
   IconButton,
-  MenuItem,
   Stack,
   Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { AutoAwesome, Close } from "@mui/icons-material";
@@ -55,7 +56,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
 
   const captionS = "Détection auto";
   const nameS = "Nom de la session";
-  const levelS = "Modèle";
+  const loadingS = "Chargement…";
   const contextTitleS = "Contexte pour l'IA";
   const contextS = "Précisions, consignes de repérage… (facultatif)";
   const contextRequiredS =
@@ -292,7 +293,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
         >
           {Boolean(blockingS) && <Alert severity="warning">{blockingS}</Alert>}
 
-          <Box sx={{ display: "flex", gap: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
             <TextField
               size="small"
               label={nameS}
@@ -301,30 +302,35 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
               inputProps={{ maxLength: 120 }}
               sx={{ flex: 1 }}
             />
-            <TextField
-              select
-              size="small"
-              label={levelS}
-              value={levelId}
-              onChange={(e) => setLevelId(e.target.value)}
-              disabled={!levels.length}
-              helperText={
-                levelsError ?? (levelsLoading ? "Chargement…" : undefined)
-              }
-              error={Boolean(levelsError)}
-              sx={{ width: 220 }}
-            >
-              {levels.map((l) => (
-                <MenuItem key={l.id} value={l.id}>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="body2">{l.label ?? l.id}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {l.model}
-                    </Typography>
-                  </Box>
-                </MenuItem>
-              ))}
-            </TextField>
+            <Box sx={{ flexShrink: 0 }}>
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                color="primary"
+                value={levelId}
+                onChange={(_, id) => id && setLevelId(id)}
+                disabled={!levels.length}
+                sx={{ height: 40 }}
+              >
+                {levels.map((l) => (
+                  <ToggleButton
+                    key={l.id}
+                    value={l.id}
+                    sx={{ px: 1.5, textTransform: "none" }}
+                  >
+                    {l.label ?? l.id}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+              <Typography
+                variant="caption"
+                color={levelsError ? "error" : "text.secondary"}
+                sx={{ display: "block", mt: 0.5, textAlign: "center" }}
+              >
+                {levelsError ??
+                  (levelsLoading ? loadingS : (level?.model ?? ""))}
+              </Typography>
+            </Box>
           </Box>
 
           <Box>
@@ -336,106 +342,111 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 1,
-                maxHeight: 260,
-                overflowY: "auto",
-                py: 0.5,
+                overflow: "hidden",
               }}
             >
-              {templatesLoaded && items.length === 0 && (
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ px: 1.5, py: 1 }}
-                >
-                  {noTemplateS}
-                </Typography>
-              )}
-              {items.map((item) =>
-                item.isGroupHeader ? (
-                  <Box
-                    key={item.id}
-                    onClick={() => handleToggleGroup(item)}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      minHeight: 32,
-                      pl: 0.5,
-                      pr: 1.5,
-                      cursor: "pointer",
-                      "&:hover": { bgcolor: "action.hover" },
-                    }}
+              <Box sx={{ maxHeight: 260, overflowY: "auto", py: 0.5 }}>
+                {templatesLoaded && items.length === 0 && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ px: 1.5, py: 1 }}
                   >
-                    <Checkbox
-                      size="small"
-                      sx={{ p: 0.5 }}
-                      checked={item.templates.every((t) => checked[t.id])}
-                      indeterminate={
-                        item.templates.some((t) => checked[t.id]) &&
-                        !item.templates.every((t) => checked[t.id])
-                      }
-                    />
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      noWrap
-                      sx={{ ml: 0.5, fontWeight: 600 }}
+                    {noTemplateS}
+                  </Typography>
+                )}
+                {items.map((item) =>
+                  item.isGroupHeader ? (
+                    <Box
+                      key={item.id}
+                      onClick={() => handleToggleGroup(item)}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        minHeight: 32,
+                        pl: 0.5,
+                        pr: 1.5,
+                        cursor: "pointer",
+                        "&:hover": { bgcolor: "action.hover" },
+                      }}
                     >
-                      {item.groupLabel}
-                    </Typography>
-                  </Box>
-                ) : (
-                  <Box
-                    key={item.id}
-                    onClick={() => handleToggleTemplate(item.id)}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1,
-                      minHeight: 32,
-                      pl: item.groupLabel?.trim() ? 2.5 : 0.5,
-                      pr: 1.5,
-                      cursor: "pointer",
-                      opacity: checked[item.id] ? 1 : 0.55,
-                      "&:hover": { bgcolor: "action.hover" },
-                    }}
-                  >
-                    <Checkbox
-                      size="small"
-                      sx={{ p: 0.5 }}
-                      checked={Boolean(checked[item.id])}
-                    />
-                    <AnnotationTemplateIcon
-                      template={item}
-                      spriteImage={spriteImage}
-                      size={18}
-                      use3D={false}
-                    />
-                    <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
-                      {item.label}
-                    </Typography>
-                  </Box>
-                )
-              )}
+                      <Checkbox
+                        size="small"
+                        sx={{ p: 0.5 }}
+                        checked={item.templates.every((t) => checked[t.id])}
+                        indeterminate={
+                          item.templates.some((t) => checked[t.id]) &&
+                          !item.templates.every((t) => checked[t.id])
+                        }
+                      />
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        noWrap
+                        sx={{ ml: 0.5, fontWeight: 600 }}
+                      >
+                        {item.groupLabel}
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Box
+                      key={item.id}
+                      onClick={() => handleToggleTemplate(item.id)}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        minHeight: 32,
+                        pl: item.groupLabel?.trim() ? 2.5 : 0.5,
+                        pr: 1.5,
+                        cursor: "pointer",
+                        opacity: checked[item.id] ? 1 : 0.55,
+                        "&:hover": { bgcolor: "action.hover" },
+                      }}
+                    >
+                      <Checkbox
+                        size="small"
+                        sx={{ p: 0.5 }}
+                        checked={Boolean(checked[item.id])}
+                      />
+                      <AnnotationTemplateIcon
+                        template={item}
+                        spriteImage={spriteImage}
+                        size={18}
+                        use3D={false}
+                      />
+                      <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+                        {item.label}
+                      </Typography>
+                    </Box>
+                  )
+                )}
+              </Box>
+              <Divider />
+              <Box
+                onClick={() => setAutonomous((v) => !v)}
+                sx={{
+                  px: 1.5,
+                  py: 1,
+                  cursor: "pointer",
+                  bgcolor: autonomous ? "action.selected" : "action.hover",
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center" }}>
+                  <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
+                    {autonomousS}
+                  </Typography>
+                  <Switch size="small" edge="end" checked={autonomous} />
+                </Box>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block" }}
+                >
+                  {autonomousHelpS}
+                </Typography>
+              </Box>
             </Box>
-          </Box>
-
-          <Box>
-            <Box
-              onClick={() => setAutonomous((v) => !v)}
-              sx={{ display: "flex", alignItems: "center", cursor: "pointer" }}
-            >
-              <Typography variant="subtitle2" sx={{ flex: 1, minWidth: 0 }}>
-                {autonomousS}
-              </Typography>
-              <Switch size="small" edge="end" checked={autonomous} />
-            </Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block" }}
-            >
-              {autonomousHelpS}
-            </Typography>
           </Box>
 
           <Box>
