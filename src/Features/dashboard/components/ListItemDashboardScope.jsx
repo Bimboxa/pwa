@@ -162,6 +162,7 @@ export default function ListItemDashboardScope({
       <ChipsScopeStats
         baseMapsCount={row.baseMapsCount}
         annotationsCount={row.annotationsCount}
+        aiCostMicros={row.aiCostMicros}
       />
 
       {row.isLocal && !readOnly && (

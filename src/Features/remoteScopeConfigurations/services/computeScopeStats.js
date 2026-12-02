@@ -15,6 +15,8 @@ import { isScopeBoundAnnotationInScope } from "Features/annotations/utils/templa
 // - baseMapsCount: non-deleted real baseMaps — isDetail baseMaps (rendered on
 //   the fly from PDFs, hidden from pickers) and the base maps of the hidden
 //   folders (scope.baseMapsSettings.disabledListingIds) are excluded.
+// - aiCostMicros: total cost of the scope's AI sessions (db.aiSessions),
+//   in micro-euros — "IA - 12.00€" chip of the dashboard scope rows.
 // The listing perimeter is the one createKrtoZip exports (shared util).
 export default async function computeScopeStats(scopeId) {
   const scope = await db.scopes.get(scopeId);
@@ -75,5 +77,14 @@ export default async function computeScopeStats(scopeId) {
       !disabledListingIds.has(bm.listingId)
   ).length;
 
-  return { annotationsCount, baseMapsCount };
+  const aiCostMicros = (
+    await db.aiSessions
+      .where("[projectId+scopeId]")
+      .equals([projectId, scopeId])
+      .toArray()
+  )
+    .filter((s) => !s.deletedAt)
+    .reduce((sum, s) => sum + (s.cost?.micros ?? 0), 0);
+
+  return { annotationsCount, baseMapsCount, aiCostMicros };
 }

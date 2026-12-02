@@ -1,13 +1,16 @@
 import { Box, Chip, Tooltip } from "@mui/material";
 import { Layers, Pentagon } from "@mui/icons-material";
 
+import { formatCostMicrosShort } from "Features/aiSessions/utils/formatAiSessionNumbers";
+
 import { TEXT_MUTED } from "../utils/dashboardStyles";
 
 // Content badges of a saved scope configuration: baseMaps count (Layers icon)
 // and annotations count (Pentagon icon). Counts come from the configuration
 // metadata (computeScopeStats at push time); a nullish count hides its chip,
 // so rows of older versions — or a backend not echoing the fields yet — show
-// nothing.
+// nothing. Same for the AI cost chip ("IA - 12.00€", aiCostMicros), hidden
+// while the scope's AI sessions cost nothing.
 
 const chipSx = {
   height: 20,
@@ -36,12 +39,18 @@ export function ChipScopeStat({ icon, label, tooltip, sx }) {
   return <Tooltip title={tooltip}>{chip}</Tooltip>;
 }
 
-export default function ChipsScopeStats({ baseMapsCount, annotationsCount }) {
+export default function ChipsScopeStats({
+  baseMapsCount,
+  annotationsCount,
+  aiCostMicros,
+}) {
   const showBaseMaps = baseMapsCount !== undefined && baseMapsCount !== null;
   const showAnnotations =
     annotationsCount !== undefined && annotationsCount !== null;
 
-  if (!showBaseMaps && !showAnnotations) return null;
+  const showAiCost = Number(aiCostMicros) > 0;
+
+  if (!showBaseMaps && !showAnnotations && !showAiCost) return null;
 
   return (
     <Box
@@ -59,6 +68,12 @@ export default function ChipsScopeStats({ baseMapsCount, annotationsCount }) {
           icon={<Pentagon />}
           label={annotationsCount}
           tooltip="Annotations"
+        />
+      )}
+      {showAiCost && (
+        <ChipScopeStat
+          label={`IA - ${formatCostMicrosShort(aiCostMicros)}`}
+          tooltip="Coût des sessions IA"
         />
       )}
     </Box>

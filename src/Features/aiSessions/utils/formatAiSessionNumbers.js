@@ -23,6 +23,11 @@ export function formatCost(cost) {
   return cost?.complete === false ? `≥ ${amount}` : amount;
 }
 
+// Compact amount for chips: 12000000 micros → "12.00€".
+export function formatCostMicrosShort(micros) {
+  return `${((Number(micros) || 0) / 1_000_000).toFixed(2)}€`;
+}
+
 export function sumAiSessions(sessions) {
   const total = {
     count: sessions?.length ?? 0,

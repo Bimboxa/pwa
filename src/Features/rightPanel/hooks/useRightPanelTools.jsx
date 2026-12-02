@@ -24,6 +24,7 @@ import {
 
 import { Badge, Box } from "@mui/material";
 
+import ChipAiSessionsTotalCost from "Features/aiSessions/components/ChipAiSessionsTotalCost";
 import IconAiSessionsTool from "Features/aiSessions/components/IconAiSessionsTool";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import IconCatStarEyes from "Features/icons/IconCatStarEyes";
@@ -232,6 +233,9 @@ export default function useRightPanelTools() {
       label: "IA",
       // The icon twinkles in the accent color while AI sessions run.
       icon: <IconAiSessionsTool />,
+      // Total cost of the scope's AI sessions, under the label (hidden
+      // while nothing was spent).
+      footer: <ChipAiSessionsTotalCost />,
       // AI sessions of the scope (Features/aiSessions): the "Détection auto"
       // sessions launched from the listings, their conversation and their
       // cost. Available in every module, bottom section. Same hard org gate

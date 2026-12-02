@@ -109,6 +109,7 @@ export default function VerticalMenu({
             {item.hotkeyLabel ?? item.hotkey}
           </Typography>
         )}
+        {item.footer}
         {item.badge && (
           <Chip
             label={item.badge}

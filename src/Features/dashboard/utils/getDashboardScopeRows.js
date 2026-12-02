@@ -4,7 +4,7 @@ import getScopeConfigMetaData from "Features/remoteScopeConfigurations/utils/get
 // Krto rows of a dashboard project item: local scopes first, then the remote
 // (not installed) scope configurations.
 // row = { scopeId, name, subText, isLocal, isFavorite, povPreviews,
-//         annotationsCount, baseMapsCount }
+//         annotationsCount, baseMapsCount, aiCostMicros }
 // `subText` = "author trigram, last configuration date".
 // The latest scopeConfiguration pushed for a local scope, when known, is
 // authoritative for the sub text, POV previews and content stats. The
@@ -56,6 +56,7 @@ export default function getDashboardScopeRows({
         povPreviews: config?.povPreviews,
         annotationsCount: metaData.annotationsCount,
         baseMapsCount: metaData.baseMapsCount,
+        aiCostMicros: metaData.aiCostMicros,
       };
     }),
     ...item.remoteConfigs.map((config) => {
@@ -69,6 +70,7 @@ export default function getDashboardScopeRows({
         povPreviews: config.povPreviews,
         annotationsCount: metaData.annotationsCount,
         baseMapsCount: metaData.baseMapsCount,
+        aiCostMicros: metaData.aiCostMicros,
       };
     }),
   ];

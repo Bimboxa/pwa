@@ -9,13 +9,14 @@ Statut : **frontend prêt** — le frontend envoie déjà `metaData` au Push et 
 Une entrée supplémentaire dans le `FormData` existant, chaîne JSON :
 
 ```
-metaData: {"annotationsCount":142,"baseMapsCount":6}
+metaData: {"annotationsCount":142,"baseMapsCount":6,"aiCostMicros":12000000}
 ```
 
 | Clé | Type | Rôle |
 |---|---|---|
 | `annotationsCount` | int | Nombre d'annotations non supprimées "visibles" du scope au moment du Push (pseudo-annotations techniques exclues côté front). |
 | `baseMapsCount` | int | Nombre de fonds de plan non supprimés du scope au moment du Push (fonds de détail générés à la volée exclus). |
+| `aiCostMicros` | int | Coût total des sessions IA du scope au moment du Push, en micro-euros (12000000 = 12,00 €). Badge « IA - 12.00€ » ; masqué si absent ou nul. |
 
 Le champ est **optionnel** : un Push sans `metaData` (ancien client, échec du calcul) reste valide. Le contenu est opaque pour le backend (stocké/retourné tel quel) — d'autres clés pourront s'y ajouter.
 

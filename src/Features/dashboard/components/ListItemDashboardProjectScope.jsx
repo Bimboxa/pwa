@@ -85,6 +85,7 @@ export default function ListItemDashboardProjectScope({
         <ChipsScopeStats
           baseMapsCount={row.baseMapsCount}
           annotationsCount={row.annotationsCount}
+          aiCostMicros={row.aiCostMicros}
         />
       </Box>
     </Tooltip>

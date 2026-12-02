@@ -103,6 +103,7 @@ export default function ListItemDailyScope({ item, onOpen }) {
           <ChipsScopeStats
             baseMapsCount={metaData.baseMapsCount}
             annotationsCount={metaData.annotationsCount}
+            aiCostMicros={metaData.aiCostMicros}
           />
           {showReadOnlyChip && (
             <Chip
