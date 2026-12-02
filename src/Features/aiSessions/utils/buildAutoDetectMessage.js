@@ -31,7 +31,9 @@ export default function buildAutoDetectMessage({
       ? "Repère les annotations des modèles visibles de la liste courante, en utilisant leurs descriptions et les exemples déjà dessinés, sans doublons."
       : "",
     options.autonomous
-      ? `Détection autonome : ${options.description}. Définis les modèles nécessaires et crée-les dans la liste courante.`
+      ? // Explicitly asks for the drawings: with "define and create the
+        // templates" alone, the model stops once the templates exist.
+        `Détection autonome : ${options.description}. Définis les modèles nécessaires dans la liste courante, puis repère et dessine sur le plan toutes les occurrences correspondantes. Ne t'arrête pas après la création des modèles : le résultat attendu, ce sont les annotations dessinées.`
       : "",
     options.currentListing && options.autonomous
       ? "Commence par les modèles existants, puis complète si nécessaire avec de nouveaux modèles dans le groupe IA."
