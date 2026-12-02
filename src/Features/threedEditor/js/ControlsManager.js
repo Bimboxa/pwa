@@ -1371,6 +1371,8 @@ export default class ControlsManager {
   //       dimmed annotation never captures the pivot), the nearest point
   //       of a scan base map mesh or of a scan point cloud, whichever is
   //       closer,
+  //   (a4) the scale figure of the « Personnage » command (the character
+  //       itself, not the margins of its card), when nearer than (a),
   //   (a3) the ground grid of the « Grille » command, where it is drawn,
   //   (b) the nearest basemap plane (infinite — robust even if the basemap
   //       image isn't drawn or is too small),
@@ -1434,6 +1436,23 @@ export default class ControlsManager {
       cloudHit && !(scanHit?.position && scanHit.distance <= cloudHit.distance)
         ? cloudHit
         : scanHit;
+    // (a4) Scale figure (« Personnage » command): out of the scene raycast
+    // (ScaleFigureManager), tested on the character itself — it catches the
+    // orbit point like a mesh when it is the nearest thing under the cursor.
+    const figureHit = this.sceneManager.scaleFigureManager?.intersectRay(ray, {
+      opaqueOnly: true,
+    });
+    if (
+      figureHit &&
+      !(meshHit && meshHit.distance <= figureHit.distance) &&
+      !(
+        nearestScanHit?.position &&
+        nearestScanHit.distance <= figureHit.distance
+      )
+    ) {
+      this._pivotSource = "mesh";
+      return this._pivotBest.copy(figureHit.point);
+    }
     if (
       nearestScanHit?.position &&
       !(meshHit && meshHit.distance <= nearestScanHit.distance)
