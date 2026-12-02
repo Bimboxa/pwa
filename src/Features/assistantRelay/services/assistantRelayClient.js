@@ -450,8 +450,15 @@ async function readEventStream(response, { signal, onEvent, onActivity }) {
         // `id:` = rank of the event in the journal of a detached chat turn
         // (what the client sends back to resume after it); null otherwise.
         const id = Number(lines.find((l) => l.startsWith("id: "))?.slice(4));
+        // `at:` = when the relay emitted the event (epoch ms), so a replayed
+        // journal keeps the real timing of its steps; null otherwise.
+        const at = Number(lines.find((l) => l.startsWith("at: "))?.slice(4));
         try {
-          onEvent?.(JSON.parse(data), Number.isInteger(id) ? id : null);
+          onEvent?.(
+            JSON.parse(data),
+            Number.isInteger(id) ? id : null,
+            Number.isInteger(at) && at > 0 ? at : null
+          );
         } catch (e) {
           console.log("[assistantRelay] bad SSE block", e);
         }

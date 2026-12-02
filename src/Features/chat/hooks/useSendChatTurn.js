@@ -224,9 +224,17 @@ export default function useSendChatTurn({
           })
         );
       };
+      // Time of the journal event being replayed (attach mode): its steps
+      // are timed by the relay's clock, not by the moment of the replay.
+      let replayTime = null;
       const recordTimeline = (event) => {
         if (isStale()) return;
-        const next = updateChatTimeline(timeline, event, Date.now(), message);
+        const next = updateChatTimeline(
+          timeline,
+          event,
+          replayTime ?? Date.now(),
+          message
+        );
         if (next === timeline) return;
         timeline = next;
         ensureBubble();
@@ -472,7 +480,7 @@ export default function useSendChatTurn({
         });
         const handlers = {
           signal: controller.signal,
-          onEvent: (event, seq) => {
+          onEvent: (event, seq, at) => {
             if (isStale() || controller.signal.aborted) return;
             if (seq) {
               // A re-attachment never delivers an event twice.
@@ -480,6 +488,10 @@ export default function useSendChatTurn({
               lastSeq = seq;
             }
             const replayed = Boolean(seq && seq <= replayedUntil);
+            if (replayed && at && !replayTime)
+              // The turn started then, not when this page attached to it.
+              progress = { ...progress, startedAt: at };
+            replayTime = replayed ? at : null;
             if (["done", "error", "cancelled"].includes(event.type))
               turnEnded = true;
             if (event.type !== "progress") recordTimeline(event);
