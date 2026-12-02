@@ -100,6 +100,10 @@ apply, plan picture or PDF to upload).
 - Between the two, the row is displayed as "Reprise…" (`RESUMING`,
   `resolveAiSessionStatus` with `canResume`): launcher's device, `relayTurnId`
   known, turn not reported lost (`lostAiSessionIds`).
+- Replayed steps are timed with the relay's emission time (SSE field `at:`),
+  not with the moment of the replay; the turn's total duration starts at its
+  first journal event. A relay that does not send `at:` falls back to the
+  local clock.
 - "Stop" calls `POST /chat/turns/:id/cancel`; closing the page no longer
   stops anything.
 - A relay older than detached turns refuses the field (400): the turn is sent
