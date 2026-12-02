@@ -38,6 +38,8 @@ import {
 } from "../constants/drawingToolHotkeys";
 import buildToolDraft from "../utils/buildToolDraft";
 import { getDraftSessionKey } from "Features/annotations/utils/templatelessAnnotations";
+import { isOffsetZoneDraft } from "Features/offsetZones/utils/offsetZonePredicates";
+import { getOffsetZoneDrawingTools } from "Features/offsetZones/utils/startOffsetZoneTools";
 import {
   SURFACE_CUT_TOOL_TYPE,
   isSurfaceCutDraft,
@@ -305,14 +307,18 @@ export default function useDrawingToolHotkeys() {
       }
 
       const drawingShape = s.annotations.newAnnotation?.drawingShape;
-      if (!drawingShape) return;
+      // An offset zone draft has no drawing shape: its own group.
+      const isZoneDraft = isOffsetZoneDraft(s.annotations.newAnnotation);
+      if (!drawingShape && !isZoneDraft) return;
       // The group of the editor shown (the 3D-only « Pinceau » in the Dessin
       // module's 3D editor — this hook stays mounted under it), minus the
       // tools needing a template for a template-less draft.
-      const tools = getDrawingToolsByShape(drawingShape, {
-        editor: selectDrawingToolsEditor(s),
-        templateless: !s.annotations.newAnnotation?.annotationTemplateId,
-      });
+      const tools = drawingShape
+        ? getDrawingToolsByShape(drawingShape, {
+            editor: selectDrawingToolsEditor(s),
+            templateless: !s.annotations.newAnnotation?.annotationTemplateId,
+          })
+        : getOffsetZoneDrawingTools();
       if (tools.length === 0) return;
 
       // Tab / Shift+Tab — cycle through the group.
