@@ -18,13 +18,10 @@ import {
 import db from "App/db/db";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import { setCalibrationTargets } from "Features/baseMapEditor/baseMapEditorSlice";
-import calibrateBaseMapVersionService from "Features/mapEditor/services/calibrateBaseMapVersionService";
-import {
+import computeCalibrationTransform, {
   DEFAULT_RED,
   DEFAULT_GREEN,
 } from "Features/mapEditor/utils/computeCalibrationTransform";
-
-import FieldCalibrationOptions from "./FieldCalibrationOptions";
 
 export default function DialogCalibration2D({ open, onClose }) {
   // data
@@ -35,17 +32,12 @@ export default function DialogCalibration2D({ open, onClose }) {
     (s) => s.baseMapEditor.calibrationTargetsByVersionId
   );
 
-  const calibrationKeepScale = useSelector(
-    (s) => s.baseMapEditor.calibrationKeepScale
-  );
-  const calibrationAnchor = useSelector(
-    (s) => s.baseMapEditor.calibrationAnchor
-  );
-
   const versions = baseMap?.versions || [];
   const activeVersion = baseMap?.getActiveVersion();
 
-  const otherVersions = versions.filter((v) => v.id !== activeVersion?.id);
+  const otherVersions = versions.filter(
+    (v) => v.id !== activeVersion?.id
+  );
 
   // state
 
@@ -58,15 +50,49 @@ export default function DialogCalibration2D({ open, onClose }) {
   async function handleCalibrate() {
     if (!activeVersion || !referenceVersionId || !baseMap) return;
 
-    const newTransform = await calibrateBaseMapVersionService({
-      baseMap,
-      referenceVersionId,
-      calibrationTargetsByVersionId,
-      keepScale: calibrationKeepScale,
-      anchor: calibrationAnchor,
-      dispatch,
+    const refVersion = versions.find((v) => v.id === referenceVersionId);
+    if (!refVersion) return;
+
+    const activeTargets = calibrationTargetsByVersionId[activeVersion.id] || {
+      red: DEFAULT_RED,
+      green: DEFAULT_GREEN,
+    };
+    const refTargets = calibrationTargetsByVersionId[referenceVersionId] || {
+      red: DEFAULT_RED,
+      green: DEFAULT_GREEN,
+    };
+
+    const refSize = baseMap.getImageSize();
+    if (!refSize) return;
+
+    const activeTransform = activeVersion.transform || {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+    };
+
+    const newTransform = computeCalibrationTransform({
+      activeTargets,
+      refTargets,
+      refSize,
+      activeTransform,
     });
+
     if (!newTransform) return;
+
+    await db.baseMapVersions.update(activeVersion.id, {
+      transform: newTransform,
+    });
+
+    // After calibration, features are aligned — move targets to reference positions
+    dispatch(
+      setCalibrationTargets({
+        versionId: activeVersion.id,
+        red: { x: refTargets.red.x, y: refTargets.red.y },
+        green: { x: refTargets.green.x, y: refTargets.green.y },
+      })
+    );
 
     onClose();
   }
@@ -115,22 +141,19 @@ export default function DialogCalibration2D({ open, onClose }) {
           </Select>
         </FormControl>
 
-        <Box sx={{ mt: 1.5 }}>
-          <FieldCalibrationOptions />
-        </Box>
-
         <Box
           sx={{
-            mt: 1,
+            mt: 2,
             p: 1.5,
             bgcolor: "action.hover",
             borderRadius: 1,
           }}
         >
           <Typography variant="caption" color="text.secondary">
-            {calibrationKeepScale
-              ? "Le calage calcule la translation et la rotation à appliquer, sans modifier l'échelle des deux versions. La pastille d'ancrage est superposée à celle de la référence, la direction entre les deux pastilles donne la rotation ; leur distance n'est pas utilisée."
-              : "Le calage calcule automatiquement la translation, la rotation et l'échelle à appliquer pour aligner les deux versions. La cible rouge sert de point d'ancrage, la direction entre les deux cibles donne la rotation et leur distance détermine l'échelle."}
+            Le calage calcule automatiquement la translation et l'échelle à
+            appliquer pour aligner les deux versions. La cible rouge sert de
+            point d'ancrage pour la translation, la distance entre les deux
+            cibles détermine l'échelle.
           </Typography>
         </Box>
       </DialogContent>

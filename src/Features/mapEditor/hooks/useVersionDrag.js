@@ -94,30 +94,29 @@ export default function useVersionDrag({ basePose, viewportRef }) {
           const w = imageSize.width;
           const h = imageSize.height;
 
-          // The version image may be turned (transform.rotation, degrees,
-          // clockwise on screen): the pointer delta is read along the
-          // image's own x axis, and the corner opposite to the handle stays
-          // where it is.
-          const rad = ((Number(startTransform.rotation) || 0) * Math.PI) / 180;
-          const cos = Math.cos(rad);
-          const sin = Math.sin(rad);
-          const localDx = dx * cos + dy * sin;
+          let deltaK = 0;
+          if (handleType.includes("E")) {
+            deltaK = dx / w;
+          } else {
+            deltaK = -dx / w;
+          }
 
-          const startScale = startTransform.scale || 1;
-          const deltaK = handleType.includes("E") ? localDx / w : -localDx / w;
-          const newScale = Math.max(0.001, startScale + deltaK);
+          const newScale = Math.max(
+            0.001,
+            (startTransform.scale || 1) + deltaK
+          );
           newTransform.scale = newScale;
 
-          // Fixed corner, in image px: T' = T + (s - s') · Rot · F
-          const fixed = {
-            x: handleType.includes("W") ? w : 0,
-            y: handleType.includes("N") ? h : 0,
-          };
-          const kDiff = startScale - newScale;
-          newTransform.x =
-            startTransform.x + kDiff * (fixed.x * cos - fixed.y * sin);
-          newTransform.y =
-            startTransform.y + kDiff * (fixed.x * sin + fixed.y * cos);
+          const kDiff = newScale - (startTransform.scale || 1);
+          const widthChange = w * kDiff;
+          const heightChange = h * kDiff;
+
+          if (handleType.includes("W")) {
+            newTransform.x = startTransform.x - widthChange;
+          }
+          if (handleType.includes("N")) {
+            newTransform.y = startTransform.y - heightChange;
+          }
         }
       }
 

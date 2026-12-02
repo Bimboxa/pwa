@@ -3,15 +3,19 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   setIsCalibrating,
   setShowCalibration,
+  setCalibrationTargets,
 } from "Features/baseMapEditor/baseMapEditorSlice";
 
+import db from "App/db/db";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useShowMainBaseMapControls from "../hooks/useShowMainBaseMapControls";
-import calibrateBaseMapVersionService from "Features/mapEditor/services/calibrateBaseMapVersionService";
+import computeCalibrationTransform, {
+  DEFAULT_RED,
+  DEFAULT_GREEN,
+} from "Features/mapEditor/utils/computeCalibrationTransform";
 
 import { Box, Button } from "@mui/material";
 
-import FieldCalibrationOptions from "Features/mapEditor/components/FieldCalibrationOptions";
 import BaseMapSelectorInMapEditorV2 from "./BaseMapSelectorInMapEditorV2";
 import BaseMapVersionSelectorInTopBar from "./BaseMapVersionSelectorInTopBar";
 import FieldBaseMapZInTopBar from "./FieldBaseMapZInTopBar";
@@ -34,12 +38,6 @@ export default function SectionMainBaseMapControls() {
   const calibrationTargetsByVersionId = useSelector(
     (s) => s.baseMapEditor.calibrationTargetsByVersionId
   );
-  const calibrationKeepScale = useSelector(
-    (s) => s.baseMapEditor.calibrationKeepScale
-  );
-  const calibrationAnchor = useSelector(
-    (s) => s.baseMapEditor.calibrationAnchor
-  );
   const baseMap = useMainBaseMap();
 
   // helpers
@@ -59,15 +57,49 @@ export default function SectionMainBaseMapControls() {
   async function handleConfirmCalibration() {
     if (!baseMap || !versionCompareId) return;
 
-    const newTransform = await calibrateBaseMapVersionService({
-      baseMap,
-      referenceVersionId: versionCompareId,
-      calibrationTargetsByVersionId,
-      keepScale: calibrationKeepScale,
-      anchor: calibrationAnchor,
-      dispatch,
+    const activeVersion = baseMap.getActiveVersion();
+    if (!activeVersion) return;
+
+    const activeTargets = calibrationTargetsByVersionId[activeVersion.id] || {
+      red: DEFAULT_RED,
+      green: DEFAULT_GREEN,
+    };
+    const refTargets = calibrationTargetsByVersionId[versionCompareId] || {
+      red: DEFAULT_RED,
+      green: DEFAULT_GREEN,
+    };
+
+    const refSize = baseMap.getImageSize();
+    if (!refSize) return;
+
+    const activeTransform = activeVersion.transform || {
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+    };
+
+    const newTransform = computeCalibrationTransform({
+      activeTargets,
+      refTargets,
+      refSize,
+      activeTransform,
     });
+
     if (!newTransform) return;
+
+    await db.baseMapVersions.update(activeVersion.id, {
+      transform: newTransform,
+    });
+
+    // Move active targets to reference positions after calibration
+    dispatch(
+      setCalibrationTargets({
+        versionId: activeVersion.id,
+        red: { x: refTargets.red.x, y: refTargets.red.y },
+        green: { x: refTargets.green.x, y: refTargets.green.y },
+      })
+    );
 
     dispatch(setIsCalibrating(false));
     dispatch(setShowCalibration(false));
@@ -87,7 +119,6 @@ export default function SectionMainBaseMapControls() {
       {!isCommentsModule && <FieldBaseMapZInTopBar />}
       {isBaseMapsModule && isCalibrating && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: 2 }}>
-          <FieldCalibrationOptions dense />
           <Button
             size="small"
             variant="outlined"
