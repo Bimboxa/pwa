@@ -81,8 +81,16 @@ const popperMapListingsSlice = createSlice({
     // Dessin modules, 2D and 3D. Arming the section line tool turns it back
     // on (startBaseMapLinkTools).
     showSectionLines: true,
+    // « Gabarits » toggle of the commands toolbar (ButtonToggleTemplatesPopper):
+    // the popper is not rendered any more. The helpers that replace it (drawing
+    // helper, paste, subtract...) still show. Not persisted: a reload brings
+    // the popper back.
+    hidden: false,
   },
   reducers: {
+    setPopperHidden(state, action) {
+      state.hidden = Boolean(action.payload);
+    },
     setShowSectionLines(state, action) {
       state.showSectionLines = Boolean(action.payload);
     },
@@ -167,7 +175,11 @@ export const {
   setBaseMapsListDetached,
   setCompact,
   setShowSectionLines,
+  setPopperHidden,
 } = popperMapListingsSlice.actions;
+
+export const selectPopperHidden = (state) =>
+  Boolean(state.popperMapListings.hidden);
 
 export const selectShowSectionLines = (state) =>
   state.popperMapListings.showSectionLines !== false;

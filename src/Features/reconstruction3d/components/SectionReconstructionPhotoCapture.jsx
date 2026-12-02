@@ -47,12 +47,12 @@ export default function SectionReconstructionPhotoCapture({
   // strings
 
   const addS = "Ajouter une photo";
-  const templateS = "Modèle d'annotation de la photo";
-  const noTemplateS = "Aucun modèle « Image »";
+  const templateS = "Gabarit de la photo";
+  const noTemplateS = "Aucun gabarit « Image »";
   const noTemplateHelpS =
-    "Créez un modèle d'annotation de forme « Image » dans une liste du module Dessin";
+    "Créez un gabarit de forme « Image » dans une liste du module Dessin";
   const armS =
-    "Armer l'ajout de photos avec ce modèle (un 2e clic prend la photo)";
+    "Armer l'ajout de photos avec ce gabarit (un 2e clic prend la photo)";
   const shootS =
     "Capturer l'image affichée et l'ajouter là où regarde la caméra";
   const noScopeS = "Sélectionnez un Krto pour ajouter une photo.";

@@ -13,7 +13,7 @@ export default function ButtonSelectorAnnotationTemplateVariantDense({
   onChange,
   annotationTemplates,
   listings,
-  placeholder = "Sélectionner un modèle",
+  placeholder = "Sélectionner un gabarit",
   bgcolor = null,
   ...props
 }) {

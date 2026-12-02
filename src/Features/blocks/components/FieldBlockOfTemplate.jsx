@@ -13,7 +13,7 @@ export default function FieldBlockOfTemplate({ value, onChange }) {
   const labelS = "Bloc";
   const newS = "Nouveau bloc";
   const captionNewS =
-    "Un bloc portant le libellé du modèle sera créé. Dessinez ensuite ses annotations sur son fond de plan de blocs.";
+    "Un bloc portant le libellé du gabarit sera créé. Dessinez ensuite ses annotations sur son fond de plan de blocs.";
 
   // data
 

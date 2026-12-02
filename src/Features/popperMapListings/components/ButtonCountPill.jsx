@@ -2,7 +2,7 @@ import { Box, Tooltip, Typography } from "@mui/material";
 
 // ---------------------------------------------------------------------------
 // ButtonCountPill — count pill that toggles a visibility (listing rows, the
-// active listing band, the « Annotations sans modèle » row): filled in the
+// active listing band, the « Annotations sans gabarit » row): filled in the
 // accent while visible, outlined while hidden. With a count of 0 the pill
 // has no background nor border — just the figure, in the accent while
 // visible, greyed (like the hidden row's name) while hidden.

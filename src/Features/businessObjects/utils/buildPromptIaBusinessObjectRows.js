@@ -42,7 +42,7 @@ export default function buildPromptIaBusinessObjectRows({
     ...(item.code ? { code: item.code } : {}),
     ...(item.refQty != null ? { refQty: item.refQty } : {}),
     ...(item.description ? { description: item.description } : {}),
-    // « lien par modèle »: template ids already written to the database
+    // « lien par gabarit »: template ids already written to the database
     ...(item.linkedTemplateIds?.length
       ? { linkedTemplateIds: item.linkedTemplateIds }
       : {}),

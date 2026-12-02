@@ -56,7 +56,7 @@ export default function PanelBlockTemplateProperties({
     "Ce bloc n'a pas encore d'annotation. Ouvrez son fond de plan de blocs, dessinez-y ses annotations puis liez-les au bloc.";
   const openS = "Ouvrir le fond de plan de blocs";
   const placeS = "Insérer des instances";
-  const missingS = "Le bloc de ce modèle est introuvable.";
+  const missingS = "Le bloc de ce gabarit est introuvable.";
   const emptyBlockS = "Ce bloc n'a pas encore d'annotation à insérer.";
   const onBlocksBaseMapS =
     "Ouvrez un fond de plan du projet pour y positionner le bloc.";

@@ -3,7 +3,7 @@ import { getExcludedAnnotationIds } from "./excludedAnnotationIds.js";
 
 // Annotations feeding each business object = the rel-linked ones ("Lien par
 // annotation", db.relsBusinessObjectAnnotation) ∪ the template-linked ones
-// ("Lien par modèle", businessObject.linkedTemplateIds: every annotation of
+// ("Lien par gabarit", businessObject.linkedTemplateIds: every annotation of
 // the template among `annotations`, mesh cells and templateless annotations
 // excluded) minus the object's exclusions (businessObject.excludedAnnotationIds,
 // see excludedAnnotationIds.js). One row per (object, annotation) whatever

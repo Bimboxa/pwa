@@ -65,7 +65,7 @@ export function getTemplatelessDraft(drawingShape, rememberedProps) {
 // options.locate: { businessObjectId, listingId } — locate mode of a
 // business-objects module (active object of a located listing): the draft
 // keeps `isTemplateless` but carries the business-objects listingId (the
-// annotation is written in that listing, « Sans modèle » row) and the
+// annotation is written in that listing, « Sans gabarit » row) and the
 // LOCATE_BUSINESS_OBJECT interceptor (main annotation of the object).
 export default function startTemplatelessDraw(
   dispatch,

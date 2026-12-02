@@ -205,7 +205,7 @@ export default function useApplyLiveDetectionJob() {
             )
               throw liveError(
                 "AI_TASK_MAPPING_CHANGED",
-                "Un modèle associé a été supprimé ou déplacé. Rouvrez la tâche pour vérifier les correspondances."
+                "Un gabarit associé a été supprimé ou déplacé. Rouvrez la tâche pour vérifier les correspondances."
               );
           }
           relativeToBaseMap = true;

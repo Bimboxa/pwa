@@ -23,7 +23,7 @@ const plural = (n, word, pluralWord = `${word}s`) =>
 export default function SectionMeshBrushPaintedTotal() {
   // strings
 
-  const titleS = "Déjà peint avec ce modèle";
+  const titleS = "Déjà peint avec ce gabarit";
 
   // data
 

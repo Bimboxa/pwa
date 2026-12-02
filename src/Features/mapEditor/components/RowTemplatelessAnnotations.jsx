@@ -18,7 +18,7 @@ import useOpenTemplatelessAnnotationsPanel from "Features/mapEditor/hooks/useOpe
 import useSelectAnnotationsOnMap from "Features/mapEditor/hooks/useSelectAnnotationsOnMap";
 
 // ---------------------------------------------------------------------------
-// RowTemplatelessAnnotations — « Annotations sans modèle » row of the
+// RowTemplatelessAnnotations — « Annotations sans gabarit » row of the
 // PopperMapListings AND of the docked Dessin panel (PanelDrawing), pinned at
 // the top of the panel above the revolution axes, in the same white rounded
 // card as the axis rows (inset in the grey panel): the annotations drawn
@@ -37,12 +37,12 @@ import useSelectAnnotationsOnMap from "Features/mapEditor/hooks/useSelectAnnotat
 export default function RowTemplatelessAnnotations({ annotations }) {
   // strings
 
-  const labelS = "Annotations sans modèle";
+  const labelS = "Annotations sans gabarit";
   const propertiesS = "Propriétés";
-  const hideS = "Masquer les annotations sans modèle";
-  const showS = "Afficher les annotations sans modèle";
+  const hideS = "Masquer les annotations sans gabarit";
+  const showS = "Afficher les annotations sans gabarit";
   const tooltipS =
-    "Annotations dessinées sans modèle — cliquer pour les sélectionner";
+    "Annotations dessinées sans gabarit — cliquer pour les sélectionner";
 
   // data
 

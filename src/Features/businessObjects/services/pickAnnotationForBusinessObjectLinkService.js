@@ -12,7 +12,7 @@ import toggleAnnotationBusinessObjectExclusionService from "./toggleAnnotationBu
 // Picking mode click on an annotation (2D InteractionLayer and 3D
 // MainThreedEditor share it): toggles the annotation's N-N link to the armed
 // business object — or, in the EXCLUDE flavour, its exclusion from the
-// object's "Lien par modèle" —, refreshes the Dexie mirrors and toasts the
+// object's "Lien par gabarit" —, refreshes the Dexie mirrors and toasts the
 // outcome. The caller stays in the mode (only Escape exits it).
 export default async function pickAnnotationForBusinessObjectLinkService({
   annotationId,
@@ -37,7 +37,7 @@ export default async function pickAnnotationForBusinessObjectLinkService({
       setToaster(
         result === "skipped"
           ? {
-              message: `Le modèle de cette annotation n'est pas lié par modèle à "${businessObject.label}"`,
+              message: `Le gabarit de cette annotation n'est pas lié par gabarit à "${businessObject.label}"`,
               severity: "warning",
             }
           : result === "excluded"

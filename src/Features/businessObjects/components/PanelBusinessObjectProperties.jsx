@@ -292,7 +292,7 @@ export default function PanelBusinessObjectProperties() {
   }, [businessObjectId, effectiveTab]);
 
   // helpers — annotations feeding the object (rel-linked "Lien par
-  // annotation" + template-linked "Lien par modèle", one row per
+  // annotation" + template-linked "Lien par gabarit", one row per
   // annotation: {annotation, rel | null, byAnnotation, byTemplate}) +
   // rolled-up quantities
 
@@ -350,7 +350,7 @@ export default function PanelBusinessObjectProperties() {
   const isArmed = linkingBusinessObjectId === businessObject?.id;
   const isLinking = isArmed && linkingMode === "LINK";
   const isExcluding = isArmed && linkingMode === "EXCLUDE";
-  // "Lien par modèle" present: exclusions (and the EXCLUDE picking mode)
+  // "Lien par gabarit" present: exclusions (and the EXCLUDE picking mode)
   // make sense
   const hasTemplateLinks = getLinkedTemplateIds(businessObject).length > 0;
 
@@ -504,7 +504,7 @@ export default function PanelBusinessObjectProperties() {
     dispatch(triggerRelsBusinessObjectAnnotationUpdate());
   }
 
-  // "Lien par modèle" exclusions of ONE annotation (sub-panel rows)
+  // "Lien par gabarit" exclusions of ONE annotation (sub-panel rows)
   function handleExclude(annotation) {
     setExclusions({
       businessObject,

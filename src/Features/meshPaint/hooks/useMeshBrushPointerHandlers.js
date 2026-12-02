@@ -566,7 +566,7 @@ export default function useMeshBrushPointerHandlers() {
         label = target.allParts ? "Retirer tout" : "Retirer";
         tone = "REMOVE";
       } else if (target.action === "REPLACED") {
-        label = `Remplacer « ${target.replacedLabel || "autre modèle"} »${
+        label = `Remplacer « ${target.replacedLabel || "autre gabarit"} »${
           target.allParts ? " et peindre tout" : ""
         }`;
         tone = "REPLACE";
@@ -645,7 +645,7 @@ export default function useMeshBrushPointerHandlers() {
                 setToaster({
                   message: `${n} ${noun}${n > 1 ? "s" : ""} non peinte${
                     n > 1 ? "s" : ""
-                  } : pas de sol au pied, ou annotation de ce modèle déjà en place`,
+                  } : pas de sol au pied, ou annotation de ce gabarit déjà en place`,
                   severity: "warning",
                 })
               );
@@ -679,7 +679,7 @@ export default function useMeshBrushPointerHandlers() {
             dispatch(
               setToaster({
                 message:
-                  "Annotation non créée pour éviter un doublon : une annotation de ce modèle existe déjà à cet endroit",
+                  "Annotation non créée pour éviter un doublon : une annotation de ce gabarit existe déjà à cet endroit",
                 isError: true,
               })
             );

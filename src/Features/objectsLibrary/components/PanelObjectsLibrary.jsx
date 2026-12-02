@@ -241,7 +241,7 @@ export default function PanelObjectsLibrary() {
             Bibliothèque
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Modèles d&apos;annotations configurés
+            Gabarits configurés
           </Typography>
         </Box>
         <IconButton size="small" onClick={handleClose}>

@@ -57,8 +57,8 @@ export default function RowAnnotationTemplateGroupHeader({
 
   const renameS = "Renommer";
   const deleteS = "Supprimer";
-  const showS = "Afficher les modèles du groupe";
-  const hideS = "Masquer les modèles du groupe";
+  const showS = "Afficher les gabarits du groupe";
+  const hideS = "Masquer les gabarits du groupe";
 
   // data
 

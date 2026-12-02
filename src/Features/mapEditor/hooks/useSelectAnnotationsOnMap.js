@@ -8,11 +8,11 @@ import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 // ---------------------------------------------------------------------------
 // useSelectAnnotationsOnMap — select a set of annotations on the map from a
-// list row (« Annot. sans modèle » orphans, « Annotations sans modèle »
+// list row (« Annot. sans gabarit » orphans, « Annotations sans gabarit »
 // templateless draws): same item shape as the 2D lasso selection
 // (InteractionLayer buildItem / PanelTemplateAnnotations "Tout sél."), then
 // the multi-selection properties panel — unless `openProperties: false`
-// (the « Annotations sans modèle » row click only selects on the map; its
+// (the « Annotations sans gabarit » row click only selects on the map; its
 // "Propriétés" button opens its own panel).
 // ---------------------------------------------------------------------------
 

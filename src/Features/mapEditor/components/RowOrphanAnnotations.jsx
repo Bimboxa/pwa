@@ -17,8 +17,8 @@ import useOrphanAnnotationsRow from "Features/mapEditor/hooks/useOrphanAnnotatio
 import { ORPHAN_LABEL } from "Features/annotations/utils/orphanAnnotations";
 
 // ---------------------------------------------------------------------------
-// RowOrphanAnnotations — « Annot. sans modèle » row of the templates lists
-// (PopperMapListings + Dessin left panel), right above "Nouveau modèle": the
+// RowOrphanAnnotations — « Annot. sans gabarit » row of the templates lists
+// (PopperMapListings + Dessin left panel), right above "Nouveau gabarit": the
 // annotations of the listing whose template no longer exists, on the main
 // base map. Rendered only when there is at least one. Click selects them all
 // on the map (multi-selection panel: delete, reassign a template from the
@@ -61,7 +61,7 @@ export default function RowOrphanAnnotations({
   const hideS = "Masquer";
   const showS = "Afficher";
   const tooltipS =
-    "Annotations dont le modèle a été supprimé — cliquer pour les sélectionner";
+    "Annotations dont le gabarit a été supprimé — cliquer pour les sélectionner";
 
   // data
 

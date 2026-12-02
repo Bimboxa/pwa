@@ -215,7 +215,7 @@ export default function ButtonSettingOut({ command, ctx, state, hotkeyLabel }) {
                 selectedAnnotationTemplateId={selectedTemplateId}
                 onChange={setSelectedTemplateId}
                 filterTemplate={filterPointTemplate}
-                emptyText="Aucun modèle de point dans ce plan de repérage"
+                emptyText="Aucun gabarit de point dans ce plan de repérage"
               />
             )}
           </Box>

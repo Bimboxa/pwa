@@ -33,7 +33,7 @@ export default function SectionAnnotationCote({ annotation, overrideFields }) {
   // strings
 
   const titleS = annotation?.type === "RULER" ? "Cotes de la règle" : "Cote";
-  const lockedS = "Réglages verrouillés par le modèle";
+  const lockedS = "Réglages verrouillés par le gabarit";
   const resetS =
     annotation?.type === "RULER"
       ? "Réinitialiser la position des étiquettes"

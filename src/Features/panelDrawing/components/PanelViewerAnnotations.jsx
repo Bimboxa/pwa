@@ -38,7 +38,7 @@ export default function PanelViewerAnnotations({ header }) {
 
   const descriptionS =
     "Toutes les listes du repérage, en lecture seule : contrôlez les " +
-    "quantités et l'affichage de chaque modèle.";
+    "quantités et l'affichage de chaque gabarit.";
   const emptyS = "Aucune annotation sur les fonds de plan affichés.";
 
   // data

@@ -693,7 +693,7 @@ function AnnotationTemplateRow({
               <>
                 {!readOnly && (
                   <Tooltip
-                    title="Modifier le modèle d'une annotation"
+                    title="Modifier le gabarit d'une annotation"
                     arrow
                     placement="bottom"
                   >
@@ -922,24 +922,24 @@ function AnnotationTemplatesForListing({
   // annotation quantities of the rows.
   paintedQtiesByTemplateId,
   visibleTemplateIds,
-  // "Nouveau modèle" draft defaults (e.g. the isBusinessObjectAnnotation
+  // "Nouveau gabarit" draft defaults (e.g. the isBusinessObjectAnnotation
   // flag of a business-objects listing's location templates).
   templateDefaults,
   // Listing linked from another scope: read-only rows, no reorder, no
-  // "Nouveau modèle".
+  // "Nouveau gabarit".
   readOnly = false,
   // Locate mode (business-objects module, active object of a located
   // listing): the object's listing, forwarded to the rows — drawing one of
   // its location templates locates the object.
   locateListing = null,
   // Library of a located listing (locate mode, listing.locationTemplateListingIds):
-  // drawing rows only — no orphan row, no "Nouveau modèle" / empty state,
+  // drawing rows only — no orphan row, no "Nouveau gabarit" / empty state,
   // no procedures; an empty library says so.
   libraryMode = false,
 }) {
   // strings
 
-  const emptyLibraryS = "Aucun modèle";
+  const emptyLibraryS = "Aucun gabarit";
 
   // data
 
@@ -947,7 +947,7 @@ function AnnotationTemplatesForListing({
     filterByListingId: listingId,
     sortByOrder: true,
   });
-  // « Sans modèle » row of a business-objects listing (own block of the
+  // « Sans gabarit » row of a business-objects listing (own block of the
   // locate mode): the annotations drawn without template on its objects.
   const isBusinessObjectsListing = useSelector(
     (s) =>
@@ -1053,9 +1053,9 @@ function AnnotationTemplatesForListing({
         </Typography>
       )}
 
-      {/* « Sans modèle » (business-objects listing: annotations drawn with
-          the « Dessin » command on its objects), « Annot. sans modèle »
-          (orphan annotations of the listing) then + Nouveau modele — hidden
+      {/* « Sans gabarit » (business-objects listing: annotations drawn with
+          the « Dessin » command on its objects), « Annot. sans gabarit »
+          (orphan annotations of the listing) then + Nouveau gabarit — hidden
           in 3D (read-only), while SELECT-filtering, for a listing linked from
           another scope and for a library */}
       {canEdit && isBusinessObjectsListing && (
@@ -1110,7 +1110,7 @@ function AnnotationTemplatesForListing({
             </Box>
           </Box>
           <Typography variant="body2" color="panel.textLight">
-            Nouveau modèle
+            Nouveau gabarit
           </Typography>
         </ListItemButton>
       )}
@@ -1735,12 +1735,13 @@ export default function PopperMapListings() {
   // business-objects module without an active object forces EDIT.
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
   const collapsed = useSelector((s) => s.popperMapListings.collapsed);
+  const popperHidden = useSelector((s) => s.popperMapListings.hidden);
   const selectedItem = useSelector((s) => s.selection.selectedItems[0] || null);
 
   // Ouvrages modules — the ACTIVE object is the popper's drawing context:
   // - LOCATED listing (opt-in listing.canLocateBusinessObjects): the popper
   //   narrows to the object — its name as title, the location templates of
-  //   its listing (+ "Nouveau modèle"); drawing one of them LOCATES the object
+  //   its listing (+ "Nouveau gabarit"); drawing one of them LOCATES the object
   //   (see useDrawFromTemplate). No listing selector, no drawing tools.
   // - otherwise: plain Dessin panel titled with the object's name; every
   //   annotation drawn from a template LINKS to the object at commit
@@ -1875,11 +1876,11 @@ export default function PopperMapListings() {
       : {}),
   });
 
-  // « Annotations sans modèle » row (Dessin popper): the annotations drawn
+  // « Annotations sans gabarit » row (Dessin popper): the annotations drawn
   // without template in the selected scope, eye-hidden ones included like
   // the template rows — the same scoping as every counter of the panel.
   // Cut lines (Maillage) have their own row and eye: out of the
-  // « Annotations sans modèle » row.
+  // « Annotations sans gabarit » row.
   const templatelessAnnotations = useMemo(
     () =>
       (allAnnotationsInclHidden ?? []).filter(
@@ -2425,7 +2426,7 @@ export default function PopperMapListings() {
     activeListing && isLinkedListing(activeListing.id)
       ? "listingFromOtherScope.main"
       : "secondary.main";
-  // Without any template the block is the dashed "Nouveau modèle" empty
+  // Without any template the block is the dashed "Nouveau gabarit" empty
   // state, a frame of its own: no accent card around it (two frames would
   // be redundant).
   const activeListingHasTemplates =
@@ -2523,6 +2524,12 @@ export default function PopperMapListings() {
   // duplicate, below the paste / subtract / drawing helpers in precedence.
   if (helpersEnabled && duplicatesActive) {
     return <PopperDuplicatesHelper />;
+  }
+
+  // « Gabarits » toggle of the commands toolbar off: no popper — the helpers
+  // above (drawing helper included) keep showing.
+  if (popperHidden) {
+    return null;
   }
 
   // Business-objects modules with the docked left panel: the panel
@@ -2876,7 +2883,7 @@ export default function PopperMapListings() {
               </Box>
             )}
 
-          {/* « Annotations sans modèle » in the Maillage module (3D only):
+          {/* « Annotations sans gabarit » in the Maillage module (3D only):
               the cotes / rulers drawn there with the toolbar commands
               (DRAW_COTE / DRAW_RULER) — same row as in the Dessin popper,
               under « Lignes de coupe ». The Maillage popper is a legend
@@ -2892,7 +2899,7 @@ export default function PopperMapListings() {
               </Box>
             )}
 
-          {/* « Annotations sans modèle » — pinned at the very top, above the
+          {/* « Annotations sans gabarit » — pinned at the very top, above the
               axes, in the same white rounded card as the axis rows (Dessin
               popper, scope-level: the « Dessin » command needs no listing),
               hidden in 3D and while SELECT-filtering. */}
@@ -2910,7 +2917,7 @@ export default function PopperMapListings() {
             )}
 
           {/* Axes de révolution — pinned at the top under « Annotations sans
-              modèle », above the listings
+              gabarit », above the listings
               block, as soon as the base map carries one (drawn on this plan
               / placed on this vertical base map): one row per axis in a
               rounded card on the grey, without section header, with the
@@ -3049,8 +3056,8 @@ export default function PopperMapListings() {
                   selector), each row always expanded with its templates. The
                   row's hover eye toggles all the listing's template eyes. */}
               {/* Locate mode: the object's listing — its own location
-                  templates (« Modèles spécifiques »), the « Sans modèle »
-                  and orphan rows, « Nouveau modèle » — then one block per
+                  templates (« Gabarits spécifiques »), the « Sans gabarit »
+                  and orphan rows, « Nouveau gabarit » — then one block per
                   template library (annotation listing of the scope): drawing
                   any of these rows locates the active object. */}
               {isLocateBusinessObjectMode && (
@@ -3124,7 +3131,7 @@ export default function PopperMapListings() {
                          accent card of its selected row / band above
                          (same inset), so the templates read as the
                          listing's. Everything of the listing lives inside
-                         (group headers, rows, "Nouveau modèle", orphans,
+                         (group headers, rows, "Nouveau gabarit", orphans,
                          procedures). Without any template, the dashed
                          empty state stands alone on the grey. */
                       <Box

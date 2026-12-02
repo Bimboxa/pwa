@@ -968,7 +968,7 @@ export default function useAnnotationsV2(options) {
       useMainBusinessObjectLabelByAnnotationId();
 
     // eyes of the templateless annotations: the global « Annotations sans
-    // modèle » row of the Dessin module and the per-listing « Sans modèle »
+    // gabarit » row of the Dessin module and the per-listing « Sans gabarit »
     // rows of the located business-objects listings (sentinel keys, see
     // getAnnotationTemplateKey) — memoized Set, stable while nothing changes
     const hiddenTemplateIdSet = useSelector(
@@ -989,7 +989,7 @@ export default function useAnnotationsV2(options) {
     const showSectionLines = useSelector(selectShowSectionLines);
     const showBaseMapLinks =
       includeBaseMapLinks && isSectionLinesModule && showSectionLines;
-    // eye of the orphan annotations (« Annot. sans modèle » row)
+    // eye of the orphan annotations (« Annot. sans gabarit » row)
     const hideOrphans = useSelector((s) =>
       selectHiddenAnnotationTemplateIdSet(s).has(ORPHAN_TEMPLATE_ID)
     );
@@ -3248,7 +3248,7 @@ export default function useAnnotationsV2(options) {
           }
           // Orphan annotation (template missing / soft-deleted): kept as-is
           // with its own style; flagged (display-only) for the solo and the
-          // eye of the « Annot. sans modèle » row.
+          // eye of the « Annot. sans gabarit » row.
           if (
             templatesLoaded &&
             annotation?.annotationTemplateId &&

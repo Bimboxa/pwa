@@ -190,7 +190,7 @@ export default function BusinessObjectTreeItem({
   const isArmed = linkingBusinessObjectId === businessObject.id;
   const isLinking = isArmed && linkingMode === "LINK";
   const isExcluding = isArmed && linkingMode === "EXCLUDE";
-  // "Lien par modèle" present: the EXCLUDE picking mode ("liaison −") is
+  // "Lien par gabarit" present: the EXCLUDE picking mode ("liaison −") is
   // offered
   const hasTemplateLinks = getLinkedTemplateIds(businessObject).length > 0;
   const isTitle = Boolean(businessObject.isTitle);
@@ -266,7 +266,7 @@ export default function BusinessObjectTreeItem({
     : "Lier des annotations au clic sur la carte";
   const excludingS = isExcluding
     ? "Quitter le mode exclusion"
-    : "Exclure des annotations au clic sur la carte (lien par modèle)";
+    : "Exclure des annotations au clic sur la carte (lien par gabarit)";
   const drillS = "Voir le contenu";
   const qtyLabel =
     hasQuantities && linkedCount > 0
@@ -423,7 +423,7 @@ export default function BusinessObjectTreeItem({
   }
 
   // Same, EXCLUDE flavour: annotation clicks exclude / re-include the
-  // annotation from the object's "Lien par modèle".
+  // annotation from the object's "Lien par gabarit".
   function handleExcludingClick(e) {
     e.stopPropagation();
     dispatch(

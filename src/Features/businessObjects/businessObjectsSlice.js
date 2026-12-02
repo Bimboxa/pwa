@@ -62,7 +62,7 @@ const businessObjectsInitialState = {
   linkingBusinessObjectId: null,
   // picking mode flavour — "LINK": a click toggles a rel ("Lien par
   // annotation"); "EXCLUDE": a click toggles an exclusion from the object's
-  // "Lien par modèle" (excludedAnnotationIds). Meaningful only while
+  // "Lien par gabarit" (excludedAnnotationIds). Meaningful only while
   // linkingBusinessObjectId is set; back to "LINK" whenever it is cleared.
   linkingMode: "LINK",
   // picking mode: work package armed for link/unlink clicks on the map

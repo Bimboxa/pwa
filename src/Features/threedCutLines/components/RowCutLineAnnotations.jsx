@@ -15,7 +15,7 @@ import IconCutLineTrace from "./IconCutLineTrace";
 
 // ---------------------------------------------------------------------------
 // RowCutLineAnnotations — « Lignes de coupe » row of the PopperMapListings,
-// pinned at the top of the panel above « Annotations sans modèle », in the
+// pinned at the top of the panel above « Annotations sans gabarit », in the
 // same white rounded card: the CUT_LINE annotations (Maillage module,
 // Features/threedCutLines) of the popper's annotations set. On the right:
 //   - a light grey debug button copying their data to the clipboard (same

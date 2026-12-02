@@ -31,7 +31,7 @@ export default function CommentBlockDrawAction({
 
   // strings
 
-  const missingS = "Modèle d'annotation introuvable";
+  const missingS = "Gabarit introuvable";
   const readOnlyS = "Dessin indisponible en lecture seule";
   const drawS = "Dessiner";
 

@@ -121,7 +121,7 @@ export default function SectionListingProcedures({
   const missingParamsS = "Choisissez d'abord les paramètres de la procédure";
   const drawSourceS = "Dessiner l'annotation de départ";
   const noSourceTemplateS =
-    "Aucun modèle de la liste n'est lié à cette procédure.";
+    "Aucun gabarit de la liste n'est lié à cette procédure.";
   const drawIn2dS =
     "Passez dans l'éditeur 2D pour dessiner l'annotation de départ.";
   const noSourceS =

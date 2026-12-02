@@ -63,7 +63,7 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
   const vectorizeS = "Vectoriser";
   const rasterizeS = "Rasteriser";
   const actionsCaptionS =
-    "À partir de la couche visible à l'écran (devant ou derrière le fond de plan, selon le côté regardé) : « Vectoriser » trace les lignes du nuage de points (annotations sans modèle), « Rasteriser » l'imprime dans une nouvelle version de l'image.";
+    "À partir de la couche visible à l'écran (devant ou derrière le fond de plan, selon le côté regardé) : « Vectoriser » trace les lignes du nuage de points (annotations sans gabarit), « Rasteriser » l'imprime dans une nouvelle version de l'image.";
   const noScopeS = "Sélectionnez un Krto pour vectoriser la coupe.";
   const versionLabelS = "Coupe rasterisée";
   const rasterizedS = "Nuage de points imprimé dans une nouvelle version.";

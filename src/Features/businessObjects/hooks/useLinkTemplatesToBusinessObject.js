@@ -14,7 +14,7 @@ import {
 } from "../utils/excludedAnnotationIds";
 import { removeTemplateView3d } from "../utils/templateView3d";
 
-// "Lien par modèle": links / unlinks a business object to whole annotation
+// "Lien par gabarit": links / unlinks a business object to whole annotation
 // templates (businessObject.linkedTemplateIds, see utils/linkedTemplateIds).
 // Writes through useUpdateBusinessObject (which triggers the business
 // objects update: the rollups re-read the objects) and toasts the result.
@@ -42,8 +42,8 @@ export default function useLinkTemplatesToBusinessObject() {
       });
       const message =
         ids.length === 1
-          ? `Modèle "${labelById?.[ids[0]] ?? "?"}" lié à "${businessObject.label}"`
-          : `${ids.length} modèles liés à "${businessObject.label}"`;
+          ? `Gabarit "${labelById?.[ids[0]] ?? "?"}" lié à "${businessObject.label}"`
+          : `${ids.length} gabarits liés à "${businessObject.label}"`;
       dispatch(setToaster({ message }));
     } catch (error) {
       console.error("[businessObjects] link templates", error);
@@ -87,7 +87,7 @@ export default function useLinkTemplatesToBusinessObject() {
       await updateBusinessObject(businessObject.id, updates);
       dispatch(
         setToaster({
-          message: `Lien par modèle retiré de "${businessObject.label}"`,
+          message: `Lien par gabarit retiré de "${businessObject.label}"`,
         })
       );
     } catch (error) {

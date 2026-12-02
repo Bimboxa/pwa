@@ -6,7 +6,7 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
     const result = { ...annotation };
 
     // Libellé propre de l'annotation (champ de la ligne), avant le repli sur
-    // le libellé du modèle plus bas : c'est ce que rend l'étiquette
+    // le libellé du gabarit plus bas : c'est ce que rend l'étiquette
     // ("Etiquette"), volontairement découplée des entités. Déjà posé en amont
     // pour les annotations liées à une entité (useAnnotationsV2), où `label`
     // porte alors le libellé de l'entité.

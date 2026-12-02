@@ -97,16 +97,16 @@ export default function IconButtonMoreActionsAnnotationTemplate({
       </Menu>
 
       <Dialog open={openDelete} onClose={() => setOpenDelete(false)}>
-        <DialogTitle>Supprimer le modèle</DialogTitle>
+        <DialogTitle>Supprimer le gabarit</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
             {annotationCount > 0
-              ? `${annotationCount} annotation${annotationCount > 1 ? "s" : ""} associée${annotationCount > 1 ? "s" : ""} à ce modèle seront également supprimées.`
-              : "Aucune annotation associée à ce modèle."}
+              ? `${annotationCount} annotation${annotationCount > 1 ? "s" : ""} associée${annotationCount > 1 ? "s" : ""} à ce gabarit seront également supprimées.`
+              : "Aucune annotation associée à ce gabarit."}
           </Typography>
           {meshPaintCount > 0 && (
             <Typography variant="body2" sx={{ mt: 1 }}>
-              {`${meshPaintCount} partie${meshPaintCount > 1 ? "s" : ""} peinte${meshPaintCount > 1 ? "s" : ""} avec ce modèle ${meshPaintCount > 1 ? "seront" : "sera"} également supprimée${meshPaintCount > 1 ? "s" : ""}.`}
+              {`${meshPaintCount} partie${meshPaintCount > 1 ? "s" : ""} peinte${meshPaintCount > 1 ? "s" : ""} avec ce gabarit ${meshPaintCount > 1 ? "seront" : "sera"} également supprimée${meshPaintCount > 1 ? "s" : ""}.`}
             </Typography>
           )}
         </DialogContent>

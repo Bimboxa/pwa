@@ -25,11 +25,11 @@ export default function DialogDeleteUnusedAnnotationTemplates({
 }) {
   // strings
 
-  const titleS = "Supprimer les modèles non utilisés";
+  const titleS = "Supprimer les gabarits non utilisés";
   const cancelS = "Annuler";
   const deleteS = "Supprimer";
-  const noneInScopeS = "Aucun modèle non utilisé dans ce scope.";
-  const noneInListingS = "Aucun modèle non utilisé dans cette liste.";
+  const noneInScopeS = "Aucun gabarit non utilisé dans ce scope.";
+  const noneInListingS = "Aucun gabarit non utilisé dans cette liste.";
 
   // data
 
@@ -46,7 +46,7 @@ export default function DialogDeleteUnusedAnnotationTemplates({
   const listingCount = candidates?.listingCount ?? 0;
   const hasUnused = templateCount > 0 || listingCount > 0;
 
-  const templatesS = `${templateCount} modèle${templateCount > 1 ? "s" : ""}`;
+  const templatesS = `${templateCount} gabarit${templateCount > 1 ? "s" : ""}`;
   const listingsS = `${listingCount} liste${listingCount > 1 ? "s" : ""}`;
 
   let messageS = "";

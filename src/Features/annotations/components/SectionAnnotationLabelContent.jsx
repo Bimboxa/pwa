@@ -68,7 +68,7 @@ export default function SectionAnnotationLabelContent({ annotation }) {
         {showLabelLocked && (
           <LockIcon
             fontSize="small"
-            titleAccess="Verrouillé par le modèle"
+            titleAccess="Verrouillé par le gabarit"
             sx={{ color: "text.disabled" }}
           />
         )}
@@ -93,8 +93,8 @@ export default function SectionAnnotationLabelContent({ annotation }) {
           }
           label={
             templateLabel
-              ? `Libellé du modèle · ${templateLabel}`
-              : "Libellé du modèle"
+              ? `Libellé du gabarit · ${templateLabel}`
+              : "Libellé du gabarit"
           }
           options={{ type: "switch", showAsField: true }}
         />

@@ -44,11 +44,11 @@ export default function SectionKrtoPreview({
 }) {
   // strings
 
-  const titleS = "Modèles d'annotations";
+  const titleS = "Gabarits";
   const helperS =
     helper ??
     "Ces listes seront ajoutées au Krto, prêtes à annoter. Vous pourrez en retirer ensuite.";
-  const noLibrariesS = emptyLabel ?? "Aucun modèle";
+  const noLibrariesS = emptyLabel ?? "Aucun gabarit";
   const addListingS = "+ Ajouter";
   const newListingPlaceholderS = "Nom de la liste";
 

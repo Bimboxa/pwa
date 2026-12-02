@@ -49,7 +49,7 @@ function buildSteps(message) {
     message.localStep === "publish_error";
   const counts =
     run.annotationCount != null
-      ? ` (${run.annotationCount} annotations, ${run.templateCount ?? 0} modèles)`
+      ? ` (${run.annotationCount} annotations, ${run.templateCount ?? 0} gabarits)`
       : "";
   const labels = [
     `PDF reçu — ${stringifyFileSize(message.pdfByteSize) || "taille inconnue"}`,

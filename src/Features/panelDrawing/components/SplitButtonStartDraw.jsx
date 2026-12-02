@@ -21,7 +21,7 @@ import { DRAWING_TOOLS_EDITOR_3D } from "Features/mapEditor/utils/filterDrawingT
 // template color (same scheme as the popper's tool button: alpha background +
 // colored icon, solid color + white icon on hover): the left segment shows
 // the active tool and starts drawing, the right arrow opens the tool picker
-// (other tools of the template's drawing shape + "Éditer le modèle").
+// (other tools of the template's drawing shape + "Éditer le gabarit").
 // ---------------------------------------------------------------------------
 
 const segmentSx = {

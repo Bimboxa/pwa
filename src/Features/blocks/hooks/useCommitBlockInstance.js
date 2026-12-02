@@ -19,7 +19,7 @@ export default function useCommitBlockInstance() {
     "Un bloc ne peut pas être inséré sur un fond de plan de blocs.";
   const noScopeS = "Sélectionnez un Krto avant d'insérer un bloc.";
   const emptyBlockS =
-    "Ce bloc n'a pas encore d'annotation : dessinez-les sur son fond de plan de blocs (propriétés du modèle).";
+    "Ce bloc n'a pas encore d'annotation : dessinez-les sur son fond de plan de blocs (propriétés du gabarit).";
 
   // data
 

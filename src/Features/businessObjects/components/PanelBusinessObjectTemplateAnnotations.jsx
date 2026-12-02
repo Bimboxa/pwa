@@ -40,14 +40,14 @@ export default function PanelBusinessObjectTemplateAnnotations({
   // strings
 
   const backS = "Retour aux quantités";
-  const noTemplateS = "Sans modèle";
+  const noTemplateS = "Sans gabarit";
   const unlinkS = "Délier cette annotation";
-  const excludeS = "Exclure du calcul (lien par modèle)";
+  const excludeS = "Exclure du calcul (lien par gabarit)";
   const reincludeS = "Réintégrer dans le calcul";
   const excludedS = "Exclue";
-  const emptyS = "Aucune annotation liée pour ce modèle";
+  const emptyS = "Aucune annotation liée pour ce gabarit";
   const byTemplateS =
-    "Lien par modèle : toutes les annotations du modèle sont liées, sauf celles exclues.";
+    "Lien par gabarit : toutes les annotations du gabarit sont liées, sauf celles exclues.";
   const countS =
     `${rows.length} annotation${rows.length > 1 ? "s" : ""}` +
     (excludedRows.length > 0

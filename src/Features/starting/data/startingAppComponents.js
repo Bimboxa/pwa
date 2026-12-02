@@ -67,7 +67,7 @@ export const APP_COMPONENTS = [
     key: "MODULE_PANEL",
     label: () => "Panneau du module",
     description: () =>
-      "Le contenu du module sélectionné : listes, modèles, outils de dessin.",
+      "Le contenu du module sélectionné : listes, gabarits, outils de dessin.",
     zones: ["module_panel"],
   },
   {
@@ -88,7 +88,7 @@ export const APP_COMPONENTS = [
     key: "ANNOTATIONS_PANEL",
     label: () => "Panneau d'annotations",
     description: () =>
-      "Liste flottante des annotations du fond de plan, par liste et par modèle.",
+      "Liste flottante des annotations du fond de plan, par liste et par gabarit.",
     zones: ["annotations_panel"],
   },
   {

@@ -68,7 +68,7 @@ export default function MenuMoreActionsActiveListing({
   const addFavoriteS = "Ajouter aux favoris";
   const removeFavoriteS = "Retirer des favoris";
   const duplicateS = "Dupliquer";
-  const deleteUnusedTemplatesS = "Supprimer les modèles non utilisés";
+  const deleteUnusedTemplatesS = "Supprimer les gabarits non utilisés";
   const deleteS = "Supprimer la liste";
   const enablePromptIaS = "Activer le prompt IA";
   const autoDetectionS = "Détection auto";

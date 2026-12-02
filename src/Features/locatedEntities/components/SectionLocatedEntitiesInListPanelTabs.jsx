@@ -14,7 +14,7 @@ export default function SectionLocatedEntitiesInListPanelTabs() {
   // helpers - tabs
 
   const tabs = [
-    { id: "ANNOTATION_TEMPLATES", label: "Modèles" },
+    { id: "ANNOTATION_TEMPLATES", label: "Gabarits" },
     { id: "ANNOTATIONS", label: "Annotations" },
     { id: "ENTITIES", label: "Objets" },
   ];

@@ -9,7 +9,7 @@ import { getQtyFormulaKey, getQtyFormulasByTemplateId } from "./qtyFormula.js";
 // resolveBusinessObjectAnnotationLinks). Mesh cells are listed in their row
 // but not counted (their parent is already counted).
 // businessObject (optional): its custom quantity formulas are applied and
-// its template links ("Lien par modèle") flag the rows; a linked template
+// its template links ("Lien par gabarit") flag the rows; a linked template
 // without annotation gets an EMPTY row so the link stays visible.
 // options.relAnnotationIds (optional Set): ids of the annotations linked by
 // annotation (rels) — counted per row in relLinkedCount (null when the set

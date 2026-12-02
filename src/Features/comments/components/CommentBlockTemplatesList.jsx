@@ -61,7 +61,7 @@ export default function CommentBlockTemplatesList({
 
   // strings
 
-  const missingS = "Modèles d'annotation introuvables";
+  const missingS = "Gabarits introuvables";
   const soloS = "Solo";
   const exitSoloS = "Quitter le solo";
 

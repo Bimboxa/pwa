@@ -125,7 +125,7 @@ export default function FieldStrokeWidthCompact({
           overrideFields={overrideFields}
           onOverrideFieldsChange={onOverrideFieldsChange}
           disabledFields={disabledFields}
-          lockTitle="Verrouiller l'épaisseur pour le modèle"
+          lockTitle="Verrouiller l'épaisseur pour le gabarit"
         />
       </Box>
 

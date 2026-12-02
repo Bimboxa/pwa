@@ -124,7 +124,7 @@ export default function FieldFillCompact({
           disabled={colorDisabled && opacityDisabled}
           title={
             colorDisabled
-              ? "Couleur verrouillée par le modèle (opacité modifiable)"
+              ? "Couleur verrouillée par le gabarit (opacité modifiable)"
               : "Couleur et opacité"
           }
           sx={{
@@ -162,7 +162,7 @@ export default function FieldFillCompact({
           overrideFields={overrideFields}
           onOverrideFieldsChange={onOverrideFieldsChange}
           disabledFields={disabledFields}
-          lockTitle="Verrouiller couleur, motif et opacité pour le modèle"
+          lockTitle="Verrouiller couleur, motif et opacité pour le gabarit"
         />
       </Box>
 

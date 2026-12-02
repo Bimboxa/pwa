@@ -6,7 +6,7 @@ const EMPTY = { rows: [], missingCount: 0 };
 const NO_LAYER_S = "sans calque";
 
 // Joins the duplicates of the last run with the helper's live annotations /
-// templates into display rows: label (own label, else « Modèle 03 » numbered
+// templates into display rows: label (own label, else « Gabarit 03 » numbered
 // in the template's draw order like the Dessin panel), the template (icon),
 // overlap text in m / m² (calibrated run) or px / px². Annotations deleted since the run are
 // counted in `missingCount` instead of rendered. `layerText` is only set when

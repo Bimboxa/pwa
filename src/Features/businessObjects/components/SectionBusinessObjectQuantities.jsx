@@ -45,7 +45,7 @@ function getRefQtyText(refQty) {
 // percentage) then one card per annotation template
 // (CardBusinessObjectTemplateQty). The "+" of the "Annotations liées"
 // heading opens DialogLinkBusinessObjectAnnotations: link "Par annotation"
-// (picking mode, rels) or "Par modèle" (whole-template link,
+// (picking mode, rels) or "Par gabarit" (whole-template link,
 // businessObject.linkedTemplateIds). The cards cover every annotation
 // feeding the object, the MAIN ones ("Localisation") included — the rollup
 // counts both.

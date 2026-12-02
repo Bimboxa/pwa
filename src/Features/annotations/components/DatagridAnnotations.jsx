@@ -100,7 +100,7 @@ export default function DatagridAnnotations({
                     return <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: 1 }}><AnnotationIcon annotation={params.row} /></Box>;
                 }
             },
-            { field: "templateLabel", headerName: "Modèle", flex: 1, minWidth: 150 },
+            { field: "templateLabel", headerName: "Gabarit", flex: 1, minWidth: 150 },
         ];
         if (showListingName) {
             cols.push({ field: "listingName", headerName: "Liste", flex: 1, minWidth: 150 });

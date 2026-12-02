@@ -35,12 +35,12 @@ export default function SectionAnnotationPathArray({ annotation }) {
 
   const titleS = "Calepinage";
   const stepS = "Longueur";
-  const pickTemplateS = "Choisir un modèle…";
-  const emptyS = "Aucun modèle de polyligne ou d'objet 3D";
+  const pickTemplateS = "Choisir un gabarit…";
+  const emptyS = "Aucun gabarit de polyligne ou d'objet 3D";
   const removeS = "Supprimer le calepinage";
   const countS = (n) => (n > 1 ? `${n} éléments` : `${n} élément`);
   const helperS =
-    "Répète un modèle le long de la ligne, par cordes de cette longueur.";
+    "Répète un gabarit le long de la ligne, par cordes de cette longueur.";
 
   // data
 

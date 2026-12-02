@@ -8,7 +8,7 @@ import { ORPHAN_TEMPLATE_ID } from "Features/annotations/utils/orphanAnnotations
 import useSelectAnnotationsOnMap from "Features/mapEditor/hooks/useSelectAnnotationsOnMap";
 
 // ---------------------------------------------------------------------------
-// useOrphanAnnotationsRow — actions of the « Annot. sans modèle » row
+// useOrphanAnnotationsRow — actions of the « Annot. sans gabarit » row
 // (RowOrphanAnnotations): solo / eye of the orphan annotations through the
 // orphan sentinel template id, and the click = select every orphan of the
 // row on the map. Shared by PopperMapListings and the Dessin left panel.

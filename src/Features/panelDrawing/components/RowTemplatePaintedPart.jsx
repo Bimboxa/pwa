@@ -61,7 +61,7 @@ export default function RowTemplatePaintedPart({
       : "La face peinte n'existe plus sur l'objet : partie non comptée";
   const conflictS = "Doublon";
   const conflictTooltipS =
-    "Partie aussi peinte par un modèle plus récent : non comptée";
+    "Partie aussi peinte par un gabarit plus récent : non comptée";
   const staleS = "À vérifier";
   const staleTooltipS = "Quantité à vérifier (ouvrir en 3D)";
   const only3dS = "Disponible en 3D";

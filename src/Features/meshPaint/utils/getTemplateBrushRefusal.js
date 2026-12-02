@@ -16,10 +16,10 @@ export const TEMPLATE_BRUSH_REFUSAL = Object.freeze({
 });
 
 export const TEMPLATE_BRUSH_REFUSAL_LABELS = Object.freeze({
-  NO_TEMPLATE: "Aucun modèle armé",
+  NO_TEMPLATE: "Aucun gabarit armé",
   READ_ONLY: "Annotation en lecture seule",
-  SAME_TEMPLATE: "Cette annotation porte déjà ce modèle",
-  INCOMPATIBLE: "Modèle incompatible avec cette annotation",
+  SAME_TEMPLATE: "Cette annotation porte déjà ce gabarit",
+  INCOMPATIBLE: "Gabarit incompatible avec cette annotation",
 });
 
 // Annotation types the template brush accepts: the `points` family the

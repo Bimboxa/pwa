@@ -23,7 +23,7 @@ import { isComponentShape } from "Features/annotationComponents/utils/isComponen
 import groupAnnotationTemplatesByGroupLabel from "Features/annotations/utils/groupAnnotationTemplatesByGroupLabel";
 
 // ---------------------------------------------------------------------------
-// ListListingAnnotationTemplatesGrouped — the "Modèles" card of the listing
+// ListListingAnnotationTemplatesGrouped — the "Gabarits" card of the listing
 // properties panel. Same grouped rendering as the PopperMapListings (group
 // headers / dividers from groupLabel, one compact row per template, drag &
 // drop reorder on orderIndex) without the editor-only controls (solo, eye,

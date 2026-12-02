@@ -9,7 +9,7 @@ import { setToaster } from "Features/layout/layoutSlice";
 import setBusinessObjectAnnotationExclusionsService from "../services/setBusinessObjectAnnotationExclusionsService";
 
 // Excludes / re-includes annotations from a business object's "Lien par
-// modèle" (see services/setBusinessObjectAnnotationExclusionsService),
+// gabarit" (see services/setBusinessObjectAnnotationExclusionsService),
 // refreshes the readers and toasts the result.
 export default function useSetBusinessObjectAnnotationExclusions() {
   const dispatch = useDispatch();

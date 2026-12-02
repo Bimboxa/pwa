@@ -1194,7 +1194,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         dispatch(
           setToaster({
             message:
-              "Impossible de poser le rectangle : le fond de plan n'a pas d'échelle ou le modèle n'a pas de dimensions.",
+              "Impossible de poser le rectangle : le fond de plan n'a pas d'échelle ou le gabarit n'a pas de dimensions.",
             severity: "warning",
           })
         );
@@ -1529,7 +1529,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       dispatch(
         setToaster({
           message:
-            "Impossible de texturer la zone : le fond de plan n'a pas d'échelle ou le modèle n'a pas de dimensions.",
+            "Impossible de texturer la zone : le fond de plan n'a pas d'échelle ou le gabarit n'a pas de dimensions.",
           severity: "warning",
         })
       );
@@ -1549,7 +1549,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     if (!layout.centers.length) {
       dispatch(
         setToaster({
-          message: "La zone est plus petite qu'un rectangle du modèle.",
+          message: "La zone est plus petite qu'un rectangle du gabarit.",
           severity: "info",
         })
       );

@@ -54,18 +54,18 @@ export default function FieldAnnotationTemplateComponentItems({
   const titleS = "Composant";
   const isSurface = shape === COMPONENT_POLYGON_SHAPE;
   const helperS = isSurface
-    ? "Une surface dessinée avec ce modèle crée les annotations des modèles inclus, sur ses contours et ses ouvertures."
-    : "Une ligne dessinée avec ce modèle crée une annotation par modèle inclus.";
+    ? "Une surface dessinée avec ce gabarit crée les annotations des gabarits inclus, sur ses contours et ses ouvertures."
+    : "Une ligne dessinée avec ce gabarit crée une annotation par gabarit inclus.";
   const emptyS = isSurface
-    ? "Aucun autre modèle de ligne ou de surface dans cette liste"
-    : "Aucun autre modèle de ligne dans cette liste";
+    ? "Aucun autre gabarit de ligne ou de surface dans cette liste"
+    : "Aucun autre gabarit de ligne dans cette liste";
   const drawnAsS = "Tracé";
   const drawnAsLineS = "Ligne";
   const drawnAsSurfaceS = "Surface";
   const exteriorS = "Contour ext.";
   const interiorS = "Contours int.";
   const contoursTooltipS =
-    "Contours de la surface dessinée suivis par ce modèle : extérieur, intérieurs (ouvertures)";
+    "Contours de la surface dessinée suivis par ce gabarit : extérieur, intérieurs (ouvertures)";
   const wholeSurfaceS = "Surface";
   const openingsS = "Ouvertures";
   const surfaceTargetTooltipS =

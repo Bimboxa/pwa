@@ -218,7 +218,7 @@ const BOUNDARY_DETECT_SHORTCUTS = [
 // Shortcuts of the « Pinceau » armed in the 2D editor (template brush:
 // InteractionLayer MESH_BRUSH branch + useTemplateBrushClick).
 const TEMPLATE_BRUSH_2D_SHORTCUTS = [
-  { key: "Clic", label: "Appliquer le modèle / dupliquer" },
+  { key: "Clic", label: "Appliquer le gabarit / dupliquer" },
   { key: "D", label: "Dupliquer l'annotation cible" },
   { key: "Esc", label: "Quitter le pinceau" },
 ];
@@ -312,7 +312,7 @@ export default function SectionDrawingHelperContent() {
   // strings
 
   const meshBrushHiddenS =
-    "Le modèle actif est masqué : les parties peintes ne seront pas visibles.";
+    "Le gabarit actif est masqué : les parties peintes ne seront pas visibles.";
   const meshBrushOptionsS = "Options de peinture";
   const meshBrushPartS = "Partie peinte";
   const meshBrushFaceS = "Facette";
@@ -321,12 +321,12 @@ export default function SectionDrawingHelperContent() {
   const meshBrushPaintAllFacesS = "Peindre toutes les faces de l'annotation";
   const meshBrushPaintAllEdgesS = "Peindre toutes les arêtes de l'annotation";
   const templateBrushConvertS =
-    "Cliquez sur une annotation pour lui appliquer le modèle";
+    "Cliquez sur une annotation pour lui appliquer le gabarit";
   const templateBrushDuplicateS =
-    "Cliquez sur une annotation pour la dupliquer avec le modèle";
+    "Cliquez sur une annotation pour la dupliquer avec le gabarit";
   const templateBrushSwitchS = "Dupliquer l'annotation cible";
   const templateBrushHiddenS =
-    "Le modèle actif est masqué : les annotations converties ou dupliquées ne seront pas visibles.";
+    "Le gabarit actif est masqué : les annotations converties ou dupliquées ne seront pas visibles.";
   const boundaryDetectS =
     "Clic : surlignez la frontière à cheval sur le vide et le plan, clic pour arrêter. Entrée : la ligne suit la limite entre les deux.";
   const boundaryDetectBrushHintS =
@@ -788,7 +788,7 @@ export default function SectionDrawingHelperContent() {
             textAlign: "center",
           }}
         >
-          Cliquez sur une annotation pour modifier son modèle
+          Cliquez sur une annotation pour modifier son gabarit
         </Box>
       )}
       {isTemplateBrush2d && (

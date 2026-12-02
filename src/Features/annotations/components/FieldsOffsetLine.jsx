@@ -63,7 +63,7 @@ const OFFSET_UNIT_OPTIONS = [
 ];
 
 const LABEL_SOURCE_OPTIONS = [
-  { value: OFFSET_LINE_LABEL_SOURCE_TEMPLATE, label: "Modèle" },
+  { value: OFFSET_LINE_LABEL_SOURCE_TEMPLATE, label: "Gabarit" },
   { value: OFFSET_LINE_LABEL_SOURCE_ANNOTATION, label: "Annotation" },
 ];
 

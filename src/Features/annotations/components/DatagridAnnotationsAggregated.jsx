@@ -96,7 +96,7 @@ export default function DatagridAnnotationsAggregated({
       { field: "layerName", headerName: "Calque", flex: 1, minWidth: 120 },
       {
         field: "templateLabel",
-        headerName: "Modèle",
+        headerName: "Gabarit",
         flex: 1,
         minWidth: 150,
       },

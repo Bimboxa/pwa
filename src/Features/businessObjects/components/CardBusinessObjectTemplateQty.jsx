@@ -64,7 +64,7 @@ VIEW3D_OPTIONS_BY_TYPE.RECTANGLE = VIEW3D_OPTIONS_BY_TYPE.POLYGON;
 // Card of one annotation template feeding a business object ("Quantités"
 // tab): template + bulk actions (link / unlink every annotation of the
 // template), the link kinds as chips — "Lien par annotation" (rels) and / or
-// "Lien par modèle" (whole-template link, every annotation of the template
+// "Lien par gabarit" (whole-template link, every annotation of the template
 // in the scope) —, the annotations line (count, resulting quantity, button
 // to the annotations list) and the editable quantity formula — evaluated
 // per annotation with S = surface, L = length, U = unit count, then summed;
@@ -94,27 +94,27 @@ export default function CardBusinessObjectTemplateQty({
 }) {
   // strings
 
-  const noTemplateS = "Sans modèle";
+  const noTemplateS = "Sans gabarit";
   const formulaS = "Formule";
   const helperS =
-    "S = surface, L = longueur, U = unité (par annotation). Un nombre seul = quantité saisie pour le modèle.";
+    "S = surface, L = longueur, U = unité (par annotation). Un nombre seul = quantité saisie pour le gabarit.";
   const byAnnotationS = "Lien par annotation";
-  const byTemplateS = "Lien par modèle";
+  const byTemplateS = "Lien par gabarit";
   const isByTemplate = Boolean(row.isLinkedByTemplate);
   const hasRelLinks = (row.relLinkedCount ?? 0) > 0;
-  let linkAllS = "Toutes les annotations du modèle sont liées";
-  if (isByTemplate) linkAllS += " (lien par modèle)";
+  let linkAllS = "Toutes les annotations du gabarit sont liées";
+  if (isByTemplate) linkAllS += " (lien par gabarit)";
   else if (unlinkedCount > 0)
-    linkAllS = `Lier toutes les annotations du modèle (${unlinkedCount} non liée${
+    linkAllS = `Lier toutes les annotations du gabarit (${unlinkedCount} non liée${
       unlinkedCount > 1 ? "s" : ""
     })`;
   const unlinkAllS = isByTemplate
-    ? "Retirer le lien par modèle"
-    : "Délier toutes les annotations du modèle";
+    ? "Retirer le lien par gabarit"
+    : "Délier toutes les annotations du gabarit";
   const openS = "Voir les annotations liées";
   const countS =
     `${row.annotationsCount} annotation${row.annotationsCount > 1 ? "s" : ""}${
-      isByTemplate ? " du modèle" : ""
+      isByTemplate ? " du gabarit" : ""
     }` +
     (excludedCount > 0
       ? ` · ${excludedCount} exclue${excludedCount > 1 ? "s" : ""}`

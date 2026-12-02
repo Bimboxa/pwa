@@ -18,8 +18,8 @@ import {
 
 const titleS = "Taille du texte";
 const unitS = "pt";
-const inheritedS = "Hérité du modèle";
-const lockedS = "Verrouillé par le modèle";
+const inheritedS = "Hérité du gabarit";
+const lockedS = "Verrouillé par le gabarit";
 const resetS = "Réinit.";
 
 // Text size of an annotation's label chip (Etiquette tab), in page pt: the

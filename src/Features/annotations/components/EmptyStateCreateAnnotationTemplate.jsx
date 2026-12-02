@@ -13,15 +13,15 @@ import DialogCreateAnnotationTemplate from "./DialogCreateAnnotationTemplate";
 
 export default function EmptyStateCreateAnnotationTemplate({
   listingId,
-  // "Nouveau modèle" draft defaults forwarded to the dialog (optional).
+  // "Nouveau gabarit" draft defaults forwarded to the dialog (optional).
   templateDefaults,
   sx,
 }) {
   // strings
 
   const descriptionS =
-    "Aucun modèle dans cette liste. Créez votre premier modèle pour commencer à dessiner.";
-  const createS = "Nouveau modèle";
+    "Aucun gabarit dans cette liste. Créez votre premier gabarit pour commencer à dessiner.";
+  const createS = "Nouveau gabarit";
 
   // state
 

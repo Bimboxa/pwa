@@ -13,7 +13,7 @@ import createObject3DEntityField from "Features/object3D/utils/createObject3DEnt
 
 // OBJECT_3D library template: `object3D: { fileUrlClient, fileName? }` (a
 // bundled .glb url) → the object3D entity field (file, bbox, top view), the
-// same one the « Nouveau modèle » form builds. Null when it cannot be loaded.
+// same one the « Nouveau gabarit » form builds. Null when it cannot be loaded.
 async function buildObject3DFieldFromUrl({ fileUrlClient, fileName }) {
   try {
     const res = await fetch(fileUrlClient);

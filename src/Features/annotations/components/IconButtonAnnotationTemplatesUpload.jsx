@@ -19,7 +19,7 @@ export default function IconButtonAnnotationTemplatesUpload() {
   const dispatch = useDispatch();
   // strings
 
-  const loadS = "Charger des modèles";
+  const loadS = "Charger des gabarits";
 
   // data
 

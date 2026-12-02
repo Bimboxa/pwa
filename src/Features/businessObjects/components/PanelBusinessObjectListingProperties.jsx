@@ -99,8 +99,8 @@ const LISTING_TYPES = BUSINESS_OBJECT_TYPES.filter((type) =>
 // its « Plusieurs annotations par plan » sub-option
 // (listing.multipleLocationAnnotations, missing = type default) and, when
 // the opt-in is on, the location templates: the listing's OWN
-// annotationTemplates (« Modèles spécifiques », created with the same
-// "Nouveau modèle" dialog as the Dessin popper and flagged
+// annotationTemplates (« Gabarits spécifiques », created with the same
+// "Nouveau gabarit" dialog as the Dessin popper and flagged
 // isBusinessObjectAnnotation) and the « Bibliothèques » (annotation listings
 // of the scope, listing.locationTemplateListingIds) — drawing one from the
 // popper (business-object mode) creates the object's main annotation.
@@ -129,17 +129,17 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
   const treeModeS = "Mode arbre (hiérarchie)";
   const canLocateS = "Localisation sur les plans";
   const canLocateCaptionS =
-    "Les ouvrages peuvent être localisés sur les plans : dessiner un modèle de localisation crée l'annotation principale de l'ouvrage. Les localisations existantes sont conservées.";
+    "Les ouvrages peuvent être localisés sur les plans : dessiner un gabarit de localisation crée l'annotation principale de l'ouvrage. Les localisations existantes sont conservées.";
   const multipleS = "Plusieurs annotations par plan";
   const multipleCaptionS =
     "Chaque dessin de localisation ajoute une annotation principale sur le plan. Décoché : la nouvelle annotation remplace la précédente sur ce plan.";
-  const locationS = "Modèles de localisation";
+  const locationS = "Gabarits de localisation";
   const locationCaptionS =
-    "Les ouvrages sont localisés sur les plans avec ces modèles : l'annotation dessinée devient l'annotation principale de l'ouvrage et porte son nom. Le dessin libre (outil D) localise aussi, sans modèle.";
-  const ownTemplatesS = "Modèles spécifiques";
-  const locationEmptyS = "Aucun modèle spécifique.";
-  const newTemplateS = "Nouveau modèle";
-  const deleteTemplateS = "Supprimer le modèle";
+    "Les ouvrages sont localisés sur les plans avec ces gabarits : l'annotation dessinée devient l'annotation principale de l'ouvrage et porte son nom. Le dessin libre (outil D) localise aussi, sans gabarit.";
+  const ownTemplatesS = "Gabarits spécifiques";
+  const locationEmptyS = "Aucun gabarit spécifique.";
+  const newTemplateS = "Nouveau gabarit";
+  const deleteTemplateS = "Supprimer le gabarit";
   const cancelS = "Annuler";
   const deleteS = "Supprimer";
 
@@ -248,7 +248,7 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
   }
 
   // Template row → its properties panel (label, colors, shape…), like the
-  // "Modèles" rows of the generic listing panel.
+  // "Gabarits" rows of the generic listing panel.
   function handleSelectTemplate(template) {
     dispatch(setSelectedItem({ id: template.id, type: "ANNOTATION_TEMPLATE" }));
     dispatch(setSelectedMenuItemKey("SELECTION_PROPERTIES"));
@@ -654,7 +654,7 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
           fullWidth
         >
           <DialogTitle>
-            {`Supprimer le modèle "${deleteTarget.template.label || "Sans nom"}" ?`}
+            {`Supprimer le gabarit "${deleteTarget.template.label || "Sans nom"}" ?`}
           </DialogTitle>
           <DialogContent>
             <Typography variant="body2" color="text.secondary">
@@ -663,12 +663,12 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
                     deleteTarget.annotationCount > 1 ? "s" : ""
                   } de localisation dessinée${
                     deleteTarget.annotationCount > 1 ? "s" : ""
-                  } avec ce modèle ${
+                  } avec ce gabarit ${
                     deleteTarget.annotationCount > 1
                       ? "seront supprimées"
                       : "sera supprimée"
                   }.`
-                : "Aucune annotation n'utilise ce modèle."}
+                : "Aucune annotation n'utilise ce gabarit."}
             </Typography>
           </DialogContent>
           <DialogActions>

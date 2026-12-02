@@ -11,7 +11,7 @@ import {
 // object, a second click unlinks it. Linking follows the rule of
 // linkAnnotationsToBusinessObjectService (exclusive listings replace the
 // link to the other objects of the listing; the main annotation of another
-// object of the listing is left alone) and lifts a "Lien par modèle"
+// object of the listing is left alone) and lifts a "Lien par gabarit"
 // exclusion of the annotation (a rel and an exclusion never coexist).
 // Returns "linked" | "unlinked" | "skipped".
 export default async function toggleAnnotationBusinessObjectLinkService({

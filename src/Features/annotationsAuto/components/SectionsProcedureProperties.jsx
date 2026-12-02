@@ -75,7 +75,7 @@ export default function SectionsProcedureProperties({
   const createdS = "Annotations créées";
   const paramsS = "Paramètres";
   const launchS = "Lancer";
-  const noTemplateS = "Aucun modèle correspondant dans la liste";
+  const noTemplateS = "Aucun gabarit correspondant dans la liste";
 
   // data
 

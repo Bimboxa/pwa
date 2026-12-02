@@ -166,7 +166,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
       : {}),
   });
 
-  // « Annotations sans modèle » row: the annotations drawn without template
+  // « Annotations sans gabarit » row: the annotations drawn without template
   // in the selected scope, eye-hidden ones included (keepHiddenTemplates) —
   // the same set as the Dessin popper's row.
   const templatelessAnnotations = useMemo(
@@ -433,7 +433,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
                 <WarningBaseMapNotToScale sx={{ mx: 1.5, mt: 0 }} />
               )}
 
-              {/* « Annotations sans modèle » — pinned at the very top, above the
+              {/* « Annotations sans gabarit » — pinned at the very top, above the
               axes, in the same white rounded card as the axis rows: the SAME
               row as the Dessin popper (solo icon, count pill as the eye,
               properties on hover, click selects on the map). The "Dessin"
@@ -445,7 +445,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
               </Box>
 
               {/* Axes de révolution of the base map — pinned at the top under
-              « Annotations sans modèle », above
+              « Annotations sans gabarit », above
               the listings block, one row per axis in a rounded card without
               section header (same section as the Dessin popper). Capped in
               height so many axes never hide the listings. */}

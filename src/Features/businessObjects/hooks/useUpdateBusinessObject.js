@@ -41,11 +41,11 @@ export default function useUpdateBusinessObject() {
       // annotation template (see utils/qtyFormula), replaced as a whole
       qtyFormulas,
       // [annotationTemplateId] — templates whose annotations all feed the
-      // object ("Lien par modèle", see utils/linkedTemplateIds), replaced
+      // object ("Lien par gabarit", see utils/linkedTemplateIds), replaced
       // as a whole
       linkedTemplateIds,
       // [annotationId] — annotations removed from the template expansion
-      // ("Lien par modèle" exclusions, see utils/excludedAnnotationIds),
+      // ("Lien par gabarit" exclusions, see utils/excludedAnnotationIds),
       // replaced as a whole
       excludedAnnotationIds,
       // [{annotationTemplateId, surface, topEdge, bottomEdge, outline}] —

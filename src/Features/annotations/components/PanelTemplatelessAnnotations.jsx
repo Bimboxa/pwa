@@ -29,7 +29,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // PanelTemplatelessAnnotations — right panel of the « Annotations sans
-// modèle » row (Dessin popper / docked Dessin panel, "Propriétés" button):
+// gabarit » row (Dessin popper / docked Dessin panel, "Propriétés" button):
 // the annotations drawn without template (« Dessin » command) of the
 // selected scope on the main base map, one row each with its label and
 // quantities. Row click = select the annotation on the map and zoom to it
@@ -48,9 +48,9 @@ export default function PanelTemplatelessAnnotations() {
   // strings
 
   const captionS = "Annotations";
-  const titleS = "Annotations sans modèle";
+  const titleS = "Annotations sans gabarit";
   const selectAllS = "Tout sélectionner";
-  const emptyS = "Aucune annotation sans modèle sur ce fond de plan.";
+  const emptyS = "Aucune annotation sans gabarit sur ce fond de plan.";
   const countS = (n) => `${n} annotation${n > 1 ? "s" : ""}`;
 
   // data
@@ -71,7 +71,7 @@ export default function PanelTemplatelessAnnotations() {
     () =>
       (allAnnotations ?? [])
         // scope-level rows only: the ones drawn on a located business
-        // object belong to its listing's « Sans modèle » row
+        // object belong to its listing's « Sans gabarit » row
         .filter((a) => isTemplatelessAnnotation(a) && !a.listingId)
         .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)),
     [allAnnotations]

@@ -1,7 +1,7 @@
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import getZeroPaddingNumber from "Features/misc/utils/getZeroPaddingNumber";
 
-// Label of a helper row: the annotation's own label, else « Modèle 03 »
+// Label of a helper row: the annotation's own label, else « Gabarit 03 »
 // numbered in the template's draw order like the Dessin panel.
 // → { byId: Map<id, annotation>, getLabel(annotation) }
 export default function createAnnotationLabeler(annotations, templateById) {

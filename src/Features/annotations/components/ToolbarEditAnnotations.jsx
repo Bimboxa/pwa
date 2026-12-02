@@ -561,7 +561,7 @@ export default function ToolbarEditAnnotations({
             py: 0.5,
           }}
         >
-          <Tooltip title="Changer le modèle">
+          <Tooltip title="Changer le gabarit">
             <IconButton
               size="small"
               onClick={handleTemplateDropdownClick}
@@ -574,7 +574,7 @@ export default function ToolbarEditAnnotations({
             >
               <ArrowDropDownIcon sx={{ fontSize: 18, mr: 0.25 }} />
               <Typography variant="caption" sx={{ fontWeight: 500 }}>
-                Changer le modèle
+                Changer le gabarit
               </Typography>
             </IconButton>
           </Tooltip>

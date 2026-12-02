@@ -24,7 +24,7 @@ const DEFAULT_LABEL_BY_TYPE = {
   LOCATED_ENTITY: "Listes d'annotations",
   BUSINESS_OBJECT: "Ouvrages",
   BASE_MAP: "Fonds de plan",
-  ANNOTATION_TEMPLATE: "Modèles d'annotation",
+  ANNOTATION_TEMPLATE: "Gabarits",
   PHOTO: "Photos",
   ZONING: "Zonages",
   ZONE_ENTITY: "Zones",
