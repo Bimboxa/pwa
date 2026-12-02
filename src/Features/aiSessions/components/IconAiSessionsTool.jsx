@@ -3,13 +3,13 @@ import { useSelector } from "react-redux";
 
 import { selectRunners } from "../aiSessionsSlice";
 
-import { Box, CircularProgress } from "@mui/material";
+import { Box } from "@mui/material";
 import { AutoAwesome } from "@mui/icons-material";
 
 // Icon of the "IA" right-panel tool. While AI sessions of this device run
-// (whatever the listing), a progress ring spins around the icon — same visual
-// language as BandAiSessionRunning — and a small counter shows from 2
-// sessions. Plain icon otherwise.
+// (whatever the listing), the icon itself takes the accent color and twinkles
+// — nothing is drawn over it — and a small counter shows from 2 sessions.
+// Plain icon otherwise.
 export default function IconAiSessionsTool() {
   // data
 
@@ -23,15 +23,23 @@ export default function IconAiSessionsTool() {
 
   return (
     <Box sx={{ position: "relative", display: "inline-flex" }}>
-      <AutoAwesome />
-      {count > 0 && (
-        <CircularProgress
-          size={32}
-          thickness={2.5}
-          color="secondary"
-          sx={{ position: "absolute", top: -4, left: -4 }}
-        />
-      )}
+      <AutoAwesome
+        sx={
+          count > 0
+            ? {
+                color: "secondary.main",
+                animation: "aiSessionsTwinkle 1.6s ease-in-out infinite",
+                "@keyframes aiSessionsTwinkle": {
+                  "0%, 100%": { opacity: 0.45, transform: "scale(0.92)" },
+                  "50%": { opacity: 1, transform: "scale(1.08)" },
+                },
+                "@media (prefers-reduced-motion: reduce)": {
+                  animation: "none",
+                },
+              }
+            : undefined
+        }
+      />
       {count > 1 && (
         <Box
           sx={{

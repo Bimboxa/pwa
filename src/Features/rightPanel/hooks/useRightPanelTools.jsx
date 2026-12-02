@@ -230,7 +230,7 @@ export default function useRightPanelTools() {
     },
     IA: {
       label: "IA",
-      // Spins a progress ring around the icon while AI sessions run.
+      // The icon twinkles in the accent color while AI sessions run.
       icon: <IconAiSessionsTool />,
       // AI sessions of the scope (Features/aiSessions): the "Détection auto"
       // sessions launched from the listings, their conversation and their
