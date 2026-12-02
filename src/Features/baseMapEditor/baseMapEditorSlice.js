@@ -37,6 +37,11 @@ const baseMapEditorInitialState = {
   // show/hide and select which targets (1 or 2) drive the recalage. Both true
   // by default so the version-vs-version calibration UI is unaffected.
   calibrationTargetVisible: { red: true, green: true },
+  // Calibration options: keep the scale of both images (the targets then only
+  // give an anchor point + a rotation) and which target is that anchor
+  // ("AUTO" = the leftmost one of the image to register | "RED" | "GREEN").
+  calibrationKeepScale: false,
+  calibrationAnchor: "AUTO",
 };
 
 export const baseMapEditorSlice = createSlice({
@@ -124,6 +129,12 @@ export const baseMapEditorSlice = createSlice({
       const { versionId, red, green } = action.payload;
       state.calibrationTargetsByVersionId[versionId] = { red, green };
     },
+    setCalibrationKeepScale: (state, action) => {
+      state.calibrationKeepScale = Boolean(action.payload);
+    },
+    setCalibrationAnchor: (state, action) => {
+      state.calibrationAnchor = action.payload || "AUTO";
+    },
     setCalibrationTargetVisible: (state, action) => {
       // { color: "red" | "green", visible: boolean }
       const { color, visible } = action.payload;
@@ -152,6 +163,8 @@ export const {
   setShowCalibration,
   setCalibrationTargets,
   setCalibrationTargetVisible,
+  setCalibrationKeepScale,
+  setCalibrationAnchor,
 } = baseMapEditorSlice.actions;
 
 export default baseMapEditorSlice.reducer;

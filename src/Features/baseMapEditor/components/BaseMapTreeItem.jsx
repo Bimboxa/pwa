@@ -44,22 +44,11 @@ import {
 } from "@mui/icons-material";
 
 import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
   SortableContext,
   useSortable,
-  sortableKeyboardCoordinates,
   verticalListSortingStrategy,
-  arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { generateKeyBetween } from "fractional-indexing";
 
 import useUpdateEntity from "Features/entities/hooks/useUpdateEntity";
 
@@ -69,6 +58,10 @@ import createBaseMapVersionFromSource from "Features/baseMaps/services/createBas
 import formatVersionDate from "Features/baseMaps/utils/formatVersionDate";
 import getBaseMapDisplayName from "Features/baseMaps/utils/getBaseMapDisplayName";
 import stringifyFileSize from "Features/files/utils/stringifyFileSize";
+import {
+  getDropIndicatorSx,
+  noShiftStrategy,
+} from "Features/baseMaps/utils/baseMapDropPosition";
 import DialogCreateBaseMapVersion from "./DialogCreateBaseMapVersion";
 import IconButtonMoreActionsBaseMap from "./IconButtonMoreActionsBaseMap";
 import IconButtonMoreActionsBaseMapListing from "./IconButtonMoreActionsBaseMapListing";
@@ -76,6 +69,7 @@ import IconButtonMoreActionsBaseMapVersion from "./IconButtonMoreActionsBaseMapV
 
 function SortableVersionRow({
   baseMap,
+  listingId,
   version,
   isSelected,
   isHidden,
@@ -84,7 +78,12 @@ function SortableVersionRow({
   onToggleHidden,
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: version.id });
+    useSortable({
+      id: version.id,
+      // dragged in the tree context: reordered among its siblings, or taken
+      // out of its base map (see BaseMapTree.handleVersionDragEnd)
+      data: { type: "version", baseMapId: baseMap.id, listingId },
+    });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -193,6 +192,7 @@ function SortableBaseMapRow({
   onToggleVersions,
   onAddVersion,
   onOpenProperties,
+  dropIndicator = null, // null | "BEFORE" | "INSIDE" | "AFTER" (dnd target)
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
@@ -237,6 +237,7 @@ function SortableBaseMapRow({
         borderLeftColor: isSelected ? "secondary.main" : "transparent",
         "&:hover .hover-action": { opacity: 1 },
         "&:hover .row-drag-handle": { opacity: 1 },
+        ...getDropIndicatorSx(dropIndicator),
       }}
     >
       <DragIndicator
@@ -376,7 +377,12 @@ function SortableBaseMapRow({
   );
 }
 
-export default function BaseMapTreeItem({ listing, baseMaps, isDropTarget }) {
+export default function BaseMapTreeItem({
+  listing,
+  baseMaps,
+  isDropTarget,
+  dropTarget = null, // { id, position } — the hovered base map row (dnd)
+}) {
   const dispatch = useDispatch();
 
   // data
@@ -426,15 +432,6 @@ export default function BaseMapTreeItem({ listing, baseMaps, isDropTarget }) {
     transform: CSS.Transform.toString(groupTransform),
     transition: groupTransition,
   };
-
-  // dnd - versions (nested contexts, independent from the tree context)
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
 
   // handlers
 
@@ -694,10 +691,9 @@ export default function BaseMapTreeItem({ listing, baseMaps, isDropTarget }) {
           }}
         >
           <Divider />
-          <SortableContext
-            items={baseMapIds}
-            strategy={verticalListSortingStrategy}
-          >
+          {/* The rows stay still: a base map row is a drop target of its
+              own (BEFORE / INSIDE / AFTER indicators, see BaseMapTree). */}
+          <SortableContext items={baseMapIds} strategy={noShiftStrategy}>
             <List dense disablePadding>
               {baseMaps?.map((baseMap) => {
                 const isBaseMapSelected = selectedBaseMapId === baseMap.id;
@@ -737,74 +733,35 @@ export default function BaseMapTreeItem({ listing, baseMaps, isDropTarget }) {
                       onOpenProperties={() =>
                         handleOpenBaseMapProperties(baseMap)
                       }
+                      dropIndicator={
+                        dropTarget?.id === baseMap.id
+                          ? dropTarget.position
+                          : null
+                      }
                     />
                     {hasVersions && isVersionsExpanded && (
-                      <DndContext
-                        id={`version-dnd-${baseMap.id}`}
-                        sensors={sensors}
-                        collisionDetection={closestCenter}
-                        onDragEnd={async (event) => {
-                          const { active, over } = event;
-                          if (!active || !over || active.id === over.id) return;
-
-                          try {
-                            const oldIdx = sortedVersions.findIndex(
-                              (v) => v.id === active.id
-                            );
-                            const newIdx = sortedVersions.findIndex(
-                              (v) => v.id === over.id
-                            );
-                            if (oldIdx === -1 || newIdx === -1) return;
-
-                            const reordered = arrayMove(
-                              [...sortedVersions],
-                              oldIdx,
-                              newIdx
-                            );
-                            let prev = null;
-                            const updates = [];
-                            for (const v of reordered) {
-                              const fi = generateKeyBetween(prev, null);
-                              updates.push(
-                                db.baseMapVersions.update(v.id, {
-                                  fractionalIndex: fi,
-                                })
-                              );
-                              prev = fi;
-                            }
-                            await Promise.all(updates);
-                          } catch (e) {
-                            console.error(
-                              "[BaseMapTreeItem] DnD reorder error:",
-                              e
-                            );
-                          }
-                        }}
+                      <SortableContext
+                        items={sortedVersionIds}
+                        strategy={verticalListSortingStrategy}
                       >
-                        <SortableContext
-                          items={sortedVersionIds}
-                          strategy={verticalListSortingStrategy}
-                        >
-                          {sortedVersions.map((version) => (
-                            <SortableVersionRow
-                              key={version.id}
-                              baseMap={baseMap}
-                              version={version}
-                              isSelected={selectedVersionId === version.id}
-                              isHidden={hiddenVersionIds?.includes(version.id)}
-                              onClick={() =>
-                                handleVersionClick(baseMap, version)
-                              }
-                              onDoubleClick={() =>
-                                handleActivateVersion(baseMap, version)
-                              }
-                              onToggleHidden={() =>
-                                dispatch(toggleVersionHidden(version.id))
-                              }
-                            />
-                          ))}
-                        </SortableContext>
-                      </DndContext>
+                        {sortedVersions.map((version) => (
+                          <SortableVersionRow
+                            key={version.id}
+                            baseMap={baseMap}
+                            listingId={listing.id}
+                            version={version}
+                            isSelected={selectedVersionId === version.id}
+                            isHidden={hiddenVersionIds?.includes(version.id)}
+                            onClick={() => handleVersionClick(baseMap, version)}
+                            onDoubleClick={() =>
+                              handleActivateVersion(baseMap, version)
+                            }
+                            onToggleHidden={() =>
+                              dispatch(toggleVersionHidden(version.id))
+                            }
+                          />
+                        ))}
+                      </SortableContext>
                     )}
                   </Box>
                 );
