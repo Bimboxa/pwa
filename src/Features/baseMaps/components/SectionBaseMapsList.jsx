@@ -58,8 +58,19 @@ import {
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+
 import Check from "@mui/icons-material/Check";
 import Close from "@mui/icons-material/Close";
+
+import DialogMergeBaseMapAsVersion from "Features/baseMapEditor/components/DialogMergeBaseMapAsVersion";
+import { canMergeBaseMaps } from "Features/baseMaps/services/mergeBaseMapAsVersionsService";
+import {
+  DROP_POSITIONS,
+  getDropPosition,
+  getInsertBeforeId,
+  getReorderHoverId,
+  noShiftStrategy,
+} from "Features/baseMaps/utils/baseMapDropPosition";
 
 import RowBaseMapInList from "./RowBaseMapInList";
 import PopoverBaseMapVersions from "./PopoverBaseMapVersions";
@@ -279,6 +290,10 @@ export default function SectionBaseMapsList({
   // dnd: the dragged base map (DragOverlay) + the hovered FOREIGN folder
   const [activeDragBaseMap, setActiveDragBaseMap] = useState(null);
   const [overListingId, setOverListingId] = useState(null);
+  // editable list: the hovered row + where in it (BEFORE / INSIDE / AFTER),
+  // and the pending "base map dropped ON another one" confirmation
+  const [dropTarget, setDropTarget] = useState(null);
+  const [mergeRequest, setMergeRequest] = useState(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   );
@@ -561,7 +576,25 @@ export default function SectionBaseMapsList({
     setActiveDragBaseMap(baseMaps.find((bm) => bm.id === active.id) ?? null);
   }
 
-  function handleDragOver({ active, over }) {
+  // Editable list: where the dragged base map would land on the hovered
+  // row — INSIDE (it becomes a version of that base map) only on a base map
+  // that can receive it. null on a header / on itself.
+  function getRowDropTarget(event) {
+    const { active, over } = event;
+    if (!editable || !over || over.id === active.id) return null;
+    if (over.data.current?.type !== "baseMap") return null;
+    const source = baseMaps.find((bm) => bm.id === active.id);
+    const target = baseMaps.find((bm) => bm.id === over.id);
+    if (!source || !target) return null;
+    const allowInside = canMergeBaseMaps(source, target);
+    return {
+      id: over.id,
+      position: getDropPosition(event, { allowInside }),
+    };
+  }
+
+  function handleDragOver(event) {
+    const { active, over } = event;
     const target = getDropTarget(over);
     const sourceListingId = active.data.current?.listingId;
     setOverListingId(
@@ -569,19 +602,31 @@ export default function SectionBaseMapsList({
         ? target.listingId
         : null
     );
+    const next = getRowDropTarget(event);
+    setDropTarget((prev) =>
+      prev?.id === next?.id && prev?.position === next?.position ? prev : next
+    );
   }
 
   function handleDragCancel() {
     setActiveDragBaseMap(null);
     setOverListingId(null);
+    setDropTarget(null);
   }
 
   // Reorder inside the listing, or move to another one (editable list). The
   // new sortIndex is computed against EVERY base map of the target listing,
   // not the (possibly filtered) displayed rows.
-  async function handleDragEnd({ active, over }) {
+  async function handleDragEnd(event) {
+    const { active, over } = event;
     setActiveDragBaseMap(null);
     setOverListingId(null);
+    setDropTarget(null);
+    const rowDrop = getRowDropTarget(event);
+    if (rowDrop) {
+      await handleRowDrop(active, rowDrop);
+      return;
+    }
     const target = getDropTarget(over);
     if (!target || active.id === target.overBaseMapId) return;
     const sourceListingId = active.data.current?.listingId;
@@ -610,6 +655,62 @@ export default function SectionBaseMapsList({
         targetListing,
         targetGroup,
         target.overBaseMapId
+      );
+    } catch (e) {
+      console.error("[SectionBaseMapsList] DnD error:", e);
+    }
+  }
+
+  // Editable list, drop on a base map row. INSIDE: the dragged base map
+  // becomes a version of that base map (confirmed in a dialog). BEFORE /
+  // AFTER: reorder, or move to the folder of that row.
+  async function handleRowDrop(active, rowDrop) {
+    const baseMap = baseMaps.find((bm) => bm.id === active.id);
+    const overBaseMap = baseMaps.find((bm) => bm.id === rowDrop.id);
+    if (!baseMap || !overBaseMap) return;
+    if (rowDrop.position === DROP_POSITIONS.INSIDE) {
+      setMergeRequest({
+        sourceBaseMapId: baseMap.id,
+        targetBaseMapId: overBaseMap.id,
+      });
+      return;
+    }
+    const sourceListingId = active.data.current?.listingId;
+    const targetListing = listings.find((l) => l.id === overBaseMap.listingId);
+    if (!targetListing) return;
+    const targetGroup = baseMaps.filter(
+      (bm) => bm.listingId === targetListing.id && !bm.isBlocksBaseMap
+    );
+    const ids = targetGroup.map((bm) => bm.id);
+    const beforeId = getInsertBeforeId({
+      ids,
+      draggedId: baseMap.id,
+      overId: overBaseMap.id,
+      position: rowDrop.position,
+    });
+    try {
+      if (targetListing.id === sourceListingId) {
+        const hoverId = getReorderHoverId({
+          ids,
+          draggedId: baseMap.id,
+          beforeId,
+        });
+        if (!hoverId) return;
+        await reorderBaseMapInListing({
+          baseMap,
+          overBaseMapId: hoverId,
+          group: targetGroup,
+          listing: targetListing,
+          updateEntity,
+        });
+        return;
+      }
+      await moveBaseMapAcrossListings(
+        baseMap,
+        sourceListingId,
+        targetListing,
+        targetGroup,
+        beforeId
       );
     } catch (e) {
       console.error("[SectionBaseMapsList] DnD error:", e);
@@ -805,6 +906,7 @@ export default function SectionBaseMapsList({
         sensors={sensors}
         collisionDetection={listCollisionDetection}
         onDragStart={handleDragStart}
+        onDragMove={handleDragOver}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
@@ -830,7 +932,11 @@ export default function SectionBaseMapsList({
             )}
             <SortableContext
               items={group.baseMaps.map((map) => map.id)}
-              strategy={verticalListSortingStrategy}
+              // Editable list: the rows stay still, a row is a drop target
+              // of its own (BEFORE / INSIDE / AFTER indicators).
+              strategy={
+                editable ? noShiftStrategy : verticalListSortingStrategy
+              }
             >
               {group.baseMaps.map((map) => (
                 <RowBaseMapInList
@@ -839,6 +945,9 @@ export default function SectionBaseMapsList({
                   listingId={group.id}
                   name={map.name}
                   canDrag={!disableDrag && Boolean(group.listing)}
+                  dropIndicator={
+                    dropTarget?.id === map.id ? dropTarget.position : null
+                  }
                   onSelect={() => handleSelect(map)}
                   renaming={getRenamingProps(map, () =>
                     handleConfirmRenameBaseMap(map, group.listing)
@@ -915,6 +1024,14 @@ export default function SectionBaseMapsList({
           baseMap={mainBaseMap}
           anchorEl={versionsAnchorEl}
           onClose={() => setVersionsAnchorEl(null)}
+        />
+      )}
+      {mergeRequest && (
+        <DialogMergeBaseMapAsVersion
+          open
+          sourceBaseMapId={mergeRequest.sourceBaseMapId}
+          targetBaseMapId={mergeRequest.targetBaseMapId}
+          onClose={() => setMergeRequest(null)}
         />
       )}
       {createVersionForBaseMap && (
