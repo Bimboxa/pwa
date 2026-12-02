@@ -1,6 +1,7 @@
 import selectTransformToolTitle from "Features/annotationTransform/utils/selectTransformToolTitle";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import {
   selectIsCutAngleDrawActive,
@@ -25,6 +26,8 @@ export default function selectDrawingHelperTitle(s) {
   if (selectIsSectionBaseMapPlacementActive(s)) {
     return "Fond de plan de coupe";
   }
+  // « Déplacer » on an offset zone (3D editor).
+  if (selectOffsetZoneMoveActive(s)) return "Déplacer la zone";
   if (s.mapEditor.enabledDrawingMode === CHANGE_STYLE_MODE) {
     return "Changer de style";
   }

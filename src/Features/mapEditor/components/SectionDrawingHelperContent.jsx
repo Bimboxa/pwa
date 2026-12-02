@@ -81,6 +81,8 @@ import SectionCutLineDrawHelperContent from "Features/threedCutLines/components/
 import SectionCutPlaneDrawHelperContent from "Features/threedCutLines/components/SectionCutPlaneDrawHelperContent";
 import SectionSectionBaseMapPlacementHelper from "Features/baseMapLinks/components/SectionSectionBaseMapPlacementHelper";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/SectionOffsetZoneMoveHelper";
+import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import SectionCutAngleDrawHelperContent from "Features/threedCutLines/components/SectionCutAngleDrawHelperContent";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import SectionThreedAxisLockHelper from "Features/threedDrawing/components/SectionThreedAxisLockHelper";
@@ -349,6 +351,8 @@ export default function SectionDrawingHelperContent() {
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
   );
+  // « Déplacer » on an offset zone (3D editor): its own helper body.
+  const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   const smartDetectEnabled = useSelector((s) => s.mapEditor.smartDetectEnabled);
   // Configuration > Dessin > Loupe: false hides the loupe card (2D only).
   const loupeEnabled = useSelector(selectIsLoupeEnabled);
@@ -557,6 +561,9 @@ export default function SectionDrawingHelperContent() {
 
   if (sectionBaseMapPlacementActive) {
     return <SectionSectionBaseMapPlacementHelper />;
+  }
+  if (offsetZoneMoveActive) {
+    return <SectionOffsetZoneMoveHelper />;
   }
 
   if (meshHelperTool === "CREATE") {
