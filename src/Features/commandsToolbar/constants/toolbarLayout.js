@@ -263,6 +263,13 @@ const DEFAULT_SECTIONS = [
       "ARCIFY",
     ],
   },
+  // AI: « Détection auto » session on the selected listing (Dessin module
+  // only — the command hides itself elsewhere)
+  {
+    key: "AI",
+    label: "IA",
+    entries: ["AUTO_DETECTION"],
+  },
 ];
 
 // « Fonds de plan » module: the user frame group, the base map placement

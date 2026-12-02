@@ -87,6 +87,7 @@ import drawSectionLineCommand from "./drawSectionLine/drawSectionLineCommand";
 import drawOffsetZoneCommand from "./drawOffsetZone/drawOffsetZoneCommand";
 import createSectionBaseMapCommand from "./createSectionBaseMap/createSectionBaseMapCommand";
 import cutLinesPromptIaCommand from "./cutLinesPromptIa/cutLinesPromptIaCommand";
+import autoDetectionCommand from "./autoDetection/autoDetectionCommand";
 import addMeshCommand from "./addMesh/addMeshCommand";
 import createMeshesCommand from "./createMeshes/createMeshesCommand";
 import deleteAllMeshesCommand from "./deleteAllMeshes/deleteAllMeshesCommand";
@@ -216,6 +217,8 @@ export const COMMANDS = [
   mergeAdjacentMeshesCommand,
   numberMeshesCommand,
   deleteAllMeshesCommand,
+  // AI session on the selected listing (Dessin module)
+  autoDetectionCommand,
   // comments (Commentaires module)
   addLocatedCommentCommand,
   addCommentCommand,

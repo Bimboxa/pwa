@@ -79,6 +79,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
   const viewerMode = useSelector((s) => s.urlParams.viewerMode);
   const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
+  // Active listing of the Dessin panel / popper (« Détection auto »).
+  const selectedListingId = useSelector((s) => s.listings.selectedListingId);
   // Organisation configuration: what the commands gated by it are offered
   // from (command.isOffered — utils/getCommandState).
   const appConfig = useSelector((s) => s.appConfig.value);
@@ -286,6 +288,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       effectiveInteractionMode,
       viewerMode,
       selectedScopeId,
+      selectedListingId,
       showDrawingTools,
       isLocateBusinessObjectMode,
       locateBusinessObject,
@@ -369,6 +372,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       effectiveInteractionMode,
       viewerMode,
       selectedScopeId,
+      selectedListingId,
       showDrawingTools,
       isLocateBusinessObjectMode,
       locateBusinessObject?.businessObjectId,
