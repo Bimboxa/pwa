@@ -323,7 +323,7 @@ export async function uploadRelayPdf(file) {
   return response.json();
 }
 
-// Levels of reflection offered in the chat: [{ id: "high"|"medium"|"low",
+// Levels of reflection offered in the chat: [{ id: "high"|"medium"|"low"|"flash",
 // label, model, reasoningEffort, isDefault }]. The relay maps each level to a
 // model from what the provider's account offers.
 export async function fetchReasoningLevels() {
