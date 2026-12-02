@@ -41,6 +41,7 @@ import PanelOrthophotos from "Features/orthophotos/components/PanelOrthophotos";
 import PanelReconstruction3d from "Features/reconstruction3d/components/PanelReconstruction3d";
 import PanelNotesAppSync from "Features/notesApp/components/PanelNotesAppSync";
 import PanelTutorial from "Features/tutorial/components/PanelTutorial";
+import PanelAi from "Features/aiSessions/components/PanelAi";
 import PanelPromptIaScope from "Features/promptIaScope/components/PanelPromptIaScope";
 
 import { VIEWER_MODE_TOOL_KEYS } from "../hooks/useRightPanelTools";
@@ -101,7 +102,9 @@ export default function RightPanelContainer() {
           ? (resourcesWidth ?? resourcesDefaultWidth)
           : isThreedSettings
             ? 380
-            : fixedWidth;
+            : selectedKey === "IA"
+              ? Math.max(fixedWidth, 420)
+              : fixedWidth;
 
   // handlers - resize: each resizable tool updates its own width; the fixed
   // tools keep theirs.
@@ -232,6 +235,7 @@ export default function RightPanelContainer() {
           {selectedKey === "NOTES_APP_SYNC" && <PanelNotesAppSync />}
           {selectedKey === "ASSISTANT_RELAY" && <PanelAssistantRelay />}
           {selectedKey === "PROMPT_IA_SCOPE" && <PanelPromptIaScope />}
+          {selectedKey === "IA" && <PanelAi />}
         </Box>
       </Slide>
 

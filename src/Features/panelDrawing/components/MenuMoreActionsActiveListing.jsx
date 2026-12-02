@@ -22,10 +22,14 @@ import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import DeleteSweep from "@mui/icons-material/DeleteSweep";
 import LinkOff from "@mui/icons-material/LinkOff";
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
+import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
 
 import DialogDeleteRessource from "Features/layout/components/DialogDeleteRessource";
 import DialogRenameListing from "Features/listings/components/DialogRenameListing";
 import DialogDeleteUnusedAnnotationTemplates from "Features/annotations/components/DialogDeleteUnusedAnnotationTemplates";
+import DialogAutoDetection from "Features/aiSessions/components/DialogAutoDetection";
+import useAssistantRelayConfig from "Features/assistantRelay/hooks/useAssistantRelayConfig";
+import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import useDeleteListing from "Features/listings/hooks/useDeleteListing";
 import useUpdateListing from "Features/listings/hooks/useUpdateListing";
 import useListingById from "Features/listings/hooks/useListingById";
@@ -67,6 +71,7 @@ export default function MenuMoreActionsActiveListing({
   const deleteUnusedTemplatesS = "Supprimer les modèles non utilisés";
   const deleteS = "Supprimer la liste";
   const enablePromptIaS = "Activer le prompt IA";
+  const autoDetectionS = "Détection auto";
 
   // data
 
@@ -81,6 +86,8 @@ export default function MenuMoreActionsActiveListing({
   const unlinkS = `Retirer du ${scopeS}`;
   const fromS = sourceScopeName ? `Depuis ${sourceScopeName}` : null;
 
+  const relayConfig = useAssistantRelayConfig();
+  const { isReadOnly } = useReadOnlyScope();
   const deleteListing = useDeleteListing();
   const updateListing = useUpdateListing();
   // Live record: a host may hand a snapshot of the listing (see below), the
@@ -100,6 +107,7 @@ export default function MenuMoreActionsActiveListing({
   const [openRename, setOpenRename] = useState(false);
   const [openDelete, setOpenDelete] = useState(false);
   const [openDeleteUnused, setOpenDeleteUnused] = useState(false);
+  const [openAutoDetection, setOpenAutoDetection] = useState(false);
   // Listing frozen when a dialog opens (see header comment).
   const [targetListing, setTargetListing] = useState(null);
 
@@ -110,6 +118,12 @@ export default function MenuMoreActionsActiveListing({
   // Prompt IA: drawing lists only (same rule as PanelPropertiesListingV2).
   const showPromptIa = liveListing?.entityModel?.type === "LOCATED_ENTITY";
   const promptIaEnabled = Boolean(liveListing?.promptIaEnabled);
+  // "Détection auto" (AI session run by the relay): drawing lists only, when
+  // the relay is enabled for the organisation and the scope is writable.
+  const showAutoDetection =
+    showPromptIa &&
+    Boolean(relayConfig?.enabled && relayConfig?.relayBaseUrl) &&
+    !isReadOnly;
 
   const closeRename = () => {
     setOpenRename(false);
@@ -117,6 +131,10 @@ export default function MenuMoreActionsActiveListing({
   };
   const closeDeleteUnused = () => {
     setOpenDeleteUnused(false);
+    setTargetListing(null);
+  };
+  const closeAutoDetection = () => {
+    setOpenAutoDetection(false);
     setTargetListing(null);
   };
   const closeDelete = () => {
@@ -130,6 +148,12 @@ export default function MenuMoreActionsActiveListing({
     setTargetListing(listing);
     onClose();
     setOpenRename(true);
+  };
+
+  const handleAutoDetection = () => {
+    setTargetListing(liveListing?.id ? liveListing : listing);
+    onClose();
+    setOpenAutoDetection(true);
   };
 
   const handleToggleFavorite = () => {
@@ -308,6 +332,20 @@ export default function MenuMoreActionsActiveListing({
               </ListItemText>
             </MenuItem>,
             showPromptIa && <Divider key="dividerPromptIa" />,
+            showAutoDetection && (
+              <MenuItem
+                key="autoDetection"
+                onClick={handleAutoDetection}
+                sx={{ gap: 1, py: 0.75 }}
+              >
+                <ListItemIcon sx={{ minWidth: 28 }}>
+                  <AutoAwesome sx={{ fontSize: 18 }} />
+                </ListItemIcon>
+                <ListItemText primaryTypographyProps={{ variant: "body2" }}>
+                  {autoDetectionS}
+                </ListItemText>
+              </MenuItem>
+            ),
             showPromptIa && (
               <MenuItem
                 key="promptIa"
@@ -316,7 +354,7 @@ export default function MenuMoreActionsActiveListing({
                 sx={{ gap: 1, py: 0.75 }}
               >
                 <ListItemIcon sx={{ minWidth: 28 }}>
-                  <AutoAwesome sx={{ fontSize: 18 }} />
+                  <SmartToyOutlined sx={{ fontSize: 18 }} />
                 </ListItemIcon>
                 <ListItemText primaryTypographyProps={{ variant: "body2" }}>
                   {enablePromptIaS}
@@ -346,6 +384,14 @@ export default function MenuMoreActionsActiveListing({
           open={openDeleteUnused}
           onClose={closeDeleteUnused}
           listingId={dialogListing?.id}
+        />
+      )}
+
+      {openAutoDetection && (
+        <DialogAutoDetection
+          open={openAutoDetection}
+          onClose={closeAutoDetection}
+          listing={dialogListing}
         />
       )}
 

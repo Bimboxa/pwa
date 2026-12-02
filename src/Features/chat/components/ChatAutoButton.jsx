@@ -10,6 +10,8 @@ import {
   Typography,
 } from "@mui/material";
 
+import buildAutoDetectMessage from "Features/aiSessions/utils/buildAutoDetectMessage";
+
 export default function ChatAutoButton({
   send,
   disabled,
@@ -50,26 +52,13 @@ export default function ChatAutoButton({
       );
       return;
     }
-    const options = {
+    const { message, autoDetect: options } = buildAutoDetectMessage({
       currentListing,
       autonomous,
-      description: autonomous ? description.trim() : "",
+      description,
       aiGeometry,
       parallelTools,
-    };
-    const message = [
-      currentListing
-        ? "Repère les annotations des modèles visibles de la liste courante, en utilisant leurs descriptions et les exemples déjà dessinés, sans doublons."
-        : "",
-      autonomous
-        ? `Détection autonome : ${options.description}. Définis les modèles nécessaires et crée-les dans la liste courante.`
-        : "",
-      currentListing && autonomous
-        ? "Commence par les modèles existants, puis complète si nécessaire avec de nouveaux modèles dans le groupe IA."
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+    });
     setOpen(false);
     send(message, { autoDetect: options });
   }

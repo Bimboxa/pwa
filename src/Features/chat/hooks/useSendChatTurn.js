@@ -31,6 +31,7 @@ import useSelectedProject from "Features/projects/hooks/useSelectedProject";
 import useSelectedScope from "Features/scopes/hooks/useSelectedScope";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useSelectedListing from "Features/listings/hooks/useSelectedListing";
+import useListingById from "Features/listings/hooks/useListingById";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import {
   buildExistingAnnotations,
@@ -41,8 +42,10 @@ import useAssistantRelayConfig from "Features/assistantRelay/hooks/useAssistantR
 import buildBaseMapSnapshotImage from "Features/assistantRelay/services/buildBaseMapSnapshotImage";
 import { buildBaseMapContext } from "Features/assistantRelay/services/publishBaseMapSnapshotService";
 import {
+  cancelChatTurn,
   describeRelayError,
   streamChatTurn,
+  streamChatTurnEvents,
   uploadSnapshotImage,
   attachSnapshotPdf,
 } from "Features/assistantRelay/services/assistantRelayClient";
@@ -52,20 +55,37 @@ import {
 // listing, templates): "dessine un carré de 2 m" never moves a picture. When
 // the model decides it must look at the plan, the relay says `need_image` and
 // the picture is uploaded then — once per image version.
-export default function useSendChatTurn() {
+//
+// Options (AI sessions, Features/aiSessions): a turn may TARGET a listing
+// instead of following the selected one — `listingId` — and restrict the
+// detection to a pick of its templates — `templateIds` (replaces the "visible
+// templates" rule). `attachmentsOnAutoDetect` also sends the PDFs attached to
+// the conversation with a detection turn (the launch dialog's extra files).
+export default function useSendChatTurn({
+  listingId: targetListingId = null,
+  templateIds: targetTemplateIds = null,
+  attachmentsOnAutoDetect = false,
+} = {}) {
   const dispatch = useDispatch();
   const captureContext = useCaptureSessionContext();
   const config = useAssistantRelayConfig();
   const mainBaseMap = useMainBaseMap();
   const { value: project } = useSelectedProject();
   const { value: scope } = useSelectedScope();
-  const { value: listing } = useSelectedListing();
+  const { value: selectedListing } = useSelectedListing();
+  const targetListing = useListingById(targetListingId);
+  const listing = targetListingId
+    ? targetListing?.id
+      ? targetListing
+      : null
+    : selectedListing;
   const templates = useAnnotationTemplates();
   const annotations = useAnnotationsV2({
     caller: "useSendChatTurn",
     enabled: Boolean(mainBaseMap?.id && listing?.id),
     filterByMainBaseMap: true,
-    filterBySelectedListing: true,
+    filterBySelectedListing: !targetListingId,
+    ...(targetListingId ? { filterByListingId: targetListingId } : {}),
     filterBySelectedScope: true,
   });
 
@@ -100,7 +120,22 @@ export default function useSendChatTurn() {
 
   const sendChatTurn = useCallback(
     // images: pictures attached to the message (prepareChatImage).
-    async (text, { images = [], autoDetect = false, interruptedTurn } = {}) => {
+    // detached: the relay keeps the turn running without this page; the
+    //   stream is re-attached when it drops (onTurn(turnId) says which turn).
+    // attach: { turnId, lastSeq, waitingFor, waitingSnapshotId } — follow a
+    //   detached turn that is already running (page reloaded): its events are
+    //   replayed from the start, `text` is the message it was started with.
+    async (
+      text,
+      {
+        images = [],
+        autoDetect = false,
+        interruptedTurn,
+        detached = false,
+        attach = null,
+        onTurn,
+      } = {}
+    ) => {
       const message = (text ?? "").trim();
       if (!message || busy.current) return { ok: false };
       const session = captureContext();
@@ -227,8 +262,18 @@ export default function useSendChatTurn() {
       };
       reportProgress("preparing");
 
+      // Detached turn being followed, and how far.
+      let turnId = attach?.turnId ?? null;
+      let lastSeq = 0;
+      let turnEnded = false;
+      // Events up to this rank happened before this page (re)attached: they
+      // are shown, never acted upon (plan uploads).
+      const replayedUntil = attach?.lastSeq ?? 0;
+
       const stop = () => {
         if (controller.signal.aborted || isStale()) return;
+        // Closing the stream does not stop a detached turn.
+        if (turnId) cancelChatTurn(turnId).catch(() => {});
         controller.abort();
         ensureBubble();
         dispatch(setIsThinking(false));
@@ -261,10 +306,15 @@ export default function useSendChatTurn() {
       stopRef.current = stop;
 
       try {
-        const visibleTemplates = getVisibleListingTemplates(
-          templates,
-          listing?.id
-        );
+        const visibleTemplates = targetTemplateIds
+          ? (templates ?? []).filter(
+              (t) =>
+                listing?.id &&
+                t.listingId === listing.id &&
+                !t.deletedAt &&
+                targetTemplateIds.includes(t.id)
+            )
+          : getVisibleListingTemplates(templates, listing?.id);
         if (
           autoDetect &&
           (!mainBaseMap?.id ||
@@ -355,181 +405,246 @@ export default function useSendChatTurn() {
 
         reportProgress("connecting");
         serverTimelineStarted = true;
-        await streamChatTurn(
-          {
-            message,
-            autoDetect,
-            planKind: planSource.planKind,
-            ...(planPdf ? { planPdf } : {}),
-            sessionId: session.budgetSessionId,
-            llmTrace,
-            nextTimelineStep: timeline?.nextStepNumber ?? 1,
-            ...(session.sessionName
-              ? { sessionName: session.sessionName }
-              : {}),
-            // The turn starts on the relay's fast level; the level picked in
-            // the chat takes over when the plan must be looked at.
-            ...(levelId && levels.some((l) => l.id === levelId)
-              ? { level: levelId }
-              : {}),
-            previousResponseId: conversation.previousResponseId,
-            ...(baseMap ? { baseMap } : {}),
-            ...(images.length
-              ? {
-                  images: images.map(({ mime, base64, name }) => ({
-                    mime,
-                    base64,
-                    name: name ?? null,
-                  })),
-                }
-              : {}),
-            // PDFs attached to the conversation (carnet de détails): sent with
-            // every ordinary turn. A detection only reads the plan.
-            ...(autoDetect
-              ? {}
-              : buildTurnAttachments(
-                  pdfAttachments,
-                  conversation.attachmentsSent
-                )),
-            // Let the model request the plan PDF or image only when needed.
-            allowImage: true,
-            imageKeyInConversation: conversation.imageKey,
-            context: {
-              userTrigram: getUserTrigram(userProfile)?.slice(0, 512) ?? null,
-              projectName:
-                project?.id === projectId
-                  ? (project.name?.slice(0, 512) ?? null)
-                  : null,
-              scopeName:
-                scope?.id === scopeId
-                  ? (scope.name?.slice(0, 512) ?? null)
-                  : null,
-              ...(interruptedTurn ? { interruptedTurn } : {}),
-              listingName: listing?.name ?? null,
-              selectedTemplateId: autoDetect
-                ? null
-                : (selectedTemplateId ?? null),
-              templateGuides: visibleTemplates.map((t) => ({
-                id: t.id,
-                description:
-                  typeof t.description === "string" ? t.description : "",
-              })),
-              existingAnnotations: buildExistingAnnotations(
-                annotations,
-                listing?.id,
-                mainBaseMap?.id,
-                baseMap?.meterByPx
-              ),
-            },
-          },
-          {
-            signal: controller.signal,
-            onEvent: (event) => {
-              if (isStale() || controller.signal.aborted) return;
-              if (event.type !== "progress") recordTimeline(event);
-              if (event.type === "detection_debug") {
-                ensureBubble();
-                const record = {
-                  id: `${messageId}:${event.artifact.stage}:${event.artifact.id}`,
-                  messageId,
-                  archiveKey,
-                  listingId: listing?.id ?? null,
-                  createdAt: Date.now(),
-                  artifact: event.artifact,
-                };
-                debugRecords.set(record.id, record);
-                publishDebug();
-              } else if (event.type === "progress") {
-                reportProgress(event, true);
-              } else if (event.type === "tokens") {
-                llmTrace = advanceLlmTrace(llmTrace, event.usage);
-                dispatch(setConversation({ llmTrace }));
-                ensureBubble();
-              } else if (event.type === "reasoning") {
-                ensureBubble();
-                reasoningSummary = (reasoningSummary + event.delta).slice(
-                  -12000
-                );
-                dispatch(
-                  updateMessageById({
-                    id: messageId,
-                    changes: { reasoningSummary },
-                  })
-                );
-              } else if (event.type === "session") {
-                dispatch(
-                  setConversation({
-                    budgetSessionId: event.sessionId,
-                    sessionName: event.sessionName,
-                  })
-                );
-              } else if (event.type === "text") {
-                if (progress.stage !== "answering") reportProgress("answering");
-                assistantText += event.delta;
-                ensureBubble();
-                dispatch(
-                  appendMessageContent({ id: messageId, delta: event.delta })
-                );
-              } else if (event.type === "tool") {
-                if (
-                  event.phase === "started" &&
-                  event.name !== "request_plan_image"
-                )
-                  reportProgress({ stage: "tools", toolName: event.name });
-                actions.set(event.callId, {
-                  name: event.name,
-                  phase: event.phase,
-                  jobId: event.jobId ?? null,
-                  liveStatus: event.liveStatus ?? null,
-                });
-                ensureBubble();
-                dispatch(
-                  appendMessageAction({ id: messageId, toolAction: event })
-                );
-              } else if (event.type === "need_pdf") {
-                sendPdf(event.snapshotId);
-              } else if (event.type === "need_image") {
-                sendImage(event.snapshotId);
-              } else if (event.type === "done") {
-                ensureBubble();
-                dispatch(
-                  setConversation({
-                    // Null when the relay answered without any model call (a
-                    // deterministic zone repair): the conversation pointer
-                    // is unchanged.
-                    ...(event.responseId
-                      ? { previousResponseId: event.responseId }
-                      : {}),
-                    ...(event.imageAttached && baseMap
-                      ? { imageKey: baseMap.imageKey }
-                      : {}),
-                  })
-                );
-                dispatch(
-                  updateMessageById({
-                    id: messageId,
-                    changes: {
-                      durationMs: event.durationMs,
-                      models: event.models,
-                      cost: event.cost ?? null,
-                    },
-                  })
-                );
-                if (event.attachmentsSent?.length)
-                  dispatch(markAttachmentsSent(event.attachmentsSent));
-                dispatch(
-                  addTurnUsage({
-                    usage: event.usage,
-                    cost: event.cost,
-                    steps: event.steps,
-                  })
-                );
-              } else if (event.type === "error") {
-                setError(event.message);
+        const request = (isDetached) => ({
+          ...(isDetached ? { detached: true } : {}),
+          message,
+          autoDetect,
+          planKind: planSource.planKind,
+          ...(planPdf ? { planPdf } : {}),
+          sessionId: session.budgetSessionId,
+          llmTrace,
+          nextTimelineStep: timeline?.nextStepNumber ?? 1,
+          ...(session.sessionName ? { sessionName: session.sessionName } : {}),
+          // The turn starts on the relay's fast level; the level picked in
+          // the chat takes over when the plan must be looked at.
+          ...(levelId && levels.some((l) => l.id === levelId)
+            ? { level: levelId }
+            : {}),
+          previousResponseId: conversation.previousResponseId,
+          ...(baseMap ? { baseMap } : {}),
+          ...(images.length
+            ? {
+                images: images.map(({ mime, base64, name }) => ({
+                  mime,
+                  base64,
+                  name: name ?? null,
+                })),
               }
-            },
+            : {}),
+          // PDFs attached to the conversation (carnet de détails): sent with
+          // every ordinary turn. A detection only reads the plan.
+          ...(autoDetect && !attachmentsOnAutoDetect
+            ? {}
+            : buildTurnAttachments(
+                pdfAttachments,
+                conversation.attachmentsSent
+              )),
+          // Let the model request the plan PDF or image only when needed.
+          allowImage: true,
+          imageKeyInConversation: conversation.imageKey,
+          context: {
+            userTrigram: getUserTrigram(userProfile)?.slice(0, 512) ?? null,
+            projectName:
+              project?.id === projectId
+                ? (project.name?.slice(0, 512) ?? null)
+                : null,
+            scopeName:
+              scope?.id === scopeId
+                ? (scope.name?.slice(0, 512) ?? null)
+                : null,
+            ...(interruptedTurn ? { interruptedTurn } : {}),
+            listingName: listing?.name ?? null,
+            selectedTemplateId: autoDetect
+              ? null
+              : (selectedTemplateId ?? null),
+            templateGuides: visibleTemplates.map((t) => ({
+              id: t.id,
+              description:
+                typeof t.description === "string" ? t.description : "",
+            })),
+            existingAnnotations: buildExistingAnnotations(
+              annotations,
+              listing?.id,
+              mainBaseMap?.id,
+              baseMap?.meterByPx
+            ),
+          },
+        });
+        const handlers = {
+          signal: controller.signal,
+          onEvent: (event, seq) => {
+            if (isStale() || controller.signal.aborted) return;
+            if (seq) {
+              // A re-attachment never delivers an event twice.
+              if (seq <= lastSeq) return;
+              lastSeq = seq;
+            }
+            const replayed = Boolean(seq && seq <= replayedUntil);
+            if (["done", "error", "cancelled"].includes(event.type))
+              turnEnded = true;
+            if (event.type !== "progress") recordTimeline(event);
+            if (event.type === "detection_debug") {
+              ensureBubble();
+              const record = {
+                id: `${messageId}:${event.artifact.stage}:${event.artifact.id}`,
+                messageId,
+                archiveKey,
+                listingId: listing?.id ?? null,
+                createdAt: Date.now(),
+                artifact: event.artifact,
+              };
+              debugRecords.set(record.id, record);
+              publishDebug();
+            } else if (event.type === "progress") {
+              reportProgress(event, true);
+            } else if (event.type === "tokens") {
+              llmTrace = advanceLlmTrace(llmTrace, event.usage);
+              dispatch(setConversation({ llmTrace }));
+              ensureBubble();
+            } else if (event.type === "reasoning") {
+              ensureBubble();
+              reasoningSummary = (reasoningSummary + event.delta).slice(-12000);
+              dispatch(
+                updateMessageById({
+                  id: messageId,
+                  changes: { reasoningSummary },
+                })
+              );
+            } else if (event.type === "session") {
+              if (event.turnId && event.turnId !== turnId) {
+                turnId = event.turnId;
+                onTurn?.(turnId);
+              }
+              dispatch(
+                setConversation({
+                  budgetSessionId: event.sessionId,
+                  sessionName: event.sessionName,
+                })
+              );
+            } else if (event.type === "cancelled") {
+              ensureBubble();
+              dispatch(
+                updateMessageById({
+                  id: messageId,
+                  changes: { stopped: true, progress: null },
+                })
+              );
+            } else if (event.type === "text") {
+              if (progress.stage !== "answering") reportProgress("answering");
+              assistantText += event.delta;
+              ensureBubble();
+              dispatch(
+                appendMessageContent({ id: messageId, delta: event.delta })
+              );
+            } else if (event.type === "tool") {
+              if (
+                event.phase === "started" &&
+                event.name !== "request_plan_image"
+              )
+                reportProgress({ stage: "tools", toolName: event.name });
+              actions.set(event.callId, {
+                name: event.name,
+                phase: event.phase,
+                jobId: event.jobId ?? null,
+                liveStatus: event.liveStatus ?? null,
+              });
+              ensureBubble();
+              dispatch(
+                appendMessageAction({ id: messageId, toolAction: event })
+              );
+            } else if (event.type === "need_pdf") {
+              if (!replayed) sendPdf(event.snapshotId);
+            } else if (event.type === "need_image") {
+              if (!replayed) sendImage(event.snapshotId);
+            } else if (event.type === "done") {
+              ensureBubble();
+              dispatch(
+                setConversation({
+                  // Null when the relay answered without any model call (a
+                  // deterministic zone repair): the conversation pointer
+                  // is unchanged.
+                  ...(event.responseId
+                    ? { previousResponseId: event.responseId }
+                    : {}),
+                  ...(event.imageAttached && baseMap
+                    ? { imageKey: baseMap.imageKey }
+                    : {}),
+                })
+              );
+              dispatch(
+                updateMessageById({
+                  id: messageId,
+                  changes: {
+                    durationMs: event.durationMs,
+                    models: event.models,
+                    cost: event.cost ?? null,
+                  },
+                })
+              );
+              if (event.attachmentsSent?.length)
+                dispatch(markAttachmentsSent(event.attachmentsSent));
+              dispatch(
+                addTurnUsage({
+                  usage: event.usage,
+                  cost: event.cost,
+                  steps: event.steps,
+                })
+              );
+            } else if (event.type === "error") {
+              setError(event.message);
+            }
+          },
+        };
+
+        // Follow a detached turn until it ends: the stream is re-opened
+        // after the last event received whenever it drops (network, relay
+        // recycling the connection). A turn the relay no longer knows (404,
+        // relay restarted) is lost.
+        const followTurn = async () => {
+          let failures = 0;
+          while (!turnEnded && !controller.signal.aborted && !isStale()) {
+            try {
+              await streamChatTurnEvents(turnId, {
+                after: lastSeq,
+                signal: controller.signal,
+                onEvent: handlers.onEvent,
+              });
+              failures = 0;
+            } catch (e) {
+              failures += 1;
+              if (e?.status === 404 || failures > 30) throw e;
+            }
+            if (!turnEnded && !controller.signal.aborted)
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.min(500 + failures * 1000, 5000))
+              );
           }
-        );
+        };
+
+        if (attach) {
+          // The turn was waiting for this page: give it what it asked for.
+          if (attach.waitingFor === "pdf" && attach.waitingSnapshotId)
+            sendPdf(attach.waitingSnapshotId);
+          if (attach.waitingFor === "image" && attach.waitingSnapshotId)
+            sendImage(attach.waitingSnapshotId);
+          await followTurn();
+        } else {
+          try {
+            try {
+              await streamChatTurn(request(detached), handlers);
+            } catch (e) {
+              // A relay older than detached turns refuses the field: the
+              // turn then lives and dies with this page, as before.
+              if (!(detached && e?.status === 400 && !lastSeq && !turnId))
+                throw e;
+              await streamChatTurn(request(false), handlers);
+            }
+          } catch (e) {
+            // The stream of a detached turn dropped: the turn goes on.
+            if (!turnId || controller.signal.aborted) throw e;
+          }
+          if (turnId) await followTurn();
+        }
         return { ok: !controller.signal.aborted };
       } catch (e) {
         if (controller.signal.aborted) return { ok: false };
@@ -567,6 +682,8 @@ export default function useSendChatTurn() {
       project,
       scope,
       listing,
+      targetTemplateIds,
+      attachmentsOnAutoDetect,
       templates,
       annotations,
       conversation,
@@ -588,5 +705,8 @@ export default function useSendChatTurn() {
       pausedTurn.options
     );
   }, [canResume, pausedTurn, sendChatTurn]);
-  return { sendChatTurn, stopChatTurn, resumeChatTurn, canResume };
+  // The data a detection turn is built from is loaded (AI sessions wait for
+  // it before their first send; the chat panel sends on a user action).
+  const ready = Boolean(mainBaseMap?.id && listing?.id && templates);
+  return { sendChatTurn, stopChatTurn, resumeChatTurn, canResume, ready };
 }

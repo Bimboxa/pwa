@@ -616,6 +616,37 @@ db.version(48).stores({
   reconstructionFrames: "id,projectId,baseMapId,listingId",
 });
 
+// v49 — AI sessions (Features/aiSessions): one row per AI session launched
+// in a scope (today: "Détection auto" of a listing, run by the relay). The
+// row is the persistent TRACE of the session — who launched it, on what,
+// what it cost, what it drew; the conversation itself stays in memory
+// (chatSlice).
+//   {id, projectId, scopeId, listingId, listingName, baseMapId, baseMapName,
+//    name ("Repérage auto <listing>"), kind: "AUTO_DETECTION",
+//    status: "RUNNING" | "DONE" | "FAILED" | "STOPPED", error,
+//    level: {id, label, model} — the relay level picked at launch,
+//    models: [string] — the models the relay actually used,
+//    request: {description, templateIds, autonomous, autonomousDescription,
+//      attachmentNames},
+//    usage: {turns, calls, inputTokens, cachedTokens, outputTokens,
+//      reasoningTokens},
+//    cost: {micros, currency: "EUR", complete} — priced by the relay,
+//    detectedTemplates: [{listingId, listingName, annotationTemplateId,
+//      label, count, isNew}],
+//    createdBy: {idMaster, trigram}, budgetSessionId (relay session id),
+//    relayTurnId — the DETACHED relay turn carrying the session: the relay
+//      keeps it running without the PWA, which re-attaches to it at the
+//      next load (Features/aiSessions/hooks/useResumeAiSessions),
+//    startedAt, endedAt (ISO)}
+//   A RUNNING row without a live runner on the device (session of another
+//   user, relay restarted meanwhile) is DISPLAYED as interrupted; nothing
+//   is written for that.
+//   Ships in the scope's Krto zip and in the project export.
+//   See docs/aiSessions/AI_SESSIONS.md.
+db.version(49).stores({
+  aiSessions: "id,projectId,scopeId,listingId,[projectId+scopeId]",
+});
+
 // --- AUDIT HOOKS ---
 
 const AUDIT_TABLES = [
@@ -673,6 +704,7 @@ const AUDIT_TABLES = [
   "meshPaints",
   "blocks",
   "comments",
+  "aiSessions",
 ];
 
 // Shared/collaborative tables exempt from the ownership guard: records here can
@@ -1010,6 +1042,7 @@ const SOFT_DELETE_TABLES = new Set([
   "meshPaints",
   "blocks",
   "comments",
+  "aiSessions",
 ]);
 
 let _skipSoftDelete = false;

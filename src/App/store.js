@@ -89,6 +89,7 @@ import povReducer from "Features/pov/povSlice";
 import urlParamsReducer from "Features/urlParams/urlParamsSlice";
 import notesAppReducer from "Features/notesApp/notesAppSlice";
 import assistantRelayReducer from "Features/assistantRelay/assistantRelaySlice";
+import aiSessionsReducer from "Features/aiSessions/aiSessionsSlice";
 import scopeVisibilityReducer from "Features/scopeVisibility/scopeVisibilitySlice";
 import baseMapsGridReducer from "Features/baseMapsGrid/baseMapsGridSlice";
 import pdfEditorReducer from "Features/pdfEditor/pdfEditorSlice";
@@ -191,6 +192,7 @@ const store = configureStore({
     urlParams: urlParamsReducer,
     notesApp: notesAppReducer,
     assistantRelay: assistantRelayReducer,
+    aiSessions: aiSessionsReducer,
     scopeVisibility: scopeVisibilityReducer,
     baseMapsGrid: baseMapsGridReducer,
     pdfEditor: pdfEditorReducer,

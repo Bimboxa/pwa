@@ -15,6 +15,7 @@ import {
   FolderOpen,
   CloudSync,
   SmartToy,
+  SmartToyOutlined,
   School,
   ViewInAr,
   LinkedCamera,
@@ -226,9 +227,19 @@ export default function useRightPanelTools() {
       // the relay in appConfig.features.assistantRelay.
       disabled: appConfig?.features?.assistantRelay?.enabled !== true,
     },
+    IA: {
+      label: "IA",
+      icon: <AutoAwesome />,
+      // AI sessions of the scope (Features/aiSessions): the "Détection auto"
+      // sessions launched from the listings, their conversation and their
+      // cost. Available in every module, bottom section. Same hard org gate
+      // as ASSISTANT_RELAY: the sessions run on the relay.
+      group: "bottom",
+      disabled: appConfig?.features?.assistantRelay?.enabled !== true,
+    },
     PROMPT_IA_SCOPE: {
       label: "Prompt IA",
-      icon: <AutoAwesome />,
+      icon: <SmartToyOutlined />,
       // Whole-Krto Prompt IA (Features/promptIaScope): zip of the base maps
       // of the active folders for an external AI chat, then import of its
       // answer. SCOPE module only — the per-listing Prompt IA lives in the

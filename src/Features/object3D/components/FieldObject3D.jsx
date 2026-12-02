@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 
 import { Box, Typography, IconButton, Chip } from "@mui/material";
-import { AutoAwesome, Delete, ViewInAr } from "@mui/icons-material";
+import { Delete, SmartToyOutlined, ViewInAr } from "@mui/icons-material";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import DialogPromptIaObject3D from "./DialogPromptIaObject3D";
@@ -213,7 +213,7 @@ export default function FieldObject3D({ label, value, onChange, objectName }) {
                   "&:hover": { color: "primary.main" },
                 }}
               >
-                <AutoAwesome sx={{ fontSize: 14 }} />
+                <SmartToyOutlined sx={{ fontSize: 14 }} />
                 Prompt IA
               </Typography>
             </Box>

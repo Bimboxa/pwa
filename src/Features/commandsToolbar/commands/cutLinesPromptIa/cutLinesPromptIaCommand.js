@@ -1,4 +1,4 @@
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 
 import ButtonCutLinesPromptIa from "./ButtonCutLinesPromptIa";
 import { EDITOR_3D } from "../../constants/commandEditors";
@@ -13,7 +13,7 @@ export default {
   key: "CUT_LINES_PROMPT_IA",
   usesSelection: false,
   label: "Ligne de coupe – prompt IA",
-  Icon: AutoAwesomeIcon,
+  Icon: SmartToyOutlinedIcon,
   Button: ButtonCutLinesPromptIa,
   editors: [EDITOR_3D],
   getState: (ctx) => getMeshingCommandDisabledState(ctx) ?? { enabled: true },

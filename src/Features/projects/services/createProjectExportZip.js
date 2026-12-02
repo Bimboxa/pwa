@@ -77,6 +77,7 @@ const PROJECT_TABLES = new Set([
   "meshPaints",
   "blocks",
   "comments",
+  "aiSessions",
   "portfolioPages",
   "portfolioBaseMapContainers",
   "scopeConfigs",

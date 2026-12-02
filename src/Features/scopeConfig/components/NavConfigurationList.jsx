@@ -41,10 +41,11 @@ export default function NavConfigurationList({
   const isSelected = (type, key) =>
     selection.type === type && selection.key === key;
 
-  // The Chat server connection only matters when the org offers the CHAT tool
+  // The Chat server connection only matters when the org offers a tool that
+  // talks to the relay — CHAT, or IA (the AI sessions) —
   // (appConfig.features.tools allowlist, same gate as useRightPanelTools).
-  const showChatConnection = (appConfig?.features?.tools ?? []).includes(
-    "CHAT"
+  const showChatConnection = (appConfig?.features?.tools ?? []).some((key) =>
+    ["CHAT", "IA"].includes(key)
   );
 
   const editorItems = [
