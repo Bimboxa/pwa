@@ -3,7 +3,7 @@
 // pointer handlers (read it on click) — same pattern as
 // moveBaseMapSessionStore.
 
-// { position: Vector3, kind: "VERTEX" | "EDGE" | "PLANE" | "AXIS" | "FREE",
+// { position: Vector3, kind: "VERTEX" | "EDGE" | "PLANE" | "GRID" | "AXIS" | "FREE",
 //   meshKey?, baseMapId?, axisA?, axisB?, axis? ("X" | "Y" | "Z" of an AXIS
 //   snap — Shift ortho lock) } | null
 let lastSnap = null;

@@ -1,22 +1,27 @@
 import Grid4x4Icon from "@mui/icons-material/Grid4x4";
 
-import { EDITOR_2D } from "../../constants/commandEditors";
+import { ALL_EDITORS, EDITOR_2D } from "../../constants/commandEditors";
 import ButtonToggleGrid from "./ButtonToggleGrid";
 
-// « Grille » (2D editor): toggles the editor grid — a metric grid over the
-// current base map whose lines are snap targets while drawing / moving
-// (Features/editorGrid, a device preference, not a base map property). Its
-// button carries a small drop-down: cell size, « Grille dynamique » (the
-// cell size follows the zoom). Needs the base map scale. `active` is
-// resolved by the button (editorGrid slice).
+// « Grille »: toggles the editor grid (Features/editorGrid, a device
+// preference shared by both editors, not a base map property) whose nodes
+// are snap targets while drawing / moving.
+// - 2D editor: a metric grid over the current base map. Needs its scale.
+// - 3D editor: an endless ground grid on the horizontal plane of the user
+//   frame (origin + yaw of threedEditor.axesSettings), fading with the
+//   distance (threedEditor/js/GroundGridManager). Metric in world space: no
+//   base map scale needed.
+// Its button carries a small drop-down: cell size, « Grille dynamique » (the
+// cell size follows the zoom). `active` is resolved by the button
+// (editorGrid slice).
 export default {
   key: "TOGGLE_GRID",
   usesSelection: false,
   label: "Grille",
   Icon: Grid4x4Icon,
-  editors: [EDITOR_2D],
+  editors: ALL_EDITORS,
   getState(ctx) {
-    if (!ctx.hasScale) {
+    if (ctx.editor === EDITOR_2D && !ctx.hasScale) {
       return { enabled: false, reason: "Échelle du fond de plan requise" };
     }
     return { enabled: true };

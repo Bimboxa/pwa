@@ -59,7 +59,6 @@ function closeMergeFacesMode(state) {
 }
 
 const threedEditorInitialState = {
-  showGrid: false,
   // When true, basemap images are hidden in the live 3D view AND omitted from
   // the 3D scene export (USDZ / OBJ) — annotation objects are unaffected.
   hideBaseMaps: false,
@@ -533,9 +532,6 @@ export const threedEditorSlice = createSlice({
   name: "threedEditor",
   initialState: threedEditorInitialState,
   reducers: {
-    setShowGrid: (state, action) => {
-      state.showGrid = action.payload;
-    },
     setHideBaseMaps: (state, action) => {
       state.hideBaseMaps = action.payload;
     },
@@ -1628,7 +1624,6 @@ export const threedEditorSlice = createSlice({
 });
 
 export const {
-  setShowGrid,
   setHideBaseMaps,
   setDisableOpacity,
   setAntiAliasingShrink,

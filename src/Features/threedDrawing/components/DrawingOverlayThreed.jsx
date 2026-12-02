@@ -101,6 +101,8 @@ const COLOR_AXIS = {
 // A point on the natural plane of the drawing (no surface under the cursor).
 const COLOR_NATURAL = 0x78909c;
 const COLOR_FREE = 0x000000;
+// A node of the ground grid (« Grille » command): the grid's grey.
+const COLOR_GRID = 0x505a69;
 const COLOR_IN_PROGRESS = 0xff2d8d;
 // Arc point toggled with T (2D parity: the orange arc preview).
 const COLOR_ARC_POINT = 0xff9800;
@@ -184,6 +186,8 @@ function colorForKind(kind) {
       return COLOR_LOCK;
     case "FREE":
       return COLOR_FREE;
+    case "GRID":
+      return COLOR_GRID;
     case "VERTEX":
     default:
       return COLOR_VERTEX;
@@ -1348,7 +1352,9 @@ export default function DrawingOverlayThreed() {
         lengthM,
       });
       const kind =
-        snap.kind === "VERTEX" || snap.kind === "EDGE" ? "PLANE" : snap.kind;
+        snap.kind === "VERTEX" || snap.kind === "EDGE" || snap.kind === "GRID"
+          ? "PLANE"
+          : snap.kind;
       const next = { ...snap, position, kind, lengthLocked: true };
       delete next.meshKey;
       delete next.axisA;
@@ -1621,6 +1627,17 @@ export default function DrawingOverlayThreed() {
             // nor for a rectangle's second corner, which has its own plane).
             intersectFallbackPlane:
               anchor || lockedPlane ? null : intersectFallbackPlane,
+            // Nodes of the ground grid (null while the « Grille » command is
+            // off). Not for a rectangle's second corner: it lives on the
+            // anchor's plane.
+            findGridNode: anchor
+              ? null
+              : (mNdc, cam, sz) =>
+                  editor.sceneManager?.groundGridManager?.findSnap(
+                    mNdc,
+                    cam,
+                    sz
+                  ) ?? null,
           });
       // Typed length: the rubber band (and the click, through lastSnap) is
       // rescaled from the last vertex. A ";" series spans its total — the

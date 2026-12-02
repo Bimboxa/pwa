@@ -20,8 +20,9 @@
 // The registry order (commands/index.js) drives the hotkey resolution and is
 // independent from this display order.
 
-// editor grid (2D editor): metric grid over the base map, snap target —
-// always the very first command of the toolbar
+// editor grid: metric grid over the base map (2D editor) / endless ground
+// grid of the user frame (3D editor), snap target — always the very first
+// command of the toolbar
 const GRID_SECTION = {
   key: "GRID",
   label: "Grille",
@@ -304,6 +305,7 @@ const MESHES_MEASURES_SECTION = {
   entries: ["DRAW_COTE", "DRAW_RULER"],
 };
 const MESHES_SECTIONS = [
+  GRID_SECTION,
   AXES_SECTION,
   CUT_LINES_SECTION,
   MESHES_TOOLS_SECTION,

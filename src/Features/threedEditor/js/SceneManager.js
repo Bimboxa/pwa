@@ -6,7 +6,6 @@ import {
   AmbientLight,
   HemisphereLight,
   DirectionalLight,
-  GridHelper,
   AxesHelper,
 } from "three";
 
@@ -18,6 +17,7 @@ import TransformControlsManager from "./TransformControlsManager";
 import ClippingManager from "./ClippingManager";
 import SectionContourManager from "./SectionContourManager";
 import RenderModeManager from "./RenderModeManager";
+import GroundGridManager from "./GroundGridManager";
 import SketchPostFxManager from "./postfx/SketchPostFxManager";
 
 import BaseMapsGridManager from "Features/baseMapsGrid3d/js/BaseMapsGridManager";
@@ -54,7 +54,6 @@ export default class SceneManager {
     this.camera = null;
     this.perspectiveCamera = null;
     this.orthographicCamera = null;
-    this.addGrid = null;
     this.axes = null;
 
     // Called after every renderScene() — the "camera may have moved" signal
@@ -84,6 +83,10 @@ export default class SceneManager {
     // Render mode (Standard / Réaliste / Photoréaliste / Aquarelle). Lazy: it
     // only touches the renderer/lights when setMode is called (post initScene).
     this.renderModeManager = new RenderModeManager({ sceneManager: this });
+    // Ground grid of the « Grille » command: endless fading grid on the
+    // horizontal plane of the user frame. Hidden until MainThreedEditor
+    // enables it (editorGrid slice).
+    this.groundGridManager = new GroundGridManager({ sceneManager: this });
     // AQUARELLE post-processing — created on first use only (ensureSketchPostFx).
     this.sketchPostFx = null;
 
@@ -95,7 +98,7 @@ export default class SceneManager {
     this.hemisphereLight = this._addHemisphereLight();
     this.directionalLight = this._addDirectionalLight();
     this.camera = this._addCamera();
-    this.grid = this._addGrid();
+    this.groundGridManager.init();
     this.axes = this._addAxes();
 
     this._initRenderer();
@@ -297,7 +300,7 @@ export default class SceneManager {
     return ambientLight;
   };
 
-  // Sky/ground fill. World up is +Y (the GridHelper lies in the XZ plane and
+  // Sky/ground fill. World up is +Y (the ground grid lies in the XZ plane and
   // basemaps are laid flat by the parent group rotation, so annotation tops
   // point toward +Y). Keeps horizontal surfaces (flat annotations) bright
   // while giving sloped faces a soft gradient.
@@ -314,12 +317,6 @@ export default class SceneManager {
     light.position.set(8, 15, 6);
     this.scene.add(light);
     return light;
-  };
-
-  _addGrid = () => {
-    const grid = new GridHelper(100, 50);
-    this.scene.add(grid);
-    return grid;
   };
 
   // Coloured axes of the user frame, hidden by default (3D view settings

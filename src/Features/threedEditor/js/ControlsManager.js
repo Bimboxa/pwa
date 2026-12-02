@@ -1271,6 +1271,7 @@ export default class ControlsManager {
 
     const pivot = this._computePivotPoint();
     if (!pivot) return;
+    // The ground grid is endless like the fallback planes: same limit.
     if (this._pivotSource !== "mesh" && this._isFallbackPivotTooFar(pivot)) {
       return;
     }
@@ -1370,6 +1371,7 @@ export default class ControlsManager {
   //       dimmed annotation never captures the pivot), the nearest point
   //       of a scan base map mesh or of a scan point cloud, whichever is
   //       closer,
+  //   (a3) the ground grid of the « Grille » command, where it is drawn,
   //   (b) the nearest basemap plane (infinite — robust even if the basemap
   //       image isn't drawn or is too small),
   //   (c) the ground plane y=0.
@@ -1378,7 +1380,7 @@ export default class ControlsManager {
   // pickable). A far plane hit is dropped by updateRotationPivotFromEvent
   // (PIVOT_FALLBACK_DISTANCE_FACTOR) and, in orthographic projection, tamed
   // by _applyOrbitPoint. The pass that produced the point is recorded in
-  // this._pivotSource ("mesh" | "basemap" | "ground").
+  // this._pivotSource ("mesh" | "grid" | "basemap" | "ground").
   // Returns a Vector3 (this._pivotBest) or null.
   _computePivotPoint = () => {
     const ray = this._pivotRaycaster;
@@ -1444,6 +1446,20 @@ export default class ControlsManager {
       return this._pivotBest.copy(meshHit.point);
     }
     if (scanHit?.isPending) return null;
+
+    // (a3) Ground grid (« Grille » command): where it is drawn, the grid is
+    // the surface the user sees under the cursor — it catches the orbit
+    // point before the INVISIBLE extensions of the base map planes below
+    // (with a vertical section as main base map, a gesture started beside it
+    // anchored on that vertical plane, far behind the grid).
+    const gridHit = this.sceneManager.groundGridManager?.intersectRay(
+      ray.ray,
+      this._pivotHit
+    );
+    if (gridHit) {
+      this._pivotSource = "grid";
+      return this._pivotBest.copy(gridHit);
+    }
 
     // (b) Basemap planes (infinite), keep the nearest hit in front of the ray.
     const imagesMap = this.sceneManager.imagesManager?.imagesMap;

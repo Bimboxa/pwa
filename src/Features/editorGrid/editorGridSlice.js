@@ -6,9 +6,12 @@ import {
 } from "./services/editorGridLocalStorage";
 
 // Editor grid (« Grille » command of the commands toolbar): a metric grid
-// drawn over the current base map of the 2D editor, whose nodes are snap
-// targets while drawing / moving. A view setting of the device (localStorage),
-// NOT a property of the base map.
+// whose nodes are snap targets while drawing / moving. A view setting of the
+// device (localStorage) shared by both editors, NOT a property of the base
+// map.
+// - 2D editor: drawn over the current base map (LayerEditorGrid);
+// - 3D editor: endless fading ground grid on the horizontal plane of the user
+//   frame (threedEditor/js/GroundGridManager).
 // - enabled: grid shown + snappable.
 // - stepM: cell size in metres (fixed mode).
 // - dynamic: the cell size follows the zoom level (same rounded lengths as
