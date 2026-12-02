@@ -187,6 +187,12 @@ export default class ThreedEditor {
     return this.sceneManager.controlsManager.fitToAnnotationsTopDown();
   };
 
+  // Zoom on the shown scale figure (« Personnage »); false when hidden.
+  fitToScaleFigure = () => {
+    if (!this.sceneIsInitialized) return Promise.resolve(false);
+    return this.sceneManager.controlsManager.fitToScaleFigure();
+  };
+
   fitToBox3Facing = (box, normal, side) => {
     if (!this.sceneIsInitialized) return Promise.resolve(null);
     return this.sceneManager.controlsManager.fitToBox3Facing(box, normal, side);

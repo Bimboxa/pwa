@@ -4,13 +4,16 @@ import { setSelectedItem } from "Features/selection/selectionSlice";
 
 import { selectCaptureFramingActive } from "Features/viewers/utils/effectiveViewerKey";
 
-import { Box, IconButton, Paper, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import {
+  CenterFocusStrong as FocusIcon,
   Close as CloseIcon,
   DragIndicator as GripIcon,
 } from "@mui/icons-material";
 
 import useToolbarDrag from "Features/mapEditor/hooks/useToolbarDrag";
+
+import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
 import useScaleFigure from "../hooks/useScaleFigure";
 import { selectIsScaleFigureSelected } from "../utils/scaleFigureSelection";
@@ -25,6 +28,7 @@ export default function PopperScaleFigure() {
   // strings
 
   const kindS = "Personnage";
+  const focusS = "Zoomer sur le personnage";
 
   // data
 
@@ -41,6 +45,10 @@ export default function PopperScaleFigure() {
   const open = enabled && isSelected && !captureFramingActive;
 
   // handlers
+
+  function handleFocus() {
+    getActiveThreedEditor()?.fitToScaleFigure?.();
+  }
 
   function handleClose() {
     dispatch(setSelectedItem(null));
@@ -114,6 +122,20 @@ export default function PopperScaleFigure() {
               {figure?.label ?? figure?.key}
             </Typography>
           </Box>
+          <Tooltip title={focusS}>
+            <IconButton
+              size="small"
+              onClick={handleFocus}
+              onMouseDown={(e) => e.stopPropagation()}
+              sx={{
+                flexShrink: 0,
+                color: "text.secondary",
+                "&:hover": { bgcolor: "action.hover", color: "text.primary" },
+              }}
+            >
+              <FocusIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
           <IconButton
             size="small"
             onClick={handleClose}
