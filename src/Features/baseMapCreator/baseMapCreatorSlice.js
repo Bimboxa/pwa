@@ -23,6 +23,9 @@ const baseMapCreatorInitialState = {
   //
   blueprintScale: "",
   baseMapName: "",
+  // 3D orientation applied to the next added base map: "HORIZONTAL" (plan)
+  // or "VERTICAL" (facade / section). Each temp base map keeps its own.
+  orientation: "HORIZONTAL",
   oneBaseMapPerPage: false,
   creating: false,
   //
@@ -97,6 +100,9 @@ export const baseMapCreatorSlice = createSlice({
     setBaseMapName: (state, action) => {
       state.baseMapName = action.payload;
     },
+    setOrientation: (state, action) => {
+      state.orientation = action.payload;
+    },
     setOneBaseMapPerPage: (state, action) => {
       state.oneBaseMapPerPage = action.payload;
     },
@@ -145,6 +151,7 @@ export const {
   setBboxInRatio,
   setBlueprintScale,
   setBaseMapName,
+  setOrientation,
   setOneBaseMapPerPage,
   setCreating,
   addTempBaseMap,

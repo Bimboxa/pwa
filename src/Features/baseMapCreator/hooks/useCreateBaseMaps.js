@@ -140,6 +140,13 @@ export default function useCreateBaseMaps() {
                     record.orientation = "VERTICAL";
                 }
 
+                // Orientation explicitly picked by the user in the PDF creator
+                // (Horiz. / Vert. toggle): wins over both rules above, and is
+                // written even without a placement (no blueprint scale).
+                if (baseMap.explicitOrientation) {
+                    record.orientation = baseMap.explicitOrientation;
+                }
+
                 // Set up the version system with the initial version.
                 versionRecords.push({
                     id: versionId,

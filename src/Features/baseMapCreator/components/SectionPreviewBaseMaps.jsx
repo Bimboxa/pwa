@@ -1,6 +1,6 @@
 import { useSelector, useDispatch } from "react-redux";
-import { removeTempBaseMap, setOneBaseMapPerPage } from "../baseMapCreatorSlice";
-import { Box, Typography, CircularProgress, IconButton, Divider, Checkbox, FormControlLabel } from "@mui/material";
+import { removeTempBaseMap, updateTempBaseMap, setOneBaseMapPerPage } from "../baseMapCreatorSlice";
+import { Box, Typography, CircularProgress, IconButton, Divider, Checkbox, FormControlLabel, Chip } from "@mui/material";
 import { Delete, ImageOutlined } from "@mui/icons-material";
 
 import ButtonCreateBaseMaps from "./ButtonCreateBaseMaps";
@@ -21,6 +21,7 @@ export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
         const item = {
             id: baseMap.id,
             name: baseMap.name,
+            orientation: baseMap.orientation ?? "HORIZONTAL",
         };
         if (baseMap.imageFile) {
             item.imageUrl = URL.createObjectURL(baseMap.imageFile);
@@ -35,6 +36,11 @@ export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
     // handlers
     function handleRemoveBaseMap(id) {
         dispatch(removeTempBaseMap({ id }));
+    }
+
+    function handleToggleOrientation(item) {
+        const orientation = item.orientation === "VERTICAL" ? "HORIZONTAL" : "VERTICAL";
+        dispatch(updateTempBaseMap({ id: item.id, updates: { orientation } }));
     }
 
     // render
@@ -89,18 +95,42 @@ export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
                             },
                         }}
                     >
-                        {/* --- TITRE --- */}
+                        {/* --- TITRE + ORIENTATION (clickable chip) --- */}
                         <Box sx={{
                             position: "absolute",
                             top: "4px",
                             left: "4px",
                             zIndex: 2,
-                            bgcolor: "primary.main",
-                            color: "white",
-                            borderRadius: "4px",
-                            px: 0.5,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 0.5,
+                            maxWidth: "calc(100% - 40px)",
                         }}>
-                            <Typography variant="body2">{item.name}</Typography>
+                            <Box sx={{
+                                bgcolor: "primary.main",
+                                color: "white",
+                                borderRadius: "4px",
+                                px: 0.5,
+                                minWidth: 0,
+                            }}>
+                                <Typography variant="body2" noWrap>{item.name}</Typography>
+                            </Box>
+                            {item.imageUrl && (
+                                <Chip
+                                    label={item.orientation === "VERTICAL" ? "Vert." : "Horiz."}
+                                    size="small"
+                                    disabled={creating}
+                                    onClick={() => handleToggleOrientation(item)}
+                                    sx={{
+                                        height: 20,
+                                        fontSize: "0.7rem",
+                                        flexShrink: 0,
+                                        bgcolor: "rgba(255, 255, 255, 0.9)",
+                                        border: theme => `1px solid ${theme.palette.divider}`,
+                                        "&:hover": { bgcolor: "white" },
+                                    }}
+                                />
+                            )}
                         </Box>
 
                         {/* --- BOUTON DE SUPPRESSION --- */}

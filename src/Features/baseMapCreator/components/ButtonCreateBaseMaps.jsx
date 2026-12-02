@@ -47,6 +47,7 @@ export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
     const oneBaseMapPerPage = useSelector((s) => s.baseMapCreator.oneBaseMapPerPage);
     const blueprintScale = useSelector((s) => s.baseMapCreator.blueprintScale);
     const baseMapName = useSelector((s) => s.baseMapCreator.baseMapName);
+    const orientation = useSelector((s) => s.baseMapCreator.orientation);
     const creating = useSelector((s) => s.baseMapCreator.creating);
     const projectId = useSelector((s) => s.projects.selectedProjectId);
     const userProfile = useSelector((s) => s.auth.userProfile);
@@ -94,8 +95,8 @@ export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
                 resolution: null, // AUTO
             });
 
-            dispatch(updateTempBaseMap({ id, updates: { imageFile, name, meterByPx } }));
-            temps.push({ id, name, imageFile, meterByPx, page, bboxInRatio: null, rotate, dpi });
+            dispatch(updateTempBaseMap({ id, updates: { imageFile, name, meterByPx, orientation } }));
+            temps.push({ id, name, imageFile, meterByPx, page, bboxInRatio: null, rotate, dpi, orientation });
             setProgress({ done: page, total });
         }
         return temps;
@@ -167,6 +168,12 @@ export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
             const baseMapsWithPlacement = baseMapsToCreate.map((bm) => {
                 const placement = placements.get(bm.id);
                 const next = placement ? { ...bm, ...placement } : { ...bm };
+                // Orientation picked by the user (toolbar toggle / preview
+                // chip): wins over the placement's default HORIZONTAL and
+                // over the listing's verticalBaseMaps fallback.
+                delete next.orientation;
+                if (placement) next.orientation = placement.orientation;
+                if (bm.orientation) next.explicitOrientation = bm.orientation;
                 // PDF provenance (page + crop + dpi), persisted on the record
                 // so the render can be replayed from the stored page later.
                 // Skipped for non-PDF temp images (no page).

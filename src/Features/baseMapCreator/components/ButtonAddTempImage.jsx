@@ -23,6 +23,7 @@ export default function ButtonAddTempImage({ pdfFile, pdfDocument, blueprintScal
     const pageNumber = useSelector((state) => state.baseMapCreator.pageNumber);
     const rotate = useSelector((state) => state.baseMapCreator.rotate);
     const name = useSelector((state) => state.baseMapCreator.baseMapName);
+    const orientation = useSelector((state) => state.baseMapCreator.orientation);
 
     // helpers - options
 
@@ -57,12 +58,12 @@ export default function ButtonAddTempImage({ pdfFile, pdfDocument, blueprintScal
         });
         dispatch(updateTempBaseMap({
             id,
-            updates: { imageFile, name, meterByPx, bboxInRatio, rotate, page: pageNumber, dpi },
+            updates: { imageFile, name, meterByPx, bboxInRatio, rotate, page: pageNumber, dpi, orientation },
         }));
     }
-    return <Box sx={{ display: "flex", alignItems: "center", width: 1 }}>
+    return <Box sx={{ display: "flex", alignItems: "center", gap: 1, flex: 1, minWidth: 0 }}>
 
-        <Box sx={{ flex: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
             <FieldTextV2
                 value={name}
                 onChange={(value) => dispatch(setBaseMapName(value))}
