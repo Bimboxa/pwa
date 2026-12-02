@@ -44,6 +44,20 @@ export default function useVectorisation() {
       const vScale = versionTransform.scale || 1;
       const vOffX = versionTransform.x || 0;
       const vOffY = versionTransform.y || 0;
+      // The version may be turned (degrees, clockwise on screen, about its
+      // origin): reference px = offset + scale · Rot · version px.
+      const vRad = ((Number(versionTransform.rotation) || 0) * Math.PI) / 180;
+      const vCos = Math.cos(vRad);
+      const vSin = Math.sin(vRad);
+      const refToVersion = (pt) => {
+        const dx = (pt.x - vOffX) / vScale;
+        const dy = (pt.y - vOffY) / vScale;
+        return { x: dx * vCos + dy * vSin, y: -dx * vSin + dy * vCos };
+      };
+      const versionToRef = (p) => ({
+        x: vOffX + vScale * (p.x * vCos - p.y * vSin),
+        y: vOffY + vScale * (p.x * vSin + p.y * vCos),
+      });
 
       // ── 1. Resolve points (main + cuts) from DB ──────────────────────
       const allPointIds = [];
@@ -86,10 +100,6 @@ export default function useVectorisation() {
       if (boundaries.length === 0) throw new Error("No valid polygon boundaries found");
 
       // ── 2. Transform boundaries from reference space to version image space ─
-      const refToVersion = (pt) => ({
-        x: (pt.x - vOffX) / vScale,
-        y: (pt.y - vOffY) / vScale,
-      });
       const versionBoundaries = boundaries.map((b) => ({
         points: b.points.map(refToVersion),
         cuts: b.cuts.map((c) => ({ points: c.points.map(refToVersion) })),
@@ -116,7 +126,7 @@ export default function useVectorisation() {
             mode: "POLYGON_FILL",
           });
           const plsRef = result.polylines.map((pl) =>
-            pl.map((p) => ({ x: p.x * vScale + vOffX, y: p.y * vScale + vOffY }))
+            pl.map(versionToRef)
           );
           polylines.push(...plsRef);
           thicknesses.push(...(result.thicknesses || []));
@@ -136,7 +146,7 @@ export default function useVectorisation() {
         thicknesses = result.thicknesses;
         periCount = result.periCount ?? 0;
         polylines = result.polylines.map((pl) =>
-          pl.map((p) => ({ x: p.x * vScale + vOffX, y: p.y * vScale + vOffY }))
+          pl.map(versionToRef)
         );
       }
 

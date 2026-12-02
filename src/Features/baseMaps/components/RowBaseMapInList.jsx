@@ -10,6 +10,8 @@ import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import LayersIcon from "@mui/icons-material/Layers";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
 
+import { getDropIndicatorSx } from "Features/baseMaps/utils/baseMapDropPosition";
+
 // ---------------------------------------------------------------------------
 // RowBaseMapInList — one base map of the "Fonds de plan" list, left to right:
 // drag handle | name (+ version chip) | « Scan » button | annotations badge
@@ -31,6 +33,7 @@ export default function RowBaseMapInList({
   listingId, // the folder of the row (dnd data: cross-folder drops)
   name,
   canDrag = false,
+  dropIndicator = null, // null | "BEFORE" | "INSIDE" | "AFTER" (dnd target)
   isMain,
   imageEye, // null | { on, onToggle }
   annotationsBadge, // null | { count, on, onToggle } — onToggle null = plain
@@ -167,6 +170,7 @@ export default function RowBaseMapInList({
         "&:hover": {
           bgcolor: (theme) => (isMain ? "#333" : theme.palette.panel.headerBg),
         },
+        ...getDropIndicatorSx(dropIndicator),
       }}
     >
       {/* Drag handle — far left, on hover (reorder inside the listing) */}

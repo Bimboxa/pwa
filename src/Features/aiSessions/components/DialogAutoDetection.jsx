@@ -41,12 +41,14 @@ import useLaunchAiSession from "../hooks/useLaunchAiSession";
 import { AUTO_DETECT_DESCRIPTION_MAX_LENGTH } from "../utils/buildAutoDetectMessage";
 
 const ATTACH_ACCEPT = ".pdf,application/pdf,image/png,image/jpeg,image/webp";
-const INSTRUCTIONS_MAX_LENGTH = 3000;
+// One text for both uses: extra guidance for the listing's templates, and
+// the description of the other objects to detect (relay limit: 4000).
+const CONTEXT_MAX_LENGTH = AUTO_DETECT_DESCRIPTION_MAX_LENGTH;
 
 // Launch dialog of a "Détection auto" session on a listing: what to look for
 // (the listing's templates, checked by default when visible in the popper;
-// optionally other objects the AI defines itself), extra guidance (text +
-// files), the session name and the model. Launching closes the dialog: the
+// optionally other objects the AI defines itself), ONE context zone (text +
+// files) serving both, the session name and the model. Launching closes the dialog: the
 // session is followed in the "IA" right-panel tool.
 export default function DialogAutoDetection({ open, onClose, listing }) {
   // strings
@@ -54,15 +56,16 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const captionS = "Détection auto";
   const nameS = "Nom de la session";
   const levelS = "Modèle";
-  const instructionsS = "Précisions pour l'IA (facultatif)";
-  const instructionsHintS = "Glissez-déposez un PDF ou une image";
+  const contextTitleS = "Contexte pour l'IA";
+  const contextS = "Précisions, consignes de repérage… (facultatif)";
+  const contextRequiredS =
+    "Décrivez les autres objets à repérer (exemple : les trop-pleins, les lanterneaux…) et ajoutez vos précisions.";
+  const contextHintS = "Glissez-déposez un PDF ou une image";
   const templatesS = "Modèles à repérer";
   const noTemplateS = "Cette liste ne contient aucun modèle.";
   const autonomousS = "Détecter d'autres types d'objets";
   const autonomousHelpS =
-    "L'IA définit elle-même les modèles manquants à partir de votre description et les crée dans le groupe « IA » de la liste.";
-  const autonomousPlaceholderS =
-    "Que faut-il repérer en plus ? Exemple : les trop-pleins, les lanterneaux…";
+    "L'IA définit elle-même les modèles manquants à partir du contexte ci-dessous et les crée dans le groupe « IA » de la liste.";
   const cancelS = "Annuler";
   const launchS = "Lancer la détection";
   const noBaseMapS = "Ouvrez un fond de plan avant de lancer la détection.";
@@ -71,7 +74,8 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const relayOffS = "Le serveur IA n'est pas configuré pour ce Krto.";
   const nothingS =
     "Cochez au moins un modèle, ou activez la détection d'autres types d'objets.";
-  const descriptionRequiredS = "Décrivez les objets à repérer en plus.";
+  const descriptionRequiredS =
+    "Décrivez dans le contexte les autres objets à repérer.";
 
   // data
 
@@ -97,10 +101,9 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
 
   const [name, setName] = useState("");
   const [levelId, setLevelId] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [context, setContext] = useState("");
   const [checkedById, setCheckedById] = useState(null);
   const [autonomous, setAutonomous] = useState(false);
-  const [autonomousDescription, setAutonomousDescription] = useState("");
   const [files, setFiles] = useState([]);
   const [fileError, setFileError] = useState(null);
   const [launching, setLaunching] = useState(false);
@@ -112,12 +115,11 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   useEffect(() => {
     if (!open) return;
     setName(`Repérage auto ${listing?.name ?? ""}`.trim());
-    setInstructions(
-      (listing?.promptIaInstructions ?? "").slice(0, INSTRUCTIONS_MAX_LENGTH)
+    setContext(
+      (listing?.promptIaInstructions ?? "").slice(0, CONTEXT_MAX_LENGTH)
     );
     setCheckedById(null);
     setAutonomous(false);
-    setAutonomousDescription("");
     setFiles([]);
     setFileError(null);
     setLaunchError(null);
@@ -171,7 +173,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const invalidS =
     !checkedIds.length && !autonomous
       ? nothingS
-      : autonomous && !autonomousDescription.trim()
+      : autonomous && !context.trim()
         ? descriptionRequiredS
         : null;
   const canLaunch = !blockingS && !invalidS && !launching;
@@ -233,9 +235,11 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
         baseMap,
         level,
         templateIds: checkedIds,
-        instructions,
+        // The single context text is the description of the other objects
+        // when their detection is on, plain guidance otherwise.
+        instructions: autonomous ? "" : context,
         autonomous,
-        autonomousDescription,
+        autonomousDescription: autonomous ? context : "",
         files,
       });
       onClose();
@@ -321,29 +325,6 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
                 </MenuItem>
               ))}
             </TextField>
-          </Box>
-
-          <Box>
-            <FieldPromptIaContext
-              value={instructions}
-              onChange={setInstructions}
-              placeholder={instructionsS}
-              maxLength={INSTRUCTIONS_MAX_LENGTH}
-              accept={ATTACH_ACCEPT}
-              onFiles={handleFiles}
-              hint={instructionsHintS}
-              minRows={2}
-            >
-              <ListPromptIaFiles
-                items={fileItems}
-                onRemove={handleRemoveFile}
-              />
-            </FieldPromptIaContext>
-            {Boolean(fileError) && (
-              <Typography variant="caption" color="error">
-                {fileError}
-              </Typography>
-            )}
           </Box>
 
           <Box>
@@ -455,19 +436,31 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
             >
               {autonomousHelpS}
             </Typography>
-            {autonomous && (
-              <Box sx={{ mt: 1 }}>
-                <FieldPromptIaContext
-                  value={autonomousDescription}
-                  onChange={setAutonomousDescription}
-                  placeholder={autonomousPlaceholderS}
-                  maxLength={AUTO_DETECT_DESCRIPTION_MAX_LENGTH}
-                  accept={ATTACH_ACCEPT}
-                  onFiles={handleFiles}
-                  hint={instructionsHintS}
-                  minRows={2}
-                />
-              </Box>
+          </Box>
+
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+              {contextTitleS}
+            </Typography>
+            <FieldPromptIaContext
+              value={context}
+              onChange={setContext}
+              placeholder={autonomous ? contextRequiredS : contextS}
+              maxLength={CONTEXT_MAX_LENGTH}
+              accept={ATTACH_ACCEPT}
+              onFiles={handleFiles}
+              hint={contextHintS}
+              minRows={2}
+            >
+              <ListPromptIaFiles
+                items={fileItems}
+                onRemove={handleRemoveFile}
+              />
+            </FieldPromptIaContext>
+            {Boolean(fileError) && (
+              <Typography variant="caption" color="error">
+                {fileError}
+              </Typography>
             )}
           </Box>
 
