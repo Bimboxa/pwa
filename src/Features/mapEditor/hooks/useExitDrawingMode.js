@@ -24,6 +24,7 @@ import {
   selectIsSectionBaseMapPlacementActive,
   stopSectionBaseMapPlacement,
 } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import { cancelOffsetZoneMove } from "Features/offsetZones/services/offsetZoneMoveService";
 
 // "Quitter le dessin" (X of the drawing helper): leaves the armed draw / tool
 // and DROPS the annotation in progress — unlike Escape, whose first press
@@ -57,6 +58,8 @@ export default function useExitDrawingMode() {
     if (selectIsSectionBaseMapPlacementActive(state)) {
       dispatch(stopSectionBaseMapPlacement());
     }
+    // « Déplacer » on an offset zone: the zone goes back where it was.
+    cancelOffsetZoneMove({ state, dispatch });
     // 3D template-less polyline: not covered by the bridge's deactivation.
     dispatch(cancelInProgressPolyline());
     dispatch(clearConstraintBuffer());

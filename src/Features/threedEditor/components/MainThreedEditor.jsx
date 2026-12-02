@@ -279,6 +279,7 @@ import useMoveBaseMapPointerHandlers from "Features/threedBaseMapMove/hooks/useM
 import MoveBaseMapOverlayThreed from "Features/threedBaseMapMove/components/MoveBaseMapOverlayThreed";
 import MoveBaseMapToolbarThreed from "Features/threedBaseMapMove/components/MoveBaseMapToolbarThreed";
 import MoveOffsetZoneOverlayThreed from "Features/offsetZones/components/MoveOffsetZoneOverlayThreed";
+import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import useRotateBaseMapPointerHandlers from "Features/threedBaseMapMove/hooks/useRotateBaseMapPointerHandlers";
 import RotateBaseMapOverlayThreed from "Features/threedBaseMapMove/components/RotateBaseMapOverlayThreed";
 import RotateBaseMapToolbarThreed from "Features/threedBaseMapMove/components/RotateBaseMapToolbarThreed";
@@ -692,6 +693,8 @@ export default function MainThreedEditor() {
   const sectionLineThreedHelperActive = useSelector(
     selectIsSectionLineThreedHelperActive
   );
+  // « Déplacer » on an offset zone: its helper shows the same way.
+  const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
 
   // Same pattern for the base maps grid ("table à plans", G) —
   // useBaseMapsGrid3dPointer owns the hover / click / double-click while the
@@ -3737,7 +3740,7 @@ export default function MainThreedEditor() {
         isBaseMapsModule &&
         leftPanelDocked &&
         !captureFramingActive &&
-        sectionLineThreedHelperActive && (
+        (sectionLineThreedHelperActive || offsetZoneMoveActive) && (
           <PortalEditorFloatingPanels hidden={walkActive}>
             <PopperDrawingHelper />
           </PortalEditorFloatingPanels>

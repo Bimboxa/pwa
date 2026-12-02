@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 
 import {
   selectOffsetZoneMove,
@@ -9,30 +9,25 @@ import {
   stopOffsetZoneMove,
 } from "../offsetZoneMoveSlice";
 
-import {
-  IconButton,
-  InputBase,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
-
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
 import { Quaternion, Raycaster, Vector2, Vector3 } from "three";
 
-import updateOffsetZoneOffsetService from "../services/updateOffsetZoneOffsetService";
+import {
+  cancelOffsetZoneMove,
+  commitOffsetZoneMove,
+  previewOffsetZoneMove,
+} from "../services/offsetZoneMoveService";
 import getNormalLineParam from "../utils/getNormalLineParam";
 
-// « Déplacer » (M) on an offset zone, 3D editor — pointer logic and helper.
+// « Déplacer » (M) on an offset zone, 3D editor — pointer logic (renders
+// nothing: the helper is SectionOffsetZoneMoveHelper, in the drawing helper).
 //
 // The zone slides ALONG THE NORMAL of its base map, never in its plane (on an
 // elevation: no change of height). First click: start point, on the zone;
 // the pointer then drives the shift (closest point of the normal line through
 // the start point to the pointer ray); second click: commit. The helper shows
-// the shift in meters and lets it be typed (Enter commits). Escape cancels.
+// the shift in meters and lets it be typed. Escape cancels.
 //
 // The listeners sit on the canvas itself: a drag still orbits the camera,
 // only a still click is taken (and kept from the editor's own picking).
@@ -42,25 +37,12 @@ const round3 = (value) => Math.round(value * 1000) / 1000;
 
 export default function MoveOffsetZoneOverlayThreed() {
   const dispatch = useDispatch();
-
-  // strings
-
-  const titleS = "Déplacer la zone";
-  const grabHelperS =
-    "Cliquez un point de départ, ou saisissez le décalage (Entrée)";
-  const dropHelperS =
-    "Cliquez la destination — déplacement le long de la normale (Échap : annuler)";
-  const unitS = "m";
-  const closeS = "Quitter le déplacement";
+  const store = useStore();
 
   // data
 
   const move = useSelector(selectOffsetZoneMove);
-  const { active, zoneId, baseMapId, liveOffset, grabbed } = move;
-
-  // state
-
-  const [draft, setDraft] = useState(null);
+  const { active, zoneId, baseMapId } = move;
 
   // Latest values for the DOM listeners (registered once per activation).
   const stateRef = useRef(move);
@@ -70,36 +52,18 @@ export default function MoveOffsetZoneOverlayThreed() {
 
   // helpers
 
-  function getImagesManager() {
-    return getActiveThreedEditor()?.sceneManager?.imagesManager ?? null;
-  }
-
   function applyLive(value) {
-    const { baseMapId: bmId, zoneId: zId } = stateRef.current;
-    getImagesManager()?.setZoneOffsetLive?.(bmId, zId, value);
+    previewOffsetZoneMove(store.getState(), value);
   }
 
-  async function commit(value) {
-    const { zoneId: zId, startOffset: start } = stateRef.current;
-    const next = round3(value);
+  function commit(value) {
     lineRef.current = null;
-    dispatch(stopOffsetZoneMove());
-    if (!Number.isFinite(next) || next === start) {
-      applyLive(start);
-      return;
-    }
-    applyLive(next);
-    await updateOffsetZoneOffsetService({
-      zoneId: zId,
-      zoneOffset: next,
-      dispatch,
-    });
+    commitOffsetZoneMove({ state: store.getState(), dispatch, value });
   }
 
   function cancel() {
-    applyLive(stateRef.current.startOffset);
     lineRef.current = null;
-    dispatch(stopOffsetZoneMove());
+    cancelOffsetZoneMove({ state: store.getState(), dispatch });
   }
 
   // effect — pointer and keyboard, while the tool is armed
@@ -114,6 +78,8 @@ export default function MoveOffsetZoneOverlayThreed() {
       dispatch(stopOffsetZoneMove());
       return undefined;
     }
+    // The start point of a previous activation is gone.
+    lineRef.current = null;
 
     const raycaster = new Raycaster();
     const ndc = new Vector2();
@@ -226,68 +192,8 @@ export default function MoveOffsetZoneOverlayThreed() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, zoneId, baseMapId]);
 
-  // handlers
+  // render — the helper lives in the drawing helper
+  // (SectionOffsetZoneMoveHelper).
 
-  function handleDraftCommit() {
-    if (draft == null) return;
-    const value = Number(String(draft).replace(",", "."));
-    setDraft(null);
-    if (Number.isFinite(value)) commit(value);
-  }
-
-  // render
-
-  if (!active) return null;
-
-  return (
-    <Paper
-      elevation={3}
-      sx={{
-        position: "absolute",
-        bottom: 16,
-        left: "50%",
-        transform: "translateX(-50%)",
-        px: 1,
-        py: 0.5,
-        borderRadius: "10px",
-        zIndex: 10,
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Typography sx={{ fontSize: 13, fontWeight: 500, px: 0.5 }}>
-          {titleS}
-        </Typography>
-        <InputBase
-          value={draft ?? String(liveOffset)}
-          onChange={(e) => setDraft(e.target.value)}
-          onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") return;
-            e.stopPropagation();
-            if (e.key === "Enter") handleDraftCommit();
-          }}
-          inputProps={{ inputMode: "decimal", "aria-label": titleS }}
-          sx={{
-            width: 80,
-            fontSize: 13,
-            px: 0.75,
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 1,
-          }}
-        />
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {unitS}
-        </Typography>
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {grabbed ? dropHelperS : grabHelperS}
-        </Typography>
-        <Tooltip title={closeS}>
-          <IconButton size="small" onClick={cancel}>
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-    </Paper>
-  );
+  return null;
 }

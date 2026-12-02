@@ -4,10 +4,8 @@ import { setMoveAnnotationModeActive } from "Features/threedEditor/threedEditorS
 import { activateMoveTool } from "Features/threedVertexOffset/utils/resolveVertexOffsetTarget";
 
 import startToolGroupDraw from "../../utils/startToolGroupDraw";
-import {
-  startOffsetZoneMove,
-  stopOffsetZoneMove,
-} from "Features/offsetZones/offsetZoneMoveSlice";
+import { startOffsetZoneMove } from "Features/offsetZones/offsetZoneMoveSlice";
+import { cancelOffsetZoneMove } from "Features/offsetZones/services/offsetZoneMoveService";
 import { getZoneOffset } from "Features/offsetZones/utils/offsetZonePredicates";
 
 import {
@@ -76,7 +74,7 @@ export default {
   },
   run(ctx, { dispatch, store, getThreedEditor }) {
     if (ctx.isThreedEditor && ctx.offsetZoneMoveActive) {
-      dispatch(stopOffsetZoneMove());
+      cancelOffsetZoneMove({ state: store.getState(), dispatch });
       return;
     }
     if (ctx.isThreedEditor && ctx.selectedAnnotation?.isOffsetZone) {
