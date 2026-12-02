@@ -10,9 +10,17 @@ import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools.j
 import { OFFSET_ZONE_COLOR } from "./offsetZonePredicates";
 
 // Draft and arming of an offset zone ("zone décalée"): a template-less,
-// listing-less POLYGON flagged `isOffsetZone`, drawn click by click on the
-// current base map (see offsetZonePredicates).
+// listing-less POLYGON flagged `isOffsetZone`, drawn on the current base map
+// (see offsetZonePredicates) click by click (default) or as a rectangle.
 const TOOL_KEY = "POLYGON_CLICK";
+const TOOL_KEYS = [TOOL_KEY, "POLYGON_RECTANGLE"];
+
+// Drawing tools offered while a zone draft is armed: the draft carries no
+// `drawingShape`, so the drawing toolbar and the tool hotkeys (Tab, L / R)
+// read their group here.
+export function getOffsetZoneDrawingTools() {
+  return TOOL_KEYS.map(getDrawingToolByKey).filter(Boolean);
+}
 
 export function buildOffsetZoneDraft() {
   return {

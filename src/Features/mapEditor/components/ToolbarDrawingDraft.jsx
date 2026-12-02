@@ -57,6 +57,8 @@ import TEMPLATELESS_DRAWING_SHAPES from "Features/annotations/constants/template
 import { FREE_TEXT_DEFAULT_TEXT_COLOR } from "Features/annotations/constants/freeTextConstants";
 import getAnnotationColor from "Features/annotations/utils/getAnnotationColor";
 import buildToolDraft from "Features/mapEditor/utils/buildToolDraft";
+import { isOffsetZoneDraft } from "Features/offsetZones/utils/offsetZonePredicates";
+import { getOffsetZoneDrawingTools } from "Features/offsetZones/utils/startOffsetZoneTools";
 import { selectIsTemplateCoteDrawActive } from "Features/threedDrawing/utils/templateCoteDrawSelectors";
 
 import ToggleSingleSelectorGeneric from "Features/layout/components/ToggleSingleSelectorGeneric";
@@ -195,7 +197,8 @@ export default function ToolbarDrawingDraft() {
     isRampTool;
 
   // Shape groups: the tools of the editor shown, minus those needing a
-  // template for a template-less draft ("Dessin" tool).
+  // template for a template-less draft ("Dessin" tool). An offset zone draft
+  // has no drawing shape: its own group (click by click / rectangle).
   const tools = toolGroupType
     ? getDrawingToolsByType(toolGroupType)
     : drawingShape
@@ -203,7 +206,9 @@ export default function ToolbarDrawingDraft() {
           editor: toolsEditor,
           templateless: !newAnnotation?.annotationTemplateId,
         })
-      : [];
+      : isOffsetZoneDraft(newAnnotation)
+        ? getOffsetZoneDrawingTools()
+        : [];
   const options = tools.map((tool) => {
     const { key, label, Icon } = tool;
     // Hotkey badges: the opening (CUT) group has its own S/R/L/B direct-access
