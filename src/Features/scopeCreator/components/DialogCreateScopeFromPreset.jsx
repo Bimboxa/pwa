@@ -214,10 +214,10 @@ export default function DialogCreateScopeFromPreset({
     const optionKeywords = configuration?.keywords?.options ?? [];
     // only the modules declared optional by the configuration are togglable —
     // and only those get prechecked (generic scope: Quantités, Phases,
-    // Carnet de détail available).
+    // Carnet de détail, Infos available).
     const optionalModules = configuration
       ? (configuration.optionalModules ?? [])
-      : ["QUANTITY", "PHASING", "CARNET_DETAIL"];
+      : ["QUANTITY", "PHASING", "CARNET_DETAIL", "COMMENTS"];
     setOptions({
       dpgf: optionalModules.includes("DPGF") && optionKeywords.includes("DPGF"),
       quantities:

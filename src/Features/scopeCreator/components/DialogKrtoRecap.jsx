@@ -181,10 +181,10 @@ export default function DialogKrtoRecap({
   ];
 
   // modules togglable at creation — the ones the configuration declares
-  // optional (generic scope: Quantités, Phases, Carnet de détail)
+  // optional (generic scope: Quantités, Phases, Carnet de détail, Infos)
   const optionalModules = configuration
     ? (configuration.optionalModules ?? [])
-    : ["QUANTITY", "PHASING", "CARNET_DETAIL"];
+    : ["QUANTITY", "PHASING", "CARNET_DETAIL", "COMMENTS"];
 
   // Prompt IA configuration: the base maps / source sections give way to the
   // dropped-zip card (left), the illustration to the request card (right:
