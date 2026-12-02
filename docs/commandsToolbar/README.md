@@ -172,6 +172,12 @@ context: a command is shown only when it is available, and — while
 `ctx.selectedAnnotationIds` is not empty (the shared selection slice, same
 source in the 2D and the 3D editor) — only when `usesSelection` is true. An
 armed command (`state.active`) is always shown so it can be toggled off.
+A command may also declare `isOffered(appConfig)`: when it returns false the
+organisation's configuration does not provide what the command needs
+(« Personnage » without any scale figure in `features.scaleFigures.items`)
+and the command is left out everywhere — toolbar, group / right-click menus,
+« Commandes » dialog — whatever the switch (`state.hidden`,
+`utils/getCommandState.js`).
 Groups keep their visible commands only (an empty group disappears), orphan
 dividers are dropped.
 

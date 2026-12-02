@@ -79,6 +79,7 @@ import orthophotosReducer from "Features/orthophotos/orthophotosSlice";
 import reconstruction3dReducer from "Features/reconstruction3d/reconstruction3dSlice";
 import commandsToolbarReducer from "Features/commandsToolbar/commandsToolbarSlice";
 import editorGridReducer from "Features/editorGrid/editorGridSlice";
+import scaleFigureReducer from "Features/scaleFigure/scaleFigureSlice";
 import duplicatesDetectionReducer from "Features/duplicatesDetection/duplicatesDetectionSlice";
 import panelDrawingReducer from "Features/panelDrawing/panelDrawingSlice";
 import photosReducer from "Features/photos/photosSlice";
@@ -198,6 +199,7 @@ const store = configureStore({
     pdfEditor: pdfEditorReducer,
     commandsToolbar: commandsToolbarReducer,
     editorGrid: editorGridReducer,
+    scaleFigure: scaleFigureReducer,
     duplicatesDetection: duplicatesDetectionReducer,
   },
   middleware: (getDefaultMiddleware) =>

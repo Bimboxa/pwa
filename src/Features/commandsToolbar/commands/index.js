@@ -77,6 +77,7 @@ import rotateBaseMapCommand from "./rotateBaseMap/rotateBaseMapCommand";
 import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
+import toggleScaleFigureCommand from "./toggleScaleFigure/toggleScaleFigureCommand";
 import resetAxesCommand from "./resetAxes/resetAxesCommand";
 import drawCutLineCommand from "./drawCutLine/drawCutLineCommand";
 import drawCutSegmentCommand from "./drawCutSegment/drawCutSegmentCommand";
@@ -96,7 +97,7 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 // under commands/<name>/:
 //   <name>Command.js   { key, usesSelection, label, Icon, editors?, hotkey?,
 //                        variants?, getActiveVariant?, getState(ctx), run?,
-//                        Button? }
+//                        Button?, isOffered? }
 //   Button<Name>.jsx   only when the command owns a popup / needs hooks
 // Contract:
 // - getState(ctx) → { enabled, reason?, active? } is PURE (no hook): the
@@ -109,6 +110,9 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 //   or reads them (pivot, seed, carried set…). With « Masquer les commandes
 //   désactivées » on, the toolbar only shows these commands while at least
 //   one annotation is selected (utils/isCommandShown);
+// - `isOffered(appConfig)` (optional): false when the organisation's
+//   configuration does not provide what the command needs — the command is
+//   then left out everywhere (toolbar, menus, dialog), never just disabled;
 // - registry order = hotkey resolution order (first enabled match wins).
 // ---------------------------------------------------------------------------
 export const COMMANDS = [
@@ -194,6 +198,7 @@ export const COMMANDS = [
   placeAxesCommand,
   toggleAxesCommand,
   toggleGridCommand,
+  toggleScaleFigureCommand,
   resetAxesCommand,
   // cut lines (3D, Maillage module)
   drawCutLineCommand,

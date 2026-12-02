@@ -30,6 +30,12 @@ import useSelectAnnotationOnEvent from "../hooks/useSelectAnnotationOnEvent";
 import useSelectMainBaseMap from "../hooks/useSelectMainBaseMap";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useEditorGrid from "Features/editorGrid/hooks/useEditorGrid";
+import useScaleFigure from "Features/scaleFigure/hooks/useScaleFigure";
+import PopperScaleFigure from "Features/scaleFigure/components/PopperScaleFigure";
+import {
+  SCALE_FIGURE_SELECTION_ITEM,
+  selectIsScaleFigureSelected,
+} from "Features/scaleFigure/utils/scaleFigureSelection";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useDisabledBaseMapIds from "Features/baseMaps/hooks/useDisabledBaseMapIds";
 import getBaseMapPlaneFrame from "../js/utilsImagesManager/getBaseMapPlaneFrame";
@@ -454,6 +460,12 @@ export default function MainThreedEditor() {
     stepM: gridStepM,
     dynamic: gridDynamic,
   } = useEditorGrid();
+  const {
+    enabled: scaleFigureEnabled,
+    figure: scaleFigure,
+    position: scaleFigurePosition,
+  } = useScaleFigure();
+  const scaleFigureSelected = useSelector(selectIsScaleFigureSelected);
   // "Axes" section of the 3D view settings: orientation gizmo (DOM overlay),
   // in-scene axes helper + yaw of the displayed frame (purely visual).
   const axesSettings = useSelector((s) => s.threedEditor.axesSettings);
@@ -1026,6 +1038,33 @@ export default function MainThreedEditor() {
     rendererIsReady,
   ]);
 
+  // Sync the « Personnage » command (scaleFigure slice) →
+  // sceneManager.scaleFigureManager: the chosen cut-out character, standing
+  // where the user moved it (« Déplacer » tool) — by default on the origin of
+  // the user frame.
+  useEffect(() => {
+    const editor = threedEditorRef.current;
+    if (!editor || !rendererIsReady) return;
+    const figureManager = editor.sceneManager?.scaleFigureManager;
+    if (!figureManager) return;
+    figureManager.setFigure({
+      imageUrl: scaleFigure?.imageUrl,
+      heightM: scaleFigure?.heightM,
+    });
+    figureManager.setPosition(scaleFigurePosition ?? axesSettings.origin);
+    figureManager.setEnabled(scaleFigureEnabled);
+    figureManager.setSelected(scaleFigureSelected);
+    editor.renderScene();
+  }, [
+    scaleFigureEnabled,
+    scaleFigureSelected,
+    scaleFigure?.imageUrl,
+    scaleFigure?.heightM,
+    scaleFigurePosition,
+    axesSettings.origin,
+    rendererIsReady,
+  ]);
+
   // Sync the "Axes" settings → sceneManager.axes (visibility, yaw of the
   // displayed frame around world Y — same sense as a base map angleDeg —
   // and origin). This effect is the only writer of the helper's committed
@@ -1527,6 +1566,33 @@ export default function MainThreedEditor() {
           break;
         }
         return;
+      }
+
+      // Scale figure (« Personnage » command) clicked — on the character
+      // itself, and in front of everything else under the cursor: it becomes
+      // the selection (PopperScaleFigure shows its name; the « Déplacer »
+      // tool then carries it). The figure is out of the scene raycast
+      // (ScaleFigureManager), hence this dedicated test — the raycaster is
+      // still set from the cursor by raycastScene.
+      if (!isPickMode && !event.shiftKey && !isRightClick) {
+        const figureHit = sceneManager.scaleFigureManager?.intersectRay(
+          raycasterRef.current,
+          { opaqueOnly: true }
+        );
+        if (
+          figureHit &&
+          figureHit.distance <= (intersects[0]?.distance ?? Infinity)
+        ) {
+          clearFaceStipple();
+          dispatch(setSelectedBaseMapId(null));
+          dispatch(setSelectedNode(null));
+          dispatch(setSelectedItem(SCALE_FIGURE_SELECTION_ITEM));
+          dispatch(setShowAnnotationsProperties(false));
+          dispatch(clearSubSelection());
+          dispatch(setAnnotationToolbarPosition(null));
+          dispatch(setAnnotationsToolbarPosition(null));
+          return;
+        }
       }
 
       // Painted part (« Pinceau », db.meshPaints) clicked: a paint has no
@@ -3719,6 +3785,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && (
         <PortalEditorFloatingPanels>
           <PopperEditAnnotation viewerKey="THREED" />
+          <PopperScaleFigure />
           <ThreedPopperEditAnnotations />
           <PopperEditMesh3d viewerKey="THREED" />
           <PopperEditMeshes3d viewerKey="THREED" />

@@ -18,6 +18,7 @@ import ClippingManager from "./ClippingManager";
 import SectionContourManager from "./SectionContourManager";
 import RenderModeManager from "./RenderModeManager";
 import GroundGridManager from "./GroundGridManager";
+import ScaleFigureManager from "./ScaleFigureManager";
 import SketchPostFxManager from "./postfx/SketchPostFxManager";
 
 import BaseMapsGridManager from "Features/baseMapsGrid3d/js/BaseMapsGridManager";
@@ -87,6 +88,10 @@ export default class SceneManager {
     // horizontal plane of the user frame. Hidden until MainThreedEditor
     // enables it (editorGrid slice).
     this.groundGridManager = new GroundGridManager({ sceneManager: this });
+    // Scale figure of the « Personnage » command: a cut-out character facing
+    // the camera. Hidden until MainThreedEditor enables it (scaleFigure
+    // slice).
+    this.scaleFigureManager = new ScaleFigureManager({ sceneManager: this });
     // AQUARELLE post-processing — created on first use only (ensureSketchPostFx).
     this.sketchPostFx = null;
 
@@ -99,6 +104,7 @@ export default class SceneManager {
     this.directionalLight = this._addDirectionalLight();
     this.camera = this._addCamera();
     this.groundGridManager.init();
+    this.scaleFigureManager.init();
     this.axes = this._addAxes();
 
     this._initRenderer();

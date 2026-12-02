@@ -12,9 +12,17 @@ import findNearestEdgeSnap from "Features/threedDimensions/utils/findNearestEdge
 import findNearestVertexInVerts from "Features/threedBaseMapMove/utils/findNearestVertexInVerts";
 import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBaseMapPlane";
 import { formatMoveBadge } from "Features/annotationTransform/utils/copyBuffer";
+import { selectIsScaleFigureSelected } from "Features/scaleFigure/utils/scaleFigureSelection";
 
 import useAnnotationsOnlyVertexSnap from "../hooks/useAnnotationsOnlyVertexSnap";
 import computeAxisLockSnap from "../utils/computeAxisLockSnap";
+import {
+  computeScaleFigureDelta,
+  findScaleFigureGrabSnap,
+  getScaleFigureFeetSnap,
+  intersectScaleFigureGround,
+  poseScaleFigure,
+} from "../utils/scaleFigureGrab";
 import {
   computeMoveDeltaLocal,
   poseCarriedAnnotations,
@@ -202,8 +210,17 @@ export default function MoveAnnotationOverlayThreed() {
     function computeSnap(grab, shiftKey, canvasSize) {
       if (!grab) {
         // Grab phase: annotation vertices only — no base map plane
-        // fallback, the first click must land on an annotation.
-        return findNearestSnap(ndc, camera, canvasSize, 12);
+        // fallback, the first click must land on an annotation. The scale
+        // figure (« Personnage ») is grabbed too, anywhere on its card.
+        // Selected, it is what the tool carries, whatever the cursor is on.
+        if (selectIsScaleFigureSelected(store.getState())) {
+          const figureSnap = getScaleFigureFeetSnap(editor);
+          if (figureSnap) return figureSnap;
+        }
+        return (
+          findNearestSnap(ndc, camera, canvasSize, 12) ??
+          findScaleFigureGrabSnap(editor, ndc, camera, raycaster)
+        );
       }
       if (shiftKey) {
         const lock = computeAxisLockSnap({
@@ -266,6 +283,13 @@ export default function MoveAnnotationOverlayThreed() {
       }
       // A free (unsnapped) cursor still moves the annotations: the drop
       // point slides on the camera-facing plane through the grabbed point.
+      // The scale figure keeps its feet on its horizontal plane instead.
+      if (!snap && grab.isScaleFigure) {
+        raycaster.setFromCamera(ndc, camera);
+        if (intersectScaleFigureGround(grab, raycaster, freeHit)) {
+          snap = { position: freeHit.clone(), kind: "FREE" };
+        }
+      }
       if (!snap) {
         raycaster.setFromCamera(ndc, camera);
         camera.getWorldDirection(camDir);
@@ -296,7 +320,14 @@ export default function MoveAnnotationOverlayThreed() {
       // altitude included on a real snap, in the plane only on a free
       // cursor; a typed distance keeps the direction only.
       let delta = null;
-      if (grab && snap?.position) {
+      if (grab?.isScaleFigure && snap?.position) {
+        // The scale figure: a world delta, no base map frame.
+        delta = computeScaleFigureDelta(grab, snap.position, {
+          lengthM: getGrabMoveLength(grab),
+        });
+        grab.lastDelta = delta;
+        poseScaleFigure(editor, grab, delta);
+      } else if (grab && snap?.position) {
         delta = computeMoveDeltaLocal(editor, grab, snap.position, {
           includeZ: snap.kind !== "FREE",
           lengthM: getGrabMoveLength(grab),

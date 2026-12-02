@@ -1,0 +1,62 @@
+import { createSlice } from "@reduxjs/toolkit";
+
+import {
+  loadScaleFigureSettings,
+  saveScaleFigureSettings,
+} from "./services/scaleFigureLocalStorage";
+
+// Scale figure of the 3D editor (« Personnage » command of the commands
+// toolbar): a flat cut-out character standing in the scene and always facing
+// the camera, to read the human scale. A view helper of the device
+// (localStorage), NOT an annotation: nothing is written to the database.
+// - enabled: figure shown.
+// - figureKey: key of the chosen character among
+//   appConfig.features.scaleFigures.items (null = the first one).
+// - positionByScopeId: world position [x, y, z] of the feet, per scope
+//   (missing = origin of the user frame).
+// Rendered by threedEditor/js/ScaleFigureManager, moved with the 3D
+// « Déplacer » tool (threedAnnotationMove).
+const NO_SCOPE_KEY = "_";
+
+const persisted = loadScaleFigureSettings();
+
+const initialState = {
+  enabled: persisted.enabled,
+  figureKey: persisted.figureKey,
+  positionByScopeId: persisted.positionByScopeId,
+};
+
+const scaleFigureSlice = createSlice({
+  name: "scaleFigure",
+  initialState,
+  reducers: {
+    setScaleFigureEnabled: (state, action) => {
+      state.enabled = Boolean(action.payload);
+      saveScaleFigureSettings({ enabled: state.enabled });
+    },
+    setScaleFigureKey: (state, action) => {
+      state.figureKey = action.payload ?? null;
+      saveScaleFigureSettings({ figureKey: state.figureKey });
+    },
+    // payload: { scopeId, position: [x, y, z] } (world metres).
+    setScaleFigurePosition: (state, action) => {
+      const { scopeId, position } = action.payload ?? {};
+      if (!Array.isArray(position) || position.length !== 3) return;
+      if (!position.every((n) => Number.isFinite(n))) return;
+      state.positionByScopeId[scopeId ?? NO_SCOPE_KEY] = position;
+      saveScaleFigureSettings({ positionByScopeId: state.positionByScopeId });
+    },
+  },
+});
+
+export const {
+  setScaleFigureEnabled,
+  setScaleFigureKey,
+  setScaleFigurePosition,
+} = scaleFigureSlice.actions;
+
+// World position of the figure for a scope, null when never moved.
+export const selectScaleFigurePosition = (state, scopeId) =>
+  state.scaleFigure.positionByScopeId[scopeId ?? NO_SCOPE_KEY] ?? null;
+
+export default scaleFigureSlice.reducer;

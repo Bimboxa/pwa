@@ -904,6 +904,38 @@ export default async function resolveAppConfig(appConfig) {
     }
   }
 
+  // scale figures - cut-out characters of the 3D editor (« Personnage »
+  // command). Source: features.scaleFigures.items[].imagePath (relative to
+  // Data/<orga>/). Output: the same items with `imageUrl`; an item whose
+  // image is missing is dropped (no item = no command).
+  if (Array.isArray(newAppConfig.features?.scaleFigures?.items)) {
+    const resolvedFigures = [];
+    for (const item of newAppConfig.features.scaleFigures.items) {
+      if (!orgaCode || !item?.key || !item?.imagePath) continue;
+      const fullPath = `../../../Data/${orgaCode}/${item.imagePath}`;
+      const loader =
+        DATA_IMAGE_URL_LOADERS[fullPath] || DATA_SVG_URL_LOADERS[fullPath];
+      if (!loader) {
+        console.warn(
+          `[resolveAppConfig] scale figure ${item.key} not found at ${fullPath}`
+        );
+        continue;
+      }
+      try {
+        resolvedFigures.push({ ...item, imageUrl: await loader() });
+      } catch (error) {
+        console.error(
+          `[resolveAppConfig] Error loading scale figure ${item.key}:`,
+          error
+        );
+      }
+    }
+    newAppConfig.features.scaleFigures = {
+      ...newAppConfig.features.scaleFigures,
+      items: resolvedFigures,
+    };
+  }
+
   // path
   const remoteContainerPath = getRemoteContainerPathFromLocalStorage();
   if (remoteContainerPath?.length > 0) {
