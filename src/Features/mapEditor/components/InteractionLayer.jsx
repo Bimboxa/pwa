@@ -10397,7 +10397,7 @@ const InteractionLayer = forwardRef(({
   // intercepted). The dnd-kit DropZoneLayer (pointer events, internal drags)
   // is untouched. Nothing while editing the base map image.
   //
-  // Model files (.obj) → templateless OBJECT_3D annotation centred on the
+  // Model files (.obj / .glb) → templateless OBJECT_3D annotation centred on the
   // drop point. The file name is hidden during dragover, so any dragged file
   // that is not an image shows the placeholder ghost (a 1 m square when the
   // base map has a scale); the extension is checked at drop time.

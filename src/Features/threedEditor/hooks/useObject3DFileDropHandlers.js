@@ -78,7 +78,7 @@ function disposeGhost(group) {
   });
 }
 
-// Model files (.obj) dropped from the OS on the 3D editor: a templateless
+// Model files (.obj / .glb) dropped from the OS on the 3D editor: a templateless
 // OBJECT_3D annotation lands on the horizontal plane under the cursor (base
 // map plane or horizontal face — same resolution as the library placement).
 //
@@ -199,7 +199,8 @@ export default function useObject3DFileDropHandlers(containerRef) {
         if (rejectedCount > 0) {
           dispatch(
             setToaster({
-              message: "Format non pris en charge : déposez un fichier .obj.",
+              message:
+                "Format non pris en charge : déposez un fichier .obj ou .glb.",
               severity: "warning",
             })
           );
@@ -237,7 +238,10 @@ export default function useObject3DFileDropHandlers(containerRef) {
         try {
           draft = await getObject3DDropDraftFromFile(file);
         } catch (error) {
-          console.error("[useObject3DFileDropHandlers] unreadable .obj", error);
+          console.error(
+            "[useObject3DFileDropHandlers] unreadable model file",
+            error
+          );
         }
         if (!draft) {
           failedCount += 1;
@@ -280,7 +284,7 @@ export default function useObject3DFileDropHandlers(containerRef) {
       if (failedCount > 0) {
         dispatch(
           setToaster({
-            message: "Impossible de lire le fichier .obj.",
+            message: "Impossible de lire le fichier 3D.",
             isError: true,
           })
         );
