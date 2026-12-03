@@ -9,6 +9,7 @@ import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnn
 
 import buildPlateMesh from "../utils/buildPlateMesh";
 import { getPlateArea, getPlateEdges } from "../utils/computeSurfaceLayout";
+import getSurfaceLayoutLayer from "../utils/getSurfaceLayoutLayer";
 import getSurfaceLayoutShade from "../utils/getSurfaceLayoutShade";
 
 // Keys of the armed RECTANGLE draft that make no sense on a plate: a plate
@@ -104,6 +105,10 @@ export default async function commitSurfaceLayoutService({
     colsByRow.set(plate.row, cols);
   }
   for (const cols of colsByRow.values()) cols.sort((a, b) => a - b);
+  // Radius range per row: how deep the plates of a row overlap.
+  const rowByIndex = new Map(
+    (layout.rows ?? []).map((row) => [row.index, row])
+  );
 
   const listingId = template.listingId ?? templateProps.listingId ?? null;
   const batchId = nanoid();
@@ -131,6 +136,16 @@ export default async function commitSurfaceLayoutService({
           count: countByRow.get(plate.row),
           closed: chart.isFullTurn,
         }),
+        // Render layer: two overlapping plates never share one.
+        layer: layout.overlap
+          ? getSurfaceLayoutLayer({
+              index: colsByRow.get(plate.row).indexOf(plate.col),
+              count: countByRow.get(plate.row),
+              closed: chart.isFullTurn,
+              rMin: rowByIndex.get(plate.row)?.rMin,
+              rMax: rowByIndex.get(plate.row)?.rMax,
+            })
+          : 0,
         areaM2: round(getPlateArea(chart, plate), 4),
         // Chart rectangle: abscissas along the chained profile (from its
         // lowest end) and the angles of its 4 corners.

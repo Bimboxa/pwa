@@ -38,7 +38,9 @@ the angle around the axis. The displayed lathe is a polyhedron of planar
 trapezoid facets; `chart.pointAt` is bilinear in a facet, so a plate built
 from it lies exactly on the host's facets — no offset, no gap. Coplanar
 z-fighting is solved at render time only (polygon offset in
-`buildMesh3dAnnotationObject`).
+`buildMesh3dAnnotationObject`): every plate is drawn in front of its host,
+and — « avec recouvrement » — two plates that overlap never share a render
+`layer` (`getSurfaceLayoutLayer`), the offset growing with it.
 
 Profiles of several revolutions sharing one axis and meeting end to end
 (bowl + cone + cylinder) are chained into one meridian
@@ -73,6 +75,7 @@ surfaceLayout: {
   batchId, hostAnnotationIds, hostBaseMapId, row, col, isCut, overlap,
   lx, ly, areaM2, s0, s1, phi: [low0, high0, low1, high1],
   shade,          // display shade index (getSurfaceLayoutShade)
+  layer,          // render layer (getSurfaceLayoutLayer), 0 without overlap
   sectionPlane,   // host base map plane, in the plate base map local frame
 }
 ```
@@ -99,6 +102,7 @@ map half-view, through `sectionPlane`).
 | `js/resolvePlanarHost.js`                  | planar facet under the cursor → plane frame |
 | `utils/buildPlateMesh.js`                  | plate faces / outline on the facets (pure)  |
 | `utils/getSurfaceLayoutPlateSize.js`       | Lx / Ly from the template (pure)            |
+| `utils/getSurfaceLayoutLayer.js`           | render layer of overlapping plates (pure)   |
 | `js/resolveRevolutionHost.js`              | host under the cursor → chart + frames      |
 | `js/createSurfaceLayoutPicker.js`          | raycast + snaps (vertices, parallels, rows) |
 | `js/buildSurfaceLayoutPreview.js`          | fluo anchor plate + outlines                |

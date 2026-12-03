@@ -19,6 +19,10 @@ import { getFace2d } from "Features/annotationMesh3d/utils/mesh3dFace2d";
 import { mesh3dToLocal } from "Features/annotationMesh3d/utils/mesh3dFrame";
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import splitTJunctions from "Features/geometry/utils/splitTJunctions";
+import {
+  SURFACE_LAYOUT_MAX_LAYER,
+  resolveSurfaceLayoutLayer,
+} from "Features/surfaceLayout/utils/getSurfaceLayoutLayer";
 import { SURFACE_LAYOUT_SHADES } from "Features/surfaceLayout/utils/getSurfaceLayoutShade";
 import { getHiddenMesh3dFaceIndices } from "Features/hiddenAnnotations/utils/mesh3dFaceSignature";
 import applyMesh3dEdgeThreshold from "./applyMesh3dEdgeThreshold";
@@ -115,6 +119,9 @@ export function buildMesh3dFaceGeometry(vertices, face, lift) {
 // on the facets of its host revolution:
 // - its material is drawn in front of the coplanar host with a render-only
 //   polygon offset — the stored geometry is NOT lifted off the surface;
+// - two plates that overlap (« avec recouvrement ») are coplanar too: the
+//   offset grows with the render layer of the plate (getSurfaceLayoutLayer),
+//   so one of them always wins — no z-fighting between plates;
 // - its colour is shifted in lightness by its `shade` (two neighbour plates
 //   never share one — getSurfaceLayoutShade), display only;
 // - in the 180° half-view of its host's vertical base map
@@ -150,7 +157,8 @@ export default function buildMesh3dAnnotationObject(
   if (annotation.surfaceLayout) {
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
-    material.polygonOffsetUnits = -1;
+    material.polygonOffsetUnits =
+      -1 - resolveSurfaceLayoutLayer(annotation.surfaceLayout);
     const { shade, sectionPlane, hostBaseMapId } = annotation.surfaceLayout;
     const lightness = SURFACE_LAYOUT_SHADES[shade] ?? 0;
     if (lightness && material.color?.offsetHSL) {
@@ -262,10 +270,13 @@ export default function buildMesh3dAnnotationObject(
       const borderMaterial = new LineMaterial({
         color: border.color,
         linewidth: border.width,
-        // Drawn over the coplanar faces (its own and the host's).
+        // Drawn over the coplanar faces (its own, the host's and, on a
+        // surface layout, the plates overlapping it whatever their layer).
         polygonOffset: true,
         polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetUnits: annotation.surfaceLayout
+          ? -2 - SURFACE_LAYOUT_MAX_LAYER
+          : -2,
       });
       if (options?.resolution) {
         borderMaterial.resolution.copy(options.resolution);

@@ -14,6 +14,10 @@ import computeSurfaceLayout, {
   getPlateEdges,
 } from "./computeSurfaceLayout.js";
 import createRevolutionChart from "./createRevolutionChart.js";
+import getSurfaceLayoutLayer, {
+  SURFACE_LAYOUT_MAX_LAYER,
+  getSurfaceLayoutStack,
+} from "./getSurfaceLayoutLayer.js";
 import getSurfaceLayoutShade from "./getSurfaceLayoutShade.js";
 
 const near = (actual, expected, eps = 1e-6) =>
@@ -262,6 +266,33 @@ test("shades: two neighbours of a row never share one, rows use other shades", (
       // The closing shade (4) aside, rows above / below use another pair.
       for (const shade of even) {
         if (shade !== 4) assert.ok(!odd.includes(shade));
+      }
+    }
+  }
+});
+
+test("layers: two overlapping plates of a row never share one", () => {
+  for (const ratio of [1, 1.2, 2, 2.5, 4, 40]) {
+    const rMax = 3;
+    const rMin = rMax / ratio;
+    const stack = getSurfaceLayoutStack({ rMin, rMax });
+    for (const count of [1, 2, 3, 7, 8, 25, 26]) {
+      for (const closed of [false, true]) {
+        const layers = Array.from({ length: count }, (_, index) =>
+          getSurfaceLayoutLayer({ index, count, closed, rMin, rMax })
+        );
+        for (const layer of layers) {
+          assert.ok(layer >= 0 && layer <= SURFACE_LAYOUT_MAX_LAYER);
+        }
+        if (ratio === 1) assert.ok(layers.every((layer) => layer === 0));
+        for (let i = 0; i < count; i++) {
+          for (let d = 1; d < stack; d++) {
+            if (i + d < count) assert.notEqual(layers[i], layers[i + d]);
+            else if (closed && d < count) {
+              assert.notEqual(layers[i], layers[(i + d) % count]);
+            }
+          }
+        }
       }
     }
   }
