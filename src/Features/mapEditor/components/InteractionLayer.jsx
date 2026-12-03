@@ -23,6 +23,10 @@ import {
   collectImageDropData,
   resolveImageDropData,
 } from 'Features/imageAnnotations/utils/getImageFilesFromDataTransfer';
+import dataTransferMayHoldModelFile, {
+  getModelFilesFromDataTransfer,
+} from 'Features/object3D/utils/dataTransferMayHoldModelFile';
+import DropGhostObject3D from 'Features/object3D/components/DropGhostObject3D';
 import {
   setPasteClipboard,
   clearPasteClipboard,
@@ -414,6 +418,7 @@ const InteractionLayer = forwardRef(({
   onCommitImageDrop,
   onCommitImageFileDrop,
   onImageFileDropError,
+  onCommitObject3DFileDrop,
   onMapClickInSelectMode,
   basePose,
   onBaseMapPoseChange,
@@ -713,6 +718,7 @@ const InteractionLayer = forwardRef(({
   }, [clearBuffer]);
 
   const meterByPxRef = useRef(baseMapMeterByPx);
+  const dropGhostObject3DRef = useRef(null);
   useEffect(() => { meterByPxRef.current = baseMapMeterByPx; }, [baseMapMeterByPx]);
 
   // Sync constraint buffer → Redux fixedLength (+ the multi-length list).
@@ -10390,16 +10396,68 @@ const InteractionLayer = forwardRef(({
   // without an image keeps the browser default (a dropped PDF is not
   // intercepted). The dnd-kit DropZoneLayer (pointer events, internal drags)
   // is untouched. Nothing while editing the base map image.
+  //
+  // Model files (.obj) → templateless OBJECT_3D annotation centred on the
+  // drop point. The file name is hidden during dragover, so any dragged file
+  // that is not an image shows the placeholder ghost (a 1 m square when the
+  // base map has a scale); the extension is checked at drop time.
+  const isModelFileDrag = (dataTransfer) =>
+    Boolean(onCommitObject3DFileDrop) &&
+    !dataTransferMayHoldImage(dataTransfer) &&
+    dataTransferMayHoldModelFile(dataTransfer);
+
   const handleNativeDragOver = (e) => {
     if (imageModeEnabledRef.current) return;
+    if (isModelFileDrag(e.dataTransfer)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      const meterByPx = meterByPxRef.current;
+      const zoom = viewportRef.current?.getZoom() || 1;
+      dropGhostObject3DRef.current?.show({
+        clientX: e.clientX,
+        clientY: e.clientY,
+        sizePx:
+          meterByPx > 0 ? (1 / meterByPx) * zoom * getTargetScale() : null,
+      });
+      return;
+    }
     if (!onCommitImageFileDrop) return;
     if (!dataTransferMayHoldImage(e.dataTransfer)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
   };
 
+  const handleNativeDragLeave = (e) => {
+    // dragleave also fires when crossing a child: only a real exit hides.
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    dropGhostObject3DRef.current?.hide();
+  };
+
+  const handleNativeModelFileDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropGhostObject3DRef.current?.hide();
+    const { files, rejectedCount } = getModelFilesFromDataTransfer(
+      e.dataTransfer
+    );
+    const worldPos = viewportRef.current?.screenToWorld(e.clientX, e.clientY);
+    if (!worldPos) return;
+    const localPos = toLocalCoords(worldPos);
+    if (!Number.isFinite(localPos?.x) || !Number.isFinite(localPos?.y)) return;
+    onCommitObject3DFileDrop({
+      files,
+      rejectedCount,
+      x: localPos.x,
+      y: localPos.y,
+    });
+  };
+
   const handleNativeDrop = async (e) => {
     if (imageModeEnabledRef.current) return;
+    if (isModelFileDrag(e.dataTransfer)) {
+      handleNativeModelFileDrop(e);
+      return;
+    }
     if (!onCommitImageFileDrop) return;
     if (!dataTransferMayHoldImage(e.dataTransfer)) return;
     e.preventDefault();
@@ -10484,6 +10542,7 @@ const InteractionLayer = forwardRef(({
       onMouseLeave={handleMouseLeave}
       onContextMenu={handleContextMenu}
       onDragOver={handleNativeDragOver}
+      onDragLeave={handleNativeDragLeave}
       onDrop={handleNativeDrop}
       sx={{
         width: 1, height: 1, // A. Le curseur de base du conteneur
@@ -11041,6 +11100,8 @@ const InteractionLayer = forwardRef(({
         onDrop={handleExternalImageDrop}
         baseMapImageSize={baseMapImageSize}
       />
+
+      <DropGhostObject3D ref={dropGhostObject3DRef} />
 
     </Box >
   );

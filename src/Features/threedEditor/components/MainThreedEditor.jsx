@@ -294,6 +294,7 @@ import useRotateAnnotationPointerHandlers from "Features/threedAnnotationMove/ho
 import RotateAnnotationOverlayThreed from "Features/threedAnnotationMove/components/RotateAnnotationOverlayThreed";
 import useWalkMode from "Features/threedEditor/hooks/useWalkMode";
 import useObject3DPlacementHandlers from "Features/threedEditor/hooks/useObject3DPlacementHandlers";
+import useObject3DFileDropHandlers from "Features/threedEditor/hooks/useObject3DFileDropHandlers";
 import { selectIsObject3DPlacementActive } from "Features/threedEditor/utils/object3DPlacementSelectors";
 import useBlockInstancePlacementHandlers from "Features/blocks/hooks/useBlockInstancePlacementHandlers";
 import getGridEdgeThresholdDeg from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
@@ -845,6 +846,8 @@ export default function MainThreedEditor() {
   useAxesPlacementPointerHandlers();
   useWalkMode();
   useObject3DPlacementHandlers();
+  // Model files (.obj) dropped from the OS → templateless OBJECT_3D.
+  useObject3DFileDropHandlers(containerRef);
   // Same one-click placement for the instances of a block (Features/blocks).
   useBlockInstancePlacementHandlers();
   useTemplateFaceDrawBridge();
