@@ -31,6 +31,7 @@ import moveAnnotationCommand from "./moveAnnotation/moveAnnotationCommand";
 import rotateAnnotationCommand from "./rotateAnnotation/rotateAnnotationCommand";
 import wrapperModeCommand from "./wrapperMode/wrapperModeCommand";
 import changeStyleCommand from "./changeStyle/changeStyleCommand";
+import annotationToTemplateCommand from "./annotationToTemplate/annotationToTemplateCommand";
 import hideAnnotationCommand from "./hideAnnotation/hideAnnotationCommand";
 import cloneCommand from "./clone/cloneCommand";
 import mergeCommand from "./merge/mergeCommand";
@@ -150,6 +151,7 @@ export const COMMANDS = [
   // selection
   wrapperModeCommand,
   changeStyleCommand,
+  annotationToTemplateCommand,
   cloneCommand,
   mergeCommand,
   ...alignAnnotationsCommands,

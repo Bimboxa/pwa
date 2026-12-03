@@ -220,6 +220,7 @@ import {
 import useCommitBlockInstance from "Features/blocks/hooks/useCommitBlockInstance";
 import BlockDefinitionsDefs from "Features/blocks/components/BlockDefinitionsDefs";
 import getObject3DAnnotationRectanglePointsFromOnePoint from "Features/object3D/utils/getObject3DAnnotationRectanglePointsFromOnePoint";
+import getObject3DDropDraftFromFile from "Features/object3D/utils/getObject3DDropDraftFromFile";
 import usePrepareScene3dHeightMaps from "Features/scene3d/hooks/usePrepareScene3dHeightMaps";
 import imageUrlToPng from "Features/images/utils/imageUrlToPng";
 import getImageDropDraftFromFile from "Features/imageAnnotations/utils/getImageDropDraftFromFile";
@@ -1472,6 +1473,102 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           type: "NODE",
           nodeType: "ANNOTATION",
           annotationType: "IMAGE",
+          listingId: null,
+          annotationTemplateId: undefined,
+          pointId: null,
+          partId: null,
+          partType: null,
+        })
+      );
+    }
+  };
+
+  // Model files (.obj) dropped from the OS: one templateless OBJECT_3D
+  // annotation per file, centred on the drop point at the model's real
+  // footprint. Same direct _handleCommitDrawing call as the image drop: the
+  // Redux draft and the armed tool are left alone.
+  const handleCommitObject3DFileDrop = async ({
+    files,
+    rejectedCount,
+    x,
+    y,
+  }) => {
+    if (!baseMap) {
+      dispatch(
+        setToaster({
+          message: "Sélectionnez un fond de plan pour y déposer un objet 3D.",
+          isError: true,
+        })
+      );
+      return;
+    }
+    const meterByPx = baseMap.getMeterByPx?.();
+    if (!(meterByPx > 0)) {
+      dispatch(
+        setToaster({
+          message:
+            "Impossible de poser l'objet 3D : le fond de plan n'a pas d'échelle.",
+          severity: "warning",
+        })
+      );
+      return;
+    }
+    if (files.length === 0) {
+      if (rejectedCount > 0) {
+        dispatch(
+          setToaster({
+            message: "Format non pris en charge : déposez un fichier .obj.",
+            severity: "warning",
+          })
+        );
+      }
+      return;
+    }
+    let lastCreated = null;
+    let createdCount = 0;
+    let failedCount = 0;
+    for (const file of files) {
+      let draft = null;
+      try {
+        draft = await getObject3DDropDraftFromFile(file);
+      } catch (error) {
+        console.error("[handleCommitObject3DFileDrop] unreadable .obj", error);
+      }
+      if (!draft) {
+        failedCount += 1;
+        continue;
+      }
+      const points = getObject3DAnnotationRectanglePointsFromOnePoint({
+        annotation: draft,
+        baseMapMeterByPx: meterByPx,
+        point: { x, y },
+      });
+      const result = await _handleCommitDrawing(points, {
+        newAnnotation: draft,
+        skipTemplateCreation: true,
+        drawRectangle: true,
+      });
+      if (result?.annotation) {
+        lastCreated = result.annotation;
+        createdCount += 1;
+      }
+    }
+    if (failedCount > 0) {
+      dispatch(
+        setToaster({
+          message: "Impossible de lire le fichier .obj.",
+          isError: true,
+        })
+      );
+    }
+    if (createdCount === 1 && lastCreated) {
+      dispatch(
+        setSelectedItem({
+          id: lastCreated.id,
+          nodeId: lastCreated.id,
+          type: "NODE",
+          nodeType: "ANNOTATION",
+          annotationType: "OBJECT_3D",
           listingId: null,
           annotationTemplateId: undefined,
           pointId: null,
@@ -3031,6 +3128,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitImageDrop={handleCommitImageDrop}
               onCommitImageFileDrop={handleCommitImageFileDrop}
               onImageFileDropError={handleImageFileDropError}
+              onCommitObject3DFileDrop={handleCommitObject3DFileDrop}
               onCommitPointsFromSurfaceDrop={handleCommitPointsFromSurfaceDrop}
               onCommitSimilarStrips={handleCommitSimilarStrips}
               onCommitDetectedFeatures={handleCommitDetectedFeatures}

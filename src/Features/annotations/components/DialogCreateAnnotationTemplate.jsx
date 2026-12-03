@@ -28,12 +28,15 @@ import { getDefaultsForShape } from "Features/annotations/constants/drawingShape
 // dialog creates an empty template group in the listing instead of a
 // template — the form is reduced to the name.
 // templateDefaults: optional props merged into the initial draft (e.g. the
-// isBusinessObjectAnnotation flag of a business-objects listing's templates).
+// isBusinessObjectAnnotation flag of a business-objects listing's templates,
+// or the whole draft of « Annotation → Modèle »).
+// onCreated: optional, called with the saved template (not for a group).
 export default function DialogCreateAnnotationTemplate({
   open,
   onClose,
   listingId,
   templateDefaults,
+  onCreated,
 }) {
   // strings
 
@@ -114,10 +117,14 @@ export default function DialogCreateAnnotationTemplate({
       onClose();
       return;
     }
-    await createAnnotationTemplate(tempAnnotationTemplate, { listingId });
+    const createdTemplate = await createAnnotationTemplate(
+      tempAnnotationTemplate,
+      { listingId }
+    );
     logAppEvent("ANNOTATION_TEMPLATE_CREATED", {
       name: tempAnnotationTemplate?.label,
     });
+    if (createdTemplate) await onCreated?.(createdTemplate);
     onClose();
   }
 
