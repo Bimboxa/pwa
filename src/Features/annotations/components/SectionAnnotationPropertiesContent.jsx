@@ -19,6 +19,8 @@ import ButtonAnnotationTemplate from "./ButtonAnnotationTemplate";
 import SectionAnnotationTransform from "./SectionAnnotationTransform";
 import SectionAnnotationCote from "./SectionAnnotationCote";
 import FieldAnnotationFill from "./FieldAnnotationFill";
+import FieldAnnotationBorder from "./FieldAnnotationBorder";
+import { BORDER_ANNOTATION_TYPES } from "../utils/getAnnotationBorderConfig";
 import FieldAnnotationStroke from "./FieldAnnotationStroke";
 import FieldAnnotationStrokeWidth from "./FieldAnnotationStrokeWidth";
 import FieldAnnotationIsEraser from "./FieldAnnotationIsEraser";
@@ -201,6 +203,12 @@ export default function SectionAnnotationPropertiesContent({
         {/* Style (fill / stroke) before the dimensions. */}
         {showFill && (
           <FieldAnnotationFill
+            annotation={annotation}
+            overrideFields={overrideFields}
+          />
+        )}
+        {BORDER_ANNOTATION_TYPES.includes(type) && (
+          <FieldAnnotationBorder
             annotation={annotation}
             overrideFields={overrideFields}
           />

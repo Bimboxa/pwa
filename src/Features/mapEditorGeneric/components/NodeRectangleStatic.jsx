@@ -3,6 +3,7 @@ import theme from "Styles/theme";
 
 import getRectangleSizeLocks from "Features/rectangles/utils/getRectangleSizeLocks";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
+import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 
 import NodeLabelStatic from "./NodeLabelStatic";
 
@@ -57,6 +58,9 @@ export default memo(function NodeRectangleStatic({
 
     // Style de bordure
     const strokeWidth = 2;
+    // "Bordure" (getAnnotationBorderConfig): contour colour + width (screen
+    // px); off = no contour (historical look).
+    const border = getAnnotationBorderConfig(annotation);
 
     // Centres pour la rotation
     const cx = width / 2;
@@ -205,6 +209,11 @@ export default memo(function NodeRectangleStatic({
                     {...((selected || fillType === "HATCHING" || fillType === "HATCHING_LEFT") && {
                         stroke: fillColor,
                         strokeWidth: 1,
+                        vectorEffect: "non-scaling-stroke",
+                    })}
+                    {...(border.enabled && {
+                        stroke: border.color,
+                        strokeWidth: border.width,
                         vectorEffect: "non-scaling-stroke",
                     })}
                 />

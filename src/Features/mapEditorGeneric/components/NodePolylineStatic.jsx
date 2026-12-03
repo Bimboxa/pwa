@@ -59,6 +59,7 @@ const CURSOR_ADD = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2
 const CURSOR_REMOVE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='12' cy='12' r='9' fill='%23f44336' stroke='white' stroke-width='1.5'/><path d='M7 12h10' stroke='white' stroke-width='2' stroke-linecap='round'/></svg>") 12 12, not-allowed`;
 
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
+import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import getPolygonSlope from "Features/annotations/utils/getPolygonSlope";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import getCirculationArrowPath, {
@@ -261,6 +262,13 @@ function NodePolylineStatic({
 
   strokeColor = type === "POLYGON" ? fillColor : strokeColor;
 
+  // "Bordure" (POLYGON): the contour takes its own colour and width (screen
+  // px) instead of the default hairline in the fill colour.
+  const borderConfig = getAnnotationBorderConfig(mergedAnnotation);
+  const hasBorder = type === "POLYGON" && borderConfig.enabled;
+  const borderWidth = borderConfig.width;
+  if (hasBorder) strokeColor = borderConfig.color;
+
   // --- CIRCULATION (access path) ---
   // Same annotation as a POLYLINE; only the look differs: the line is drawn
   // in a lighter tint, the arrows distributed along it keep the full colour.
@@ -313,11 +321,19 @@ function NodePolylineStatic({
   const scalesWithZoom = isCmUnit;
 
   const computedStrokeWidth = useMemo(() => {
-    if (type === "POLYGON") return 0.5;
+    if (type === "POLYGON") return hasBorder ? borderWidth : 0.5;
     if (isCmUnit) return (strokeWidth * 0.01) / baseMapMeterByPx;
     // PX mode: raw value, vectorEffect="non-scaling-stroke" keeps it fixed on screen
     return strokeWidth;
-  }, [strokeWidth, strokeWidthUnit, baseMapMeterByPx, isCmUnit, type]);
+  }, [
+    strokeWidth,
+    strokeWidthUnit,
+    baseMapMeterByPx,
+    isCmUnit,
+    type,
+    hasBorder,
+    borderWidth,
+  ]);
 
   // Hit-area stroke width for pointer detection — always computed in screen
   // pixels so the trigger distance is zoom-independent.

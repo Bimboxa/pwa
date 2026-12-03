@@ -173,6 +173,9 @@ export default function getAnnotationTemplateProps(annotationTemplate) {
     // forced onto every annotation when listed in overrideFields (padlock).
     offsetLine: annotationTemplate?.offsetLine,
 
+    // "Bordure" of a surface (getAnnotationBorderConfig): same model.
+    border: annotationTemplate?.border,
+
     // COMPONENT template (Features/annotationComponents): surface detection
     // reads the drawn line of the component instead of its generated
     // annotations. Effective flag, only `false` is meaningful (default: on).
