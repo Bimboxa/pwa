@@ -70,6 +70,8 @@ import getEffectiveDetectionMode, {
 } from "Features/mapEditor/utils/getEffectiveDetectionMode";
 import SectionScene3dPickingStatus from "Features/scene3d/components/SectionScene3dPickingStatus";
 import SectionMeshBrushPaintedTotal from "Features/meshPaint/components/SectionMeshBrushPaintedTotal";
+import SectionSurfaceLayoutOptions from "Features/surfaceLayout/components/SectionSurfaceLayoutOptions";
+import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfaceLayoutSelectors";
 import { selectIsObject3DPlacementActive } from "Features/threedEditor/utils/object3DPlacementSelectors";
 import { selectIsTemplateCoteDrawActive } from "Features/threedDrawing/utils/templateCoteDrawSelectors";
 import { selectIsTemplateRulerDrawActive } from "Features/threedDrawing/utils/templateRulerDrawSelectors";
@@ -192,6 +194,14 @@ const THREED_RULER_SHORTCUTS = [
 const THREED_MESH_BRUSH_SHORTCUTS = [
   { key: "Clic", label: "Peindre / retirer la peinture" },
   { key: "Esc", label: "Quitter le pinceau" },
+];
+
+// Shortcuts of « Calepinage surface » (useSurfaceLayoutPointerHandlers).
+const THREED_SURFACE_LAYOUT_SHORTCUTS = [
+  { key: "Clic", label: "Poser la plaque et calepiner la surface" },
+  { key: "A", label: "Changer le coin d'accroche" },
+  { key: "R", label: "Tourner la plaque de 90°" },
+  { key: "Esc", label: "Quitter" },
 ];
 
 // Section mark (Fonds de plan module): a two-click segment, nothing to
@@ -386,6 +396,9 @@ export default function SectionDrawingHelperContent() {
     (s) => s.mapEditor.meshBrushPaintAllEdges
   );
   const isMeshBrushFace = meshBrushPartType === MESH_PAINT_PART_TYPES.FACE;
+  // « Calepinage surface » (RECTANGLE template, 3D): one click lays the
+  // plates over the hovered surface of revolution.
+  const isSurfaceLayout = useSelector(selectIsSurfaceLayoutActive);
   // « Pinceau » armed in the 2D editor (template brush): the click converts
   // the annotation to the armed template, or duplicates it with that
   // template when the switch below is on (hotkey D, InteractionLayer).
@@ -457,29 +470,33 @@ export default function SectionDrawingHelperContent() {
       ? "Cliquez le 1ᵉʳ point de la cote, puis le 2ᵉ (plan, face, sommet, arête ou axe)"
       : isThreedRulerDraw
         ? "Cliquez les points de la règle (plan, face, sommet, arête ou axe) — Entrée ou double-clic pour terminer"
-        : isMeshBrush
-          ? meshBrushPartType === MESH_PAINT_PART_TYPES.EDGE
-            ? "Cliquez une arête pour la peindre (re-cliquez pour retirer)"
-            : "Cliquez une face pour la peindre (re-cliquez pour retirer)"
-          : (faceCutMessage ??
-            (isThreedCircleRadiusDraw
-              ? THREED_CIRCLE_RADIUS_MESSAGE
-              : "Cliquez pour poser les points du tracé"));
+        : isSurfaceLayout
+          ? "Survolez une surface plane ou de révolution, puis cliquez pour poser la plaque et calepiner toute la surface"
+          : isMeshBrush
+            ? meshBrushPartType === MESH_PAINT_PART_TYPES.EDGE
+              ? "Cliquez une arête pour la peindre (re-cliquez pour retirer)"
+              : "Cliquez une face pour la peindre (re-cliquez pour retirer)"
+            : (faceCutMessage ??
+              (isThreedCircleRadiusDraw
+                ? THREED_CIRCLE_RADIUS_MESSAGE
+                : "Cliquez pour poser les points du tracé"));
   const threedShortcuts = isObject3DPlacement
     ? THREED_PLACEMENT_SHORTCUTS
     : isThreedCoteDraw
       ? THREED_COTE_SHORTCUTS
       : isThreedRulerDraw
         ? THREED_RULER_SHORTCUTS
-        : isMeshBrush
-          ? THREED_MESH_BRUSH_SHORTCUTS
-          : isFaceCut
-            ? FACE_CUT_SHORTCUTS
-            : isThreedPolylineClickDraw
-              ? THREED_POLYLINE_SHORTCUTS
-              : isThreedCircleRadiusDraw
-                ? THREED_CIRCLE_RADIUS_SHORTCUTS
-                : THREED_DRAWING_SHORTCUTS;
+        : isSurfaceLayout
+          ? THREED_SURFACE_LAYOUT_SHORTCUTS
+          : isMeshBrush
+            ? THREED_MESH_BRUSH_SHORTCUTS
+            : isFaceCut
+              ? FACE_CUT_SHORTCUTS
+              : isThreedPolylineClickDraw
+                ? THREED_POLYLINE_SHORTCUTS
+                : isThreedCircleRadiusDraw
+                  ? THREED_CIRCLE_RADIUS_SHORTCUTS
+                  : THREED_DRAWING_SHORTCUTS;
   const autoMergeOnCommit = useSelector((s) => s.mapEditor.autoMergeOnCommit);
   const autoOffsetsOnCommit = useSelector(
     (s) => s.mapEditor.autoOffsetsOnCommit
@@ -751,6 +768,9 @@ export default function SectionDrawingHelperContent() {
             <SectionMeshBrushPaintedTotal />
           </Box>
         </WhiteSectionGeneric>
+      )}
+      {isThreedToggledEditor && isSurfaceLayout && (
+        <SectionSurfaceLayoutOptions />
       )}
       {isThreedToggledEditor && canDrawOnScan && !isMeshBrush && (
         <SectionScene3dPickingStatus />

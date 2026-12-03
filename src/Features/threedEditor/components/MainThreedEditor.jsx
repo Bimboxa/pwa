@@ -221,6 +221,8 @@ import ThreedMeshPaints from "Features/meshPaint/components/ThreedMeshPaints";
 import MeshBrushThreed from "Features/meshPaint/components/MeshBrushThreed";
 import MeshPaintsResyncThreed from "Features/meshPaint/components/MeshPaintsResyncThreed";
 import { selectIsMeshBrushActive } from "Features/meshPaint/utils/meshBrushSelectors";
+import SurfaceLayoutThreed from "Features/surfaceLayout/components/SurfaceLayoutThreed";
+import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfaceLayoutSelectors";
 import { setHighlightedMeshPaintId } from "Features/meshPaint/meshPaintSlice";
 import { hideAnnotations } from "Features/hiddenAnnotations/hiddenAnnotationsSlice";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
@@ -2898,7 +2900,8 @@ export default function MainThreedEditor() {
       moveAnnotationActiveRef.current ||
       rotateAnnotationActiveRef.current ||
       baseMapsGridActiveRef.current ||
-      selectIsMeshBrushActive(store.getState())
+      selectIsMeshBrushActive(store.getState()) ||
+      selectIsSurfaceLayoutActive(store.getState())
     ) {
       if (prevHoveredObjectRef.current) {
         const prevId = prevHoveredObjectRef.current.userData?.nodeId;
@@ -3986,6 +3989,9 @@ export default function MainThreedEditor() {
       {isThreedViewer && rendererIsReady && <ThreedMeshPaints />}
       {isThreedViewer && rendererIsReady && <MeshPaintsResyncThreed />}
       {isThreedViewer && rendererIsReady && <MeshBrushThreed />}
+      {/* « Calepinage surface » (RECTANGLE template): pointer + cursor
+          helper, mounted only while armed. */}
+      {isThreedViewer && rendererIsReady && <SurfaceLayoutThreed />}
       {isThreedViewer && <MeshingOverlayThreed />}
       {isThreedViewer && <ExtrudeOverlayThreed />}
       {isThreedViewer && <RevolutionAxisCutOverlayThreed />}

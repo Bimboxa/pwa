@@ -15,6 +15,8 @@ import {
 import { isFaceCutDrawingMode } from "Features/threedFaceCut/utils/faceCutTools";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
 import { selectIsMeshBrushActive } from "Features/meshPaint/utils/meshBrushSelectors";
+import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
+import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfaceLayoutSelectors";
 import { selectIsRevolutionAxisDrawThreedActive } from "Features/revolutionAxes/utils/revolutionAxisDrawThreedSelectors";
 import { selectIsBaseMapLinkDrawThreedActive } from "Features/baseMapLinks/utils/baseMapLinkDrawThreedSelectors";
 
@@ -33,7 +35,10 @@ import {
 // survives the 2D ↔ 3D toggle (T) — it paints parts in 3D and converts /
 // duplicates annotations in 2D (template brush, InteractionLayer).
 function isThreedOnlyDrawingMode(enabledDrawingMode) {
-  return isFaceCutDrawingMode(enabledDrawingMode);
+  return (
+    isFaceCutDrawingMode(enabledDrawingMode) ||
+    isSurfaceLayoutDrawingMode(enabledDrawingMode)
+  );
 }
 
 // Bridges the template-driven face-draw request (derived from the regular 2D
@@ -66,6 +71,10 @@ function isThreedOnlyDrawingMode(enabledDrawingMode) {
 // mutual exclusion with the other 3D modes): the vertex-drawing machinery
 // (useDrawingPointerHandlers, DrawingOverlayThreed) stays inert in that mode,
 // the brush has its own pointer handlers.
+//
+// « Calepinage surface » (selectIsSurfaceLayoutActive, RECTANGLE template —
+// Features/surfaceLayout) rides it the same way: guards only, its own
+// pointer handlers and keys.
 export default function useTemplateFaceDrawBridge() {
   const dispatch = useDispatch();
 
@@ -75,6 +84,7 @@ export default function useTemplateFaceDrawBridge() {
       selectIsThreedTemplatelessDrawActive(s) ||
       selectIsFaceCutDrawActive(s) ||
       selectIsMeshBrushActive(s) ||
+      selectIsSurfaceLayoutActive(s) ||
       selectIsRevolutionAxisDrawThreedActive(s) ||
       // section mark of the Fonds de plan module (Features/baseMapLinks):
       // two clicks on a horizontal plan, its own commit

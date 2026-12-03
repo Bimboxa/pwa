@@ -76,6 +76,15 @@ const mapEditorInitialState = {
   // them (drawing helper switch « Peindre toutes les faces de
   // l'annotation », planPaintAllParts).
   meshBrushPaintAllFaces: false,
+  // « Calepinage surface » (SURFACE_LAYOUT, 3D, RECTANGLE template —
+  // Features/surfaceLayout): « Avec recouvrement » (plates keep their true
+  // width and overlap where the surface narrows, instead of being stretched
+  // at constant area), the corner of the plate held by the cursor (index in
+  // SURFACE_LAYOUT_CORNERS, cycled with A) and the quarter turn of the plate
+  // (Lx / Ly swapped, R).
+  surfaceLayoutOverlap: false,
+  surfaceLayoutCorner: 0,
+  surfaceLayoutRotated: false,
   // « Pinceau » (3D, edges): the same for the edges of the host (switch
   // « Peindre toutes les arêtes de l'annotation », shown in edge mode).
   meshBrushPaintAllEdges: false,
@@ -488,6 +497,15 @@ export const mapEditorSlice = createSlice({
     },
     setMeshBrushCreateAnnotation: (state, action) => {
       state.meshBrushCreateAnnotation = Boolean(action.payload);
+    },
+    setSurfaceLayoutOverlap: (state, action) => {
+      state.surfaceLayoutOverlap = Boolean(action.payload);
+    },
+    setSurfaceLayoutCorner: (state, action) => {
+      state.surfaceLayoutCorner = (((Number(action.payload) || 0) % 4) + 4) % 4;
+    },
+    setSurfaceLayoutRotated: (state, action) => {
+      state.surfaceLayoutRotated = Boolean(action.payload);
     },
     setMeshBrushPaintAllFaces: (state, action) => {
       state.meshBrushPaintAllFaces = Boolean(action.payload);
@@ -1126,6 +1144,9 @@ export const {
   setCoplanarPoints3d,
   setMeshBrushPartMode,
   setMeshBrushCreateAnnotation,
+  setSurfaceLayoutOverlap,
+  setSurfaceLayoutCorner,
+  setSurfaceLayoutRotated,
   setMeshBrushPaintAllFaces,
   setMeshBrushPaintAllEdges,
   setTemplateBrushDuplicateTarget,

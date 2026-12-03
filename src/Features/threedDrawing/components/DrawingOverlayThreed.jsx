@@ -39,6 +39,7 @@ import resolveFaceCutLockedFace, {
 } from "Features/threedFaceCut/utils/resolveFaceCutLockedFace";
 import parseRectBuffer from "Features/mapEditor/utils/parseRectBuffer";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 
 import useDrawingPreferredBaseMapId from "../hooks/useDrawingPreferredBaseMapId";
 import useVertexSnap from "../hooks/useVertexSnap";
@@ -226,6 +227,8 @@ export default function DrawingOverlayThreed() {
     (s) =>
       s.threedEditor.drawingMode.active &&
       !isMeshBrushDrawingMode(s.mapEditor.enabledDrawingMode) &&
+      // « Calepinage surface »: its own preview, no vertex drawn.
+      !isSurfaceLayoutDrawingMode(s.mapEditor.enabledDrawingMode) &&
       !isFaceCutAxisMode(s.mapEditor.enabledDrawingMode) &&
       // Cut line axis tool armed (X / Y / Z): CutLineAxisOverlayThreed
       // hovers the face itself, no vertex is drawn.

@@ -26,6 +26,7 @@ import {
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectDrawingToolsEditor } from "Features/meshPaint/utils/meshBrushSelectors";
 
+import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 import {
   getDrawingToolsByShape,
   getDrawingToolsByType,
@@ -295,6 +296,15 @@ export default function useDrawingToolHotkeys() {
         }
         e.preventDefault();
         e.stopImmediatePropagation();
+        return;
+      }
+
+      // « Calepinage surface »: A (anchor corner) and R (quarter turn) are
+      // its own keys (useSurfaceLayoutPointerHandlers), not tool switches.
+      if (
+        isSurfaceLayoutDrawingMode(mode) &&
+        (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "r")
+      ) {
         return;
       }
 

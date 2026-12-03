@@ -13,7 +13,10 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { selectDrawingToolsEditor } from "Features/meshPaint/utils/meshBrushSelectors";
 import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
 import { getDrawingToolsByShape } from "Features/mapEditor/constants/drawingTools.jsx";
-import { pickDrawingTool } from "Features/mapEditor/utils/filterDrawingToolsForEditor";
+import {
+  pickDrawingTool,
+  THREED_ONLY_TOOL_SHAPES,
+} from "Features/mapEditor/utils/filterDrawingToolsForEditor";
 import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/utils/getNewAnnotationPropsFromAnnotationTemplate";
 import getImagePickDraftProps from "Features/imageAnnotations/utils/getImagePickDraftProps";
 import getLocateBusinessObjectDraftProps from "Features/businessObjects/utils/getLocateBusinessObjectDraftProps";
@@ -118,7 +121,12 @@ export default function useDrawFromTemplate(
   // helpers
 
   const drawingShape = resolveDrawingShape(annotationTemplate);
+  // In the Dessin module's 3D editor a RECTANGLE template only offers its
+  // 3D-only tool (« Calepinage surface » — THREED_ONLY_TOOL_SHAPES).
   const tools = getDrawingToolsByShape(drawingShape, { editor: toolsEditor });
+  const hasThreedOnlyTool =
+    THREED_ONLY_TOOL_SHAPES.includes(drawingShape) &&
+    tools.some((tool) => tool.editor === "3D");
   // Per-template selected tool → template.defaultTool → first tool, each
   // only if it belongs to the editor's list: a brush remembered from the 3D
   // editor (selectedToolKeyByTemplateId is shared) falls back in 2D, and is
@@ -132,7 +140,8 @@ export default function useDrawFromTemplate(
   const hasFixedTool = drawingShape === "REVOLUTION_AXIS";
   const canDrawInCurrentEditor =
     !isThreedToggledEditor ||
-    THREED_TOGGLED_DRAWABLE_SHAPES.includes(drawingShape);
+    THREED_TOGGLED_DRAWABLE_SHAPES.includes(drawingShape) ||
+    hasThreedOnlyTool;
   // Props of the next draft (shape defaults → template → remembered toolbar
   // edits). Shared by dispatchDraw and the rows previewing e.g. the stroke width.
   const nextDraftProps = useMemo(

@@ -19,6 +19,7 @@ import {
   AutoFixHigh as LocalizedRepairIcon,
   Adjust as RevolutionPlacementIcon,
   GridView as RectangleFillZoneIcon,
+  Grid4x4 as SurfaceLayoutIcon,
 } from "@mui/icons-material";
 
 import IconPolylineClick from "Features/icons/IconPolylineClick";
@@ -65,11 +66,14 @@ import {
   getToolsForShape,
 } from "Features/annotations/constants/drawingShapeConfig";
 import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
+import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 
 import { BOUNDARY_DETECT_MODE } from "./boundaryDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "./highlightVectorizeMode";
 
-import filterDrawingToolsForEditor from "../utils/filterDrawingToolsForEditor";
+import filterDrawingToolsForEditor, {
+  filterShapeToolsForEditor,
+} from "../utils/filterDrawingToolsForEditor";
 
 const DRAWING_TOOLS = [
   {
@@ -138,6 +142,20 @@ const DRAWING_TOOLS = [
     Icon: RectangleFillZoneIcon,
     annotationType: null,
     behavior: "RECTANGLE_FILL_ZONE",
+    neverDefaultTool: true,
+  },
+  // RECTANGLE template, 3D editor only (Features/surfaceLayout): the hovered
+  // surface of revolution is covered with plates of the template dimensions
+  // — one annotation mesh each —, bent onto the surface, from the plate
+  // whose corner the click places. Never a default tool.
+  {
+    key: SURFACE_LAYOUT_TOOL_KEY,
+    label: "Calepinage surface",
+    Icon: SurfaceLayoutIcon,
+    annotationType: null,
+    behavior: "SURFACE_LAYOUT",
+    editor: "3D",
+    requiresTemplate: true,
     neverDefaultTool: true,
   },
   {
@@ -769,9 +787,13 @@ export function getDrawingToolsByShape(
   const keys = templateless
     ? getTemplatelessToolsForShape(drawingShape)
     : getToolsForShape(drawingShape);
-  return filterDrawingToolsForEditor(
-    DRAWING_TOOLS.filter((tool) => keys.includes(tool.key)),
-    { editor, templateless }
+  return filterShapeToolsForEditor(
+    filterDrawingToolsForEditor(
+      DRAWING_TOOLS.filter((tool) => keys.includes(tool.key)),
+      { editor, templateless }
+    ),
+    drawingShape,
+    editor
   );
 }
 

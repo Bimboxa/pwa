@@ -99,6 +99,7 @@ import getFaceCutBasisWorld from "Features/threedFaceCut/utils/getFaceCutBasisWo
 import getUserAxesWorldDirections from "Features/threedEditor/utils/getUserAxesWorldDirections";
 import resolveFaceCutLockedFace from "Features/threedFaceCut/utils/resolveFaceCutLockedFace";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 
 import {
   FACE_COMMIT_NO_2D_ENCODING,
@@ -352,6 +353,8 @@ export default function useDrawingPointerHandlers() {
     // vertex drawing, no keys (useMeshBrushPointerHandlers owns its clicks
     // and Escape).
     if (isMeshBrushDrawingMode(enabledDrawingMode)) return;
+    // « Calepinage surface »: same (useSurfaceLayoutPointerHandlers).
+    if (isSurfaceLayoutDrawingMode(enabledDrawingMode)) return;
     const editor = getActiveThreedEditor();
     // Base maps a drawing may land on: those shown in the scene (a plan
     // hidden in 3D must not host a point resolved by geometry alone).

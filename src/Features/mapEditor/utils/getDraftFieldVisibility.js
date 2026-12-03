@@ -1,5 +1,6 @@
 import { getDrawingToolTypeByKey } from "../constants/drawingTools.jsx";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 import {
   SURFACE_CUT_TOOL_TYPE,
   isSurfaceCutDraft,
@@ -51,7 +52,10 @@ export default function getDraftFieldVisibility(
   // The « Pinceau » paints existing parts (3D) or converts / duplicates
   // existing annotations (2D) with the template itself: no drawn geometry, so
   // no draft field (nor colour — the result takes the template's) applies.
-  const isMeshBrushTool = isMeshBrushDrawingMode(enabledDrawingMode);
+  // Same for « Calepinage surface »: the plates take the template as is.
+  const isMeshBrushTool =
+    isMeshBrushDrawingMode(enabledDrawingMode) ||
+    isSurfaceLayoutDrawingMode(enabledDrawingMode);
 
   // Purely annotative shapes (callout bubble, free text) have no 3D body:
   // the Offset / height fields would be meaningless noise for them.
