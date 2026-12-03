@@ -846,7 +846,7 @@ export default function MainThreedEditor() {
   useAxesPlacementPointerHandlers();
   useWalkMode();
   useObject3DPlacementHandlers();
-  // Model files (.obj) dropped from the OS → templateless OBJECT_3D.
+  // Model files (.obj / .glb) dropped from the OS → templateless OBJECT_3D.
   useObject3DFileDropHandlers(containerRef);
   // Same one-click placement for the instances of a block (Features/blocks).
   useBlockInstancePlacementHandlers();

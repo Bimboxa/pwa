@@ -1483,7 +1483,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     }
   };
 
-  // Model files (.obj) dropped from the OS: one templateless OBJECT_3D
+  // Model files (.obj / .glb) dropped from the OS: one templateless OBJECT_3D
   // annotation per file, centred on the drop point at the model's real
   // footprint. Same direct _handleCommitDrawing call as the image drop: the
   // Redux draft and the armed tool are left alone.
@@ -1517,7 +1517,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       if (rejectedCount > 0) {
         dispatch(
           setToaster({
-            message: "Format non pris en charge : déposez un fichier .obj.",
+            message: "Format non pris en charge : déposez un fichier .obj ou .glb.",
             severity: "warning",
           })
         );
@@ -1532,7 +1532,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       try {
         draft = await getObject3DDropDraftFromFile(file);
       } catch (error) {
-        console.error("[handleCommitObject3DFileDrop] unreadable .obj", error);
+        console.error("[handleCommitObject3DFileDrop] unreadable model file", error);
       }
       if (!draft) {
         failedCount += 1;
@@ -1556,7 +1556,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     if (failedCount > 0) {
       dispatch(
         setToaster({
-          message: "Impossible de lire le fichier .obj.",
+          message: "Impossible de lire le fichier 3D.",
           isError: true,
         })
       );
