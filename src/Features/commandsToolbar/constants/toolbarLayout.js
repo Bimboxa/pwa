@@ -203,6 +203,7 @@ const DEFAULT_SECTIONS = [
     label: "Créer / modifier depuis la sélection",
     entries: [
       "CHANGE_STYLE",
+      "ANNOTATION_TO_TEMPLATE",
       "CLONE",
       "MERGE",
       // align / centre the selected annotations (PowerPoint-like)
