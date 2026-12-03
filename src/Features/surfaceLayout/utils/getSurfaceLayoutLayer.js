@@ -20,7 +20,7 @@
 // index: rank of the plate in its row (0-based); count: plates in the row;
 // closed: the row closes on itself (full turn); rMin / rMax: radius range of
 // the row. Pure, node-testable.
-export const SURFACE_LAYOUT_MAX_STACK = 6;
+export const SURFACE_LAYOUT_MAX_STACK = 3;
 // Highest layer getSurfaceLayoutLayer can return.
 export const SURFACE_LAYOUT_MAX_LAYER = 2 * SURFACE_LAYOUT_MAX_STACK - 2;
 
@@ -61,3 +61,24 @@ export function resolveSurfaceLayoutLayer(surfaceLayout) {
   }
   return Number.isInteger(col) ? ((col % 2) + 2) % 2 : 0;
 }
+
+// Polygon offset of a render layer (display only). One depth unit is about
+// the rounding error of the depth interpolated over two coplanar triangles
+// that do not share their vertices (each plate is triangulated on its own):
+// a one-unit step between layers leaves triangle-shaped z-fighting patches.
+// Layers are SURFACE_LAYOUT_DEPTH_STEP units apart, and the slope factor
+// grows too (grazing views).
+export const SURFACE_LAYOUT_DEPTH_STEP = 4;
+
+export function getSurfaceLayoutDepthOffset(layer) {
+  return { factor: -1 - layer, units: -1 - SURFACE_LAYOUT_DEPTH_STEP * layer };
+}
+
+// Offsets of what is drawn OVER the plates, whatever their layer: the
+// Bordure of a plate, then the hover / selection overlays.
+export const SURFACE_LAYOUT_BORDER_DEPTH_OFFSET = getSurfaceLayoutDepthOffset(
+  SURFACE_LAYOUT_MAX_LAYER + 1
+);
+export const SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET = getSurfaceLayoutDepthOffset(
+  SURFACE_LAYOUT_MAX_LAYER + 2
+);
