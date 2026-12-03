@@ -1,6 +1,7 @@
 import theme from "Styles/theme";
 
 import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
+import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 import {
   DEFAULT_COTE_DECIMALS,
   DEFAULT_COTE_STYLE,
@@ -253,7 +254,14 @@ const DRAWING_SHAPE_CONFIG = {
   RECTANGLE: {
     label: "Rectangle",
     annotationType: "RECTANGLE",
-    tools: ["ONE_CLICK", "RECTANGLE", "RECTANGLE_FILL_ZONE"],
+    // SURFACE_LAYOUT (« Calepinage surface ») is offered in the 3D editor
+    // only (drawingTools `editor: "3D"`).
+    tools: [
+      "ONE_CLICK",
+      "RECTANGLE",
+      "RECTANGLE_FILL_ZONE",
+      SURFACE_LAYOUT_TOOL_KEY,
+    ],
     // « Dessin » tool (no template, hence no dimensions): only the 2-click
     // rectangle — the one-click and fill-zone tools place rectangles at the
     // TEMPLATE dimensions.

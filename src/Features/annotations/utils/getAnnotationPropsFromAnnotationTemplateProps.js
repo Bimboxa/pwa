@@ -25,6 +25,8 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
     Object.keys(annotationTemplateProps).forEach((key) => {
         if (key === "overrideFields" || key === "hidden" || key === "hideSlope" || key === "slopeFontSize" || key === "isProfile" || key === "subtractOnContact" || key === "isObject2D" || key === "material3d" || key === "color3D" || key === "opacity3D" || key === "color2DEnabled" || key === "color2D" || key === "deltaOffsetZ3d" || key === "colorChannel" || key === "componentDetectSurfacesWithSource") return;
 
+        if (annotation?.isMesh3d && (key === "size" || key === "sizeUnit")) return;
+
         // Only override fields explicitly listed in overrideFields
         if (!Array.isArray(overrideFields) || !overrideFields.includes(key)) {
             return;
@@ -50,7 +52,11 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
 
     // edge case
 
-    const sizeAllowed = !Array.isArray(overrideFields) || overrideFields.length === 0 || overrideFields.includes("size");
+    // An annotation mesh (`isMesh3d`) is its stored faces: a template size
+    // never drives it. The plates of « Calepinage surface » are POLYGON
+    // meshes carrying a RECTANGLE template, whose size is the plate laid —
+    // not a bbox to apply.
+    const sizeAllowed = !annotation?.isMesh3d && (!Array.isArray(overrideFields) || overrideFields.length === 0 || overrideFields.includes("size"));
 
     // sizeUnit is coupled to size: a numeric size is meaningless without its
     // unit, so whenever size is overridden by the template we also push the

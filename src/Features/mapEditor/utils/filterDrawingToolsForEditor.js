@@ -21,6 +21,24 @@ import { isThreedFamilyViewerKey } from "../../viewers/utils/threedViewerKeys.js
 export const DRAWING_TOOLS_EDITOR_2D = "2D";
 export const DRAWING_TOOLS_EDITOR_3D = "3D";
 
+// Shapes with no 3D drawing of their own: the 3D editor offers their 3D-ONLY
+// tools alone (RECTANGLE: « Calepinage surface ») — their 2D tools would set
+// a dead-end 2D drawing state there.
+export const THREED_ONLY_TOOL_SHAPES = ["RECTANGLE"];
+
+// Tools of `drawingShape` kept in `editor` (see THREED_ONLY_TOOL_SHAPES).
+export function filterShapeToolsForEditor(tools, drawingShape, editor) {
+  if (
+    editor !== DRAWING_TOOLS_EDITOR_3D ||
+    !THREED_ONLY_TOOL_SHAPES.includes(drawingShape)
+  ) {
+    return tools ?? [];
+  }
+  return (tools ?? []).filter(
+    (tool) => tool.editor === DRAWING_TOOLS_EDITOR_3D
+  );
+}
+
 // Is `tool` offered in `editor` for a draft with / without template?
 export function isDrawingToolAvailable(
   tool,

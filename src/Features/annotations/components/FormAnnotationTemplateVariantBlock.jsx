@@ -27,6 +27,8 @@ import FieldAnnotationTemplateLabel from "./FieldAnnotationTemplateLabel";
 import FieldAnnotationTemplateSlope from "./FieldAnnotationTemplateSlope";
 import FieldAnnotationTemplateLabelSize from "./FieldAnnotationTemplateLabelSize";
 import FieldAnnotationTemplateOffsetLine from "./FieldAnnotationTemplateOffsetLine";
+import FieldAnnotationTemplateBorder from "./FieldAnnotationTemplateBorder";
+import { BORDER_DRAWING_SHAPES } from "../utils/getAnnotationBorderConfig";
 import FieldAnnotationTemplateDetailSize from "./FieldAnnotationTemplateDetailSize";
 import FieldAnnotationTemplateDrawingShape from "./FieldAnnotationTemplateDrawingShape";
 import FieldAnnotationTemplateDefaultTool from "./FieldAnnotationTemplateDefaultTool";
@@ -522,6 +524,17 @@ export default function FormAnnotationTemplateVariantBlock({
             <FieldAnnotationTemplateFill
               value={fill}
               onChange={handleFillChange}
+              overrideFields={overrideFields}
+              onOverrideFieldsChange={handleOverrideFieldsChange}
+            />
+          )}
+
+          {/* "Bordure" (POLYGON / RECTANGLE): contour colour + width, right
+              below the fill. Read-time template default. */}
+          {BORDER_DRAWING_SHAPES.includes(drawingShape) && (
+            <FieldAnnotationTemplateBorder
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
               overrideFields={overrideFields}
               onOverrideFieldsChange={handleOverrideFieldsChange}
             />

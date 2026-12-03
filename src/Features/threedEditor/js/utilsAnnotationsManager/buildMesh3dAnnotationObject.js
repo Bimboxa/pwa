@@ -9,12 +9,17 @@ import {
   ShapeUtils,
   Vector2,
 } from "three";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
 import getMesh3dEdgeFolds from "Features/annotationMesh3d/utils/getMesh3dEdgeFolds";
 import isMesh3dClosed from "Features/annotationMesh3d/utils/isMesh3dClosed";
 import { getFace2d } from "Features/annotationMesh3d/utils/mesh3dFace2d";
 import { mesh3dToLocal } from "Features/annotationMesh3d/utils/mesh3dFrame";
+import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import splitTJunctions from "Features/geometry/utils/splitTJunctions";
+import { SURFACE_LAYOUT_SHADES } from "Features/surfaceLayout/utils/getSurfaceLayoutShade";
 import { getHiddenMesh3dFaceIndices } from "Features/hiddenAnnotations/utils/mesh3dFaceSignature";
 import applyMesh3dEdgeThreshold from "./applyMesh3dEdgeThreshold";
 import getAnnotationVerticalLift from "./getAnnotationVerticalLift";
@@ -23,6 +28,9 @@ import {
   getFaceLoops,
   getFaceNormal,
 } from "Features/annotationMesh3d/utils/mesh3dTopology";
+
+// Faces closer than this to the section plane of a half-view stay visible.
+const HALF_VIEW_EPS_M = 1e-4;
 
 function signedTriangleArea(a, b, c) {
   return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
@@ -103,6 +111,18 @@ export function buildMesh3dFaceGeometry(vertices, face, lift) {
 // A live subtraction collapses every face, the hidden ones included: a carved
 // host shows them again.
 //
+// A plate of « Calepinage surface » (`annotation.surfaceLayout`) lies exactly
+// on the facets of its host revolution:
+// - its material is drawn in front of the coplanar host with a render-only
+//   polygon offset — the stored geometry is NOT lifted off the surface;
+// - its colour is shifted in lightness by its `shade` (two neighbour plates
+//   never share one — getSurfaceLayoutShade), display only;
+// - in the 180° half-view of its host's vertical base map
+//   (options.revolutionSection, see getRevolutionPartialPhi) the faces on the
+//   removed half are hidden like the session-hidden ones, so the plates
+//   follow their host. The section plane is stored on the plate, in the
+//   local frame of its OWN base map (which may not be the host's).
+//
 // `userData.isMesh3d` is NOT used here: it tags the mailles (ThreedMeshes).
 export default function buildMesh3dAnnotationObject(
   annotation,
@@ -126,6 +146,44 @@ export default function buildMesh3dAnnotationObject(
     annotation,
     annotation._hiddenMesh3dFaces
   );
+
+  if (annotation.surfaceLayout) {
+    material.polygonOffset = true;
+    material.polygonOffsetFactor = -1;
+    material.polygonOffsetUnits = -1;
+    const { shade, sectionPlane, hostBaseMapId } = annotation.surfaceLayout;
+    const lightness = SURFACE_LAYOUT_SHADES[shade] ?? 0;
+    if (lightness && material.color?.offsetHSL) {
+      material.color.offsetHSL(0, 0, lightness);
+      // (a black emissive — PBR materials — must stay black)
+      const { emissive } = material;
+      if (emissive?.offsetHSL && emissive.r + emissive.g + emissive.b > 0) {
+        emissive.offsetHSL(0, 0, lightness);
+      }
+    }
+    const sectionSide = options?.revolutionSection?.[hostBaseMapId];
+    if (sectionSide && sectionPlane) {
+      // The kept half of the lathe is (host local z)·side ≤ 0; a plate face
+      // holds on ONE facet, hence on one side of the section plane. The mesh
+      // z is relative to the annotation's offsetZ.
+      const [px, py, pz] = sectionPlane.point;
+      const [nx, ny, nz] = sectionPlane.normal;
+      const offsetZ = Number(annotation.offsetZ) || 0;
+      mesh.faces.forEach((face, faceIndex) => {
+        let distance = 0;
+        for (const index of face.loop) {
+          const vertex = mesh.vertices[index];
+          distance +=
+            (vertex.x - px) * nx +
+            (vertex.y - py) * ny +
+            (vertex.z + offsetZ - pz) * nz;
+        }
+        if ((distance / face.loop.length) * sectionSide > HALF_VIEW_EPS_M) {
+          hiddenFaceIndices.add(faceIndex);
+        }
+      });
+    }
+  }
 
   mesh.faces.forEach((face, faceIndex) => {
     if (face.loop.length < 3) return;
@@ -189,6 +247,38 @@ export default function buildMesh3dAnnotationObject(
   applyMesh3dEdgeThreshold(edges, options?.gridEdgeThresholdDeg ?? 1);
   edges.raycast = () => {};
   group.add(edges);
+
+  // "Bordure" (getAnnotationBorderConfig): the outline of the sheet — the
+  // edges carried by ONE visible face — as a screen-space fat line in the
+  // border colour and width. Display only: not pickable, not a snap target.
+  const border = getAnnotationBorderConfig(annotation);
+  if (border.enabled) {
+    const outline = [];
+    edgeFolds.forEach((foldDeg, index) => {
+      if (foldDeg !== null && foldDeg !== undefined) return;
+      outline.push(...segments.slice(index * 6, index * 6 + 6));
+    });
+    if (outline.length) {
+      const borderMaterial = new LineMaterial({
+        color: border.color,
+        linewidth: border.width,
+        // Drawn over the coplanar faces (its own and the host's).
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      if (options?.resolution) {
+        borderMaterial.resolution.copy(options.resolution);
+      }
+      const borderLine = new LineSegments2(
+        new LineSegmentsGeometry().setPositions(outline),
+        borderMaterial
+      );
+      borderLine.userData = { isMesh3dBorder: true, isHoverOverlay: true };
+      borderLine.raycast = () => {};
+      group.add(borderLine);
+    }
+  }
 
   group.userData = {
     isAnnotationMesh3d: true,
