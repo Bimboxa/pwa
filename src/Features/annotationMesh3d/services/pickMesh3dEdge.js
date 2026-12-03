@@ -3,6 +3,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
+import { SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET } from "Features/surfaceLayout/utils/getSurfaceLayoutLayer";
 import { isWorldPointVisible } from "Features/threedEditor/js/utilsAnnotationsManager/clippingPick";
 import { getSolidMeshesFromObject3D } from "Features/threedEditor/js/utilsAnnotationsManager/getSolidMeshFromObject3D";
 
@@ -198,7 +199,9 @@ function pickEdgeAmong({
 // Thick screen-space lines over mesh edges — the hover / selection feedback.
 // Depth-tested: an edge hidden by the surrounding geometry stays hidden. The
 // polygon offset pulls the line in front of the faces it lies on (it would
-// z-fight with them otherwise). Invisible to raycasts and to the snap index.
+// z-fight with them otherwise) — the plates of a surface layout included,
+// which carry an offset of their own. Invisible to raycasts and to the snap
+// index.
 // The caller adds the line to the scene and disposes geometry + material.
 //
 // positions: flat world xyz pairs [ax, ay, az, bx, by, bz, …].
@@ -220,8 +223,8 @@ export function buildMesh3dEdgeLines(
       worldUnits: false,
       depthTest: true,
       polygonOffset: true,
-      polygonOffsetFactor: -6,
-      polygonOffsetUnits: -6,
+      polygonOffsetFactor: SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.factor,
+      polygonOffsetUnits: SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.units,
     })
   );
   line.renderOrder = 999;

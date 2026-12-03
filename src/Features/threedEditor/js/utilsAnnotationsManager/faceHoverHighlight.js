@@ -26,6 +26,7 @@ import {
   Vector3,
 } from "three";
 
+import { SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET } from "Features/surfaceLayout/utils/getSurfaceLayoutLayer";
 import getTriangleFaceLabels from "./getTriangleFaceLabels";
 
 // Fallback dihedral tolerance (degrees) when the caller passes none.
@@ -484,7 +485,16 @@ export function buildFaceStippleOverlay(
     }
   }
 
-  return buildStippleOverlayFromPositions(positions, style);
+  const overlay = buildStippleOverlayFromPositions(positions, style);
+  // A source drawn with a depth offset of its own (plates of a surface
+  // layout, buildMesh3dAnnotationObject) would cover the overlay.
+  if (overlay && mesh.material?.polygonOffset) {
+    overlay.material.polygonOffsetFactor =
+      SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.factor;
+    overlay.material.polygonOffsetUnits =
+      SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.units;
+  }
+  return overlay;
 }
 
 // Builds a stipple overlay Mesh from a flat triangle soup

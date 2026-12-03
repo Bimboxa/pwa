@@ -20,7 +20,8 @@ import { mesh3dToLocal } from "Features/annotationMesh3d/utils/mesh3dFrame";
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import splitTJunctions from "Features/geometry/utils/splitTJunctions";
 import {
-  SURFACE_LAYOUT_MAX_LAYER,
+  SURFACE_LAYOUT_BORDER_DEPTH_OFFSET,
+  getSurfaceLayoutDepthOffset,
   resolveSurfaceLayoutLayer,
 } from "Features/surfaceLayout/utils/getSurfaceLayoutLayer";
 import { SURFACE_LAYOUT_SHADES } from "Features/surfaceLayout/utils/getSurfaceLayoutShade";
@@ -121,7 +122,8 @@ export function buildMesh3dFaceGeometry(vertices, face, lift) {
 //   polygon offset — the stored geometry is NOT lifted off the surface;
 // - two plates that overlap (« avec recouvrement ») are coplanar too: the
 //   offset grows with the render layer of the plate (getSurfaceLayoutLayer),
-//   so one of them always wins — no z-fighting between plates;
+//   so one of them always wins — no z-fighting between plates
+//   (getSurfaceLayoutDepthOffset: several depth units per layer);
 // - its colour is shifted in lightness by its `shade` (two neighbour plates
 //   never share one — getSurfaceLayoutShade), display only;
 // - in the 180° half-view of its host's vertical base map
@@ -156,9 +158,11 @@ export default function buildMesh3dAnnotationObject(
 
   if (annotation.surfaceLayout) {
     material.polygonOffset = true;
-    material.polygonOffsetFactor = -1;
-    material.polygonOffsetUnits =
-      -1 - resolveSurfaceLayoutLayer(annotation.surfaceLayout);
+    const depthOffset = getSurfaceLayoutDepthOffset(
+      resolveSurfaceLayoutLayer(annotation.surfaceLayout)
+    );
+    material.polygonOffsetFactor = depthOffset.factor;
+    material.polygonOffsetUnits = depthOffset.units;
     const { shade, sectionPlane, hostBaseMapId } = annotation.surfaceLayout;
     const lightness = SURFACE_LAYOUT_SHADES[shade] ?? 0;
     if (lightness && material.color?.offsetHSL) {
@@ -273,9 +277,11 @@ export default function buildMesh3dAnnotationObject(
         // Drawn over the coplanar faces (its own, the host's and, on a
         // surface layout, the plates overlapping it whatever their layer).
         polygonOffset: true,
-        polygonOffsetFactor: -2,
+        polygonOffsetFactor: annotation.surfaceLayout
+          ? SURFACE_LAYOUT_BORDER_DEPTH_OFFSET.factor
+          : -2,
         polygonOffsetUnits: annotation.surfaceLayout
-          ? -2 - SURFACE_LAYOUT_MAX_LAYER
+          ? SURFACE_LAYOUT_BORDER_DEPTH_OFFSET.units
           : -2,
       });
       if (options?.resolution) {
