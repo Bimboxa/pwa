@@ -89,7 +89,7 @@ export default function PanelPropertiesListingV2({ listing }) {
   const [avatarAnchor, setAvatarAnchor] = useState(null);
   const [openTableDialog, setOpenTableDialog] = useState(false);
   // "Info" (name, favorite, templates, base maps) / "Avancé" (procedures,
-  // auto-numbering, planning, Prompt IA)
+  // auto-numbering, planning, AI instructions)
   const [tab, setTab] = useState("INFO");
 
   useEffect(() => {
@@ -661,8 +661,8 @@ export default function PanelPropertiesListingV2({ listing }) {
             </WhiteSectionGeneric>
           )}
 
-          {/* Prompt IA: virtual procedure of the "Dessin auto" band + the
-            instructions handed to the AI — drawing lists only */}
+          {/* AI instructions pre-filling the "Détection auto" dialog —
+            drawing lists only */}
           {listing?.entityModel?.type === "LOCATED_ENTITY" && !isLinked && (
             <SectionListingPromptIa
               listing={listing}

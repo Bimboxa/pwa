@@ -2,12 +2,11 @@ import { useState } from "react";
 
 import CommandButton from "../../components/CommandButton";
 import DialogAutoDetection from "Features/aiSessions/components/DialogAutoDetection";
-import useAssistantRelayConfig from "Features/assistantRelay/hooks/useAssistantRelayConfig";
 import useListingById from "Features/listings/hooks/useListingById";
 
 // Button of « Détection auto »: opens the launch dialog on the selected
-// listing. Same rules as the listing's ··· menu: drawing lists only, AI relay
-// ready. The listing is frozen on the click, so the dialog keeps its target
+// listing. Same rule as the listing's ··· menu: drawing lists only (without
+// the AI relay the dialog only offers its Prompt IA mode). The listing is frozen on the click, so the dialog keeps its target
 // if the selection changes underneath.
 export default function ButtonAutoDetection({
   command,
@@ -18,12 +17,10 @@ export default function ButtonAutoDetection({
   // strings
 
   const notDrawingListS = "Réservé aux listes d'annotations";
-  const relayOffS = "Le serveur IA n'est pas configuré pour ce Krto.";
 
   // data
 
   const listing = useListingById(ctx.selectedListingId);
-  const relayConfig = useAssistantRelayConfig();
 
   // state
 
@@ -31,15 +28,12 @@ export default function ButtonAutoDetection({
 
   // helpers
 
-  const relayReady = Boolean(relayConfig?.enabled && relayConfig?.relayBaseUrl);
   const isDrawingListing = listing?.entityModel?.type === "LOCATED_ENTITY";
 
   let buttonState = state;
   if (state.enabled && !listing?.id) buttonState = { enabled: false };
   else if (state.enabled && !isDrawingListing)
     buttonState = { enabled: false, reason: notDrawingListS };
-  else if (state.enabled && !relayReady)
-    buttonState = { enabled: false, reason: relayOffS };
 
   // handlers
 

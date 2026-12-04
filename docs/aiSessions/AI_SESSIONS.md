@@ -7,8 +7,11 @@ detection of a listing's annotation templates on the displayed base map.
 ## User flow
 
 1. Listing `...` menu (`MenuMoreActionsActiveListing`) → **Détection auto**
-   (drawing lists only, relay enabled, writable scope).
-2. `DialogAutoDetection`: session name (default `Repérage auto <listing>`),
+   (drawing lists only, writable scope).
+2. `DialogAutoDetection`, header toggle **Mode auto** (default) / **Prompt
+   IA**. Prompt IA shows the relay-less `PromptIaFlow` (zip for an external
+   chat, then import of its result); it is the only mode offered when the
+   relay is not configured. Mode auto: session name (default `Repérage auto <listing>`),
    model (relay level), extra guidance (text + PDF / images), the listing's
    templates with a checkbox (checked by default when visible in the popper),
    and a switch to detect **other object types** (the AI creates the missing

@@ -1,27 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+
+import { setToaster } from "Features/layout/layoutSlice";
 
 import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Checkbox,
   DialogActions,
   Divider,
   IconButton,
+  Menu,
+  MenuItem,
   Stack,
   Switch,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import { AutoAwesome, Close } from "@mui/icons-material";
+import { AutoAwesome, Close, UnfoldMore } from "@mui/icons-material";
 
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import FieldPromptIaContext from "Features/promptIa/components/FieldPromptIaContext";
 import ListPromptIaFiles from "Features/promptIa/components/ListPromptIaFiles";
+import PromptIaFlow from "Features/promptIa/components/PromptIaFlow";
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationTemplateGroups from "Features/annotations/hooks/useAnnotationTemplateGroups";
@@ -41,22 +46,36 @@ import useReasoningLevels from "../hooks/useReasoningLevels";
 import useLaunchAiSession from "../hooks/useLaunchAiSession";
 import { AUTO_DETECT_DESCRIPTION_MAX_LENGTH } from "../utils/buildAutoDetectMessage";
 import getDefaultAiSessionName from "../utils/getDefaultAiSessionName";
+import getReasoningLevelLabel from "../utils/getReasoningLevelLabel";
 
 const ATTACH_ACCEPT = ".pdf,application/pdf,image/png,image/jpeg,image/webp";
 // One text for both uses: extra guidance for the listing's templates, and
 // the description of the other objects to detect (relay limit: 4000).
 const CONTEXT_MAX_LENGTH = AUTO_DETECT_DESCRIPTION_MAX_LENGTH;
 
-// Launch dialog of a "Détection auto" session on a listing: what to look for
-// (the listing's templates, checked by default when visible in the popper;
-// optionally other objects the AI defines itself), ONE context zone (text +
-// files) serving both, the session name and the model. Launching closes the dialog: the
-// session is followed in the "IA" right-panel tool.
+const MODE_AUTO = "AUTO";
+const MODE_PROMPT_IA = "PROMPT_IA";
+
+// "Détection auto" dialog of a listing, two modes picked in the header:
+// - "Mode auto" (default): launch of an AI session run by the relay — what to
+//   look for (the listing's templates, checked by default when visible in the
+//   popper; optionally other objects the AI defines itself), ONE context zone
+//   (text + files) serving both, the session name and the model. Launching
+//   closes the dialog: the session is followed in the "IA" right-panel tool.
+// - "Prompt IA": the relay-less flow (PromptIaFlow — zip for an external AI
+//   chat, then import of its result), on the listing's templates. The only
+//   mode offered when the relay is not configured.
 export default function DialogAutoDetection({ open, onClose, listing }) {
+  const dispatch = useDispatch();
+
   // strings
 
+  const modeAutoS = "Mode auto";
+  const modePromptIaS = "Prompt IA";
+
   const captionS = "Détection auto";
-  const nameS = "Nom de la session";
+  const sessionS = "Session :";
+  const levelS = "Choisir le modèle";
   const loadingS = "Chargement…";
   const contextTitleS = "Contexte pour l'IA";
   const contextS = "Précisions, consignes de repérage… (facultatif)";
@@ -110,6 +129,11 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const [fileError, setFileError] = useState(null);
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState(null);
+  const [levelAnchorEl, setLevelAnchorEl] = useState(null);
+  const [mode, setMode] = useState(relayReady ? MODE_AUTO : MODE_PROMPT_IA);
+  // The Prompt IA flow is mounted on its first display, then kept (hidden)
+  // so that switching modes does not lose its state.
+  const [promptIaMounted, setPromptIaMounted] = useState(!relayReady);
 
   // effect - defaults, each time the dialog opens on a listing
 
@@ -124,7 +148,9 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
     setFiles([]);
     setFileError(null);
     setLaunchError(null);
-  }, [open, listingId]);
+    setMode(relayReady ? MODE_AUTO : MODE_PROMPT_IA);
+    setPromptIaMounted(!relayReady);
+  }, [open, listingId, relayReady]);
 
   // effect - default name "<base map> • <listing>" (the base map may resolve
   // after the dialog opens)
@@ -194,7 +220,30 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
     sizeBytes: file.size,
   }));
 
+  const isPromptIa = mode === MODE_PROMPT_IA;
+
   // handlers
+
+  function handleModeChange(_, next) {
+    if (!next) return;
+    setMode(next);
+    if (next === MODE_PROMPT_IA) setPromptIaMounted(true);
+  }
+
+  function handleSelectLevel(id) {
+    setLevelId(id);
+    setLevelAnchorEl(null);
+  }
+
+  function handlePromptIaCreated(result) {
+    const count = result?.placedIds?.length ?? 0;
+    dispatch(
+      setToaster({
+        message: `${count} annotation(s) créée(s) par le Prompt IA`,
+      })
+    );
+    onClose?.();
+  }
 
   function handleToggleTemplate(id) {
     setCheckedById((prev) => ({ ...prev, [id]: !prev?.[id] }));
@@ -290,56 +339,150 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
               {listing?.name}
             </Typography>
           </Box>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            color="primary"
+            value={mode}
+            onChange={handleModeChange}
+            sx={{ flexShrink: 0, height: 32 }}
+          >
+            <ToggleButton
+              value={MODE_AUTO}
+              disabled={!relayReady}
+              sx={{ px: 1.5, textTransform: "none" }}
+            >
+              {modeAutoS}
+            </ToggleButton>
+            <ToggleButton
+              value={MODE_PROMPT_IA}
+              sx={{ px: 1.5, textTransform: "none" }}
+            >
+              {modePromptIaS}
+            </ToggleButton>
+          </ToggleButtonGroup>
           <IconButton size="small" onClick={onClose} aria-label={cancelS}>
             <Close fontSize="small" />
           </IconButton>
         </Box>
         <Divider />
 
+        {promptIaMounted && (
+          <PromptIaFlow
+            listingId={listingId}
+            initialDescription={listing?.promptIaInstructions ?? ""}
+            onClose={onClose}
+            hideHeader
+            templatesOnly
+            compact
+            onCreated={handlePromptIaCreated}
+            sx={{
+              display: isPromptIa ? "flex" : "none",
+              minHeight: 360,
+              maxHeight: "75vh",
+            }}
+          />
+        )}
+
         <Stack
           spacing={2}
-          sx={{ px: 2, py: 2, overflowY: "auto", maxHeight: "70vh" }}
+          sx={{
+            display: isPromptIa ? "none" : "flex",
+            px: 2,
+            py: 2,
+            overflowY: "auto",
+            maxHeight: "70vh",
+            // tinted body: the header band and the white sections stand out
+            bgcolor: "background.default",
+          }}
         >
           {Boolean(blockingS) && <Alert severity="warning">{blockingS}</Alert>}
 
-          <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
-            <TextField
-              size="small"
-              label={nameS}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              inputProps={{ maxLength: 120 }}
-              sx={{ flex: 1 }}
-            />
-            <Box sx={{ flexShrink: 0 }}>
-              <ToggleButtonGroup
-                exclusive
-                size="small"
-                color="primary"
-                value={levelId}
-                onChange={(_, id) => id && setLevelId(id)}
-                disabled={!levels.length}
-                sx={{ height: 40 }}
-              >
-                {levels.map((l) => (
-                  <ToggleButton
-                    key={l.id}
-                    value={l.id}
-                    sx={{ px: 1.5, textTransform: "none" }}
-                  >
-                    {l.label ?? l.id}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
+          {/* session name (read-only) and model picker */}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <Typography
+              variant="body2"
+              noWrap
+              title={name}
+              sx={{ flex: 1, minWidth: 0 }}
+            >
               <Typography
-                variant="caption"
-                color={levelsError ? "error" : "text.secondary"}
-                sx={{ display: "block", mt: 0.5, textAlign: "center" }}
+                component="span"
+                variant="body2"
+                color="text.secondary"
               >
-                {levelsError ??
-                  (levelsLoading ? loadingS : (level?.model ?? ""))}
+                {sessionS}
+              </Typography>{" "}
+              {name}
+            </Typography>
+            {levelsError ? (
+              <Typography variant="caption" color="error" noWrap>
+                {levelsError}
               </Typography>
-            </Box>
+            ) : (
+              <ButtonBase
+                onClick={(e) => setLevelAnchorEl(e.currentTarget)}
+                disabled={!levels.length}
+                aria-label={levelS}
+                sx={{
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 0.75,
+                  px: 1,
+                  py: 0.5,
+                  borderRadius: 1,
+                  typography: "body2",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                {level ? (
+                  <>
+                    <Box component="span" sx={{ fontWeight: 500 }}>
+                      {level.model}
+                    </Box>
+                    <Box component="span" sx={{ color: "text.secondary" }}>
+                      {getReasoningLevelLabel(level)}
+                    </Box>
+                  </>
+                ) : (
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {levelsLoading ? loadingS : ""}
+                  </Box>
+                )}
+                <UnfoldMore
+                  sx={{
+                    fontSize: 14,
+                    color: "text.secondary",
+                    alignSelf: "center",
+                  }}
+                />
+              </ButtonBase>
+            )}
+            <Menu
+              anchorEl={levelAnchorEl}
+              open={Boolean(levelAnchorEl)}
+              onClose={() => setLevelAnchorEl(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+            >
+              {levels.map((l) => (
+                <MenuItem
+                  key={l.id}
+                  dense
+                  selected={l.id === levelId}
+                  onClick={() => handleSelectLevel(l.id)}
+                  sx={{ gap: 2, justifyContent: "space-between" }}
+                >
+                  <Box component="span" sx={{ fontWeight: 500 }}>
+                    {l.model}
+                  </Box>
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {getReasoningLevelLabel(l)}
+                  </Box>
+                </MenuItem>
+              ))}
+            </Menu>
           </Box>
 
           <Box>
@@ -352,6 +495,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
                 borderColor: "divider",
                 borderRadius: 1,
                 overflow: "hidden",
+                bgcolor: "background.paper",
               }}
             >
               <Box sx={{ maxHeight: 260, overflowY: "auto", py: 0.5 }}>
@@ -492,8 +636,10 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
           )}
         </Stack>
 
-        <Divider />
-        <DialogActions sx={{ px: 2, py: 1.5 }}>
+        {!isPromptIa && <Divider />}
+        <DialogActions
+          sx={{ display: isPromptIa ? "none" : "flex", px: 2, py: 1.5 }}
+        >
           <Button variant="outlined" color="inherit" onClick={onClose}>
             {cancelS}
           </Button>

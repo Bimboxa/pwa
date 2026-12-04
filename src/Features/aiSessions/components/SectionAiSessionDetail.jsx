@@ -23,6 +23,7 @@ import { formatCost, formatTokens } from "../utils/formatAiSessionNumbers";
 
 import ChipAiSessionStatus from "./ChipAiSessionStatus";
 import SectionAiSessionConversation from "./SectionAiSessionConversation";
+import getReasoningLevelLabel from "../utils/getReasoningLevelLabel";
 
 // Detail of one AI session: its trace (who, what, cost, what was drawn) and,
 // while the conversation is still in memory on this device, the live
@@ -72,7 +73,7 @@ export default function SectionAiSessionDetail({ session, onBack }) {
   const rows = [
     ["Liste", session.listingName],
     ["Fond de plan", session.baseMapName],
-    ["Modèle", session.level?.label ?? session.level?.model],
+    ["Modèle", getReasoningLevelLabel(session.level) || session.level?.model],
     ["Modèles utilisés", (session.models ?? []).join(" → ")],
     ["Lancée par", session.createdBy?.trigram],
     [

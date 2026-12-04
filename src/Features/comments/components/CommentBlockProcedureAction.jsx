@@ -11,7 +11,6 @@ import SectionListingProcedures from "Features/annotationsAuto/components/Sectio
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
-import { isPromptIaProcedure } from "Features/promptIa/utils/promptIaProcedure";
 import ensureCommentDrawModule from "../utils/ensureCommentDrawModule";
 
 // PROCEDURE_ACTION block of an info: the "Dessin auto" band of a listing
@@ -54,12 +53,10 @@ export default function CommentBlockProcedureAction({
   const isLinked =
     Boolean(listing) &&
     Boolean(procedureKey) &&
-    (isPromptIaProcedure({ key: procedureKey })
-      ? Boolean(listing.promptIaEnabled)
-      : (listing.procedureKeys ?? []).includes(procedureKey) &&
-        (appConfig?.automatedAnnotationsProcedures ?? []).some(
-          (p) => p.key === procedureKey
-        ));
+    (listing.procedureKeys ?? []).includes(procedureKey) &&
+    (appConfig?.automatedAnnotationsProcedures ?? []).some(
+      (p) => p.key === procedureKey
+    );
   const disabled = !interactive || Boolean(viewerMode || isReadOnly);
 
   // handlers
