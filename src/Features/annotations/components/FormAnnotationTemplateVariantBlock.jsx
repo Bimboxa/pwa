@@ -591,14 +591,14 @@ export default function FormAnnotationTemplateVariantBlock({
             />
           )}
 
-          {/* Rectangle dimensions (RECTANGLE) — Lx / Ly, one padlock each */}
+          {/* Rectangle dimensions (RECTANGLE) — Lx / Ly, one padlock for both */}
           {drawingShape === "RECTANGLE" && (
             <FieldAnnotationTemplateRectangleSize
               templateId={annotationTemplate?.id}
               size={size}
               onChange={handleRectangleSizeChange}
               overrideFields={overrideFields}
-              onToggleOverride={handleToggleOverride}
+              onOverrideFieldsChange={handleOverrideFieldsChange}
             />
           )}
 

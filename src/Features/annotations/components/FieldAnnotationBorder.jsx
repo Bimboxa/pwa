@@ -1,27 +1,24 @@
-import { Box, Typography, Button, Switch } from "@mui/material";
-import { Lock as LockIcon } from "@mui/icons-material";
+import { IconButton } from "@mui/material";
+import { Lock as LockIcon, RestartAlt as ResetIcon } from "@mui/icons-material";
 
 import useUpdateAnnotation from "Features/annotations/hooks/useUpdateAnnotation";
-
-import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 
 import getAnnotationBorderConfig, {
   hasOwnBorderValue,
   isBorderLocked,
 } from "Features/annotations/utils/getAnnotationBorderConfig";
 
-import FieldsBorder from "./FieldsBorder";
+import FieldBorderCompact from "./FieldBorderCompact";
 
 // strings
 
-const titleS = "Bordure";
-const inheritedS = "Hérité du gabarit";
 const lockedS = "Verrouillé par le gabarit";
-const resetS = "Réinit.";
+const resetS = "Réinitialiser (hériter du gabarit)";
 
-// Per-annotation "Bordure" of a surface (POLYGON / RECTANGLE): contour colour
-// and width, off = the default contour. Unset keys are inherited from the
-// template at read time (getAnnotationBorderConfig).
+// Per-annotation "Bordure" of a surface (POLYGON / RECTANGLE): line style
+// (none / solid / dashed), colour and width; none = the default contour.
+// Unset keys are inherited from the template at read time
+// (getAnnotationBorderConfig).
 export default function FieldAnnotationBorder({ annotation, overrideFields }) {
   // data
 
@@ -50,10 +47,6 @@ export default function FieldAnnotationBorder({ annotation, overrideFields }) {
     });
   }
 
-  function handleEnabledChange(e) {
-    handleChange({ enabled: e.target.checked });
-  }
-
   async function handleReset() {
     if (!annotation?.id) return;
     await updateAnnotation({ id: annotation.id, border: null });
@@ -62,43 +55,23 @@ export default function FieldAnnotationBorder({ annotation, overrideFields }) {
   // render
 
   return (
-    <WhiteSectionGeneric>
-      <Box sx={{ width: 1, display: "flex", flexDirection: "column", gap: 1 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
-            {titleS}
-          </Typography>
-          <Switch
-            size="small"
-            checked={config.enabled}
-            onChange={handleEnabledChange}
-            disabled={locked}
+    <FieldBorderCompact
+      config={config}
+      onChange={handleChange}
+      disabled={locked}
+      endAction={
+        locked ? (
+          <LockIcon
+            fontSize="small"
+            titleAccess={lockedS}
+            sx={{ color: "text.disabled" }}
           />
-          {locked ? (
-            <LockIcon
-              fontSize="small"
-              titleAccess={lockedS}
-              sx={{ color: "text.disabled" }}
-            />
-          ) : isOwn ? (
-            <Button size="small" onClick={handleReset}>
-              {resetS}
-            </Button>
-          ) : (
-            <Typography variant="caption" color="text.secondary">
-              {inheritedS}
-            </Typography>
-          )}
-        </Box>
-
-        {config.enabled && (
-          <FieldsBorder
-            config={config}
-            onChange={handleChange}
-            disabled={locked}
-          />
-        )}
-      </Box>
-    </WhiteSectionGeneric>
+        ) : isOwn ? (
+          <IconButton size="small" onClick={handleReset} title={resetS}>
+            <ResetIcon fontSize="small" />
+          </IconButton>
+        ) : null
+      }
+    />
   );
 }

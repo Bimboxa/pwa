@@ -4,6 +4,7 @@ import theme from "Styles/theme";
 import getRectangleSizeLocks from "Features/rectangles/utils/getRectangleSizeLocks";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
+import getStrokeDasharray from "Features/mapEditorGeneric/utils/getStrokeDasharray";
 
 import NodeLabelStatic from "./NodeLabelStatic";
 
@@ -215,6 +216,9 @@ export default memo(function NodeRectangleStatic({
                         stroke: border.color,
                         strokeWidth: border.width,
                         vectorEffect: "non-scaling-stroke",
+                        ...(border.type === "DASHED" && {
+                            strokeDasharray: getStrokeDasharray(border.width),
+                        }),
                     })}
                 />
             </g>

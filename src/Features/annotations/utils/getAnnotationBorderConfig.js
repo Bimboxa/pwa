@@ -4,6 +4,7 @@
 //
 // Stored as ONE object, `border`:
 // - enabled: boolean — off: the default contour is kept;
+// - type: "SOLID" | "DASHED" — line style;
 // - color: string (hex);
 // - width: number — screen pixels (2D: non-scaling stroke, 3D: fat line).
 //
@@ -26,11 +27,16 @@ export const BORDER_DRAWING_SHAPES = ["POLYGON", "RECTANGLE"];
 export const BORDER_ANNOTATION_TYPES = ["POLYGON", "RECTANGLE"];
 
 export const DEFAULT_BORDER_ENABLED = false;
+export const DEFAULT_BORDER_TYPE = "SOLID";
 export const DEFAULT_BORDER_COLOR = "#000000";
 export const DEFAULT_BORDER_WIDTH_PX = 2;
 
 function parseBoolean(raw) {
   return typeof raw === "boolean" ? raw : undefined;
+}
+
+function parseType(raw) {
+  return raw === "SOLID" || raw === "DASHED" ? raw : undefined;
 }
 
 function parseColor(raw) {
@@ -46,6 +52,7 @@ function parsePositive(raw) {
 function parseBorder(raw) {
   return {
     enabled: parseBoolean(raw?.enabled),
+    type: parseType(raw?.type),
     color: parseColor(raw?.color),
     width: parsePositive(raw?.width),
   };
@@ -64,7 +71,7 @@ export function isBorderLocked(overrideFields) {
   );
 }
 
-// { enabled, color, width } of an annotation (or of a template, passed as
+// { enabled, type, color, width } of an annotation (or of a template, passed as
 // the annotation).
 export default function getAnnotationBorderConfig(annotation) {
   const own = parseBorder(annotation?.border);
@@ -74,6 +81,7 @@ export default function getAnnotationBorderConfig(annotation) {
   );
   return {
     enabled: own.enabled ?? template.enabled ?? DEFAULT_BORDER_ENABLED,
+    type: own.type ?? template.type ?? DEFAULT_BORDER_TYPE,
     color: own.color ?? template.color ?? DEFAULT_BORDER_COLOR,
     width: own.width ?? template.width ?? DEFAULT_BORDER_WIDTH_PX,
   };

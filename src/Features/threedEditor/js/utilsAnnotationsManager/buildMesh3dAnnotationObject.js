@@ -37,6 +37,10 @@ import {
 // Faces closer than this to the section plane of a half-view stay visible.
 const HALF_VIEW_EPS_M = 1e-4;
 
+// Dash pattern of a DASHED "Bordure", in metres along the outline.
+const BORDER_DASH_SIZE_M = 0.1;
+const BORDER_GAP_SIZE_M = 0.06;
+
 function signedTriangleArea(a, b, c) {
   return (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
 }
@@ -274,6 +278,12 @@ export default function buildMesh3dAnnotationObject(
       const borderMaterial = new LineMaterial({
         color: border.color,
         linewidth: border.width,
+        // dashes are measured along the line, in metres
+        ...(border.type === "DASHED" && {
+          dashed: true,
+          dashSize: BORDER_DASH_SIZE_M,
+          gapSize: BORDER_GAP_SIZE_M,
+        }),
         // Drawn over the coplanar faces (its own, the host's and, on a
         // surface layout, the plates overlapping it whatever their layer).
         polygonOffset: true,
@@ -291,6 +301,7 @@ export default function buildMesh3dAnnotationObject(
         new LineSegmentsGeometry().setPositions(outline),
         borderMaterial
       );
+      if (border.type === "DASHED") borderLine.computeLineDistances();
       borderLine.userData = { isMesh3dBorder: true, isHoverOverlay: true };
       borderLine.raycast = () => {};
       group.add(borderLine);

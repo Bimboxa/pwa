@@ -267,7 +267,11 @@ function NodePolylineStatic({
   const borderConfig = getAnnotationBorderConfig(mergedAnnotation);
   const hasBorder = type === "POLYGON" && borderConfig.enabled;
   const borderWidth = borderConfig.width;
-  if (hasBorder) strokeColor = borderConfig.color;
+  if (hasBorder) {
+    strokeColor = borderConfig.color;
+    // the border carries its own line style (solid / dashed)
+    strokeType = borderConfig.type;
+  }
 
   // --- CIRCULATION (access path) ---
   // Same annotation as a POLYLINE; only the look differs: the line is drawn
