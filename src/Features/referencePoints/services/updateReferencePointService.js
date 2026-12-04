@@ -2,11 +2,15 @@ import db from "App/db/db";
 
 const COORDS = ["x", "y", "z"];
 
-// Updates the name and / or the world coordinates of a reference point.
-// Unknown fields, empty names and non-finite coordinates are dropped.
+// Updates the name, the world coordinates and / or the `positionLocked` flag
+// of a reference point. Unknown fields, empty names and non-finite
+// coordinates are dropped.
 export default async function updateReferencePointService(id, updates) {
   if (!id || !updates) return;
   const patch = {};
+  if (typeof updates.positionLocked === "boolean") {
+    patch.positionLocked = updates.positionLocked;
+  }
   if (typeof updates.name === "string") {
     const name = updates.name.trim();
     if (name) patch.name = name;

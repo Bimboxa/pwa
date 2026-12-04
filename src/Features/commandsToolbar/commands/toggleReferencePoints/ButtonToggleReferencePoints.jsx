@@ -21,6 +21,8 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
+import IconButtonReferencePointLock from "Features/referencePoints/components/IconButtonReferencePointLock";
+
 import useReferencePoints from "Features/referencePoints/hooks/useReferencePoints";
 import deleteReferencePointService from "Features/referencePoints/services/deleteReferencePointService";
 import { formatReferencePointCoords } from "Features/referencePoints/utils/referencePointUserCoords";
@@ -32,7 +34,8 @@ import {
 // Button of « Points de repère »: the show / hide toggle itself, plus — in
 // the toolbar row — a small arrow opening the list of the scope's reference
 // points. A row click selects the point (its toolbar shows its name and
-// coordinates) and turns the display on. In a menu (right-click shortcuts)
+// coordinates) and turns the display on; each row also carries the lock of
+// the point's position and its bin. In a menu (right-click shortcuts)
 // only the toggle is offered.
 export default function ButtonToggleReferencePoints({
   command,
@@ -172,6 +175,10 @@ export default function ButtonToggleReferencePoints({
                       sx: { fontVariantNumeric: "tabular-nums" },
                     },
                   }}
+                />
+                <IconButtonReferencePointLock
+                  point={point}
+                  disabled={!canEdit}
                 />
                 {canEdit && (
                   <Tooltip title={deleteS}>

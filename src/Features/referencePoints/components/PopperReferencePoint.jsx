@@ -31,6 +31,8 @@ import useToolbarDrag from "Features/mapEditor/hooks/useToolbarDrag";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
+import IconButtonReferencePointLock from "./IconButtonReferencePointLock";
+
 import useReferencePoints from "../hooks/useReferencePoints";
 import deleteReferencePointService from "../services/deleteReferencePointService";
 import updateReferencePointService from "../services/updateReferencePointService";
@@ -55,8 +57,9 @@ function isTypingTarget(target) {
 // Toolbar of the selected reference point, where the edit toolbar of a
 // selected annotation stands (PopperEditAnnotation): its name (editable)
 // and, below, its absolute coordinates X / Y / Z in metres — user frame, Z
-// up — each editable (commit on Enter / blur: the point moves). Delete key or
-// the bin removes it (undoable). One instance per editor (`viewerKey`), only
+// up — each editable (commit on Enter / blur: the point moves) unless its
+// position is locked (lock toggle of the header). Delete key or the bin
+// removes it (undoable). One instance per editor (`viewerKey`), only
 // the one of the displayed editor renders.
 export default function PopperReferencePoint({ viewerKey = null }) {
   const dispatch = useDispatch();
@@ -226,6 +229,7 @@ export default function PopperReferencePoint({ viewerKey = null }) {
               }}
             />
           </Box>
+          <IconButtonReferencePointLock point={point} disabled={readOnly} />
           {!readOnly && (
             <Tooltip title={deleteS}>
               <IconButton
@@ -266,7 +270,7 @@ export default function PopperReferencePoint({ viewerKey = null }) {
               label={AXIS_LABELS[axis]}
               value={coords[axis]}
               unit={unitS}
-              disabled={readOnly}
+              disabled={readOnly || Boolean(point.positionLocked)}
               onCommitText={(text) => handleCoordCommit(axis, text)}
             />
           ))}

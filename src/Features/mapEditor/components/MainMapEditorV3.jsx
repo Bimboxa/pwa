@@ -3413,7 +3413,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 <LayerReferencePoints2d
                   items={referencePointsOnBaseMap}
                   basePose={basePose}
+                  baseMap={baseMap}
+                  annotations={annotations}
                   interactive={!enabledDrawingMode}
+                  readOnly={isReadOnlyScope}
                 />
 
                 {/* PhotoPlan quick-flatten guide lines (Transfo. tool):
