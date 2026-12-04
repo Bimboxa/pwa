@@ -54,7 +54,7 @@ const AXES_SECTION = {
 const BASE_MAP_SECTION = {
   key: "BASE_MAP",
   label: "Fond de plan",
-  entries: ["MOVE_BASE_MAP", "ROTATE_BASE_MAP"],
+  entries: ["MOVE_BASE_MAP", "ROTATE_BASE_MAP", "CREATE_BLANK_BASE_MAP"],
 };
 
 // Section marks ("traits de coupe", Features/baseMapLinks): drawn on a

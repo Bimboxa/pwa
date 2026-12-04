@@ -5,6 +5,7 @@ import useToggleModuleEditor from "./useToggleModuleEditor";
 import useViewers from "./useViewers";
 import useTogglePovViewerMode from "Features/pov/hooks/useTogglePovViewerMode";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 
 const isEditableTarget = (el) => {
   if (!el) return false;
@@ -33,6 +34,9 @@ export default function useToggleThreedViewerHotkey() {
   const enabledDrawingMode = useSelector((s) => s.mapEditor.enabledDrawingMode);
   const walkModeActive = useSelector((s) => s.threedEditor.walkMode.active);
   const pdfEditorOpen = useSelector(selectPdfEditorOpen);
+  const blankBaseMapPlacementActive = useSelector(
+    selectIsBlankBaseMapPlacementActive
+  );
 
   useEffect(() => {
     if (enabledDrawingMode) return undefined;
@@ -40,6 +44,8 @@ export default function useToggleThreedViewerHotkey() {
     if (pdfEditorOpen) return undefined;
     // Walk mode owns the keyboard (arrows, Space, letters, P to exit).
     if (walkModeActive) return undefined;
+    // The blank page placement owns "T" (page size).
+    if (blankBaseMapPlacementActive) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -66,6 +72,7 @@ export default function useToggleThreedViewerHotkey() {
     enabledDrawingMode,
     pdfEditorOpen,
     walkModeActive,
+    blankBaseMapPlacementActive,
     selectedViewerKey,
     hasEditorToggle,
     toggleModuleEditor,

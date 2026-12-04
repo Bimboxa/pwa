@@ -75,6 +75,7 @@ import toggleSegmentDragCommand from "./toggleSegmentDrag/toggleSegmentDragComma
 import toggleAnglesLockedCommand from "./toggleAnglesLocked/toggleAnglesLockedCommand";
 import moveBaseMapCommand from "./moveBaseMap/moveBaseMapCommand";
 import rotateBaseMapCommand from "./rotateBaseMap/rotateBaseMapCommand";
+import createBlankBaseMapCommand from "./createBlankBaseMap/createBlankBaseMapCommand";
 import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
@@ -200,6 +201,7 @@ export const COMMANDS = [
   // base map placement (3D)
   moveBaseMapCommand,
   rotateBaseMapCommand,
+  createBlankBaseMapCommand,
   // user frame (3D)
   placeAxesCommand,
   toggleAxesCommand,

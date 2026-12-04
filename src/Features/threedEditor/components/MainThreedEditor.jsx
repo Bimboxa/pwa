@@ -141,6 +141,8 @@ import PopperMapListings from "Features/mapEditor/components/PopperMapListings";
 import PopperDrawingHelper from "Features/mapEditor/components/PopperDrawingHelper";
 import useSectionBaseMapPlacement from "Features/baseMapLinks/hooks/useSectionBaseMapPlacement";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import BlankBaseMapPlacementOverlayThreed from "Features/threedBaseMapCreate/components/BlankBaseMapPlacementOverlayThreed";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
 import getBaseMapLinkNavTargetId from "Features/baseMapLinks/utils/getBaseMapLinkNavTargetId";
 import PopperBaseMapsList from "Features/popperMapListings/components/PopperBaseMapsList";
@@ -583,7 +585,9 @@ export default function MainThreedEditor() {
   const baseMapPoseModeActive = useSelector(
     (s) =>
       s.threedEditor.moveBaseMapMode.active ||
-      s.threedEditor.rotateBaseMapMode.active
+      s.threedEditor.rotateBaseMapMode.active ||
+      // « Ajouter un fond de plan (page blanche) »
+      Boolean(s.blankBaseMapPlacement?.active)
   );
   const annotationPoseModeActive = useSelector(
     (s) =>
@@ -699,12 +703,19 @@ export default function MainThreedEditor() {
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
   );
+  // « Ajouter un fond de plan (page blanche) » owns the pointer the same way
+  // (BlankBaseMapPlacementOverlayThreed): it shares the ref, so every guard
+  // of the section placement covers it.
+  const blankBaseMapPlacementActive = useSelector(
+    selectIsBlankBaseMapPlacementActive
+  );
   const sectionBaseMapPlacementActiveRef = useRef(
-    sectionBaseMapPlacementActive
+    sectionBaseMapPlacementActive || blankBaseMapPlacementActive
   );
   useEffect(() => {
-    sectionBaseMapPlacementActiveRef.current = sectionBaseMapPlacementActive;
-  }, [sectionBaseMapPlacementActive]);
+    sectionBaseMapPlacementActiveRef.current =
+      sectionBaseMapPlacementActive || blankBaseMapPlacementActive;
+  }, [sectionBaseMapPlacementActive, blankBaseMapPlacementActive]);
   const sectionLineThreedHelperActive = useSelector(
     selectIsSectionLineThreedHelperActive
   );
@@ -3835,7 +3846,8 @@ export default function MainThreedEditor() {
         !captureFramingActive &&
         (sectionLineThreedHelperActive ||
           offsetZoneMoveActive ||
-          referencePointPlacementActive) && (
+          referencePointPlacementActive ||
+          blankBaseMapPlacementActive) && (
           <PortalEditorFloatingPanels hidden={walkActive}>
             <PopperDrawingHelper />
           </PortalEditorFloatingPanels>
@@ -4074,6 +4086,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <RotateBaseMapOverlayThreed />}
       {isThreedViewer && <AxesPlacementOverlayThreed />}
       {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
+      {isThreedViewer && <BlankBaseMapPlacementOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}
       {isThreedViewer && <RotateAnnotationOverlayThreed />}
       {isThreedViewer && rendererIsReady && <ThreedMeshes />}

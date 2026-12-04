@@ -74,6 +74,7 @@ import annotationsAutoReducer from "Features/annotationsAuto/annotationsAutoSlic
 import layersReducer from "Features/layers/layersSlice";
 import popperMapListingsReducer from "Features/popperMapListings/popperMapListingsSlice";
 import sectionBaseMapPlacementReducer from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import blankBaseMapPlacementReducer from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import offsetZoneMoveReducer from "Features/offsetZones/offsetZoneMoveSlice";
 import popperImagesReducer from "Features/popperImages/popperImagesSlice";
 import orthophotosReducer from "Features/orthophotos/orthophotosSlice";
@@ -183,6 +184,7 @@ const store = configureStore({
     layers: layersReducer,
     popperMapListings: popperMapListingsReducer,
     sectionBaseMapPlacement: sectionBaseMapPlacementReducer,
+    blankBaseMapPlacement: blankBaseMapPlacementReducer,
     offsetZoneMove: offsetZoneMoveReducer,
     popperImages: popperImagesReducer,
     orthophotos: orthophotosReducer,

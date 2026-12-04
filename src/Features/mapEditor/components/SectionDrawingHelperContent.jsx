@@ -83,6 +83,8 @@ import SectionCutLineDrawHelperContent from "Features/threedCutLines/components/
 import SectionCutPlaneDrawHelperContent from "Features/threedCutLines/components/SectionCutPlaneDrawHelperContent";
 import SectionSectionBaseMapPlacementHelper from "Features/baseMapLinks/components/SectionSectionBaseMapPlacementHelper";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import SectionBlankBaseMapPlacementHelper from "Features/threedBaseMapCreate/components/SectionBlankBaseMapPlacementHelper";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/SectionOffsetZoneMoveHelper";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import SectionReferencePointPlacementHelper from "Features/referencePoints/components/SectionReferencePointPlacementHelper";
@@ -363,6 +365,9 @@ export default function SectionDrawingHelperContent() {
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
   );
+  const blankBaseMapPlacementActive = useSelector(
+    selectIsBlankBaseMapPlacementActive
+  );
   // « Déplacer » on an offset zone (3D editor): its own helper body.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   const referencePointPlacementThreedActive = useSelector(
@@ -583,6 +588,9 @@ export default function SectionDrawingHelperContent() {
 
   if (sectionBaseMapPlacementActive) {
     return <SectionSectionBaseMapPlacementHelper />;
+  }
+  if (blankBaseMapPlacementActive) {
+    return <SectionBlankBaseMapPlacementHelper />;
   }
   if (offsetZoneMoveActive) {
     return <SectionOffsetZoneMoveHelper />;

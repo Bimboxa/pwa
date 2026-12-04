@@ -98,6 +98,36 @@ Space / Enter create the page, locate the mark on it (keep-scale clone built
 by `computeSectionBaseMapPlacement`, so the resync writes the previewed pose)
 and select the new base map; Escape cancels.
 
+« Ajouter un fond de plan (page blanche) » (`CREATE_BLANK_BASE_MAP`, 3D
+editor, third entry of the « Fond de plan » section next to « Déplacer » /
+« Tourner le fond de plan », same availability) needs no selection: it arms
+the `blankBaseMapPlacement` slice (`Features/threedBaseMapCreate`).
+`BlankBaseMapPlacementOverlayThreed` resolves the point under the cursor with
+the first-point snap cascade of the 3D drawing (`computeSnapTarget`: vertex,
+edge, scan, ground grid node, base map plane / annotation face) and previews
+the blank page **centred on that point**, glued on the plane detected there,
+inside the blinking fluo green frame of `createSectionBaseMapPreview`.
+
+- A base map is stored flat or upright, turned around the vertical axis: on a
+  tilted face the page goes through the snapped point and takes the nearest
+  of the two orientations (`computeBlankBaseMapPose`, 45° threshold). Flat on
+  a base map it is turned like it, else like the user frame; upright it faces
+  the camera.
+- Keys, mirrored by the drawing helper (`SectionBlankBaseMapPlacementHelper`,
+  title « Nouveau fond de plan »): `T` size (A4 / A3), `F` format (paysage /
+  carré / portrait), `E` scale (1:10 … 1:100), `N` normal axis (Auto → Z → X
+  → Y of the user frame, Auto = the detected plane). While the mode is armed
+  these letters are withheld from the command hotkeys
+  (`canFireCommandHotkey`), the right panel tool hotkeys and the « T » 2D / 3D
+  toggle.
+- A click (no drag), Space or Enter create the page (`« Page blanche N »`, in
+  the selected base maps folder, else the folder of the main base map) with
+  its pose, and select it as the main base map. The previous main keeps its
+  image and annotations displayed (its eye states are carried over to
+  `visibleBaseMapIdsIn3d` / `annotationsModeByBaseMapIdIn3d`), the other base
+  maps are untouched. Escape, the X of the helper or a second click on the
+  button cancel.
+
 « Grille » (`TOGGLE_GRID`, 2D editor, section « Grille ») is always the
 **first** command of the default and Fonds de plan layouts: it toggles the
 editor grid (metric grid over the current base map, snap target while drawing

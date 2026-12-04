@@ -1639,6 +1639,43 @@ export const threedEditorSlice = createSlice({
         closeBaseMapsGrid(state);
       }
     );
+    // « Ajouter un fond de plan (page blanche) » (blankBaseMapPlacementSlice)
+    // is armed: mutually exclusive with every 3D tool mode. Matched by type
+    // string: no slice import cycle.
+    builder.addMatcher(
+      (action) =>
+        action.type === "blankBaseMapPlacement/startBlankBaseMapPlacement",
+      (state) => {
+        closeIsolateFaceMode(state);
+        closeMergeFacesMode(state);
+        closeBaseMapsGrid(state);
+        closeVertexOffsetMode(state);
+        state.drawingMode.active = false;
+        state.drawingMode.inProgressPolyline = [];
+        state.drawingMode.trait3DSegments = [];
+        state.drawingMode.axisLock = null;
+        state.meshingMode.active = false;
+        state.meshingMode.tool = "SELECT";
+        state.walkMode.active = false;
+        state.extrudeMode.active = false;
+        state.extrudeMode.targetAnnotationId = null;
+        state.moveBaseMapMode.active = false;
+        state.moveBaseMapMode.carriedBaseMapId = null;
+        state.rotateBaseMapMode.active = false;
+        state.rotateBaseMapMode.carriedBaseMapId = null;
+        state.rotateBaseMapMode.referenceSet = false;
+        state.rotateBaseMapMode.angleBuffer = "";
+        state.axesPlacementMode.active = false;
+        state.axesPlacementMode.originSet = false;
+        state.referencePointPlacementMode.active = false;
+        state.moveAnnotationMode.active = false;
+        state.moveAnnotationMode.carriedAnnotationIds = [];
+        state.rotateAnnotationMode.active = false;
+        state.rotateAnnotationMode.carriedAnnotationIds = [];
+        state.rotateAnnotationMode.referenceSet = false;
+        state.rotateAnnotationMode.angleBuffer = "";
+      }
+    );
     // Selecting a base map as main must reveal it fully — reset its hide
     // flags. Matched by type string to avoid importing mapEditorSlice.
     // Suspended during the Viewer landing window (revealOnMainSelectSuspended)
