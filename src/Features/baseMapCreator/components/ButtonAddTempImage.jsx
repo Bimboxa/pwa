@@ -39,9 +39,14 @@ export default function ButtonAddTempImage({ pdfFile, pdfDocument, blueprintScal
 
     const [optionKey, setOptionKey] = useState("AUTO")
 
+    // helpers
+
+    const canAdd = Boolean(name?.trim());
+
     // handlers
 
     async function handleClick() {
+        if (!canAdd) return;
         const id = nanoid();
         const opt = options.find(o => o.key === optionKey);
 
@@ -68,13 +73,14 @@ export default function ButtonAddTempImage({ pdfFile, pdfDocument, blueprintScal
                 value={name}
                 onChange={(value) => dispatch(setBaseMapName(value))}
                 label="Nom du fond de plan"
-                options={{ fullWidth: true, showLabel: true, changeOnBlur: true }}
+                options={{ fullWidth: true, showLabel: true }}
             />
         </Box>
         <ButtonGeneric
             label="Ajouter" onClick={handleClick}
             size="small" variant="contained"
             color="secondary"
+            disabled={!canAdd}
         />
         <FieldOptionKey
             value={optionKey}
