@@ -28,9 +28,15 @@ export default async function snapshotThreedCanvasForCapture(
     if (pixelRatio !== prevRatio) renderer.setPixelRatio(pixelRatio);
     // The ground grid (« Grille » command) is a working helper: left out of
     // the captures, like the 2D editor grid.
-    const snapshot = () => {
+    // Same for the reference points (« Point de repère » command).
+    const render = () => {
       sceneManager.renderScene();
       dataUrl = canvasEl.toDataURL("image/png");
+    };
+    const snapshot = () => {
+      if (sceneManager.referencePointsManager) {
+        sceneManager.referencePointsManager.withHidden(render);
+      } else render();
     };
     if (sceneManager.groundGridManager) {
       sceneManager.groundGridManager.withHidden(snapshot);

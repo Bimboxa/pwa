@@ -440,6 +440,13 @@ const threedEditorInitialState = {
     // Origin click done — drives the toolbar hint.
     originSet: false,
   },
+  // « Point de repère » placement mode (Features/referencePoints): each
+  // snapped click creates a reference point of the scope at the hit world
+  // position; the mode stays armed (Escape / second click on the command
+  // exits). Mutually exclusive with the other 3D tool modes.
+  referencePointPlacementMode: {
+    active: false,
+  },
   // "Déplacer" mode for ANNOTATIONS (Dessin/MAP module): grab a snapped
   // vertex of an annotation, the selected annotations then follow the mouse
   // as one group (in their base map's plane); the drop click writes the new
@@ -743,6 +750,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -997,6 +1005,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1090,6 +1099,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1152,6 +1162,7 @@ export const threedEditorSlice = createSlice({
       state.moveBaseMapMode.carriedBaseMapId = null;
       state.rotateBaseMapMode.active = false;
       state.axesPlacementMode.active = false;
+      state.referencePointPlacementMode.active = false;
       state.axesPlacementMode.originSet = false;
       state.rotateBaseMapMode.carriedBaseMapId = null;
       state.moveAnnotationMode.active = false;
@@ -1207,6 +1218,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1241,6 +1253,7 @@ export const threedEditorSlice = createSlice({
       state.moveBaseMapMode.carriedBaseMapId = null;
       state.rotateBaseMapMode.active = false;
       state.axesPlacementMode.active = false;
+      state.referencePointPlacementMode.active = false;
       state.axesPlacementMode.originSet = false;
       state.rotateBaseMapMode.carriedBaseMapId = null;
       state.rotateBaseMapMode.referenceSet = false;
@@ -1273,6 +1286,7 @@ export const threedEditorSlice = createSlice({
         state.extrudeMode.targetAnnotationId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1293,6 +1307,7 @@ export const threedEditorSlice = createSlice({
       state.rotateBaseMapMode.angleBuffer = "";
       if (action.payload) {
         // Mutually exclusive with every other 3D tool mode.
+        state.referencePointPlacementMode.active = false;
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
         closeBaseMapsGrid(state);
@@ -1335,6 +1350,7 @@ export const threedEditorSlice = createSlice({
       state.axesPlacementMode.originSet = false;
       if (action.payload) {
         // Mutually exclusive with every other 3D tool mode.
+        state.referencePointPlacementMode.active = false;
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
         closeBaseMapsGrid(state);
@@ -1365,6 +1381,39 @@ export const threedEditorSlice = createSlice({
     setAxesPlacementOriginSet: (state, action) => {
       state.axesPlacementMode.originSet = !!action.payload;
     },
+    setReferencePointPlacementModeActive: (state, action) => {
+      state.referencePointPlacementMode.active = !!action.payload;
+      if (action.payload) {
+        // Mutually exclusive with every other 3D tool mode.
+        closeIsolateFaceMode(state);
+        closeMergeFacesMode(state);
+        closeBaseMapsGrid(state);
+        closeVertexOffsetMode(state);
+        state.drawingMode.active = false;
+        state.drawingMode.inProgressPolyline = [];
+        state.drawingMode.trait3DSegments = [];
+        state.drawingMode.axisLock = null;
+        state.meshingMode.active = false;
+        state.meshingMode.tool = "SELECT";
+        state.walkMode.active = false;
+        state.extrudeMode.active = false;
+        state.extrudeMode.targetAnnotationId = null;
+        state.moveBaseMapMode.active = false;
+        state.moveBaseMapMode.carriedBaseMapId = null;
+        state.rotateBaseMapMode.active = false;
+        state.rotateBaseMapMode.carriedBaseMapId = null;
+        state.rotateBaseMapMode.referenceSet = false;
+        state.rotateBaseMapMode.angleBuffer = "";
+        state.axesPlacementMode.active = false;
+        state.axesPlacementMode.originSet = false;
+        state.moveAnnotationMode.active = false;
+        state.moveAnnotationMode.carriedAnnotationIds = [];
+        state.rotateAnnotationMode.active = false;
+        state.rotateAnnotationMode.carriedAnnotationIds = [];
+        state.rotateAnnotationMode.referenceSet = false;
+        state.rotateAnnotationMode.angleBuffer = "";
+      }
+    },
     setMoveAnnotationModeActive: (state, action) => {
       state.moveAnnotationMode.active = !!action.payload;
       state.moveAnnotationMode.carriedAnnotationIds = [];
@@ -1389,6 +1438,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.rotateAnnotationMode.active = false;
@@ -1418,6 +1468,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1455,6 +1506,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1508,6 +1560,7 @@ export const threedEditorSlice = createSlice({
         state.moveBaseMapMode.carriedBaseMapId = null;
         state.rotateBaseMapMode.active = false;
         state.axesPlacementMode.active = false;
+        state.referencePointPlacementMode.active = false;
         state.axesPlacementMode.originSet = false;
         state.rotateBaseMapMode.carriedBaseMapId = null;
         state.moveAnnotationMode.active = false;
@@ -1646,6 +1699,7 @@ export const {
   resetAxesFrame,
   setAxesPlacementModeActive,
   setAxesPlacementOriginSet,
+  setReferencePointPlacementModeActive,
   setEditorMode,
   setDrawingOffset,
   setBaseMapOpacityIn3d,

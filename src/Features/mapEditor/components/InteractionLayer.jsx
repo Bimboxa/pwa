@@ -268,6 +268,10 @@ import TransformToolBadge from "Features/annotationTransform/components/Transfor
 import { TRANSFORM_TOOL_MODES, ROTATE_ANNOTATION_MODE, isTransformToolMode } from "Features/annotationTransform/utils/transformToolModes";
 import { getTransformSession, useTransformPhase } from "Features/annotationTransform/services/transformSessionStore";
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
+import {
+  REFERENCE_POINT_DRAWING_MODE,
+  REFERENCE_POINTS_SNAP_ID,
+} from "Features/referencePoints/constants/referencePoints";
 
 // constants
 
@@ -291,6 +295,13 @@ const REVOLUTION_AXIS_DRAWING_MODES = [
   "REPOSITION_REVOLUTION_PLACEMENT",
   "REVOLUTION_AXIS_SECTION",
 ];
+
+// Click tools that must snap onto the whole drawing whatever the interaction
+// mode and the selection: the revolution axis tools, and the placement of a
+// reference point (Features/referencePoints).
+const isSnapOnDrawingMode = (mode) =>
+  REVOLUTION_AXIS_DRAWING_MODES.includes(mode) ||
+  mode === REFERENCE_POINT_DRAWING_MODE;
 
 // Multi-point drawing modes (one point per click). With Shift held, their
 // angle snap also offers 0° / 90° relative to the last drawn segment.
@@ -335,7 +346,7 @@ const GRID_ON_AXIS_LOCK_TOLERANCE_PX = 1;
 // last point): the modes of the drawing preview, also the only ones — with
 // the move tool destination — where the editor grid snaps the cursor. Pick /
 // fill / paste modes are left out: their click targets what is under it.
-const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
+const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", REFERENCE_POINT_DRAWING_MODE, "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
 const DRAG_THRESHOLD_PX = 3; // Seuil de déplacement pour activer le drag
 const SCREEN_BRUSH_RADIUS_PX = 12; // Rayon fixe à l'écran
 const LOUPE_SIZE = 200; // Taille écran de la loupe
@@ -424,6 +435,8 @@ const InteractionLayer = forwardRef(({
   onBaseMapPoseChange,
   onBaseMapPoseCommit,
   baseMapImageSize,
+  // Projections of the visible reference points on this base map (px).
+  referenceSnapPoints,
   baseMapImageScale,
   baseMapImageOffset,
   baseMapImageUrl,
@@ -2034,7 +2047,7 @@ const InteractionLayer = forwardRef(({
   // Only restrict to selected annotation when actively drawing or moving the whole annotation
 
   let annotationsForSnap = annotations;
-  if (REVOLUTION_AXIS_DRAWING_MODES.includes(enabledDrawingMode)) {
+  if (isSnapOnDrawingMode(enabledDrawingMode)) {
     // Placing / repositioning an axis must snap onto the DRAWING, like any
     // other click tool. The restriction below would otherwise reduce the
     // candidates to the selected annotation — which, when repositioning, is the
@@ -2096,6 +2109,16 @@ const InteractionLayer = forwardRef(({
       });
   } else if (selectedAnnotation?.id && !selectedPointId && !selectedPartId) {
     annotationsForSnap = [selectedAnnotation];
+  }
+  // Reference points (Features/referencePoints): their projections on this
+  // base map are snap targets of every tool, through a pseudo annotation
+  // carrying id-less `_snapPoints` (snapping on one creates an independent
+  // point, like the revolution axis anchors).
+  if (referenceSnapPoints?.length > 0) {
+    annotationsForSnap = [
+      ...(annotationsForSnap ?? []),
+      { id: REFERENCE_POINTS_SNAP_ID, _snapPoints: referenceSnapPoints },
+    ];
   }
 
   // cameraZoom
@@ -7327,7 +7350,7 @@ const InteractionLayer = forwardRef(({
     // REVOLUTION_AXIS_PLACEMENT drops a plan axis on a vertical base map and
     // REPOSITION_REVOLUTION_PLACEMENT moves an existing one: same single-click
     // gesture, told apart by the commit router (MainMapEditorV3).
-    else if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT"].includes(enabledDrawingMode)) {
+    else if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE].includes(enabledDrawingMode)) {
       // Apply snapping if Shift is pressed or ortho snap is enabled
       let finalPos = toLocalCoords(worldPos);
       if ((event.shiftKey || event.evt?.shiftKey) && drawingPoints.length > 0) {
@@ -8866,7 +8889,7 @@ const InteractionLayer = forwardRef(({
     // ("Repositionner") or from the tools panel while the user is still in the
     // SELECT interaction mode — that mode must not suppress their snapping, or
     // dropping an axis on an existing point would be impossible.
-    const isRevolutionAxisMode = REVOLUTION_AXIS_DRAWING_MODES.includes(enabledDrawingMode);
+    const isRevolutionAxisMode = isSnapOnDrawingMode(enabledDrawingMode);
     // In no-mode with nothing selected (and no draw armed), snapping is fully
     // off — no vertex / midpoint / projection marker over a hovered
     // annotation, so a click simply selects it.
@@ -9548,7 +9571,7 @@ const InteractionLayer = forwardRef(({
       }
 
       // --- CORRECTION DU BUG "ONE_CLICK" ---
-      if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT"].includes(enabledDrawingMode)) {
+      if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE].includes(enabledDrawingMode)) {
         // Si on est en mode un seul clic (Marker/Point), on commit tout de suite !
         commitPoint();
       }

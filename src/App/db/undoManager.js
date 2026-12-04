@@ -15,6 +15,9 @@ const UNDO_TABLES = new Set([
   // Phases of the annotations (Features/phasing): a click in the phases strip
   // is one undo step, and deleting an annotation restores its phases with it.
   "relsPhaseAnnotation",
+  // Reference points (Features/referencePoints): placing, moving, renaming
+  // or deleting a landmark is one undo step.
+  "referencePoints",
 ]);
 const MAX_UNDO = 50;
 

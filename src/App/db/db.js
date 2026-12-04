@@ -649,6 +649,20 @@ db.version(49).stores({
   aiSessions: "id,projectId,scopeId,listingId,[projectId+scopeId]",
 });
 
+// v50 — Reference points (Features/referencePoints, « Points de repère »).
+//   referencePoints: {id, projectId, scopeId, name ("R1", "R2"…),
+//    x, y, z}
+//   A named point of the SCOPE (not of a base map), stored in absolute world
+//   coordinates (Three.js frame, metres, Y up). Every editor shows it: the
+//   3D scene at its position, the 2D editor of any base map at its orthogonal
+//   projection on that base map's plane. Snappable in both editors.
+//   Shared (anyone moves / renames / deletes them), soft-deleted, undoable.
+//   Ships in the scope's Krto zip and in the project export.
+//   See docs/referencePoints/README.md.
+db.version(50).stores({
+  referencePoints: "id,projectId,scopeId,[projectId+scopeId]",
+});
+
 // --- AUDIT HOOKS ---
 
 const AUDIT_TABLES = [
@@ -707,6 +721,7 @@ const AUDIT_TABLES = [
   "blocks",
   "comments",
   "aiSessions",
+  "referencePoints",
 ];
 
 // Shared/collaborative tables exempt from the ownership guard: records here can
@@ -761,6 +776,8 @@ const OWNERSHIP_EXEMPT_TABLES = new Set([
   "blocks",
   // Comments are a shared guide: anyone reorders, edits or deletes them.
   "comments",
+  // Reference points are shared landmarks: anyone moves or renames them.
+  "referencePoints",
 ]);
 
 // --- READ-ONLY SCOPE GUARD ---
@@ -1047,6 +1064,7 @@ const SOFT_DELETE_TABLES = new Set([
   "blocks",
   "comments",
   "aiSessions",
+  "referencePoints",
 ]);
 
 let _skipSoftDelete = false;

@@ -31,6 +31,8 @@ const COPLANAR_NORMAL_DOT = 0.9962;
 // skipped. The origin of the user frame (the in-scene axes helper,
 // userData.isAxesFrame, placed by « Orienter le repère ») is one more
 // snappable point while the axes are shown — a lone vertex, no edge.
+// So are the reference points of the scope (userData.isReferencePoint,
+// Features/referencePoints) while they are displayed.
 // Snap-only anchors (userData.snapAnchors, an array of [x, y, z] in the
 // object's local space on any Object3D, e.g. the rim ends of a plan
 // revolution axis, the measured points of a COTE / RULER) are lone vertices
@@ -74,6 +76,17 @@ export function buildIndex(scene, options = {}) {
       // User frame origin: a direct child of the scene (its own `visible`
       // is the whole story), never an annotation.
       if (obj.visible && !annotationsOnly) {
+        verts.push({
+          position: obj.getWorldPosition(new Vector3()),
+          meshKey: obj.uuid,
+        });
+      }
+      return;
+    }
+    if (obj.userData?.isReferencePoint) {
+      // Reference point of the scope (ReferencePointsManager): a lone
+      // vertex while the marks are shown, never an annotation.
+      if (obj.visible && obj.parent?.visible !== false && !annotationsOnly) {
         verts.push({
           position: obj.getWorldPosition(new Vector3()),
           meshKey: obj.uuid,

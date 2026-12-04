@@ -79,6 +79,7 @@ import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
 import toggleScaleFigureCommand from "./toggleScaleFigure/toggleScaleFigureCommand";
+import placeReferencePointCommand from "./placeReferencePoint/placeReferencePointCommand";
 import resetAxesCommand from "./resetAxes/resetAxesCommand";
 import drawCutLineCommand from "./drawCutLine/drawCutLineCommand";
 import drawCutSegmentCommand from "./drawCutSegment/drawCutSegmentCommand";
@@ -203,6 +204,7 @@ export const COMMANDS = [
   toggleAxesCommand,
   toggleGridCommand,
   toggleScaleFigureCommand,
+  placeReferencePointCommand,
   resetAxesCommand,
   // cut lines (3D, Maillage module)
   drawCutLineCommand,

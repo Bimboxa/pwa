@@ -78,6 +78,7 @@ const PROJECT_TABLES = new Set([
   "blocks",
   "comments",
   "aiSessions",
+  "referencePoints",
   "portfolioPages",
   "portfolioBaseMapContainers",
   "scopeConfigs",
