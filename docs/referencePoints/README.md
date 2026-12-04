@@ -29,16 +29,18 @@ Display preference `referencePoints.visible` (Redux slice, localStorage key
 `referencePoints`, on by default): off = the points are neither drawn nor
 snappable. `useVisibleReferencePoints` is the list every renderer reads.
 
-## Command
+## Commands
 
-`PLACE_REFERENCE_POINT` (`commandsToolbar/commands/placeReferencePoint`),
-2D + 3D, in the « Grille » section of every toolbar layout.
+Two commands (`commandsToolbar/commands`), 2D + 3D, side by side in the
+« Grille » section of every toolbar layout:
 
-- Button click: arms the placement. Each click creates a point; the tool
-  stays armed (Escape, or the button again, exits). Arming turns the display
-  on.
-- Drop-down arrow: « Afficher les points de repère » switch + the list of the
-  scope's points (click = select, bin = delete).
+- `TOGGLE_REFERENCE_POINTS` « Points de repère » (`toggleReferencePoints`):
+  shows / hides the points (active = shown). Its drop-down arrow opens the
+  list of the scope's points (click = select, bin = delete).
+- `PLACE_REFERENCE_POINT` « Ajouter un point de repère »
+  (`placeReferencePoint`): arms the placement. Each click creates a point;
+  the tool stays armed (Escape, or the button again, exits). Arming turns
+  the display on.
 
 Placement:
 

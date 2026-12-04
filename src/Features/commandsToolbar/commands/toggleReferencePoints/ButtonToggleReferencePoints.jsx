@@ -7,13 +7,11 @@ import { setSelectedItem } from "Features/selection/selectionSlice";
 
 import {
   Box,
-  Divider,
   IconButton,
   ListItemText,
   MenuItem,
   MenuList,
   Popover,
-  Switch,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -31,15 +29,14 @@ import {
   selectSelectedReferencePointId,
 } from "Features/referencePoints/utils/referencePointSelection";
 
-// Button of « Point de repère »: the placement toggle itself, plus — in the
-// toolbar row — a small arrow opening the list of the scope's reference
-// points with the « Afficher » switch (off: the points are neither drawn nor
-// snappable). A row click selects the point (its toolbar shows its name and
-// coordinates). In a menu (right-click shortcuts) only the toggle is offered.
-export default function ButtonReferencePoints({
+// Button of « Points de repère »: the show / hide toggle itself, plus — in
+// the toolbar row — a small arrow opening the list of the scope's reference
+// points. A row click selects the point (its toolbar shows its name and
+// coordinates) and turns the display on. In a menu (right-click shortcuts)
+// only the toggle is offered.
+export default function ButtonToggleReferencePoints({
   command,
   ctx,
-  deps,
   state,
   hotkeyLabel,
 }) {
@@ -49,8 +46,8 @@ export default function ButtonReferencePoints({
 
   // strings
 
-  const listS = "Points de repère";
-  const showS = "Afficher les points de repère";
+  const listS = "Liste des points de repère";
+  const titleS = "Points de repère";
   const emptyS = "Aucun point de repère dans ce plan de repérage";
   const deleteS = "Supprimer";
 
@@ -69,14 +66,13 @@ export default function ButtonReferencePoints({
   // helpers
 
   const canEdit = !ctx?.readOnly;
+  const finalState = state.enabled ? { ...state, active: visible } : state;
 
   // handlers
 
-  function handleClick() {
-    command.run(ctx, deps);
-  }
-
-  function handleVisibleChange() {
+  function handleToggle() {
+    // A hidden point cannot stay selected.
+    if (visible && selectedId) dispatch(setSelectedItem(null));
     dispatch(setReferencePointsVisible(!visible));
   }
 
@@ -101,8 +97,8 @@ export default function ButtonReferencePoints({
       label={command.label}
       Icon={command.Icon}
       hotkeyLabel={hotkeyLabel}
-      state={state}
-      onClick={handleClick}
+      state={finalState}
+      onClick={handleToggle}
     />
   );
 
@@ -123,7 +119,7 @@ export default function ButtonReferencePoints({
             width: 14,
             height: 30,
             borderRadius: "4px",
-            color: open || visible ? "secondary.main" : "text.disabled",
+            color: open ? "secondary.main" : "text.disabled",
             "& .MuiSvgIcon-root": { fontSize: 16 },
           }}
         >
@@ -138,30 +134,12 @@ export default function ButtonReferencePoints({
         transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{ paper: { sx: { width: 280 } } }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
-            px: 2,
-            py: 1,
-          }}
-        >
-          <Typography variant="body2">{showS}</Typography>
-          <Switch
-            size="small"
-            checked={visible}
-            onChange={handleVisibleChange}
-          />
-        </Box>
-        <Divider />
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ display: "block", px: 2, pt: 1, pb: 0.5 }}
+          sx={{ display: "block", px: 2, pt: 1.5, pb: 0.5 }}
         >
-          {listS}
+          {titleS}
         </Typography>
         {points.length === 0 ? (
           <Typography
