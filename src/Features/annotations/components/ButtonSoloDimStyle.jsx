@@ -86,7 +86,6 @@ export default function ButtonSoloDimStyle() {
           onClick={handleOpen}
           sx={{
             p: 0,
-            ml: "-6px",
             mr: "2px",
             width: 16,
             height: 30,

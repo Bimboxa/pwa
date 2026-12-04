@@ -117,7 +117,6 @@ export default function ButtonHideAnnotation({
           onClick={() => setOpen(true)}
           sx={{
             p: 0,
-            ml: "-6px",
             width: 14,
             height: 30,
             borderRadius: "4px",
