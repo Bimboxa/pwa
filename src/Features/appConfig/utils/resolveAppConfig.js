@@ -329,6 +329,19 @@ export default async function resolveAppConfig(appConfig) {
   //                                 // (["SCOPE"]; enabled when absent)
   //       disabledToolKeys,        // root-disabled tools (persisted form)
   //       disabledToolKeysByModule },
+  //     landing: {                 // optional view defaults applied when the
+  //                                 // Krto is created, then each time it is
+  //                                 // opened from the dashboard (editable
+  //                                 // scopes only — Features/viewers/hooks/
+  //                                 // useLandingViewerModuleOnScopeOpen)
+  //       editorKey,                // editor of the Dessin module to land on
+  //                                 // ("THREED" = 3D; absent => 2D); the
+  //                                 // scope then always lands on Dessin
+  //       hideTemplatesPopper,      // « Gabarits » toggle off (no templates
+  //                                 // popper)
+  //       showScaleFigure,          // « Personnage » on
+  //                                 // (features.scaleFigures)
+  //       showGrid },               // « Grille » on
   //     tutorial }                  // NOT declared in the file: derived here
   //                                 // from configurations/tutorials/<key>.md
   //                                 // when that file exists =>

@@ -97,6 +97,7 @@ import {
   selectEffectiveViewerKey,
   selectPovFramingActive,
 } from "Features/viewers/utils/effectiveViewerKey";
+import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import useAnnotationTemplateQtiesByIdForBaseMap from "Features/annotations/hooks/useAnnotationTemplateQtiesByIdForBaseMap";
 
 import { Box } from "@mui/material";
@@ -491,6 +492,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // Only read for "the project has no base map at all" (create section):
   // the folders hidden in the scope must not make it show up.
   const { value: baseMaps } = useBaseMaps({ includeDisabledListings: true });
+  const isThreedEditorDisplayed = useSelector(
+    (s) =>
+      !s.appConfig.disable3D &&
+      isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
   track("baseMaps.length", baseMaps?.length);
   // Overlay candidates: the base maps of the blocks context (the family of
   // the main base map — never a blocks base map over a plan, nor a plan over
@@ -3009,11 +3015,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   //if (!baseMap) return <ScreenNoBaseMap />;
 
+  // No base map: the create section opens by itself — except over the 3D
+  // editor, which shows its own hint and takes file drops instead
+  // (ThreedNoBaseMapHint); the section then opens when coming back to 2D.
   useEffect(() => {
-    if (baseMaps?.length === 0) {
+    if (baseMaps?.length === 0 && !isThreedEditorDisplayed) {
       dispatch(setShowCreateBaseMapSection(true));
     }
-  }, [baseMaps?.length]);
+  }, [baseMaps?.length, isThreedEditorDisplayed]);
 
   return (
     <SmartZoomProvider>
