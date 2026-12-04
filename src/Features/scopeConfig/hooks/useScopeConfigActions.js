@@ -5,7 +5,8 @@ import { useSelector } from "react-redux";
 import {
   selectDefaultDisabledModuleKeys,
   getEffectiveDisabledModuleKeys,
-  DEFAULT_DISABLED_TOOL_KEYS,
+  getEffectiveDisabledToolKeys,
+  OPT_IN_TOOL_KEYS,
 } from "../utils/scopeConfigSelectors";
 
 import upsertScopeConfigService from "../services/upsertScopeConfigService";
@@ -53,10 +54,10 @@ export default function useScopeConfigActions() {
   const toggleToolRoot = useCallback(
     (toolKey) =>
       upsert((row) => ({
-        disabledToolKeys: toggleKey(
-          row?.disabledToolKeys ?? DEFAULT_DISABLED_TOOL_KEYS,
-          toolKey
-        ),
+        // Materialize the effective list, then stamp the opt-in tools the
+        // row now knows (see getEffectiveDisabledToolKeys).
+        disabledToolKeys: toggleKey(getEffectiveDisabledToolKeys(row), toolKey),
+        knownToolKeys: [...OPT_IN_TOOL_KEYS],
       })),
     [upsert]
   );

@@ -19,6 +19,7 @@ export default async function createScopeConfig({
   disabledModuleKeys,
   disabledToolKeys,
   disabledToolKeysByModule,
+  knownToolKeys,
   moduleLabelsByKey,
   moduleIconKeysByKey,
   moduleOrder,
@@ -45,6 +46,9 @@ export default async function createScopeConfig({
       knownModuleKeys: [...CONFIGURABLE_MODULE_KEYS],
       disabledToolKeys: disabledToolKeys ?? [...DEFAULT_DISABLED_TOOL_KEYS],
       disabledToolKeysByModule: disabledToolKeysByModule ?? {},
+      // Opt-in tools (OPT_IN_TOOL_KEYS) stay off unless the caller states
+      // it knows them — a configuration enabling one passes knownToolKeys.
+      ...(knownToolKeys !== undefined && { knownToolKeys }),
       ...(moduleLabelsByKey !== undefined && { moduleLabelsByKey }),
       ...(moduleIconKeysByKey !== undefined && { moduleIconKeysByKey }),
       ...(moduleOrder !== undefined && { moduleOrder }),

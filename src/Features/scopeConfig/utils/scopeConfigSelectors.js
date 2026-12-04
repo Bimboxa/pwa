@@ -85,8 +85,29 @@ export const DEFAULT_DISABLED_TOOL_KEYS = [
   "CHAT",
   "ELEVATION",
   "IMPORT_ANNOTATIONS",
+  "PROMPT_IA_SCOPE",
   "RESOURCES",
 ];
+
+// Opt-in tools: off unless the scope explicitly enables them. The persisted
+// disabledToolKeys is the DISABLED form, so a row (or a Krto configuration)
+// written before such a tool existed does not list it — and would read as
+// enabled. A row therefore stamps the opt-in keys it knows (knownToolKeys,
+// written by the root tool toggle); an opt-in tool the row does not know
+// stays disabled. Same idea as knownModuleKeys for the modules.
+export const OPT_IN_TOOL_KEYS = ["PROMPT_IA_SCOPE"];
+
+// Effective root-disabled list of a row: its disabled keys + the opt-in
+// tools it does not know. Pure, shared with the row writers.
+export function getEffectiveDisabledToolKeys(row) {
+  if (!row?.disabledToolKeys) return DEFAULT_DISABLED_TOOL_KEYS;
+  const known = row.knownToolKeys ?? [];
+  const unknownOptIn = OPT_IN_TOOL_KEYS.filter(
+    (k) => !known.includes(k) && !row.disabledToolKeys.includes(k)
+  );
+  if (unknownOptIn.length === 0) return row.disabledToolKeys;
+  return [...row.disabledToolKeys, ...unknownOptIn];
+}
 
 const EMPTY_OBJ = {};
 
@@ -147,10 +168,16 @@ export function selectDisabledModuleKeys(s) {
   return _disabledModuleKeysMemo.value;
 }
 
+// Memoized on the row: the effective list may be a fresh array (see
+// selectDisabledModuleKeys).
+let _disabledToolKeysMemo = { row: undefined, value: null };
+
 export function selectDisabledToolKeys(s) {
-  return (
-    selectSelectedScopeConfig(s)?.disabledToolKeys ?? DEFAULT_DISABLED_TOOL_KEYS
-  );
+  const row = selectSelectedScopeConfig(s);
+  if (_disabledToolKeysMemo.row !== row || !_disabledToolKeysMemo.value) {
+    _disabledToolKeysMemo = { row, value: getEffectiveDisabledToolKeys(row) };
+  }
+  return _disabledToolKeysMemo.value;
 }
 
 export function selectDisabledToolKeysByModule(s) {
