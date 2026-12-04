@@ -66,6 +66,7 @@ export default function PanelLegendBlockProperties() {
     disabledAnnotationTemplates: container?.disabledAnnotationTemplates,
     disabledLayerIds: container?.disabledLayerIds,
     hideHeight: container?.legendFormat?.hideHeight,
+    hideSize: container?.legendFormat?.hideSize,
   });
   const qtiesById = useAnnotationTemplateQtiesByIdForBaseMap(
     container?.baseMapId,
@@ -90,6 +91,7 @@ export default function PanelLegendBlockProperties() {
   });
   const showQty = legendFormat.showQty ?? true;
   const hideHeight = legendFormat.hideHeight ?? false;
+  const hideSize = legendFormat.hideSize ?? false;
   const fontSize = legendFormat.fontSize || 12;
   const hardCodedQtiesById = legendFormat.hardCodedQtiesById ?? {};
 
@@ -114,6 +116,12 @@ export default function PanelLegendBlockProperties() {
   async function handleToggleHideHeight(checked) {
     await db.portfolioBaseMapContainers.update(container.id, {
       legendFormat: { ...legendFormat, hideHeight: checked },
+    });
+  }
+
+  async function handleToggleHideSize(checked) {
+    await db.portfolioBaseMapContainers.update(container.id, {
+      legendFormat: { ...legendFormat, hideSize: checked },
     });
   }
 
@@ -195,6 +203,13 @@ export default function PanelLegendBlockProperties() {
           value={hideHeight}
           onChange={handleToggleHideHeight}
           label="Masquer la hauteur"
+          options={{ type: "switch", showAsSection: true }}
+        />
+
+        <FieldCheck
+          value={hideSize}
+          onChange={handleToggleHideSize}
+          label="Masquer les dimensions"
           options={{ type: "switch", showAsSection: true }}
         />
 

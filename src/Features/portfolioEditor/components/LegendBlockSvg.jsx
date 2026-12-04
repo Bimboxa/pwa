@@ -41,6 +41,7 @@ export default function LegendBlockSvg({
     disabledAnnotationTemplates: container.disabledAnnotationTemplates,
     disabledLayerIds: container.disabledLayerIds,
     hideHeight: container.legendFormat?.hideHeight,
+    hideSize: container.legendFormat?.hideSize,
   });
   const spriteImage = useAnnotationSpriteImage();
   const qtiesById = useAnnotationTemplateQtiesByIdForBaseMap(
