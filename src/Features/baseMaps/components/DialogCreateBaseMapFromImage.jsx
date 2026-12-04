@@ -5,13 +5,14 @@ import {
   Typography,
   TextField,
   Button,
+  Paper,
   IconButton,
   Tooltip,
   ToggleButtonGroup,
   ToggleButton,
 } from "@mui/material";
 import {
-  Straighten as ScaleIcon,
+  Architecture as ScaleIcon,
   Close as ClearIcon,
 } from "@mui/icons-material";
 
@@ -19,8 +20,14 @@ import DialogGeneric from "Features/layout/components/DialogGeneric";
 import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import ImageZoomPanPicker from "Features/images/components/ImageZoomPanPicker";
 
+import theme from "Styles/theme";
+
 // below this distance (image px), the 2 points cannot define a scale
 const MIN_DISTANCE_PX = 2;
+// same color as the editor's scale tool (ButtonEditScaleVariantFirst + its
+// MEASURE stroke), shared by the segment drawn on the image and the scale
+// panel to tie the input to the measured line
+const SCALE_COLOR = theme.palette.secondary.main;
 
 function getNameFromFile(file) {
   const fileName = file?.name ?? "";
@@ -87,7 +94,9 @@ export default function DialogCreateBaseMapFromImage({
       ? distanceM / distancePx
       : null;
 
-  let scaleHelper = scaleHintS;
+  const showDistanceField = picking && points.length === 2 && !isTooClose;
+
+  let scaleHelper = null;
   if (picking) {
     if (points.length === 0) scaleHelper = firstPointS;
     else if (points.length === 1) scaleHelper = secondPointS;
@@ -141,7 +150,6 @@ export default function DialogCreateBaseMapFromImage({
           p: 1,
           display: "flex",
           alignItems: "center",
-          flexWrap: "wrap",
           gap: 1,
         }}
       >
@@ -157,6 +165,7 @@ export default function DialogCreateBaseMapFromImage({
           exclusive
           onChange={handleOrientationChange}
           size="small"
+          sx={{ flexShrink: 0 }}
         >
           <ToggleButton value="HORIZONTAL">
             <Typography variant="body2">{horizontalS}</Typography>
@@ -171,63 +180,86 @@ export default function DialogCreateBaseMapFromImage({
           variant="contained"
           color="secondary"
           disabled={!name || creating}
+          sx={{ flexShrink: 0 }}
         />
       </Box>
 
-      <Box
-        sx={{
-          px: 1,
-          pb: 1,
-          minHeight: 40,
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-        }}
-      >
-        {!picking && (
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<ScaleIcon />}
-            onClick={() => setPicking(true)}
-          >
-            {setScaleS}
-          </Button>
-        )}
-        {picking && points.length === 2 && !isTooClose && (
-          <TextField
-            label={distanceLabelS}
-            value={distance}
-            onChange={(e) => setDistance(e.target.value)}
-            size="small"
-            autoFocus
-            sx={{ width: 140 }}
-            slotProps={{ htmlInput: { inputMode: "decimal" } }}
-          />
-        )}
-        <Typography
-          variant="body2"
-          color={meterByPx ? "success.main" : "text.secondary"}
-          sx={{ flex: 1 }}
-        >
-          {scaleHelper}
-        </Typography>
-        {picking && (
-          <Tooltip title={clearScaleS}>
-            <IconButton size="small" onClick={handleClearScale}>
-              <ClearIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
-      </Box>
-
-      <Box sx={{ flex: 1, minHeight: 0 }}>
+      <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>
         <ImageZoomPanPicker
           url={url}
           picking={picking}
           points={points}
           onPointsChange={handlePointsChange}
+          markerColor={SCALE_COLOR}
         />
+
+        {/* Scale definition, floating over the image */}
+        {!picking && (
+          <Tooltip title={scaleHintS}>
+            <Button
+              variant="contained"
+              color="secondary"
+              startIcon={<ScaleIcon />}
+              onClick={() => setPicking(true)}
+              sx={{ position: "absolute", left: 8, bottom: 8 }}
+            >
+              {setScaleS}
+            </Button>
+          </Tooltip>
+        )}
+        {picking && (
+          <Paper
+            elevation={3}
+            sx={{
+              position: "absolute",
+              left: 8,
+              bottom: 8,
+              p: 1,
+              display: "flex",
+              flexDirection: "column",
+              gap: 0.5,
+              border: `2px solid ${SCALE_COLOR}`,
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              {showDistanceField ? (
+                <TextField
+                  label={distanceLabelS}
+                  value={distance}
+                  onChange={(e) => setDistance(e.target.value)}
+                  size="small"
+                  autoFocus
+                  sx={{
+                    width: 140,
+                    "& .MuiInputLabel-root, & .MuiInputLabel-root.Mui-focused":
+                      { color: SCALE_COLOR },
+                    "& .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline":
+                      { borderColor: SCALE_COLOR },
+                  }}
+                  slotProps={{ htmlInput: { inputMode: "decimal" } }}
+                />
+              ) : (
+                <Typography variant="body2" noWrap sx={{ color: SCALE_COLOR }}>
+                  {scaleHelper}
+                </Typography>
+              )}
+              <Tooltip title={clearScaleS}>
+                <IconButton size="small" onClick={handleClearScale}>
+                  <ClearIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Box>
+            {showDistanceField && (
+              <Typography
+                variant="caption"
+                noWrap
+                color={meterByPx ? "success.main" : "text.secondary"}
+              >
+                {scaleHelper}
+              </Typography>
+            )}
+          </Paper>
+        )}
       </Box>
     </DialogGeneric>
   );

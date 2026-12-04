@@ -12,7 +12,7 @@ import {
 // below this pointer travel (px), a press + release is a click, not a pan
 const CLICK_THRESHOLD = 4;
 const INITIAL_VIEWPORT = { zoom: 1, x: 0, y: 0 };
-const MARKER_COLOR = "#ff3d00";
+const DEFAULT_MARKER_COLOR = "#ff3d00";
 
 /**
  * Image viewer with wheel zoom (anchored on the cursor), drag pan and an
@@ -27,6 +27,8 @@ export default function ImageZoomPanPicker({
   picking = false,
   points = [],
   onPointsChange,
+  // color of the picked points and of the segment between them
+  markerColor = DEFAULT_MARKER_COLOR,
 }) {
   // strings
 
@@ -220,7 +222,7 @@ export default function ImageZoomPanPicker({
             y1={previewPoints[0].y}
             x2={previewPoints[1].x}
             y2={previewPoints[1].y}
-            stroke={MARKER_COLOR}
+            stroke={markerColor}
             strokeWidth={2}
           />
         )}
@@ -230,7 +232,7 @@ export default function ImageZoomPanPicker({
             y1={previewPoints[0].y}
             x2={cursor.x}
             y2={cursor.y}
-            stroke={MARKER_COLOR}
+            stroke={markerColor}
             strokeWidth={1.5}
             strokeDasharray="6 4"
           />
@@ -250,10 +252,10 @@ export default function ImageZoomPanPicker({
               cy={point.y}
               r={6}
               fill="none"
-              stroke={MARKER_COLOR}
+              stroke={markerColor}
               strokeWidth={1.5}
             />
-            <circle cx={point.x} cy={point.y} r={1.5} fill={MARKER_COLOR} />
+            <circle cx={point.x} cy={point.y} r={1.5} fill={markerColor} />
           </g>
         ))}
       </Box>
