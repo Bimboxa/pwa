@@ -43,6 +43,9 @@ vite.config.local.js
 temp
 tmp/
 
+# Third-party plugin pages used to test Features/plugins (local only)
+/plugins-dev/
+
 # Generated deliverables (local only)
 /output/
 

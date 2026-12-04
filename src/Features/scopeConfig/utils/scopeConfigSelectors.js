@@ -180,6 +180,20 @@ export function selectDisabledToolKeys(s) {
   return _disabledToolKeysMemo.value;
 }
 
+// Plugin modules (Features/plugins) enabled for the scope, ENABLED form:
+// a plugin is opt-in, so a scope without the field shows none. Scope row >
+// Krto configuration the scope was created from (scopeConfig
+// .enabledPluginModuleKeys) > none. Every branch returns a stored array, so
+// the reference stays stable.
+const EMPTY_ARR = [];
+
+export function selectEnabledPluginModuleKeys(s) {
+  const fromRow = selectSelectedScopeConfig(s)?.enabledPluginModuleKeys;
+  if (Array.isArray(fromRow)) return fromRow;
+  const fromPreset = selectPresetScopeConfig(s)?.enabledPluginModuleKeys;
+  return Array.isArray(fromPreset) ? fromPreset : EMPTY_ARR;
+}
+
 export function selectDisabledToolKeysByModule(s) {
   return selectSelectedScopeConfig(s)?.disabledToolKeysByModule ?? EMPTY_OBJ;
 }

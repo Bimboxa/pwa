@@ -2,8 +2,11 @@ import { useCallback } from "react";
 
 import { useSelector } from "react-redux";
 
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
+
 import {
   selectDefaultDisabledModuleKeys,
+  selectEnabledPluginModuleKeys,
   getEffectiveDisabledModuleKeys,
   getEffectiveDisabledToolKeys,
   OPT_IN_TOOL_KEYS,
@@ -29,6 +32,8 @@ export default function useScopeConfigActions() {
   // Bound to the selected scope; the write itself (system write, row
   // seeding, knownModuleKeys stamp, local-change notification) lives in
   // upsertScopeConfigService, shared with the non-hook callers.
+  const enabledPluginModuleKeys = useSelector(selectEnabledPluginModuleKeys);
+
   const upsert = useCallback(
     (computePatch) =>
       upsertScopeConfigService({
@@ -42,13 +47,24 @@ export default function useScopeConfigActions() {
 
   const toggleModule = useCallback(
     (moduleKey) =>
-      upsert((row) => ({
-        disabledModuleKeys: toggleKey(
-          getEffectiveDisabledModuleKeys(row, defaultDisabledModuleKeys),
-          moduleKey
-        ),
-      })),
-    [upsert, defaultDisabledModuleKeys]
+      upsert((row) =>
+        isPluginModuleKey(moduleKey)
+          ? {
+              // Opt-in list (enabled form): seeded from what the scope was
+              // showing (its row, else its Krto configuration).
+              enabledPluginModuleKeys: toggleKey(
+                row?.enabledPluginModuleKeys ?? enabledPluginModuleKeys,
+                moduleKey
+              ),
+            }
+          : {
+              disabledModuleKeys: toggleKey(
+                getEffectiveDisabledModuleKeys(row, defaultDisabledModuleKeys),
+                moduleKey
+              ),
+            }
+      ),
+    [upsert, defaultDisabledModuleKeys, enabledPluginModuleKeys]
   );
 
   const toggleToolRoot = useCallback(

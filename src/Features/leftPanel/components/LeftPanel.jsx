@@ -9,6 +9,7 @@ import ButtonCloseLeftPanel from "./ButtonCloseLeftPanel";
 import VerticalSelectorListing from "Features/listings/components/VerticalSelectorListing";
 import VerticalBarInLeftPanel from "./VerticalBarInLeftPanel";
 import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/businessObjectModuleKeys";
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 
 export default function LeftPanel() {
   const dispatch = useDispatch();
@@ -35,6 +36,7 @@ export default function LeftPanel() {
   if (isBusinessObjectsModuleKey(selectedViewerKey)) width = 0;
   if (selectedViewerKey === "SCOPE") width = 0;
   if (selectedViewerKey === "ADMIN") width = 0;
+  if (isPluginModuleKey(selectedViewerKey)) width = 0;
 
   // handler
 

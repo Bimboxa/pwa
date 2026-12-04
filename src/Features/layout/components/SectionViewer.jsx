@@ -17,6 +17,8 @@ import { getBusinessObjectTypeKeyFromModuleKey } from "Features/businessObjects/
 import PanelBaseMaps from "Features/baseMapEditor/components/PanelBaseMaps";
 import PanelPlanningBottom from "Features/planning/components/PanelPlanningBottom";
 import ViewerAdmin from "Features/adminEditor/components/ViewerAdmin";
+import MainPluginViewer from "Features/plugins/components/MainPluginViewer";
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 import LeftDrawerPanel from "Features/leftPanel/components/LeftDrawerPanel";
 import ScopeGridSheetsController from "Features/listingViewer/components/ScopeGridSheetsController";
 import LeftDrawerPanelHeader from "Features/leftPanel/components/LeftDrawerPanelHeader";
@@ -124,6 +126,9 @@ export default function SectionViewer() {
   const toolbarFloating =
     showCommandsToolbar && commandsToolbarDock === "FLOATING";
   const showAdmin = viewerKey === "ADMIN";
+  // Plugin modules (Features/plugins): the plugin's own page, embedded in
+  // the whole editors area. Mounted only while selected.
+  const showPlugin = isPluginModuleKey(viewerKey);
 
   return (
     // overflow hidden clips the sliding POV drawer at the viewer's left edge
@@ -332,6 +337,15 @@ export default function SectionViewer() {
               sx={{ position: "absolute", zIndex: 0 }}
             >
               <ViewerAdmin />
+            </PanelShowable>
+          )}
+
+          {showPlugin && (
+            <PanelShowable
+              show={showPlugin}
+              sx={{ position: "absolute", zIndex: 0 }}
+            >
+              <MainPluginViewer />
             </PanelShowable>
           )}
 

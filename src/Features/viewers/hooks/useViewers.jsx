@@ -2,10 +2,12 @@ import { useSelector } from "react-redux";
 
 import {
   selectDisabledModuleKeys,
+  selectEnabledPluginModuleKeys,
   selectModuleOrder,
 } from "Features/scopeConfig/utils/scopeConfigSelectors";
 
 import useBusinessObjectsModules from "Features/businessObjects/hooks/useBusinessObjectsModules";
+import usePluginModules from "Features/plugins/hooks/usePluginModules";
 import useScopeModuleLabel from "Features/listingViewer/hooks/useScopeModuleLabel";
 import IconAnnotatedPlan from "Features/icons/IconAnnotatedPlan";
 
@@ -56,11 +58,18 @@ export const LOCKED_MODULE_KEYS = new Set(["BASE_MAPS", "MAP"]);
 // are built by useBusinessObjectsModules. The per-scope module order
 // (scopeConfigs.moduleOrder) is applied last, on both paths, so the band and
 // the Configuration dialog show the same order.
+//
+// The plugin modules (one per plugin declared in the org appConfig, see
+// Features/plugins) are built by usePluginModules. They are OPT-IN per scope
+// (scopeConfigs.enabledPluginModuleKeys), unlike the built-in modules whose
+// row stores the disabled form.
 export default function useViewers({ ignoreScopeConfig = false } = {}) {
   const legacy = useSelector((s) => s.appConfig.enableMapEditorLegacy);
   const disabledModuleKeys = useSelector(selectDisabledModuleKeys);
   const moduleOrder = useSelector(selectModuleOrder);
+  const enabledPluginModuleKeys = useSelector(selectEnabledPluginModuleKeys);
   const businessObjectsModules = useBusinessObjectsModules();
+  const pluginModules = usePluginModules();
   const scopeModuleLabel = useScopeModuleLabel();
 
   const viewers = [
@@ -188,6 +197,7 @@ export default function useViewers({ ignoreScopeConfig = false } = {}) {
     // free: the browser open-file dialog is blocked by preventDefault on
     // match, same argument as Ctrl+P above).
     ...businessObjectsModules,
+    ...pluginModules,
     {
       key: "PRINT",
       label: "Format impression",
@@ -231,12 +241,13 @@ export default function useViewers({ ignoreScopeConfig = false } = {}) {
 
   const modules = viewers
     .filter((v) => !v.disabled)
-    .filter(
-      (v) =>
-        ignoreScopeConfig ||
-        LOCKED_MODULE_KEYS.has(v.key) ||
-        !disabledModuleKeys.includes(v.key)
-    )
+    .filter((v) => {
+      if (ignoreScopeConfig) return true;
+      if (v.isPlugin) return enabledPluginModuleKeys.includes(v.key);
+      return (
+        LOCKED_MODULE_KEYS.has(v.key) || !disabledModuleKeys.includes(v.key)
+      );
+    })
     .map((v) => ({ ...v, editors: v.editors ?? [v.key] }));
 
   return sortModulesByOrder(modules, moduleOrder);

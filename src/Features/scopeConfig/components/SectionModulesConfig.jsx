@@ -7,7 +7,10 @@ import {
 } from "Features/viewers/utils/sortModulesByOrder";
 
 import useScopeConfigActions from "../hooks/useScopeConfigActions";
-import { selectDisabledModuleKeys } from "../utils/scopeConfigSelectors";
+import {
+  selectDisabledModuleKeys,
+  selectEnabledPluginModuleKeys,
+} from "../utils/scopeConfigSelectors";
 
 import { Box, Typography } from "@mui/material";
 
@@ -32,6 +35,7 @@ export default function SectionModulesConfig({ modules, onOpenSettings }) {
   // data
 
   const disabledModuleKeys = useSelector(selectDisabledModuleKeys);
+  const enabledPluginModuleKeys = useSelector(selectEnabledPluginModuleKeys);
   const { toggleModule, setModuleOrder } = useScopeConfigActions();
 
   // helpers
@@ -50,7 +54,9 @@ export default function SectionModulesConfig({ modules, onOpenSettings }) {
         pin === "bottom"
           ? "Toujours en bas du bandeau"
           : "Toujours en haut du bandeau",
-      checked: locked || !disabledModuleKeys.includes(m.key),
+      checked: m.isPlugin
+        ? enabledPluginModuleKeys.includes(m.key)
+        : locked || !disabledModuleKeys.includes(m.key),
       switchDisabled: locked,
       switchTooltip: locked ? "Toujours actif" : undefined,
     };
