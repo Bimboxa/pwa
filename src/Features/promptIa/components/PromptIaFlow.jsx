@@ -62,9 +62,9 @@ function plural(n, one, many) {
  * previewed, then imported on confirmation).
  *
  * Targets the listing `listingId` on the displayed base map. Mounted by the
- * Chat overlay (ChatPromptIaButton, selected listing) and by the "Dessin
- * auto" dialog (DialogPromptIa, where `initialDescription` carries the
- * listing's Prompt IA instructions). Only mounted while open: the state
+ * Chat overlay (ChatPromptIaButton, selected listing) and by the "Détection
+ * auto" dialog (DialogAutoDetection, Prompt IA mode, where
+ * `initialDescription` carries the listing's AI instructions). Only mounted while open: the state
  * starts fresh on each opening.
  *
  * `hideHeader`: no close button / title / subtitle (the host dialog shows

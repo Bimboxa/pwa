@@ -3,6 +3,7 @@ import { Box, List, ListItemButton, Typography } from "@mui/material";
 import { formatCost, formatTokens } from "../utils/formatAiSessionNumbers";
 
 import ChipAiSessionStatus from "./ChipAiSessionStatus";
+import getReasoningLevelLabel from "../utils/getReasoningLevelLabel";
 
 // One row per AI session of the scope: name + status, then listing, model,
 // tokens in / out, cost, launcher trigram and date.
@@ -46,7 +47,10 @@ export default function ListAiSessions({ sessions, onSelect }) {
             noWrap
             sx={{ display: "block" }}
           >
-            {[session.listingName, session.level?.label ?? session.level?.model]
+            {[
+              session.listingName,
+              getReasoningLevelLabel(session.level) || session.level?.model,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </Typography>

@@ -326,8 +326,7 @@ export default function useApplyPromptIaOutput({
             widthMeters: legacy.data.image?.widthMeters,
             relativeToBaseMap: true,
             preserveIds: true,
-            // batch id for the undo; procedure key for the sweep of the
-            // "Dessin auto" band (getPromptIaOutputs)
+            // batch id for the undo; procedure key = origin tag
             annotationProps: {
               promptIaBatchId: batchId,
               autoCreatedByProcedureKey: PROMPT_IA_PROCEDURE_KEY,

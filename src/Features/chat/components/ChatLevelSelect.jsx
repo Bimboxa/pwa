@@ -5,6 +5,8 @@ import { setReasoningLevelId } from "../chatSlice";
 import { MenuItem, Select, Typography } from "@mui/material";
 import { KeyboardArrowDown as ArrowIcon } from "@mui/icons-material";
 
+import getReasoningLevelLabel from "Features/aiSessions/utils/getReasoningLevelLabel";
+
 import { CHAT_COLORS, CHAT_FONT } from "../chatDarkTheme";
 
 export const LEVEL_STORAGE_KEY = "bimboxa-chat-reasoningLevel";
@@ -51,7 +53,9 @@ export default function ChatLevelSelect() {
       onChange={handleChange}
       IconComponent={ArrowIcon}
       inputProps={{ "aria-label": labelS }}
-      renderValue={(id) => levels.find((l) => l.id === id)?.label ?? ""}
+      renderValue={(id) =>
+        getReasoningLevelLabel(levels.find((l) => l.id === id))
+      }
       sx={{
         fontSize: CHAT_FONT.button,
         color: "text.secondary",
@@ -82,7 +86,7 @@ export default function ChatLevelSelect() {
     >
       {levels.map((l) => (
         <MenuItem key={l.id} value={l.id}>
-          {l.label}
+          {getReasoningLevelLabel(l)}
           <Typography
             component="span"
             variant="caption"

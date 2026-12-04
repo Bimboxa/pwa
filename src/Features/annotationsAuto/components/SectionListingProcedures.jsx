@@ -11,7 +11,6 @@ import {
 import db from "App/db/db";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
-import useDeleteAnnotations from "Features/annotations/hooks/useDeleteAnnotations";
 import useRevolutionAxes from "Features/annotations/hooks/useRevolutionAxes";
 import useDeleteProcedureOutputs from "../hooks/useDeleteProcedureOutputs";
 import useListingProcedureSourceIds from "../hooks/useListingProcedureSourceIds";
@@ -40,12 +39,6 @@ import DialogProcedureLaunch from "./DialogProcedureLaunch";
 import RowProcedureRun from "./RowProcedureRun";
 import DialogProcedureAxisLaunch from "Features/revolutionAxes/components/DialogProcedureAxisLaunch";
 import FieldRevolutionAxisSelect from "Features/revolutionAxes/components/FieldRevolutionAxisSelect";
-import DialogPromptIa from "Features/promptIa/components/DialogPromptIa";
-import getPromptIaOutputs from "Features/promptIa/services/getPromptIaOutputs";
-import {
-  PROMPT_IA_PROCEDURE,
-  isPromptIaProcedure,
-} from "Features/promptIa/utils/promptIaProcedure";
 
 const EMPTY = [];
 
@@ -87,12 +80,6 @@ const EMPTY = [];
  * button sweeps those outputs (useDeleteProcedureOutputs, same scope as the
  * reset of ProcedureActionButtons).
  *
- * A listing whose Prompt IA is enabled (listing.promptIaEnabled) also lists
- * the virtual "Prompt IA" procedure: no sources, its play button opens
- * DialogPromptIa (zip download, result import). Its outputs are the
- * annotations the Prompt IA created on the base map and that the user has
- * not edited since (getPromptIaOutputs): the delete button sweeps them.
- *
  * Renders nothing when the listing links no procedure.
  *
  * Embedded use (PROCEDURE_ACTION block of an info): `procedureKey` locks the
@@ -115,7 +102,6 @@ export default function SectionListingProcedures({
   // strings
 
   const launchS = "Lancer la procédure";
-  const openPromptIaS = "Ouvrir le Prompt IA";
   const updateS = "Mettre à jour (supprimer puis relancer)";
   const selectS = "Choisir la procédure";
   const missingParamsS = "Choisissez d'abord les paramètres de la procédure";
@@ -137,10 +123,6 @@ export default function SectionListingProcedures({
     [listingId]
   );
 
-  const annotationsUpdatedAt = useSelector(
-    (s) => s.annotations.annotationsUpdatedAt
-  );
-  const deleteAnnotations = useDeleteAnnotations();
   const deleteOutputs = useDeleteProcedureOutputs();
   const runReplacing = useRunProcedureReplacing();
   const axes = useRevolutionAxes();
@@ -157,40 +139,30 @@ export default function SectionListingProcedures({
 
   // helpers
 
-  const registryProcedures = (listing?.procedureKeys ?? [])
+  const linkedProcedures = (listing?.procedureKeys ?? [])
     .map((key) => procedures.find((p) => p.key === key))
     .filter(Boolean);
-  const hasRegistryProcedures = registryProcedures.length > 0;
-  const linkedProcedures = listing?.promptIaEnabled
-    ? [...registryProcedures, PROMPT_IA_PROCEDURE]
-    : registryProcedures;
   const hasProcedures = linkedProcedures.length > 0;
   const procedure = procedureKey
     ? linkedProcedures.find((p) => p.key === procedureKey)
     : (linkedProcedures.find((p) => p.key === activeKey) ??
       linkedProcedures[0]);
-  const isPromptIa = isPromptIaProcedure(procedure);
   const showSelector = !procedureKey && linkedProcedures.length > 1;
 
   const isAxisSystem =
-    !isPromptIa &&
     Boolean(procedure?.paramsDialog) &&
     (procedure?.sourceAnnotationTypes ?? []).includes("REVOLUTION_AXIS");
   // source drawn at launch, the params dialog opened on it
   const isDrawnSourceSystem =
-    !isPromptIa &&
     !isAxisSystem &&
     Boolean(procedure?.drawSourceOnLaunch) &&
     Boolean(procedure?.paramsDialog);
   // no option to pick: play / refresh run straight away
   const isDirectLaunch =
-    !isPromptIa &&
-    !isAxisSystem &&
-    !isDrawnSourceSystem &&
-    Boolean(procedure?.directLaunch);
-  const axisParam = !isPromptIa ? getAxisParamOfProcedure(procedure) : null;
+    !isAxisSystem && !isDrawnSourceSystem && Boolean(procedure?.directLaunch);
+  const axisParam = getAxisParamOfProcedure(procedure);
   const listingParams = procedure?.listingParams ?? EMPTY;
-  const hasListingParams = !isPromptIa && listingParams.length > 0;
+  const hasListingParams = listingParams.length > 0;
   const paramValues = listing?.procedureParams?.[procedure?.key] ?? {};
   const missingRequiredParam = listingParams.some(
     (p) => p.required !== false && !paramValues[p.key]
@@ -199,12 +171,12 @@ export default function SectionListingProcedures({
   // data - sources of the active procedure
   //  - axis system: the axes launched from this listing (association mark);
   //  - listing params: the chosen axis;
-  //  - default: useListingProcedureSourceIds; none for the Prompt IA.
+  //  - default: useListingProcedureSourceIds.
 
   const getSourceAnnotationIds = useListingProcedureSourceIds({
     listingId,
     baseMapId,
-    enabled: hasRegistryProcedures && !isAxisSystem && !hasListingParams,
+    enabled: hasProcedures && !isAxisSystem && !hasListingParams,
   });
 
   let sourceAnnotationIds = EMPTY;
@@ -215,7 +187,7 @@ export default function SectionListingProcedures({
   } else if (hasListingParams) {
     const axisId = axisParam ? paramValues[axisParam.key] : null;
     sourceAnnotationIds = axisId ? [axisId] : EMPTY;
-  } else if (procedure && !isPromptIa) {
+  } else if (procedure) {
     sourceAnnotationIds = getSourceAnnotationIds(procedure);
   }
 
@@ -223,29 +195,20 @@ export default function SectionListingProcedures({
   // from Dexie at call time)
 
   const procedureOutputs = useProcedureOutputs({
-    procedureKey: isPromptIa ? null : procedure?.key,
+    procedureKey: procedure?.key,
     sourceAnnotationIds,
   });
-  const promptIaOutputs = useLiveQuery(
-    () => (isPromptIa ? getPromptIaOutputs({ listingId, baseMapId }) : EMPTY),
-    [isPromptIa, listingId, baseMapId, annotationsUpdatedAt]
-  );
   const paintOutputs = useProcedurePaintOutputs({
-    procedureKey: isPromptIa ? null : procedure?.key,
+    procedureKey: procedure?.key,
     sourceAnnotationIds,
   });
-  const createdAnnotations = isPromptIa
-    ? (promptIaOutputs ?? EMPTY)
-    : procedureOutputs;
-  const createdCount = createdAnnotations.length;
-  const paintedCount = isPromptIa ? 0 : paintOutputs.length;
+  const createdCount = procedureOutputs.length;
+  const paintedCount = paintOutputs.length;
   const hasOutputs = createdCount + paintedCount > 0;
-  const deleteS = isPromptIa
-    ? `Supprimer les ${createdCount} annotation(s) créée(s) par le Prompt IA (non modifiées depuis)`
-    : formatDeleteOutputsTitle({
-        annotations: createdCount,
-        paints: paintedCount,
-      });
+  const deleteS = formatDeleteOutputsTitle({
+    annotations: createdCount,
+    paints: paintedCount,
+  });
 
   // handlers
 
@@ -258,26 +221,16 @@ export default function SectionListingProcedures({
     if (busy) return;
     setBusy(true);
     try {
-      if (!isPromptIa) {
-        const message = formatDeletedOutputsMessage(
-          await deleteOutputs({
-            procedureKey: procedure.key,
-            sourceAnnotationIds,
-            // explicit delete: what the procedure keeps across relaunches
-            // goes too
-            includeKept: true,
-          })
-        );
-        if (message) dispatch(setToaster({ message }));
-        return;
-      }
-      const outputs = await getPromptIaOutputs({ listingId, baseMapId });
-      const ids = outputs.map((a) => a.id);
-      if (ids.length === 0) return;
-      await deleteAnnotations(ids);
-      dispatch(
-        setToaster({ message: `${ids.length} annotation(s) supprimée(s)` })
+      const message = formatDeletedOutputsMessage(
+        await deleteOutputs({
+          procedureKey: procedure.key,
+          sourceAnnotationIds,
+          // explicit delete: what the procedure keeps across relaunches
+          // goes too
+          includeKept: true,
+        })
       );
+      if (message) dispatch(setToaster({ message }));
     } finally {
       setBusy(false);
     }
@@ -375,9 +328,8 @@ export default function SectionListingProcedures({
 
   if (!hasProcedures || !procedure) return null;
 
-  const playTitle = isPromptIa
-    ? openPromptIaS
-    : isDrawnSourceSystem && sourceAnnotationIds.length === 0
+  const playTitle =
+    isDrawnSourceSystem && sourceAnnotationIds.length === 0
       ? drawSourceS
       : hasOutputs
         ? updateS
@@ -390,8 +342,7 @@ export default function SectionListingProcedures({
         label={procedure.label}
         hasOutputs={hasOutputs}
         busy={busy}
-        // the Prompt IA zip is built from the displayed base map
-        playDisabled={disabled || (isPromptIa && !baseMapId)}
+        playDisabled={disabled}
         playTitle={playTitle}
         deleteTitle={deleteS}
         onPlay={handlePlay}
@@ -447,16 +398,6 @@ export default function SectionListingProcedures({
         </Menu>
       )}
 
-      {launchOpen && isPromptIa && (
-        <DialogPromptIa
-          key={procedure.key}
-          open={launchOpen}
-          onClose={() => setLaunchOpen(false)}
-          listingId={listingId}
-          baseMapId={baseMapId}
-        />
-      )}
-
       {launchOpen && isAxisSystem && (
         <DialogProcedureAxisLaunch
           key={procedure.key}
@@ -467,7 +408,7 @@ export default function SectionListingProcedures({
         />
       )}
 
-      {launchOpen && !isPromptIa && !isAxisSystem && (
+      {launchOpen && !isAxisSystem && (
         <DialogProcedureLaunch
           // per-procedure instance: no dialog state carried over when the
           // active procedure changes
