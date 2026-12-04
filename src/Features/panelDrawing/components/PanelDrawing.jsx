@@ -41,6 +41,7 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectDuplicatesDetectionActive } from "Features/duplicatesDetection/duplicatesDetectionSlice";
 
@@ -76,6 +77,9 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   );
   // « Déplacer » on an offset zone (3D editor): helper in the panel too.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
+  const blankBaseMapPlacementActive = useSelector(
+    selectIsBlankBaseMapPlacementActive
+  );
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
   );
@@ -355,6 +359,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
           activeThreedTool ||
           sectionBaseMapPlacementActive ||
           offsetZoneMoveActive ||
+          blankBaseMapPlacementActive ||
           referencePointPlacementThreedActive) &&
         helpersDocked ? (
         <>

@@ -1,6 +1,8 @@
 import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtractPickMode";
 import { selectSweepPickAnnotationId } from "Features/mapEditor/utils/sweepPickMode";
 
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+
 import isEditableTarget from "./isEditableTarget";
 import isKeydownInsidePopup from "./isKeydownInsidePopup";
 
@@ -30,6 +32,8 @@ export default function canFireCommandHotkey(e, state) {
   if (selectSubtractPickAnnotationId(state)) return false;
   if (selectSweepPickAnnotationId(state)) return false;
   if (state.threedEditor.walkMode.active) return false;
+  // The blank page placement owns its letters (T / F / E / N).
+  if (selectIsBlankBaseMapPlacementActive(state)) return false;
   if (state.leftPanel.leftPanelDocked && state.panelDrawing.detailTemplateId)
     return false;
   return true;

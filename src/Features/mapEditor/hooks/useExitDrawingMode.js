@@ -25,6 +25,10 @@ import {
   selectIsSectionBaseMapPlacementActive,
   stopSectionBaseMapPlacement,
 } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import {
+  selectIsBlankBaseMapPlacementActive,
+  stopBlankBaseMapPlacement,
+} from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { cancelOffsetZoneMove } from "Features/offsetZones/services/offsetZoneMoveService";
 
 // "Quitter le dessin" (X of the drawing helper): leaves the armed draw / tool
@@ -58,6 +62,10 @@ export default function useExitDrawingMode() {
     // « + fond de plan » of a section mark: drops the previewed page.
     if (selectIsSectionBaseMapPlacementActive(state)) {
       dispatch(stopSectionBaseMapPlacement());
+    }
+    // « Ajouter un fond de plan (page blanche) »: drops the previewed page.
+    if (selectIsBlankBaseMapPlacementActive(state)) {
+      dispatch(stopBlankBaseMapPlacement());
     }
     // « Ajouter un point de repère » armed in the 3D editor.
     if (state.threedEditor.referencePointPlacementMode.active) {

@@ -18,6 +18,10 @@ import {
 // 3D preview of the « + fond de plan » placement of a section mark: a
 // vertical sheet inside a fluo green frame, posed like the base map it
 // stands for (world group, same YXZ euler as createBaseMapGroup).
+// Also the preview of « Ajouter un fond de plan (page blanche) »
+// (Features/threedBaseMapCreate), which passes `placement.orientation` —
+// a page lying flat or standing up — and hides it while the cursor is off
+// the canvas (`setVisible`).
 //
 // - `fill`: the sheet itself — an opaque-ish white page for a new blank
 //   page, a faint green veil over the real image for an existing base map.
@@ -77,7 +81,13 @@ export default function createSectionBaseMapPreview({ scene, domElement }) {
     fill,
     // `veil`: the real base map image shows through (existing base map).
     update({ placement, veil }) {
-      const { widthM, heightM, position, angleDeg } = placement;
+      const {
+        widthM,
+        heightM,
+        position,
+        angleDeg,
+        orientation = "VERTICAL",
+      } = placement;
       if (widthM !== lastWidth || heightM !== lastHeight) {
         lastWidth = widthM;
         lastHeight = heightM;
@@ -112,10 +122,13 @@ export default function createSectionBaseMapPreview({ scene, domElement }) {
         domElement?.clientWidth || 1,
         domElement?.clientHeight || 1
       );
-      const euler = getBaseMapEuler({ orientation: "VERTICAL", angleDeg });
+      const euler = getBaseMapEuler({ orientation, angleDeg });
       group.position.set(position.x, position.y, position.z);
       group.rotation.set(euler.x, euler.y, euler.z);
       group.updateMatrixWorld(true);
+    },
+    setVisible(visible) {
+      group.visible = Boolean(visible);
     },
     // The frame blinks like the candidates waiting for Space (cut planes,
     // automatic detection): same period and opacity range as

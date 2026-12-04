@@ -10,6 +10,7 @@ import {
   selectIsCutPlaneDrawActive,
 } from "Features/threedDrawing/utils/templateFaceDrawSelectors";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import {
   isBaseMapLinkDraft,
   isBaseMapLinkLocateDraft,
@@ -29,6 +30,8 @@ export default function selectDrawingHelperTitle(s) {
   if (selectIsSectionBaseMapPlacementActive(s)) {
     return "Fond de plan de coupe";
   }
+  // « Ajouter un fond de plan (page blanche) » (3D editor).
+  if (selectIsBlankBaseMapPlacementActive(s)) return "Nouveau fond de plan";
   // « Déplacer » on an offset zone (3D editor).
   if (selectOffsetZoneMoveActive(s)) return "Déplacer la zone";
   if (s.mapEditor.enabledDrawingMode === CHANGE_STYLE_MODE) {

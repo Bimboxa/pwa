@@ -112,6 +112,7 @@ const sectionBaseMapPlacementSlice = createSlice({
         action.type === "projects/setSelectedProjectId" ||
         action.type === "viewers/setSelectedViewerKey" ||
         action.type === "viewers/setModuleEditorKey" ||
+        action.type === "blankBaseMapPlacement/startBlankBaseMapPlacement" ||
         (action.type === "mapEditors/setEnabledDrawingMode" &&
           Boolean(action.payload)) ||
         (typeof action.type === "string" &&

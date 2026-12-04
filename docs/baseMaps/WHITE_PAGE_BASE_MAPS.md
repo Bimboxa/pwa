@@ -51,6 +51,10 @@ Pass `whitePage: { width, height }` instead of a file:
 - `useCreateBaseMapFromImage` (dialog, quick A3 button, revolution section
   pages);
 - `useCreateBaseMaps` (batch creation, `BLANK_PAGE` items of a configuration).
+- « Ajouter un fond de plan (page blanche) » of the 3D editor
+  (`Features/threedBaseMapCreate`): the page is created with its 3D pose
+  (`orientation`, `angleDeg`, `position` = page centre) under the cursor —
+  see `docs/commandsToolbar/README.md`.
 
 `getBlankBaseMapGeometry` still gives the pixel size and `meterByPx` from the
 paper format and the scale.

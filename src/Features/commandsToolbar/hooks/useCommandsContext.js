@@ -9,6 +9,7 @@ import {
 } from "Features/selection/selectionSlice";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtractPickMode";
@@ -135,6 +136,10 @@ export default function useCommandsContext({ enabled = true } = {}) {
   // « + fond de plan » of a section mark armed (Features/baseMapLinks).
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
+  );
+  // « Ajouter un fond de plan (page blanche) » armed (3D editor).
+  const blankBaseMapPlacementActive = useSelector(
+    selectIsBlankBaseMapPlacementActive
   );
   const moveBaseMapModeActive = useSelector(
     (s) => s.threedEditor.moveBaseMapMode.active
@@ -324,6 +329,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveAnnotationModeActive,
       moveBaseMapModeActive,
       sectionBaseMapPlacementActive,
+      blankBaseMapPlacementActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
@@ -395,6 +401,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveAnnotationModeActive,
       moveBaseMapModeActive,
       sectionBaseMapPlacementActive,
+      blankBaseMapPlacementActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
