@@ -21,6 +21,7 @@ import selectBaseMapsGridPinned from "Features/baseMapsGrid/utils/selectBaseMaps
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import selectBaseMapsGridDessin from "Features/baseMapsGrid/utils/selectBaseMapsGridDessin";
+import selectBaseMapsGridBaseMapsModule from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import {
   getToggleBaseMapAnnotationsIn3dAction,
   getToggleBaseMapImageIn3dAction,
@@ -58,6 +59,8 @@ const TOOLTIP_OFFSET_PX = 15;
 // baseMapsGrid.selectedBaseMapId): G / Escape / the grid button then close
 // the table around that sheet, which becomes the main base map
 // (useCloseBaseMapsGrid3d); a double-click opens it at once.
+// Fonds de plan module: same as the Dessin module, and the selected sheet
+// is also the BASE_MAP item of the properties panel.
 // The camera controls keep working (orbit / pan / zoom over the table): a
 // press that travels further than DRAG_THRESHOLD_PX is a camera gesture, not
 // a click.
@@ -79,6 +82,11 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
   const active = useSelector((s) => s.threedEditor.baseMapsGridMode.active);
   const pinned = useSelector(selectBaseMapsGridPinned);
   const dessin = useSelector(selectBaseMapsGridDessin);
+  const baseMapsModule = useSelector(selectBaseMapsGridBaseMapsModule);
+  // a click selects the sheet, G closes the table around it
+  const selectOnClick = dessin || baseMapsModule;
+  // the selected sheet is the item of the properties panel
+  const selectItem = pinned || baseMapsModule;
   const selectMainBaseMap = useSelectMainBaseMap();
   // the listing of the table (the new base map lands in it)
   const mainBaseMap = useMainBaseMap();
@@ -210,8 +218,10 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
       if (!hit) {
         // SCOPE / Dessin modules: a click on the table itself clears the
         // selection (same as the 2D grid)
-        if (pinned || dessin) dispatch(setBaseMapsGridSelectedBaseMapId(null));
-        if (pinned) dispatch(setSelectedItem(null));
+        if (pinned || selectOnClick) {
+          dispatch(setBaseMapsGridSelectedBaseMapId(null));
+        }
+        if (selectItem) dispatch(setSelectedItem(null));
         return;
       }
       if (hit.kind === "add") {
@@ -259,7 +269,8 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
         clearHover();
         manager.closeAround(hit.baseMapId);
         if (pinned) dispatch(setScopeGridWanted(false));
-        if (dessin) dispatch(setBaseMapsGridSelectedBaseMapId(null));
+        if (selectOnClick) dispatch(setBaseMapsGridSelectedBaseMapId(null));
+        if (baseMapsModule) dispatch(setSelectedItem(null));
         dispatch(setBaseMapsGridModeActive(false));
         return;
       }
@@ -270,7 +281,7 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
         dispatch(setBaseMapsGridSelectedBaseMapId(hit.baseMapId));
         return;
       }
-      if (pinned) {
+      if (selectItem) {
         // selected on the table AND as the item of the properties panel
         dispatch(setBaseMapsGridSelectedBaseMapId(hit.baseMapId));
         const sheetBaseMap = baseMapsRef.current?.find(
@@ -299,7 +310,9 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
       clearHover();
       manager.close({ instant: true });
       if (pinned) dispatch(setScopeGridWanted(false));
-      if (dessin) dispatch(setBaseMapsGridSelectedBaseMapId(null));
+      if (selectOnClick) dispatch(setBaseMapsGridSelectedBaseMapId(null));
+      // the opened base map is the main one: default panel of the module
+      if (baseMapsModule) dispatch(setSelectedItem(null));
       dispatch(setBaseMapsGridModeActive(false));
       selectMainBaseMap(baseMapId);
       if (frame) editor.fitToBox3Facing?.(frame.box, frame.normal);
@@ -308,7 +321,9 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
     // SCOPE / Dessin modules: the double-click on a sheet opens it (the
     // click only selects it there).
     function onDoubleClick(e) {
-      if ((!pinned && !dessin) || isDragging || !manager.isActive()) return;
+      if ((!pinned && !selectOnClick) || isDragging || !manager.isActive()) {
+        return;
+      }
       const hit = pick(e);
       if (!hit || hit.kind !== "sheet") return;
       const state = store.getState();
@@ -356,6 +371,9 @@ export default function useBaseMapsGrid3dPointer({ tooltipApiRef }) {
     active,
     pinned,
     dessin,
+    baseMapsModule,
+    selectOnClick,
+    selectItem,
     dispatch,
     store,
     selectMainBaseMap,

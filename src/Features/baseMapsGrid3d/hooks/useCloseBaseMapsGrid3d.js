@@ -6,12 +6,14 @@ import {
   setBaseMapsGridSelectedBaseMapId,
   setScopeGridWanted,
 } from "Features/baseMapsGrid/baseMapsGridSlice";
+import { setSelectedItem } from "Features/selection/selectionSlice";
 
 import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import selectBaseMapsGridPinned from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import selectBaseMapsGridDessin from "Features/baseMapsGrid/utils/selectBaseMapsGridDessin";
+import selectBaseMapsGridBaseMapsModule from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import {
   getToggleBaseMapImageIn3dAction,
   isBaseMapAnnotationsOnIn3d,
@@ -20,7 +22,7 @@ import {
 
 // Closes the 3D base maps grid (G, Escape, the bottom bar button):
 //   - SCOPE module: drops `scopeGridWanted` so the keeper lets it closed;
-//   - Dessin module with a sheet selected on the table (a click on it, see
+//   - Dessin / Fonds de plan modules with a sheet selected on the table (a click on it, see
 //     useBaseMapsGrid3dPointer) other than the main base map: the table
 //     closes AROUND that sheet — it stays where it is on screen while the
 //     others fly home (BaseMapsGridManager.closeAround) — and the base map
@@ -40,7 +42,12 @@ export default function useCloseBaseMapsGrid3d() {
 
     if (selectBaseMapsGridPinned(state)) dispatch(setScopeGridWanted(false));
 
-    if (selectBaseMapsGridDessin(state)) {
+    const baseMapsModule = selectBaseMapsGridBaseMapsModule(state);
+    // Fonds de plan module: back on the default panel of the module (the
+    // main base map), not on the item of the sheet selected on the table.
+    if (baseMapsModule) dispatch(setSelectedItem(null));
+
+    if (selectBaseMapsGridDessin(state) || baseMapsModule) {
       const selectedId = state.baseMapsGrid.selectedBaseMapId;
       const mainId = state.mapEditor.selectedBaseMapId;
       dispatch(setBaseMapsGridSelectedBaseMapId(null));
