@@ -7,13 +7,12 @@ import {
   setScaleFigureKey,
 } from "Features/scaleFigure/scaleFigureSlice";
 
+import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
+
 import {
   Box,
+  ButtonBase,
   IconButton,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  MenuList,
   Popover,
   Tooltip,
   Typography,
@@ -24,15 +23,17 @@ import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
-import useScaleFigures from "Features/scaleFigure/hooks/useScaleFigures";
+import useScaleFigures, {
+  useScaleFigureName,
+} from "Features/scaleFigure/hooks/useScaleFigures";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
 // Button of « Personnage »: the toggle itself, plus — in the toolbar row — a
-// small arrow opening the list of the characters of the configuration.
-// Picking a character also shows it; the row of the shown character carries
-// a focus button zooming the 3D camera on it. In a menu (right-click shortcuts) only
-// the toggle is offered.
+// small arrow opening the outfits of the character (one name for all, set in
+// the configuration), laid out side by side. Picking an outfit also shows the
+// character; in the 3D editor the header carries a focus button zooming the
+// camera on it. In a menu (right-click shortcuts) only the toggle is offered.
 export default function ButtonToggleScaleFigure({
   command,
   state,
@@ -50,6 +51,8 @@ export default function ButtonToggleScaleFigure({
   // data
 
   const figures = useScaleFigures();
+  const figureName = useScaleFigureName();
+  const isThreed = useSelector(selectEffectiveViewerKey) === "THREED";
   const figureEnabled = useSelector((s) => s.scaleFigure.enabled);
   const figureKey = useSelector((s) => s.scaleFigure.figureKey);
 
@@ -64,10 +67,10 @@ export default function ButtonToggleScaleFigure({
   const finalState = state.enabled
     ? { ...state, active: figureEnabled }
     : state;
-  const label =
-    figureEnabled && figure?.label
-      ? `${command.label} — ${figure.label}`
-      : command.label;
+  const label = figureEnabled
+    ? `${command.label} — ${figureName}`
+    : command.label;
+  const showFocus = isThreed && figureEnabled && Boolean(figure);
 
   // handlers
 
@@ -81,8 +84,7 @@ export default function ButtonToggleScaleFigure({
     setOpen(false);
   }
 
-  function handleFocus(e) {
-    e.stopPropagation();
+  function handleFocus() {
     getActiveThreedEditor()?.fitToScaleFigure?.();
     setOpen(false);
   }
@@ -134,49 +136,65 @@ export default function ButtonToggleScaleFigure({
         onClose={() => setOpen(false)}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{ paper: { sx: { width: 240 } } }}
       >
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: "block", px: 2, pt: 1.5, pb: 0.5 }}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            pl: 2,
+            pr: 1,
+            pt: 1,
+          }}
         >
-          {pickS}
-        </Typography>
-        <MenuList dense disablePadding sx={{ pb: 0.5 }}>
-          {figures.map((item) => (
-            <MenuItem
-              key={item.key}
-              selected={item.key === figure?.key}
-              onClick={() => handlePick(item.key)}
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", lineHeight: 1.2 }}
             >
-              <ListItemIcon sx={{ minWidth: 36 }}>
+              {pickS}
+            </Typography>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+              {figureName}
+            </Typography>
+          </Box>
+          {showFocus && (
+            <Tooltip title={focusS}>
+              <IconButton size="small" onClick={handleFocus}>
+                <CenterFocusStrongIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
+        <Box sx={{ display: "flex", flexDirection: "row", gap: 1, p: 1.5 }}>
+          {figures.map((item) => {
+            const selected = item.key === figure?.key;
+            return (
+              <ButtonBase
+                key={item.key}
+                onClick={() => handlePick(item.key)}
+                sx={{
+                  p: 1,
+                  borderRadius: 2,
+                  bgcolor: selected ? "action.selected" : "transparent",
+                  outline: (theme) =>
+                    selected
+                      ? `2px solid ${theme.palette.secondary.main}`
+                      : "2px solid transparent",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
                 <Box
                   component="img"
                   src={item.imageUrl}
                   alt=""
-                  sx={{ width: 24, height: 48, objectFit: "contain" }}
+                  sx={{ width: 40, height: 96, objectFit: "contain" }}
                 />
-              </ListItemIcon>
-              <ListItemText
-                primary={item.label ?? item.key}
-                slotProps={{ primary: { variant: "body2" } }}
-              />
-              {figureEnabled && item.key === figure?.key && (
-                <Tooltip title={focusS} placement="right">
-                  <IconButton
-                    size="small"
-                    onClick={handleFocus}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    sx={{ ml: 0.5 }}
-                  >
-                    <CenterFocusStrongIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </MenuItem>
-          ))}
-        </MenuList>
+              </ButtonBase>
+            );
+          })}
+        </Box>
       </Popover>
     </Box>
   );

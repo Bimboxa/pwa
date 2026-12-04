@@ -16,6 +16,7 @@ import useToolbarDrag from "Features/mapEditor/hooks/useToolbarDrag";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
 import useScaleFigure from "../hooks/useScaleFigure";
+import { useScaleFigureName } from "../hooks/useScaleFigures";
 import { selectIsScaleFigureSelected } from "../utils/scaleFigureSelection";
 
 // Toolbar of the selected scale figure (« Personnage »), where the edit
@@ -33,6 +34,7 @@ export default function PopperScaleFigure() {
   // data
 
   const { enabled, figure } = useScaleFigure();
+  const figureName = useScaleFigureName();
   const isSelected = useSelector(selectIsScaleFigureSelected);
   const captureFramingActive = useSelector(selectCaptureFramingActive);
 
@@ -119,7 +121,7 @@ export default function PopperScaleFigure() {
               noWrap
               sx={{ fontWeight: 600, fontSize: "0.8rem" }}
             >
-              {figure?.label ?? figure?.key}
+              {figureName}
             </Typography>
           </Box>
           <Tooltip title={focusS}>

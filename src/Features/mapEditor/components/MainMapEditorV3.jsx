@@ -107,6 +107,7 @@ import PrintableMap from "./PrintableMap";
 import UILayer from "./UILayer";
 import PhotoPlanMaskLayer from "Features/photoPlans/components/PhotoPlanMaskLayer";
 import LayerAiDetectionScan from "Features/aiSessions/components/LayerAiDetectionScan";
+import LayerScaleFigure2d from "Features/scaleFigure/components/LayerScaleFigure2d";
 import PhotoPlanGuideLinesLayer from "Features/photoPlans/components/PhotoPlanGuideLinesLayer";
 import PhotoPlanReprojectedAnnotationsLayer from "Features/photoPlans/components/PhotoPlanReprojectedAnnotationsLayer";
 import TopPhotoPlanChips from "Features/photoPlans/components/TopPhotoPlanChips";
@@ -3340,6 +3341,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 {/* "Détection auto" scan effect over the base map while an AI
                         session runs on (this base map, selected listing). */}
                 <LayerAiDetectionScan baseMap={baseMap} basePose={basePose} />
+
+                {/* Scale figure (« Personnage » command): round avatar where
+                        the character stands, on horizontal base maps. */}
+                {forViewerKey === "MAP" && (
+                  <LayerScaleFigure2d baseMap={baseMap} basePose={basePose} />
+                )}
 
                 {/* PhotoPlan quick-flatten guide lines (Transfo. tool):
                         draggable vanishing lines over the photo. */}
