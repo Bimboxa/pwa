@@ -120,7 +120,7 @@ import { selectBaseMapsGridDessinOpen } from "Features/baseMapsGrid/utils/select
 import ThreedLassoOverlay from "./ThreedLassoOverlay";
 import ThreedPopperEditAnnotations from "./ThreedPopperEditAnnotations";
 import ThreedImageModeOverlay from "./ThreedImageModeOverlay";
-import ThreedNoBaseMapHint from "./ThreedNoBaseMapHint";
+import ThreedBaseMapFileDrop from "./ThreedBaseMapFileDrop";
 import LocalScansGate from "Features/localScans/components/LocalScansGate";
 import BaseMapSelectionOutlineThreed from "./BaseMapSelectionOutlineThreed";
 import ThreedSelectionDimmer from "./ThreedSelectionDimmer";
@@ -3927,7 +3927,7 @@ export default function MainThreedEditor() {
       )}
       {isThreedViewer && <ThreedImageModeOverlay annotations={annotations} />}
       {/* Scope without any base map: message + file drop → create a base map */}
-      {isThreedViewer && <ThreedNoBaseMapHint containerRef={containerRef} />}
+      {isThreedViewer && <ThreedBaseMapFileDrop containerRef={containerRef} />}
       {isThreedViewer && <ThreedHoverTooltip ref={tooltipApiRef} />}
       {/* Altimetry under the cursor (same preference / badge as the 2D
           editor); hidden in walk mode (pointer locked) and under a capture
