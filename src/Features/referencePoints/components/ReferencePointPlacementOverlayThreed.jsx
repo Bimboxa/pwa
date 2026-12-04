@@ -7,9 +7,16 @@ import { setReferencePointPlacementModeActive } from "Features/threedEditor/thre
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import getUserAxesWorldDirections from "Features/threedEditor/utils/getUserAxesWorldDirections";
+import useDrawingPreferredBaseMapId from "Features/threedDrawing/hooks/useDrawingPreferredBaseMapId";
 import useVertexSnap from "Features/threedDrawing/hooks/useVertexSnap";
 import { getMeshAdjacency } from "Features/threedDrawing/services/meshGraphStore";
+import computeSnapTarget from "Features/threedDrawing/utils/computeSnapTarget";
+import intersectAnnotationFace, {
+  buildFacePlaneHit,
+} from "Features/threedDrawing/utils/intersectAnnotationFace";
 import findNearestEdgeSnap from "Features/threedDimensions/utils/findNearestEdgeSnap";
+import intersectScene3d from "Features/scene3d/services/intersectScene3d";
+import usePrepareScene3dPicking from "Features/scene3d/hooks/usePrepareScene3dPicking";
 import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBaseMapPlane";
 
 import createReferencePointService from "../services/createReferencePointService";
@@ -22,8 +29,8 @@ const COLOR_PLANE = "#1565c0";
 const COLOR_GRID = "#6d4c41";
 const COLOR_FREE = "#000000";
 const COLOR_CROSS = "#90a4ae";
+const COLOR_LOCK = "#ff1744";
 
-const SNAP_PX = 12;
 const SNAP_CIRCLE_RADIUS_PX = 6;
 const SNAP_CIRCLE_STROKE_PX = 2;
 // A press that moves further than this is a camera orbit, not a click.
@@ -33,19 +40,25 @@ const COLOR_BY_KIND = {
   VERTEX: COLOR_VERTEX,
   EDGE: COLOR_EDGE,
   PLANE: COLOR_PLANE,
+  FACE: COLOR_PLANE,
+  SCAN: COLOR_PLANE,
   GRID: COLOR_GRID,
   FREE: COLOR_FREE,
 };
 
 // 3D placement tool of the reference points (« Point de repère » command),
-// mounted while threedEditor.referencePointPlacementMode is active. Modelled
-// on the origin phase of « Orienter le repère » (threedAxesPlacement).
-// - pointer move: the point under the cursor, by priority — vertex snap on
-//   every snappable object (existing reference points included) → closest
-//   point on an edge → hit on a base map image plane (cross helper along the
-//   user axes) → node of the ground grid (when shown) → free point on the
-//   horizontal plane of the user frame origin. Shown as a snap ring, the
-//   ghost of the mark and the live X / Y / Z readout.
+// mounted while threedEditor.referencePointPlacementMode is active.
+// - pointer move: the point under the cursor, resolved EXACTLY like the
+//   first point of a 3D drawing (computeSnapTarget, same callbacks as
+//   DrawingOverlayThreed): vertex (existing reference points included) →
+//   edge / its midpoint → point on a scan → node of the ground grid → the
+//   surface under the cursor — a base map plane or the FACE of an annotation
+//   already drawn, the nearest first — refined by the alignment with the
+//   other vertices. Vertices / edges hidden behind that surface are no
+//   targets. Off every surface: a free point on the horizontal plane of the
+//   user frame origin. Shown as a snap ring, the cross helper of the plane
+//   (an arm turns red when aligned), the ghost of the mark and the live
+//   X / Y / Z readout.
 // - click (no drag): creates the reference point there; the tool stays armed.
 // - Escape: exits the tool.
 // Helpers are screen-space SVG; the click handling lives here too (one
@@ -64,7 +77,13 @@ export default function ReferencePointPlacementOverlayThreed() {
   const frameRef = useRef({ yawDeg, axesOrigin });
   frameRef.current = { yawDeg, axesOrigin };
 
+  const preferredBaseMapId = useDrawingPreferredBaseMapId();
+  const preferredBaseMapIdRef = useRef(preferredBaseMapId);
+  preferredBaseMapIdRef.current = preferredBaseMapId;
+
   const { findNearestSnap } = useVertexSnap({ active });
+  // Points can land on the scan base maps, like the first point of a line.
+  usePrepareScene3dPicking(active);
 
   const snapCircleRef = useRef(null);
   const ghostRef = useRef(null);
@@ -107,11 +126,11 @@ export default function ReferencePointPlacementOverlayThreed() {
     }
 
     function updateCross(target, rect) {
-      const show = target?.kind === "PLANE" && target.axisA && target.axisB;
+      const show = Boolean(target?.axisA && target?.axisB);
       [
-        [crossARef, target?.axisA],
-        [crossBRef, target?.axisB],
-      ].forEach(([ref, axis]) => {
+        [crossARef, target?.axisA, target?.lockedAxes?.A],
+        [crossBRef, target?.axisB, target?.lockedAxes?.B],
+      ].forEach(([ref, axis, locked]) => {
         const el = ref.current;
         if (!el) return;
         const a = show ? toScreen(axis[0], rect) : null;
@@ -124,43 +143,85 @@ export default function ReferencePointPlacementOverlayThreed() {
         el.setAttribute("y1", a.sy);
         el.setAttribute("x2", b.sx);
         el.setAttribute("y2", b.sy);
+        el.style.stroke = locked ? COLOR_LOCK : COLOR_CROSS;
         el.style.display = "block";
       });
     }
 
-    function computeTarget(canvasSize) {
-      const vertexSnap = findNearestSnap(ndc, camera, canvasSize, SNAP_PX);
-      if (vertexSnap) return { position: vertexSnap.position, kind: "VERTEX" };
-
-      const edgeSnap = findNearestEdgeSnap(
-        getMeshAdjacency(),
-        ndc,
-        camera,
-        canvasSize,
-        SNAP_PX
-      );
-      if (edgeSnap) return { position: edgeSnap.position, kind: "EDGE" };
-
-      const planeTarget = intersectBaseMapPlane(editor, ndc, camera, {
-        axes: getUserAxesWorldDirections(frameRef.current.yawDeg),
+    // Surface under the cursor, the nearest first: a base map plane, the
+    // face of an annotation, a scan base map (DrawingOverlayThreed's
+    // intersectSurfaces for a first point).
+    function intersectSurface(mNdc, userAxes, snapAxes) {
+      const planHit = intersectBaseMapPlane(editor, mNdc, camera, {
+        preferredBaseMapId: preferredBaseMapIdRef.current,
+        axes: snapAxes,
       });
-      if (planeTarget) {
-        return {
-          position: planeTarget.position,
-          kind: "PLANE",
-          axisA: planeTarget.axisA,
-          axisB: planeTarget.axisB,
+      let best = planHit;
+      let bestDistance = planHit
+        ? camera.position.distanceTo(planHit.position)
+        : Infinity;
+      // A sheet lying on the plan is coplanar with it: the face wins within
+      // the tolerance.
+      const faceHit = intersectAnnotationFace(editor, mNdc, camera, {
+        axes: userAxes,
+      });
+      if (faceHit && faceHit.distance <= bestDistance + 2e-3) {
+        best = faceHit;
+        bestDistance = faceHit.distance;
+      }
+      const scanHit = intersectScene3d(editor, mNdc, camera);
+      if (scanHit?.isPending) return scanHit;
+      if (scanHit && scanHit.distance < bestDistance) {
+        best = {
+          ...buildFacePlaneHit(
+            scanHit.position,
+            scanHit.normal,
+            { baseMapId: scanHit.baseMapId, distance: scanHit.distance },
+            Math.max(0.5, scanHit.distance * 0.04)
+          ),
+          isFace: false,
+          isScan: true,
         };
       }
+      return best;
+    }
 
-      const gridSnap = editor.sceneManager?.groundGridManager?.findSnap?.(
-        ndc,
+    function computeTarget(canvasSize) {
+      const userAxes = getUserAxesWorldDirections(frameRef.current.yawDeg);
+      const snapAxes = userAxes.map((a) => ({ key: a.key, dir: a.dir }));
+      let pending = false;
+      // The cascade of the FIRST point of a 3D drawing (no last vertex).
+      const snap = computeSnapTarget({
+        mouseNdc: ndc,
         camera,
-        canvasSize
-      );
-      if (gridSnap?.position) {
-        return { position: gridSnap.position, kind: "GRID" };
-      }
+        canvasSize,
+        lastVertex: undefined,
+        inProgressPolyline: [],
+        findNearestVertex: (mNdc, cam, sz, options) =>
+          findNearestSnap(mNdc, cam, sz, undefined, options),
+        findNearestEdge: (mNdc, cam, sz, options) =>
+          findNearestEdgeSnap(
+            getMeshAdjacency(),
+            mNdc,
+            cam,
+            sz,
+            undefined,
+            options
+          ),
+        intersectPlane: (mNdc) => {
+          const hit = intersectSurface(mNdc, userAxes, snapAxes);
+          if (hit?.isPending) pending = true;
+          return hit;
+        },
+        alignAdjacency: getMeshAdjacency(),
+        axes: snapAxes,
+        findGridNode: (mNdc, cam, sz) =>
+          editor.sceneManager?.groundGridManager?.findSnap?.(mNdc, cam, sz) ??
+          null,
+      });
+      if (snap?.position) return snap;
+      // A scan still being prepared: no target rather than a point behind it.
+      if (pending) return null;
 
       const [ox, oy, oz] = frameRef.current.axesOrigin ?? [0, 0, 0];
       anchor.set(ox, oy, oz);

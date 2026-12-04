@@ -28,7 +28,12 @@
 const GRID_SECTION = {
   key: "GRID",
   label: "Grille",
-  entries: ["TOGGLE_GRID", "TOGGLE_SCALE_FIGURE", "PLACE_REFERENCE_POINT"],
+  entries: [
+    "TOGGLE_GRID",
+    "TOGGLE_SCALE_FIGURE",
+    "TOGGLE_REFERENCE_POINTS",
+    "PLACE_REFERENCE_POINT",
+  ],
 };
 
 // user frame (3D editor): orient / show / reset the axes

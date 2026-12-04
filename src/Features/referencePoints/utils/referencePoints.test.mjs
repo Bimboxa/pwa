@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import getNextReferencePointName from "./getNextReferencePointName.js";
+import getReferencePointDropPatch from "./getReferencePointDropPatch.js";
 import getReferencePointPxOnBaseMap from "./getReferencePointPxOnBaseMap.js";
 import getReferencePointTooltip from "./getReferencePointTooltip.js";
 import {
@@ -115,5 +116,44 @@ test("tooltip tells the name, and the distance of a projected point", () => {
   assert.equal(
     getReferencePointTooltip({ name: "R2" }, { offset: -2.5 }),
     "Point de repère — R2 (projeté, à 2,50 m du plan)"
+  );
+});
+
+test("dropping a free point moves the point, its distance to the plane kept", () => {
+  const patch = getReferencePointDropPatch({
+    point: { x: 1, y: 3, z: 2 },
+    fromWorld: { x: 1, y: 0, z: 2 },
+    toWorld: { x: 4, y: 0, z: 1 },
+    baseMapPosition: { x: 10, y: 0, z: 10 },
+  });
+  assert.deepEqual(patch, {
+    target: "REFERENCE_POINT",
+    position: { x: 4, y: 3, z: 1 },
+  });
+});
+
+test("dropping a locked point moves the base map the other way", () => {
+  const patch = getReferencePointDropPatch({
+    point: { x: 1, y: 0, z: 2, positionLocked: true },
+    fromWorld: { x: 1, y: 0, z: 2 },
+    toWorld: { x: 4, y: 0, z: 1 },
+    baseMapPosition: { x: 10, y: 0, z: 10 },
+  });
+  assert.deepEqual(patch, {
+    target: "BASE_MAP",
+    position: { x: 7, y: 0, z: 11 },
+  });
+});
+
+test("no drop patch on a zero move or a missing input", () => {
+  const point = { x: 1, y: 0, z: 2 };
+  const at = { x: 1, y: 0, z: 2 };
+  assert.equal(
+    getReferencePointDropPatch({ point, fromWorld: at, toWorld: at }),
+    null
+  );
+  assert.equal(
+    getReferencePointDropPatch({ point, fromWorld: at, toWorld: null }),
+    null
   );
 });
