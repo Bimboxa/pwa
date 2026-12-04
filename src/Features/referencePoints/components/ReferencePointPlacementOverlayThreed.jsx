@@ -3,7 +3,12 @@ import { useEffect, useRef } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { Plane, Raycaster, Vector2, Vector3 } from "three";
 
-import { setReferencePointPlacementModeActive } from "Features/threedEditor/threedEditorSlice";
+import {
+  clearReferencePointCoordBuffers,
+  setReferencePointCoordAxis,
+  setReferencePointCoordBuffer,
+  setReferencePointPlacementModeActive,
+} from "Features/threedEditor/threedEditorSlice";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import getUserAxesWorldDirections from "Features/threedEditor/utils/getUserAxesWorldDirections";
@@ -21,6 +26,11 @@ import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBas
 
 import createReferencePointService from "../services/createReferencePointService";
 import { REFERENCE_POINT_STYLE } from "../constants/referencePoints";
+import {
+  applyCoordBufferKey,
+  applyTypedCoordsToWorld,
+  hasTypedCoord,
+} from "../utils/referencePointTypedCoords";
 import { formatReferencePointCoords } from "../utils/referencePointUserCoords";
 
 const COLOR_VERTEX = "#ff2d8d";
@@ -59,8 +69,14 @@ const COLOR_BY_KIND = {
 //   user frame origin. Shown as a snap ring, the cross helper of the plane
 //   (an arm turns red when aligned), the ghost of the mark and the live
 //   X / Y / Z readout.
-// - click (no drag): creates the reference point there; the tool stays armed.
-// - Escape: exits the tool.
+// - typed coordinates (rectangle-sides pattern): X / Y / Z targets a user
+//   coordinate, digits type it ("-" flips the sign, Backspace erases); a
+//   typed coordinate is forced on the point, the others still follow the
+//   cursor. The buffers live in threedEditor.referencePointPlacementMode and
+//   are mirrored by the drawing helper (SectionReferencePointPlacementHelper).
+// - click (no drag) or Enter: creates the reference point there; the typed
+//   values are cleared, the tool stays armed.
+// - Escape: clears the typed values, else exits the tool.
 // Helpers are screen-space SVG; the click handling lives here too (one
 // effect, the snap under the cursor is local state).
 export default function ReferencePointPlacementOverlayThreed() {
@@ -106,6 +122,7 @@ export default function ReferencePointPlacementOverlayThreed() {
     const UP = new Vector3(0, 1, 0);
 
     let lastSnap = null;
+    let lastRect = null;
     let downPos = null;
     let isDragging = false;
     let creating = false;
@@ -233,30 +250,38 @@ export default function ReferencePointPlacementOverlayThreed() {
       return null;
     }
 
-    function onPointerMove(e) {
-      if (downPos) {
-        const dx = Math.abs(e.clientX - downPos.x);
-        const dy = Math.abs(e.clientY - downPos.y);
-        if (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX) isDragging = true;
-      }
-      const rect = dom.getBoundingClientRect();
-      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      const canvasSize = { width: rect.width, height: rect.height };
+    function getBuffers() {
+      return store.getState().threedEditor.referencePointPlacementMode
+        .coordBuffers;
+    }
 
-      lastSnap = computeTarget(canvasSize);
-      const screen = lastSnap ? toScreen(lastSnap.position, rect) : null;
+    // World position of the point to place: the target under the cursor
+    // with the typed coordinates forced (null: nothing to place).
+    function getFinalPosition() {
+      const world = applyTypedCoordsToWorld(lastSnap?.position, getBuffers());
+      return world ? new Vector3(world.x, world.y, world.z) : null;
+    }
+
+    // Draws the helpers from the cursor target and the typed coordinates.
+    function renderHelpers() {
+      const rect = lastRect ?? dom.getBoundingClientRect();
+      const position = getFinalPosition();
+      const screen = position ? toScreen(position, rect) : null;
       if (!screen) {
         hideAll();
         return;
       }
+      // A typed coordinate moves the point off the snapped target: no snap
+      // ring nor plane cross then.
+      const typed = hasTypedCoord(getBuffers());
       const circle = snapCircleRef.current;
       if (circle) {
         circle.setAttribute("cx", screen.sx);
         circle.setAttribute("cy", screen.sy);
-        circle.style.stroke = COLOR_BY_KIND[lastSnap.kind] ?? COLOR_FREE;
+        circle.style.stroke = COLOR_BY_KIND[lastSnap?.kind] ?? COLOR_FREE;
         // A free point shows the bare ghost, no snap ring.
-        circle.style.display = lastSnap.kind === "FREE" ? "none" : "block";
+        circle.style.display =
+          typed || !lastSnap || lastSnap.kind === "FREE" ? "none" : "block";
       }
       const ghost = ghostRef.current;
       if (ghost) {
@@ -268,33 +293,17 @@ export default function ReferencePointPlacementOverlayThreed() {
       }
       const label = labelRef.current;
       if (label) {
-        label.textContent = formatReferencePointCoords(lastSnap.position);
+        label.textContent = formatReferencePointCoords(position);
         label.setAttribute("x", screen.sx + 16);
         label.setAttribute("y", screen.sy + 22);
         label.style.display = "block";
       }
-      updateCross(lastSnap, rect);
+      updateCross(typed ? null : lastSnap, rect);
     }
 
-    function onPointerLeave() {
-      lastSnap = null;
-      hideAll();
-    }
-
-    function onPointerDown(e) {
-      if (e.button !== 0) return;
-      downPos = { x: e.clientX, y: e.clientY };
-      isDragging = false;
-    }
-
-    async function onPointerUp(e) {
-      if (e.button !== 0) return;
-      const wasDrag = isDragging;
-      const hadDown = Boolean(downPos);
-      downPos = null;
-      isDragging = false;
-      if (!hadDown || wasDrag || creating) return;
-      const position = lastSnap?.position;
+    async function createPoint() {
+      if (creating) return;
+      const position = getFinalPosition();
       if (!position) return;
       const state = store.getState();
       const projectId = state.projects.selectedProjectId;
@@ -307,6 +316,8 @@ export default function ReferencePointPlacementOverlayThreed() {
           scopeId,
           position: { x: position.x, y: position.y, z: position.z },
         });
+        dispatch(clearReferencePointCoordBuffers());
+        renderHelpers();
       } catch (error) {
         console.error("[referencePoints] creation failed", error);
       } finally {
@@ -314,15 +325,96 @@ export default function ReferencePointPlacementOverlayThreed() {
       }
     }
 
+    function onPointerMove(e) {
+      if (downPos) {
+        const dx = Math.abs(e.clientX - downPos.x);
+        const dy = Math.abs(e.clientY - downPos.y);
+        if (dx > DRAG_THRESHOLD_PX || dy > DRAG_THRESHOLD_PX) isDragging = true;
+      }
+      const rect = dom.getBoundingClientRect();
+      lastRect = rect;
+      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      const canvasSize = { width: rect.width, height: rect.height };
+
+      lastSnap = computeTarget(canvasSize);
+      renderHelpers();
+    }
+
+    function onPointerLeave() {
+      lastSnap = null;
+      renderHelpers();
+    }
+
+    function onPointerDown(e) {
+      if (e.button !== 0) return;
+      downPos = { x: e.clientX, y: e.clientY };
+      isDragging = false;
+    }
+
+    function onPointerUp(e) {
+      if (e.button !== 0) return;
+      const wasDrag = isDragging;
+      const hadDown = Boolean(downPos);
+      downPos = null;
+      isDragging = false;
+      if (!hadDown || wasDrag) return;
+      createPoint();
+    }
+
     function onPointerCancel() {
       downPos = null;
       isDragging = false;
     }
 
+    function isTypingTarget(target) {
+      const tag = target?.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable;
+    }
+
     function onKeyDown(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key !== "Escape") return;
-      dispatch(setReferencePointPlacementModeActive(false));
+      if (isTypingTarget(e.target)) return;
+      const mode = store.getState().threedEditor.referencePointPlacementMode;
+      const consume = () => {
+        e.preventDefault();
+        e.stopPropagation();
+      };
+
+      if (e.key === "Escape") {
+        consume();
+        // First press drops the typed values, the next one exits.
+        if (mode.currentAxis || hasTypedCoord(mode.coordBuffers)) {
+          dispatch(clearReferencePointCoordBuffers());
+          renderHelpers();
+        } else {
+          dispatch(setReferencePointPlacementModeActive(false));
+        }
+        return;
+      }
+
+      if (e.key === "Enter") {
+        consume();
+        createPoint();
+        return;
+      }
+
+      // X / Y / Z: targets that coordinate (and clears its typed value).
+      const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
+      if (["x", "y", "z"].includes(letter)) {
+        consume();
+        dispatch(setReferencePointCoordAxis(letter));
+        renderHelpers();
+        return;
+      }
+
+      const axis = mode.currentAxis;
+      if (!axis) return;
+      const buffer = applyCoordBufferKey(mode.coordBuffers[axis], e.key);
+      if (buffer === null) return;
+      consume();
+      dispatch(setReferencePointCoordBuffer({ axis, buffer }));
+      renderHelpers();
     }
 
     dom.addEventListener("pointermove", onPointerMove);

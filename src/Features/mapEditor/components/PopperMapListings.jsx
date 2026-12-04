@@ -116,6 +116,7 @@ import {
 import SectionRevolutionAxes from "Features/revolutionAxes/components/SectionRevolutionAxes";
 import IconButtonCreateBaseMapListing from "Features/baseMapEditor/components/IconButtonCreateBaseMapListing";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
+import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
 import {
@@ -1636,6 +1637,10 @@ export default function PopperMapListings() {
   );
   // « Déplacer » on an offset zone (3D editor): same.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
+  // « Ajouter un point de repère » armed in the 3D editor: same swap.
+  const referencePointPlacementThreedActive = useSelector(
+    selectIsReferencePointPlacementThreedActive
+  );
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   // « Détection des doublons » run displayed (floating helper in drawer mode)
   const duplicatesActive = useSelector(selectDuplicatesDetectionActive);
@@ -2524,7 +2529,8 @@ export default function PopperMapListings() {
     Boolean(meshHelperTool) ||
     (isMeshesModule && activeThreedTool) ||
     sectionLineThreedHelperActive ||
-    offsetZoneMoveActive
+    offsetZoneMoveActive ||
+    referencePointPlacementThreedActive
   ) {
     return <PopperDrawingHelper />;
   }

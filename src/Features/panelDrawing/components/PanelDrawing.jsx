@@ -39,6 +39,7 @@ import { isTemplatelessAnnotationInScope } from "Features/annotations/utils/temp
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
+import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectDuplicatesDetectionActive } from "Features/duplicatesDetection/duplicatesDetectionSlice";
@@ -75,6 +76,9 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   );
   // « Déplacer » on an offset zone (3D editor): helper in the panel too.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
+  const referencePointPlacementThreedActive = useSelector(
+    selectIsReferencePointPlacementThreedActive
+  );
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   // « Détection des doublons » run displayed (status !== idle): the panel
   // swaps to the duplicates helper, below the paste / drawing helpers.
@@ -350,7 +354,8 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
       ) : (enabledDrawingMode ||
           activeThreedTool ||
           sectionBaseMapPlacementActive ||
-          offsetZoneMoveActive) &&
+          offsetZoneMoveActive ||
+          referencePointPlacementThreedActive) &&
         helpersDocked ? (
         <>
           <LeftDrawerPanelHeader title="Dessin d'annotations" />

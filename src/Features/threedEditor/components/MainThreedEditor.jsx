@@ -35,7 +35,6 @@ import useScaleFigure from "Features/scaleFigure/hooks/useScaleFigure";
 import PopperScaleFigure from "Features/scaleFigure/components/PopperScaleFigure";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
 import ReferencePointPlacementOverlayThreed from "Features/referencePoints/components/ReferencePointPlacementOverlayThreed";
-import ReferencePointPlacementToolbarThreed from "Features/referencePoints/components/ReferencePointPlacementToolbarThreed";
 import useSyncReferencePointsThreed from "Features/referencePoints/hooks/useSyncReferencePointsThreed";
 import pickReferencePointAtEvent from "Features/referencePoints/utils/pickReferencePointAtEvent";
 import getReferencePointTooltip from "Features/referencePoints/utils/getReferencePointTooltip";
@@ -3834,7 +3833,9 @@ export default function MainThreedEditor() {
         isBaseMapsModule &&
         leftPanelDocked &&
         !captureFramingActive &&
-        (sectionLineThreedHelperActive || offsetZoneMoveActive) && (
+        (sectionLineThreedHelperActive ||
+          offsetZoneMoveActive ||
+          referencePointPlacementActive) && (
           <PortalEditorFloatingPanels hidden={walkActive}>
             <PopperDrawingHelper />
           </PortalEditorFloatingPanels>
@@ -3983,8 +3984,6 @@ export default function MainThreedEditor() {
           <RotateBaseMapToolbarThreed />
         ) : axesPlacementActive ? (
           <AxesPlacementToolbarThreed />
-        ) : referencePointPlacementActive ? (
-          <ReferencePointPlacementToolbarThreed />
         ) : null)}
       {/* Bottom-left stack, mirror of the 2D editors' (UILayerDesktop):
           altimetry under the cursor — the same device preference as in 2D.

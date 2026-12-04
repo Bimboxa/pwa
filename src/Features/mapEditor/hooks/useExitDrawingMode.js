@@ -15,6 +15,7 @@ import {
   setMergeFacesModeActive,
   setMeshingTool,
   setMoveAnnotationModeActive,
+  setReferencePointPlacementModeActive,
   setRotateAnnotationModeActive,
   setVertexOffsetModeActive,
 } from "Features/threedEditor/threedEditorSlice";
@@ -57,6 +58,10 @@ export default function useExitDrawingMode() {
     // « + fond de plan » of a section mark: drops the previewed page.
     if (selectIsSectionBaseMapPlacementActive(state)) {
       dispatch(stopSectionBaseMapPlacement());
+    }
+    // « Ajouter un point de repère » armed in the 3D editor.
+    if (state.threedEditor.referencePointPlacementMode.active) {
+      dispatch(setReferencePointPlacementModeActive(false));
     }
     // « Déplacer » on an offset zone: the zone goes back where it was.
     cancelOffsetZoneMove({ state, dispatch });

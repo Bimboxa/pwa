@@ -6,6 +6,12 @@ import getReferencePointDropPatch from "./getReferencePointDropPatch.js";
 import getReferencePointPxOnBaseMap from "./getReferencePointPxOnBaseMap.js";
 import getReferencePointTooltip from "./getReferencePointTooltip.js";
 import {
+  applyCoordBufferKey,
+  applyTypedCoordsToWorld,
+  hasTypedCoord,
+  parseCoordBuffer,
+} from "./referencePointTypedCoords.js";
+import {
   formatReferencePointCoords,
   getReferencePointUserCoords,
   getWorldPatchFromUserCoord,
@@ -156,4 +162,42 @@ test("no drop patch on a zero move or a missing input", () => {
     getReferencePointDropPatch({ point, fromWorld: at, toWorld: null }),
     null
   );
+});
+
+test("typed coordinate buffers: digits, separator, sign, erase", () => {
+  let buffer = "";
+  for (const key of ["1", ",", "2", ".", "5"]) {
+    buffer = applyCoordBufferKey(buffer, key) ?? buffer;
+  }
+  assert.equal(buffer, "1.25");
+  assert.equal(applyCoordBufferKey(buffer, "-"), "-1.25");
+  assert.equal(applyCoordBufferKey("-1.25", "-"), "1.25");
+  assert.equal(applyCoordBufferKey(buffer, "Backspace"), "1.2");
+  assert.equal(applyCoordBufferKey(buffer, "a"), null);
+  assert.equal(parseCoordBuffer("-"), null);
+  assert.equal(parseCoordBuffer("-0,8"), -0.8);
+});
+
+test("typed user coordinates are forced on the cursor target (Z up)", () => {
+  const cursor = { x: 1, y: 2, z: 3 };
+  assert.deepEqual(applyTypedCoordsToWorld(cursor, { x: "", y: "7", z: "" }), {
+    x: 1,
+    y: 2,
+    z: 7,
+  });
+  assert.deepEqual(
+    applyTypedCoordsToWorld(cursor, { x: "", y: "", z: "4.5" }),
+    { x: 1, y: 4.5, z: 3 }
+  );
+  assert.equal(hasTypedCoord({ x: "", y: "-", z: "" }), false);
+  assert.equal(hasTypedCoord({ x: "0", y: "", z: "" }), true);
+});
+
+test("without a cursor target the three coordinates must be typed", () => {
+  assert.equal(applyTypedCoordsToWorld(null, { x: "1", y: "2", z: "" }), null);
+  assert.deepEqual(applyTypedCoordsToWorld(null, { x: "1", y: "2", z: "3" }), {
+    x: 1,
+    y: 3,
+    z: 2,
+  });
 });
