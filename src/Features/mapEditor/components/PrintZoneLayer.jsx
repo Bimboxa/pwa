@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 
 import getBaseMapDisplayName from "Features/baseMaps/utils/getBaseMapDisplayName";
+import {
+  formatPrintZoneScale,
+  getScaleFromPrintZone,
+} from "Features/baseMaps/utils/printZone";
 
 // « Zone d'impression » of the main base map: light grey dashed sheet
 // rect in the base map reference frame, rendered OUTSIDE the world group
@@ -31,6 +35,7 @@ import getBaseMapDisplayName from "Features/baseMaps/utils/getBaseMapDisplayName
 // - data-capture-hide: never in the captured / exported images.
 
 const STROKE = "#9e9e9e";
+const STROKE_SELECTED = "#000000";
 const IMAGE_FRAME_STROKE = "#2196f3";
 const HIT_BAND_PX = 8;
 const HANDLE_SIZE_PX = 7;
@@ -87,7 +92,21 @@ export default function PrintZoneLayer({
   const { x, y, width, height } = zone;
   const k = basePose.k || 1;
   const nameS = getBaseMapDisplayName(baseMap).label;
-  const sheetLabelS = "Zone d'impression";
+  // « Zone d'impression — A3 · 1:150 »: sheet format + scale (the stored
+  // one, else the one derived from the base map scale — same as the panel)
+  const sheetScale =
+    zone.scale > 0
+      ? zone.scale
+      : getScaleFromPrintZone(zone, baseMap?.getMeterByPx?.());
+  const sheetInfoS = [
+    zone.format,
+    sheetScale > 0 ? `1:${formatPrintZoneScale(sheetScale)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const sheetLabelS = sheetInfoS
+    ? `Zone d'impression — ${sheetInfoS}`
+    : "Zone d'impression";
   const W = imageSize?.width || 0;
   const H = imageSize?.height || 0;
   const poseTransform = `translate(${basePose.x}, ${basePose.y}) scale(${k})`;
@@ -328,16 +347,17 @@ export default function PrintZoneLayer({
       {showSheet && (
         <g transform={poseTransform}>
           <g>
-            {/* 1. dashed sheet frame (never interactive) */}
+            {/* 1. sheet frame (never interactive): grey dashes, solid black
+                once the base map is explicitly selected */}
             <rect
               x={x}
               y={y}
               width={width}
               height={height}
               fill="none"
-              stroke={STROKE}
+              stroke={explicitlySelected ? STROKE_SELECTED : STROKE}
               strokeWidth={isSelected ? 1 : 0.75}
-              strokeDasharray="4 3"
+              strokeDasharray={explicitlySelected ? undefined : "4 3"}
               vectorEffect="non-scaling-stroke"
               style={{ pointerEvents: "none" }}
             />
