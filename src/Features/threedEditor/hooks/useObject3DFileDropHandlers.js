@@ -187,26 +187,16 @@ export default function useObject3DFileDropHandlers(containerRef) {
       hideGhost();
 
       // Everything read from the event happens before the first await.
-      const { files, rejectedCount } = getModelFilesFromDataTransfer(
-        e.dataTransfer
-      );
+      const { files } = getModelFilesFromDataTransfer(e.dataTransfer);
       const target = resolveTarget(e);
 
       const { createAnnotation, selectedScopeId, activeLayerId, appConfig } =
         latestRef.current;
 
-      if (files.length === 0) {
-        if (rejectedCount > 0) {
-          dispatch(
-            setToaster({
-              message:
-                "Format non pris en charge : déposez un fichier .obj ou .glb.",
-              severity: "warning",
-            })
-          );
-        }
-        return;
-      }
+      // No model file: the drop belongs to the base map creation flow
+      // (useBaseMapFileDropHandlers, capture phase), which reports the
+      // unsupported formats itself. Only the ghost had to go.
+      if (files.length === 0) return;
       if (!selectedScopeId) {
         dispatch(
           setToaster({
