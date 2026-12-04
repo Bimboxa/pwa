@@ -118,7 +118,6 @@ export default function ButtonToggleScaleFigure({
             disabled={!state.enabled}
             sx={{
               p: 0,
-              ml: "-6px",
               width: 14,
               height: 30,
               borderRadius: "4px",
