@@ -68,6 +68,7 @@ import testIsPdf from "Features/pdf/utils/testIsPdf";
 import testIsImage from "Features/files/utils/testIsImage";
 import testIsDwg from "Features/files/utils/testIsDwg";
 import getBlankBaseMapGeometry from "Features/baseMaps/utils/getBlankBaseMapGeometry";
+import { takePendingBaseMapDropFiles } from "Features/mapEditor/services/pendingBaseMapDropFiles";
 
 // files taken by the drop zone: every file-based source, DWG excepted (not
 // supported yet)
@@ -243,6 +244,13 @@ export default function SectionCreateBaseMapFullscreen({
       dispatch(setSelectedBaseMapsListingId(listing.id));
     }
   }, [listingProp?.id, listing?.id, selectedBaseMapsListingId]);
+
+  // Files dropped on an editor without base map (3D scene) before the section
+  // opened: handled like a drop on the section's own drop zone.
+  useEffect(() => {
+    const pendingFiles = takePendingBaseMapDropFiles();
+    if (pendingFiles?.length) handleDropZoneFiles(pendingFiles);
+  }, []);
 
   // handlers
 

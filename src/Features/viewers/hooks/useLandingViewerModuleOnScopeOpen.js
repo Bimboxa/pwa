@@ -4,6 +4,12 @@ import { useSearchParams } from "react-router-dom";
 
 import { setModuleEditorKey, setSelectedViewerKey } from "../viewersSlice";
 import { setPovViewerMode } from "Features/pov/povSlice";
+import { setPopperHidden } from "Features/popperMapListings/popperMapListingsSlice";
+import { setScaleFigureEnabled } from "Features/scaleFigure/scaleFigureSlice";
+import { setEditorGridEnabled } from "Features/editorGrid/editorGridSlice";
+import { setShowCreateBaseMapSection } from "Features/mapEditor/mapEditorSlice";
+
+import { selectSelectedScopeConfiguration } from "Features/scopeConfig/utils/scopeConfigSelectors";
 
 import getInitScopeId from "Features/init/services/getInitScopeId";
 import { DEFAULT_EDITOR_KEY_BY_MODULE } from "Features/init/services/getInitEditorKeyByModule";
@@ -28,7 +34,18 @@ import getUserTrigram from "Features/auth/utils/getUserTrigram";
 // editorsTrigrams) lands on the device's default module (Dessin by default);
 // a READ-ONLY scope (someone else's private Krto) always lands on the Scope
 // module — the overview table, the right place when nothing can be drawn.
+//
+// Configuration landing: the Krto configuration of the scope may declare view
+// defaults (`landing`, schema in appConfig/utils/resolveAppConfig.js). An
+// editable scope then lands on the Dessin module with the declared editor
+// (e.g. the 3D one), whatever the device's default module, and gets the
+// declared view toggles (templates popper hidden, scale figure, grid).
 let lastLandedScopeId = getInitScopeId();
+
+// Last scope whose `landing.hideTemplatesPopper` was applied in this page
+// session: the popper flag is not persisted, so a page refresh — which skips
+// the landing — must hide it again.
+let lastPopperSeededScopeId = null;
 
 export default function useLandingViewerModuleOnScopeOpen() {
   const dispatch = useDispatch();
@@ -61,6 +78,11 @@ export default function useLandingViewerModuleOnScopeOpen() {
   const landOnDrawScopeId = useSelector((s) => s.viewers.landOnDrawScopeId);
   const isNewScopeDrawLanding =
     Boolean(landOnDrawScopeId) && landOnDrawScopeId === selectedScopeId;
+  // View defaults of the scope's Krto configuration (null when none). Needs
+  // the scope record (configurationKey), like the read-only rule.
+  const configurationLanding = useSelector(
+    (s) => selectSelectedScopeConfiguration(s)?.landing ?? null
+  );
 
   // honor ?viewer=3d deep link: don't reset the viewer to MAP when 3D is requested
   const [searchParams] = useSearchParams();
@@ -75,9 +97,11 @@ export default function useLandingViewerModuleOnScopeOpen() {
   // Lands on a module, always on its default editor (the 2D one for the
   // multi-editor modules) even if the module was left on another editor
   // earlier in the session. Single-editor modules have no entry to set.
-  function landOnModule(moduleKey) {
+  // `forcedEditorKey`: editor imposed by the configuration landing.
+  function landOnModule(moduleKey, forcedEditorKey) {
     dispatch(setSelectedViewerKey(moduleKey));
-    const editorKey = DEFAULT_EDITOR_KEY_BY_MODULE[moduleKey];
+    const editorKey =
+      forcedEditorKey ?? DEFAULT_EDITOR_KEY_BY_MODULE[moduleKey];
     if (editorKey) {
       dispatch(setModuleEditorKey({ moduleKey, editorKey }));
     } else if (moduleKey === "POINT_OF_VIEW") {
@@ -102,9 +126,35 @@ export default function useLandingViewerModuleOnScopeOpen() {
     // The landing module depends on the scope record (read-only rule): wait
     // for dexieSyncService to mirror it, keeping the "scope open" event
     // pending — lastLandedScopeId / the ref are NOT consumed yet.
-    if (wantsLanding && !isNewScopeDrawLanding && !hasScopeRecord) return;
+    // The configuration landing of a freshly created scope needs the record
+    // too (configurationKey).
+    if ((wantsLanding || isNewScopeDrawLanding) && !hasScopeRecord) return;
     lastLandedScopeId = selectedScopeId;
     hasSeenScopeInMountRef.current = true;
+
+    // Configuration landing: editable scopes only (a read-only one lands on
+    // the Scope module). A 3D editor is dropped when 3D is disabled.
+    const landing = isReadOnlyScope ? null : configurationLanding;
+    const landingEditorKey =
+      landing?.editorKey &&
+      !(disable3D && isThreedFamilyViewerKey(landing.editorKey))
+        ? landing.editorKey
+        : undefined;
+    const applyLandingToggles = () => {
+      // The popper flag follows the opened scope: shown again for a scope
+      // without the default. Figure and grid are device preferences, only
+      // ever turned on here.
+      dispatch(setPopperHidden(Boolean(landing?.hideTemplatesPopper)));
+      lastPopperSeededScopeId = selectedScopeId;
+      if (landing?.showScaleFigure) dispatch(setScaleFigureEnabled(true));
+      if (landing?.showGrid) dispatch(setEditorGridEnabled(true));
+      // A scope without base map auto-opens the "create a base map" section
+      // while the 2D editor is displayed (MainMapEditorV3), i.e. possibly
+      // before this landing: the 3D editor shows its own hint instead.
+      if (isThreedFamilyViewerKey(landingEditorKey)) {
+        dispatch(setShowCreateBaseMapSection(false));
+      }
+    };
 
     // Read-only scope: the Scope module, whatever the device preference.
     // Editable scope: the device preference — with 3D disabled a 3D-family
@@ -125,7 +175,8 @@ export default function useLandingViewerModuleOnScopeOpen() {
       else dispatch(setSelectedViewerKey("THREED"));
     } else if (isNewScopeDrawLanding) {
       // Freshly created scope: straight to drawing.
-      landOnModule("MAP");
+      landOnModule("MAP", landingEditorKey);
+      applyLandingToggles();
     } else if (wantsLanding) {
       // Landing module on scope OPEN, on its default editor. Skipped on
       // refresh / same-scope reopen, where the previous context is kept, on
@@ -133,7 +184,9 @@ export default function useLandingViewerModuleOnScopeOpen() {
       // still mounted: the current module stays). A module disabled on the
       // opened scope is corrected by useEnsureEnabledModule once scopeConfig
       // hydrates.
-      landOnModule(landingModuleKey);
+      if (landing) landOnModule("MAP", landingEditorKey);
+      else landOnModule(landingModuleKey);
+      applyLandingToggles();
     } else if (
       disable3D &&
       isThreedFamilyViewerKey(store.getState().viewers.selectedViewerKey)
@@ -153,6 +206,27 @@ export default function useLandingViewerModuleOnScopeOpen() {
     defaultModuleKey,
     hasScopeRecord,
     isReadOnlyScope,
+    configurationLanding,
+    dispatch,
+  ]);
+
+  // Page refresh / top-bar scope switch: no landing, but the templates popper
+  // flag is not persisted and follows the scope — seed it once per scope
+  // selection.
+  useEffect(() => {
+    if (!selectedScopeId || !hasScopeRecord) return;
+    if (lastPopperSeededScopeId === selectedScopeId) return;
+    lastPopperSeededScopeId = selectedScopeId;
+    dispatch(
+      setPopperHidden(
+        !isReadOnlyScope && Boolean(configurationLanding?.hideTemplatesPopper)
+      )
+    );
+  }, [
+    selectedScopeId,
+    hasScopeRecord,
+    isReadOnlyScope,
+    configurationLanding,
     dispatch,
   ]);
 }
