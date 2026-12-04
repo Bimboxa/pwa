@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
+import { useLocation } from "react-router-dom";
 
 import {
   setLastRemoteConfiguration,
@@ -17,6 +18,7 @@ export default function useInitCheckRemoteVersion() {
   // data
 
   const appConfig = useAppConfig();
+  const { pathname } = useLocation();
   const jwt = useSelector((s) => s.auth.jwt);
   const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   const lastSyncedVersion = useSelector(
@@ -33,10 +35,21 @@ export default function useInitCheckRemoteVersion() {
   const pullConfig = appConfig?.features?.remoteScopeConfigurations?.pull;
   const mapping = appConfig?.features?.remoteScopeConfigurations?.mapping;
 
+  // helpers
+
+  // The selected scope survives outside the editor (restored from
+  // localStorage at init, kept on the dashboard): only check — and only show
+  // the dialog — on the editor route, where a scope is actually open.
+  const isEditorRoute = pathname === "/";
+
   // effect
 
   useEffect(() => {
+    if (!isEditorRoute) return;
     if (!jwt || !scopeId || !pullConfig) return;
+
+    // Drop a dialog left over from a previous check (other scope / visit).
+    setShowDialog(false);
 
     // Restore synced version from localStorage first
     dispatch(restoreSyncedVersionFromStorage(scopeId));
@@ -100,7 +113,7 @@ export default function useInitCheckRemoteVersion() {
     return () => {
       cancelled = true;
     };
-  }, [jwt, scopeId, pullConfig]);
+  }, [jwt, scopeId, pullConfig, isEditorRoute]);
 
   // handlers
 
@@ -108,5 +121,9 @@ export default function useInitCheckRemoteVersion() {
     setShowDialog(false);
   }, []);
 
-  return { showDialog, remoteConfig, onClose: handleClose };
+  return {
+    showDialog: showDialog && isEditorRoute,
+    remoteConfig,
+    onClose: handleClose,
+  };
 }
