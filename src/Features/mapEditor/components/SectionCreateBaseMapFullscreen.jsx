@@ -35,9 +35,6 @@ import {
 } from "@mui/icons-material";
 import { alpha } from "@mui/material/styles";
 
-import DialogGeneric from "Features/layout/components/DialogGeneric";
-import ButtonGeneric from "Features/layout/components/ButtonGeneric";
-import ImageGeneric from "Features/images/components/ImageGeneric";
 import ContainerFilesSelectorV2 from "Features/files/components/ContainerFilesSelectorV2";
 import SelectorBaseMapListingChipsRow from "Features/baseMaps/components/SelectorBaseMapListingChipsRow";
 import CardCreateBaseMapOption from "Features/baseMaps/components/CardCreateBaseMapOption";
@@ -51,6 +48,7 @@ import {
   IllustrationSatellite,
   IllustrationScene3d,
 } from "Features/baseMaps/components/IllustrationsCreateBaseMap";
+import DialogCreateBaseMapFromImage from "Features/baseMaps/components/DialogCreateBaseMapFromImage";
 import DialogCreateBlankBaseMap from "Features/baseMaps/components/DialogCreateBlankBaseMap";
 import DialogCreateBaseMapFromSatellite from "Features/satelliteMap/components/DialogCreateBaseMapFromSatellite";
 import DialogCreateBaseMapFromScene3d from "Features/scene3d/components/DialogCreateBaseMapFromScene3d";
@@ -104,9 +102,6 @@ export default function SectionCreateBaseMapFullscreen({
   const otherMethodsS = "Autres méthodes";
   const closeS = "Fermer";
 
-  const namePlaceholderS = "Nom du fond de plan";
-  const createS = "Créer le fond de plan";
-
   const dwgTitleS = "Fichier DWG";
   const dwgSubtitleS = "Calques et échelle conservés";
   const pdfTitleS = "PDF";
@@ -152,7 +147,6 @@ export default function SectionCreateBaseMapFullscreen({
 
   const [imageFile, setImageFile] = useState(null);
   const [dxfFile, setDxfFile] = useState(null);
-  const [name, setName] = useState("");
   const [openBlank, setOpenBlank] = useState(false);
   const [openSatellite, setOpenSatellite] = useState(false);
   const [openScene3d, setOpenScene3d] = useState(false);
@@ -196,37 +190,7 @@ export default function SectionCreateBaseMapFullscreen({
   const hasNoListing =
     Array.isArray(listings) && listings.length === 0 && !listingProp;
 
-  const selectedImageUrl = imageFile ? URL.createObjectURL(imageFile) : null;
-
-  const createDisabled = !(name.length > 0 && Boolean(imageFile));
-
-  async function _createBaseMap(file) {
-    const _entity = await createBaseMapFromImage({
-      file,
-      name,
-      listing,
-      meterByPx: null,
-    });
-
-    // clean
-    setImageFile(null);
-    setName("");
-
-    // notify parent (portfolio editor)
-    onCreated?.(_entity);
-  }
-
   // effects
-
-  useEffect(() => {
-    if (imageFile && !name) {
-      const fileName = imageFile.name;
-      const lastDotIndex = fileName.lastIndexOf(".");
-      const nameWithoutExtension =
-        lastDotIndex > 0 ? fileName.substring(0, lastDotIndex) : fileName;
-      setName(nameWithoutExtension);
-    }
-  }, [imageFile]);
 
   // Keep the global selection (topBar chips + PDF creator, which both read
   // s.mapEditor.selectedBaseMapsListingId) aligned with the panel's target
@@ -398,12 +362,21 @@ export default function SectionCreateBaseMapFullscreen({
     setOpenOtherMethods((open) => !open);
   }
 
-  function handleNameChange(e) {
-    setName(e.target.value);
-  }
+  // image flow: name, orientation and optional scale come from the dialog
+  async function handleCreateFromImage({ name, orientation, meterByPx }) {
+    const _entity = await createBaseMapFromImage({
+      file: imageFile,
+      name,
+      listing,
+      meterByPx,
+      orientation,
+    });
 
-  async function handleCreateClick() {
-    await _createBaseMap(imageFile);
+    // clean
+    setImageFile(null);
+
+    // notify parent (portfolio editor)
+    onCreated?.(_entity);
     if (onClose) onClose();
   }
 
@@ -844,37 +817,15 @@ export default function SectionCreateBaseMapFullscreen({
         </Suspense>
       )}
 
-      {/* Naming dialog (image flow) */}
-      <DialogGeneric
-        width={400}
-        open={Boolean(imageFile)}
-        onClose={() => setImageFile(null)}
-      >
-        <Box
-          sx={{
-            p: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <TextField
-            placeholder={namePlaceholderS}
-            value={name}
-            onChange={handleNameChange}
-            size="small"
-            sx={{ mr: 2 }}
-          />
-          <ButtonGeneric
-            label={createS}
-            onClick={handleCreateClick}
-            variant="contained"
-            color="secondary"
-            disabled={createDisabled}
-          />
-        </Box>
-        <ImageGeneric url={selectedImageUrl} />
-      </DialogGeneric>
+      {/* Creation dialog (image flow) */}
+      {imageFile && (
+        <DialogCreateBaseMapFromImage
+          file={imageFile}
+          listing={listing}
+          onClose={() => setImageFile(null)}
+          onCreate={handleCreateFromImage}
+        />
+      )}
 
       <DialogCreateBlankBaseMap
         open={openBlank}
