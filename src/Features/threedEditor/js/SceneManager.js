@@ -19,6 +19,7 @@ import SectionContourManager from "./SectionContourManager";
 import RenderModeManager from "./RenderModeManager";
 import GroundGridManager from "./GroundGridManager";
 import ScaleFigureManager from "./ScaleFigureManager";
+import ReferencePointsManager from "./ReferencePointsManager";
 import SketchPostFxManager from "./postfx/SketchPostFxManager";
 
 import BaseMapsGridManager from "Features/baseMapsGrid3d/js/BaseMapsGridManager";
@@ -92,6 +93,12 @@ export default class SceneManager {
     // the camera. Hidden until MainThreedEditor enables it (scaleFigure
     // slice).
     this.scaleFigureManager = new ScaleFigureManager({ sceneManager: this });
+    // Reference points of the scope (« Point de repère » command): thin
+    // cross hair marks at a fixed screen size, snap vertices. Empty until
+    // MainThreedEditor syncs them (useSyncReferencePointsThreed).
+    this.referencePointsManager = new ReferencePointsManager({
+      sceneManager: this,
+    });
     // AQUARELLE post-processing — created on first use only (ensureSketchPostFx).
     this.sketchPostFx = null;
 
@@ -105,6 +112,7 @@ export default class SceneManager {
     this.camera = this._addCamera();
     this.groundGridManager.init();
     this.scaleFigureManager.init();
+    this.referencePointsManager.init();
     this.axes = this._addAxes();
 
     this._initRenderer();

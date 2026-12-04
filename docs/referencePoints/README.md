@@ -1,0 +1,87 @@
+# Reference points (« Points de repère »)
+
+Named landmarks of a **scope** ("R1", "R2"…), stored in **absolute world
+coordinates**. They do not belong to a base map: every editor shows them and
+every tool can snap on them, so they help placing annotations and base maps
+relative to one another.
+
+Feature folder: `src/Features/referencePoints`.
+
+## Data
+
+Table `db.referencePoints` (Dexie v50):
+
+```
+{ id, projectId, scopeId, name, x, y, z }
+```
+
+- `x, y, z`: world coordinates, Three.js frame, metres, **Y up**.
+- The UI shows **user coordinates** (Z up, same swap as the frame origin of
+  the settings panel): `utils/referencePointUserCoords.js`.
+- Shared table (no ownership guard), soft-deleted, undoable (`UNDO_TABLES`).
+- Ships with the scope: `createKrtoZip` (`tablesWithScopeId`),
+  `createProjectExportZip` (`PROJECT_TABLES`), `duplicateScopeService`;
+  removed by `clearScopeDataService` and `deleteProjectLocalDataService`.
+- Names: `getNextReferencePointName` = `R<max + 1>` over the names made of
+  the prefix and digits only (a renamed point is ignored).
+
+Display preference `referencePoints.visible` (Redux slice, localStorage key
+`referencePoints`, on by default): off = the points are neither drawn nor
+snappable. `useVisibleReferencePoints` is the list every renderer reads.
+
+## Command
+
+`PLACE_REFERENCE_POINT` (`commandsToolbar/commands/placeReferencePoint`),
+2D + 3D, in the « Grille » section of every toolbar layout.
+
+- Button click: arms the placement. Each click creates a point; the tool
+  stays armed (Escape, or the button again, exits). Arming turns the display
+  on.
+- Drop-down arrow: « Afficher les points de repère » switch + the list of the
+  scope's points (click = select, bin = delete).
+
+Placement:
+
+| Editor | Mechanism | Where the point lands |
+|---|---|---|
+| 2D | drawing mode `REFERENCE_POINT`, a ONE_CLICK mode of `InteractionLayer` (its snaps / grid apply), routed by `MainMapEditorV3` to `useCommitReferencePoint2d` — no annotation draft | in the plane of the current base map (`getReferencePointWorldFromBaseMapPx`) |
+| 3D | `threedEditor.referencePointPlacementMode` (mutually exclusive with the other 3D tool modes), `ReferencePointPlacementOverlayThreed` | vertex → edge → base map plane → ground grid node → free point on the horizontal plane of the frame origin |
+
+## Rendering
+
+A thin cross hair + small ring + the name, at a fixed screen size
+(`REFERENCE_POINT_STYLE`), hidden in the captures.
+
+- **2D** — `LayerReferencePoints2d` (mounted by `MainMapEditorV3`, both the
+  MAP and BASE_MAPS instances): each point at its **orthogonal projection** on
+  the displayed base map (`getReferencePointPxOnBaseMap`, horizontal and
+  vertical base maps). The tooltip tells the distance to the plane when the
+  point does not lie on it.
+- **3D** — `threedEditor/js/ReferencePointsManager.js`
+  (`sceneManager.referencePointsManager`, synced by
+  `useSyncReferencePointsThreed`): one sprite per point, drawn over
+  everything, out of the scene raycasts (`pickAt` = screen-space pick used by
+  the click and the hover of `MainThreedEditor`).
+
+Selection: item `{ id, type: "REFERENCE_POINT" }` of the shared selection
+slice → `PopperReferencePoint` (where the annotation edit toolbar stands):
+editable name, editable X / Y / Z, delete (also the Delete key).
+
+## Snapping
+
+- **3D**: each sprite carries `userData.isReferencePoint`; `buildIndex`
+  (`useVertexSnap`) adds the visible ones as lone vertices, so every 3D tool
+  snaps on them (drawing, annotation move / rotate targets, base map move /
+  rotate, frame placement). The sync effect bumps the snap index epoch after
+  posing the marks.
+- **2D**: `MainMapEditorV3` passes the projections to `InteractionLayer`
+  (`referenceSnapPoints`), which appends a pseudo annotation carrying
+  id-less `_snapPoints` to `annotationsForSnap` — the channel `getBestSnap`
+  and the ortho axis snap already read. Snapping on one creates an
+  independent point.
+
+## Not done
+
+- Dragging a mark to move it (edit X / Y / Z in the toolbar instead).
+- The 2D placement always lands in the base map plane: no height input at
+  creation.

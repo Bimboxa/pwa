@@ -127,6 +127,10 @@ export default async function duplicateScopeService({
     await db.blocks.where("scopeId").equals(scope.id).toArray()
   ).filter(notDeleted);
 
+  const sourceReferencePoints = (
+    await db.referencePoints.where("scopeId").equals(scope.id).toArray()
+  ).filter(notDeleted);
+
   const [
     sourceTemplates,
     sourceAnnotationsAll,
@@ -409,6 +413,14 @@ export default async function duplicateScopeService({
     id: blockIdMap[b.id],
     scopeId: newScopeId,
   }));
+  // Reference points (Features/referencePoints): world coordinates, nothing
+  // to remap but the ids.
+  const referencePointIdMap = buildIdMap(sourceReferencePoints);
+  const newReferencePoints = sourceReferencePoints.map((p) => ({
+    ...prepareCopy(p, createdBy),
+    id: referencePointIdMap[p.id],
+    scopeId: newScopeId,
+  }));
   // BLOCK templates follow the copy of their block.
   newTemplates.forEach((t) => {
     if (t.blockId) t.blockId = blockIdMap[t.blockId] ?? t.blockId;
@@ -585,6 +597,7 @@ export default async function duplicateScopeService({
           db.relAnnotationMappingCategory,
           db.meshPaints,
           db.blocks,
+          db.referencePoints,
           db.baseMapViews,
           db.dimensions3d,
           db.scopeConfigs,
@@ -624,6 +637,8 @@ export default async function duplicateScopeService({
           if (newMeshPaints.length > 0)
             await db.meshPaints.bulkAdd(newMeshPaints);
           if (newBlocks.length > 0) await db.blocks.bulkAdd(newBlocks);
+          if (newReferencePoints.length > 0)
+            await db.referencePoints.bulkAdd(newReferencePoints);
           if (newBaseMapViews.length > 0)
             await db.baseMapViews.bulkAdd(newBaseMapViews);
           if (newDimensions3d.length > 0)

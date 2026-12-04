@@ -109,6 +109,11 @@ import UILayer from "./UILayer";
 import PhotoPlanMaskLayer from "Features/photoPlans/components/PhotoPlanMaskLayer";
 import LayerAiDetectionScan from "Features/aiSessions/components/LayerAiDetectionScan";
 import LayerScaleFigure2d from "Features/scaleFigure/components/LayerScaleFigure2d";
+import LayerReferencePoints2d from "Features/referencePoints/components/LayerReferencePoints2d";
+import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
+import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
+import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
+import { REFERENCE_POINT_DRAWING_MODE } from "Features/referencePoints/constants/referencePoints";
 import PhotoPlanGuideLinesLayer from "Features/photoPlans/components/PhotoPlanGuideLinesLayer";
 import PhotoPlanReprojectedAnnotationsLayer from "Features/photoPlans/components/PhotoPlanReprojectedAnnotationsLayer";
 import TopPhotoPlanChips from "Features/photoPlans/components/TopPhotoPlanChips";
@@ -1103,6 +1108,18 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     selectedNode?.origin,
     annotations?.length,
   ]);
+
+  // reference points (Features/referencePoints): projections of the scope's
+  // points on this base map (drawn + snap targets) and the 2D placement.
+
+  const referencePointsOnBaseMap = useReferencePointsOnBaseMap(baseMap, {
+    enabled: isActiveViewer,
+  });
+  const referenceSnapPoints = useMemo(
+    () => referencePointsOnBaseMap.map(({ px }) => ({ x: px.x, y: px.y })),
+    [referencePointsOnBaseMap]
+  );
+  const commitReferencePoint2d = useCommitReferencePoint2d(baseMap);
 
   // handler - commit drawing
 
@@ -3078,7 +3095,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               newAnnotation={newAnnotation}
               ref={interactionLayerRef}
               showBgImage={showBgImage}
+              referenceSnapPoints={referenceSnapPoints}
               onCommitDrawing={({ points, event, cutHostId, options }) => {
+                // « Point de repère »: a scope landmark, not an annotation.
+                if (enabledDrawingMode === REFERENCE_POINT_DRAWING_MODE) {
+                  return commitReferencePoint2d(points);
+                }
                 // COMPLETE_ANNOTATION: extend existing annotation
                 if (options?.completeAnnotationId) {
                   return handleCompleteAnnotationCommit(points, options);
@@ -3386,6 +3408,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   <LayerScaleFigure2d baseMap={baseMap} basePose={basePose} />
                 )}
 
+                {/* Reference points of the scope (« Point de repère »
+                        command), projected on this base map. */}
+                <LayerReferencePoints2d
+                  items={referencePointsOnBaseMap}
+                  basePose={basePose}
+                  interactive={!enabledDrawingMode}
+                />
+
                 {/* PhotoPlan quick-flatten guide lines (Transfo. tool):
                         draggable vanishing lines over the photo. */}
                 {baseMap?.isPhoto && (
@@ -3513,6 +3543,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               dragged over the top bar and the commands toolbar. */}
           <PortalEditorFloatingPanels>
             <PopperEditAnnotation viewerKey={forViewerKey} />
+            <PopperReferencePoint viewerKey={forViewerKey} />
             <PopperEditAnnotations
               viewerKey={forViewerKey}
               allAnnotations={annotations}

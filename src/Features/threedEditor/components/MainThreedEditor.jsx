@@ -33,6 +33,13 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useEditorGrid from "Features/editorGrid/hooks/useEditorGrid";
 import useScaleFigure from "Features/scaleFigure/hooks/useScaleFigure";
 import PopperScaleFigure from "Features/scaleFigure/components/PopperScaleFigure";
+import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
+import ReferencePointPlacementOverlayThreed from "Features/referencePoints/components/ReferencePointPlacementOverlayThreed";
+import ReferencePointPlacementToolbarThreed from "Features/referencePoints/components/ReferencePointPlacementToolbarThreed";
+import useSyncReferencePointsThreed from "Features/referencePoints/hooks/useSyncReferencePointsThreed";
+import pickReferencePointAtEvent from "Features/referencePoints/utils/pickReferencePointAtEvent";
+import getReferencePointTooltip from "Features/referencePoints/utils/getReferencePointTooltip";
+import { buildReferencePointSelectionItem } from "Features/referencePoints/utils/referencePointSelection";
 import {
   SCALE_FIGURE_SELECTION_ITEM,
   selectIsScaleFigureSelected,
@@ -379,6 +386,8 @@ export default function MainThreedEditor() {
   // Pointer cursor shown over a section mark (BASE_MAP_LINK): a thin target,
   // the cursor tells it is clickable.
   const sectionMarkCursorRef = useRef(false);
+  // Pointer cursor set by the hover of a reference point mark.
+  const referencePointCursorRef = useRef(false);
   // Mesh annotations: the hover addresses one face / edge ("F3", "E2_7").
   const lastHoveredPartKeyRef = useRef(null);
   // Quantities of the hovered face of a regular annotation, computed once per
@@ -567,7 +576,10 @@ export default function MainThreedEditor() {
   // slice excludes from meshing too), and for « Déplacer » / « Tourner »
   // carrying a cut line.
   const axesPlacementModeActive = useSelector(
-    (s) => s.threedEditor.axesPlacementMode.active
+    (s) =>
+      s.threedEditor.axesPlacementMode.active ||
+      // Same for the placement of reference points.
+      s.threedEditor.referencePointPlacementMode.active
   );
   const baseMapPoseModeActive = useSelector(
     (s) =>
@@ -726,10 +738,19 @@ export default function MainThreedEditor() {
   const axesPlacementActive = useSelector(
     (s) => s.threedEditor.axesPlacementMode.active
   );
-  const axesPlacementActiveRef = useRef(axesPlacementActive);
+  // The placement of reference points (« Point de repère » command) owns
+  // the pointer the same way (ReferencePointPlacementOverlayThreed): it
+  // shares the ref, so every guard of the frame placement covers it.
+  const referencePointPlacementActive = useSelector(
+    (s) => s.threedEditor.referencePointPlacementMode.active
+  );
+  const axesPlacementActiveRef = useRef(
+    axesPlacementActive || referencePointPlacementActive
+  );
   useEffect(() => {
-    axesPlacementActiveRef.current = axesPlacementActive;
-  }, [axesPlacementActive]);
+    axesPlacementActiveRef.current =
+      axesPlacementActive || referencePointPlacementActive;
+  }, [axesPlacementActive, referencePointPlacementActive]);
 
   // Same pattern for the "Déplacer" (move annotation) mode —
   // useMoveAnnotationPointerHandlers owns the pointer while active.
@@ -847,6 +868,8 @@ export default function MainThreedEditor() {
   useDeleteMesh3dPartsOnKeyboard();
   useRotateBaseMapPointerHandlers();
   useAxesPlacementPointerHandlers();
+  // Reference points of the scope → sceneManager.referencePointsManager.
+  useSyncReferencePointsThreed({ threedEditorRef, rendererIsReady });
   useWalkMode();
   useObject3DPlacementHandlers();
   // Model files (.obj / .glb) dropped from the OS → templateless OBJECT_3D.
@@ -1579,6 +1602,31 @@ export default function MainThreedEditor() {
           break;
         }
         return;
+      }
+
+      // Reference point (« Point de repère » command) clicked: its mark is
+      // drawn over everything, so it wins over whatever lies behind. It
+      // becomes the selection (PopperReferencePoint shows its name and its
+      // coordinates). Out of the scene raycast: screen-space pick.
+      if (!isPickMode && !event.shiftKey && !isRightClick) {
+        const referenceHit = pickReferencePointAtEvent(
+          sceneManager,
+          event,
+          rect
+        );
+        if (referenceHit) {
+          clearFaceStipple();
+          dispatch(setSelectedBaseMapId(null));
+          dispatch(setSelectedNode(null));
+          dispatch(
+            setSelectedItem(buildReferencePointSelectionItem(referenceHit.id))
+          );
+          dispatch(setShowAnnotationsProperties(false));
+          dispatch(clearSubSelection());
+          dispatch(setAnnotationToolbarPosition(null));
+          dispatch(setAnnotationsToolbarPosition(null));
+          return;
+        }
       }
 
       // Scale figure (« Personnage » command) clicked — on the character
@@ -2954,6 +3002,45 @@ export default function MainThreedEditor() {
       !sweepProfileAnnotationIdRef.current;
     const intersects = raycastScene(event, rect, { hatchGaps: isPlainHover });
 
+    // Reference point under the cursor (« Point de repère » command): its
+    // own tooltip, no annotation hover behind it.
+    const referenceHit = isPlainHover
+      ? pickReferencePointAtEvent(sceneManager, event, rect)
+      : null;
+    if (referenceHit) {
+      if (prevHoveredObjectRef.current) {
+        const prevId = prevHoveredObjectRef.current.userData?.nodeId;
+        applyAnnotationMaterialState(
+          prevHoveredObjectRef.current,
+          getStateForId(prevId, false)
+        );
+        prevHoveredObjectRef.current = null;
+        threedEditor.renderScene?.();
+      }
+      lastHoveredIdRef.current = null;
+      lastHoveredPartKeyRef.current = null;
+      clearSubHoverHelper();
+      clearFaceStipple();
+      clearMeshEdgeHover();
+      clearPaintHover();
+      domElement.style.cursor = "pointer";
+      referencePointCursorRef.current = true;
+      const containerRect = containerRef.current?.getBoundingClientRect();
+      if (containerRect) {
+        tooltipApiRef.current?.setText(
+          getReferencePointTooltip(referenceHit.point),
+          event.clientX - containerRect.left + 15,
+          event.clientY - containerRect.top + 15
+        );
+      }
+      return;
+    }
+    if (referencePointCursorRef.current) {
+      referencePointCursorRef.current = false;
+      domElement.style.cursor = "";
+      tooltipApiRef.current?.clear();
+    }
+
     // Painted part under the cursor: its own helper + tooltip (painting
     // template, « Arête · 3,20 ml »), no host hover / sub-element hover.
     const paintHit = isPlainHover
@@ -3800,6 +3887,7 @@ export default function MainThreedEditor() {
         <PortalEditorFloatingPanels>
           <PopperEditAnnotation viewerKey="THREED" />
           <PopperScaleFigure />
+          <PopperReferencePoint viewerKey="THREED" />
           <ThreedPopperEditAnnotations />
           <PopperEditMesh3d viewerKey="THREED" />
           <PopperEditMeshes3d viewerKey="THREED" />
@@ -3895,6 +3983,8 @@ export default function MainThreedEditor() {
           <RotateBaseMapToolbarThreed />
         ) : axesPlacementActive ? (
           <AxesPlacementToolbarThreed />
+        ) : referencePointPlacementActive ? (
+          <ReferencePointPlacementToolbarThreed />
         ) : null)}
       {/* Bottom-left stack, mirror of the 2D editors' (UILayerDesktop):
           altimetry under the cursor — the same device preference as in 2D.
@@ -3984,6 +4074,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <MoveOffsetZoneOverlayThreed />}
       {isThreedViewer && <RotateBaseMapOverlayThreed />}
       {isThreedViewer && <AxesPlacementOverlayThreed />}
+      {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}
       {isThreedViewer && <RotateAnnotationOverlayThreed />}
       {isThreedViewer && rendererIsReady && <ThreedMeshes />}

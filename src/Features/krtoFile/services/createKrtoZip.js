@@ -79,6 +79,9 @@ export default async function createKrtoZip(scopeId, options) {
         // AI sessions (Features/aiSessions): the trace of the AI sessions
         // launched in the scope (launcher, tokens, cost, detected templates).
         "aiSessions",
+        // Reference points (Features/referencePoints): the scope's named
+        // landmarks, in absolute world coordinates.
+        "referencePoints",
     ]);
 
     // Tables avec listingId (sans projectId)

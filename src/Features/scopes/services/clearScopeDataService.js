@@ -44,6 +44,8 @@ export default async function clearScopeDataService(scopeId) {
         // Comments of this scope (Features/comments); their image files go
         // with the COMMENT listing below (fileListingIds).
         await db.comments.where("scopeId").equals(scopeId).delete();
+        // Reference points of this scope (Features/referencePoints).
+        await db.referencePoints.where("scopeId").equals(scopeId).delete();
 
         // SCOPE-scoped resources (dropped in the panel with "Cette scope"):
         // their main file goes too unless another live resource shares it
