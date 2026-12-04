@@ -35,8 +35,8 @@ import selectHideBaseMapImagesIn3d from "Features/threedEditor/utils/selectHideB
 // as useApplyBaseMapOpacityIn3d.
 //
 // Base maps of the listings disabled for the scope (folder eye-off,
-// scope.baseMapsSettings.disabledListingIds) never participate — except the
-// main one — whatever their persisted toggles say (see useDisabledBaseMapIds).
+// scope.baseMapsSettings.disabledListingIds) never participate, whatever
+// their persisted toggles say (see useDisabledBaseMapIds).
 // A loaded group whose folder gets disabled is hidden live, no scene reload.
 //
 // `rendererIsReady` MUST be a dependency: when the baseMaps resolve BEFORE the
@@ -82,9 +82,12 @@ export default function useApplyBaseMapVisibilityIn3d({
     (s) => s.threedEditor.hiddenScene3dBaseMapIdsIn3d
   );
   const mainBaseMap = useMainBaseMap();
-  // blocks context: the extra base maps are of the main one's family
+  // blocks context: the extra base maps are of the main one's family.
+  // Hidden folders included: their already loaded groups must be seen by the
+  // pass below to be hidden (isDisabled).
   const { value: baseMaps = [] } = useBaseMaps({
     filterByBlocksContext: true,
+    includeDisabledListings: true,
   });
   const { disabledIds, disabledKey } = useDisabledBaseMapIds();
   // Main base map = plan view of revolution axes: the base maps their

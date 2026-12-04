@@ -54,16 +54,24 @@ export default function useAutoLoadMapsInThreedEditor({
   // visible extras are still included so they survive a main-base-map change,
   // which legitimately rebuilds the scene (annotations re-attach).
   useEffect(() => {
-    if (!threedEditor?.loadMaps || !mainBaseMap?.id) return;
+    if (!threedEditor?.loadMaps) return;
+    const mainId = mainBaseMap?.id ?? null;
+    // No main base map (scope switch onto hidden folders, deselection): the
+    // editor instance outlives the scope, so the groups of the previous main
+    // must be dropped explicitly. Nothing to do on an empty scene (startup).
+    if (!mainId) {
+      const imagesMap = threedEditor.sceneManager?.imagesManager?.imagesMap;
+      if (Object.keys(imagesMap ?? {}).length === 0) return;
+    }
     const state = store.getState().threedEditor;
     const visibleIds = state.visibleBaseMapIdsIn3d || [];
     const hiddenScanIds = state.hiddenScene3dBaseMapIdsIn3d || [];
     const extras = baseMaps.filter((b) =>
-      isExtra(b, mainBaseMap.id, visibleIds, hiddenScanIds)
+      isExtra(b, mainId, visibleIds, hiddenScanIds)
     );
     // Opacity is owned by ImagesManager (recorded desired state, applied at
     // mesh attach) — nothing to pass here.
-    threedEditor.loadMaps([mainBaseMap, ...extras]);
+    threedEditor.loadMaps(mainId ? [mainBaseMap, ...extras] : extras);
     dispatch(bumpBaseMapsLoadTick());
   }, [rendererIsReady, mainBaseMap?.id, baseMapsKey]);
 
