@@ -11,6 +11,7 @@ import getLegendGroupHeaders, {
 import isComponentTemplate from "Features/annotationComponents/utils/isComponentTemplate";
 import { getOffsetLineLegendProps } from "Features/annotations/utils/getAnnotationOffsetLineConfig";
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 export default function useLegendItems() {
   // data
@@ -73,7 +74,10 @@ export default function useLegendItems() {
             // CIRCULATION: the glyph is the band with an arrow inside.
             circulation: getCirculationLegendProps(annotation, template),
             label: (() => {
-              const base = template?.labelLegend || (template?.label ?? "A définir");
+              const name = template?.labelLegend || (template?.label ?? "A définir");
+              // locked RECTANGLE dimensions, then the height
+              const sizeLabel = getRectangleLockedSizeLabel(template);
+              const base = sizeLabel ? `${name} ${sizeLabel}` : name;
               const h = Number(template?.height);
               return Number.isFinite(h) && h > 0
                 ? `${base} [ht. ${h.toFixed(2)} m]`

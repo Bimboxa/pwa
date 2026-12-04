@@ -21,6 +21,7 @@ import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTe
 import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
 import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 import groupAnnotationTemplatesByGroupLabel from "Features/annotations/utils/groupAnnotationTemplatesByGroupLabel";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // ---------------------------------------------------------------------------
 // ListListingAnnotationTemplatesGrouped — the "Gabarits" card of the listing
@@ -119,6 +120,14 @@ function SortableTemplateRow({ template, spriteImage, qtyLabel, onSelect }) {
           }}
         >
           {template.label}
+          {getRectangleLockedSizeLabel(template) && (
+            <Typography
+              component="span"
+              sx={{ fontSize: "10px", color: "text.secondary", ml: 0.5 }}
+            >
+              {getRectangleLockedSizeLabel(template)}
+            </Typography>
+          )}
           {template.height != null && (
             <Typography
               component="span"

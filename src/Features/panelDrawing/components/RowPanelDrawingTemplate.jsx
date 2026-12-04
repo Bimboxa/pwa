@@ -28,6 +28,7 @@ import {
   formatTemplateQtiesLine,
   formatTemplateQtiesTooltip,
 } from "Features/annotations/utils/mergePaintedQtiesIntoTemplateQties";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // ---------------------------------------------------------------------------
 // RowPanelDrawingTemplate — one template row of the Dessin panel: hover drag
@@ -274,6 +275,14 @@ export default function RowPanelDrawingTemplate({
               }}
             >
               {annotationTemplate.label}
+              {getRectangleLockedSizeLabel(annotationTemplate) && (
+                <Typography
+                  component="span"
+                  sx={{ fontSize: "10px", color: "text.secondary", ml: 0.5 }}
+                >
+                  {getRectangleLockedSizeLabel(annotationTemplate)}
+                </Typography>
+              )}
               {annotationTemplate.height != null && (
                 <Typography
                   component="span"

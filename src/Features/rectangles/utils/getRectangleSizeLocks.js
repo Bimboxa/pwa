@@ -7,6 +7,8 @@
 //   - "size"       → legacy key, both dimensions
 // A locked dimension is forced onto every annotation of the template at read
 // time (getAnnotationPropsFromAnnotationTemplateProps) and cannot be resized.
+// The template form has ONE padlock writing both keys; a single key only
+// exists in older data.
 // An unlocked dimension is only the default value used at placement.
 //
 // Pure module (no imports): shared by the node, the drag preview, the
@@ -15,6 +17,12 @@
 export const RECTANGLE_LOCK_WIDTH_KEY = "sizeWidth";
 export const RECTANGLE_LOCK_HEIGHT_KEY = "sizeHeight";
 const LEGACY_LOCK_KEY = "size";
+// Every key that locks a dimension — the template form toggles them together.
+export const RECTANGLE_LOCK_KEYS = [
+  RECTANGLE_LOCK_WIDTH_KEY,
+  RECTANGLE_LOCK_HEIGHT_KEY,
+  LEGACY_LOCK_KEY,
+];
 
 function isPositive(value) {
   return Number.isFinite(value) && value > 0;

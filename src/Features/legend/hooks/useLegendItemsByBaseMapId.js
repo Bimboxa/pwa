@@ -9,11 +9,12 @@ import isComponentTemplate from "Features/annotationComponents/utils/isComponent
 import { getOffsetLineLegendProps } from "Features/annotations/utils/getAnnotationOffsetLineConfig";
 import filterAnnotationsByViewBox from "Features/annotations/utils/filterAnnotationsByViewBox";
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // includeHiddenInLegend: keep the templates flagged `hiddenInLegend` (tagged
 // `hiddenInLegend: true` on their item) without the eye-hidden ones — used by
 // the capture legend editor, which lists them so they can be re-enabled.
-export default function useLegendItemsByBaseMapId(baseMapId, { viewBox, disabledAnnotationTemplates, disabledLayerIds, hiddenAnnotationIdSet, includeHidden, includeHiddenInLegend = false, hideHeight = false } = {}) {
+export default function useLegendItemsByBaseMapId(baseMapId, { viewBox, disabledAnnotationTemplates, disabledLayerIds, hiddenAnnotationIdSet, includeHidden, includeHiddenInLegend = false, hideHeight = false, hideSize = false } = {}) {
   // data
 
   const annotationTemplates = useAnnotationTemplates({ sortByOrder: true });
@@ -95,7 +96,12 @@ export default function useLegendItemsByBaseMapId(baseMapId, { viewBox, disabled
               ? template.color2D
               : null,
           label: (() => {
-            const base = template?.labelLegend || (template?.label ?? "A définir");
+            const name = template?.labelLegend || (template?.label ?? "A définir");
+            // locked RECTANGLE dimensions, then the height
+            const sizeLabel = hideSize
+              ? null
+              : getRectangleLockedSizeLabel(template);
+            const base = sizeLabel ? `${name} ${sizeLabel}` : name;
             // height may have been persisted as a string by older builds
             const height = Number(template?.height);
             return !hideHeight && Number.isFinite(height) && height > 0

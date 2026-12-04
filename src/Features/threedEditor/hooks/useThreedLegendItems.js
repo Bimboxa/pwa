@@ -21,6 +21,7 @@ import {
 } from "Features/annotations/constants/drawingShapeConfig";
 import { toWatercolorHexColor } from "Features/threedEditor/js/postfx/aquarelleMaterials";
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 /**
  * Builds the flat legend list for the 3D viewer from the exact annotation set
@@ -199,7 +200,10 @@ export default function useThreedLegendItems(
         groupLabelHiddenInLegend: Boolean(template.groupLabelHiddenInLegend),
         hiddenInLegend: Boolean(template.hiddenInLegend),
         label: (() => {
-          const base = template.labelLegend || (template.label ?? "A définir");
+          const name = template.labelLegend || (template.label ?? "A définir");
+          // locked RECTANGLE dimensions, then the height
+          const sizeLabel = getRectangleLockedSizeLabel(template);
+          const base = sizeLabel ? `${name} ${sizeLabel}` : name;
           const h = Number(template.height);
           return Number.isFinite(h) && h > 0
             ? `${base} [ht. ${h.toFixed(2)} m]`

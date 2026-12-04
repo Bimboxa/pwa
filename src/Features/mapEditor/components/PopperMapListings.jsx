@@ -165,6 +165,7 @@ import getLocationTemplateListingIds from "Features/businessObjects/utils/getLoc
 import useBusinessObjectsModuleLabel from "Features/businessObjects/hooks/useBusinessObjectsModuleLabel";
 import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 import SectionPopperBusinessObjects from "Features/popperMapListings/components/SectionPopperBusinessObjects";
+import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // Drawing shapes the Maillage module arms from their template row (they ride
 // the 3D drawing mode: the 2-click cote, the ruler chain).
@@ -635,6 +636,18 @@ function AnnotationTemplateRow({
                 }}
               >
                 {annotationTemplate.label}
+                {getRectangleLockedSizeLabel(annotationTemplate) && (
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontSize: "10px",
+                      color: "text.secondary",
+                      ml: 0.5,
+                    }}
+                  >
+                    {getRectangleLockedSizeLabel(annotationTemplate)}
+                  </Typography>
+                )}
                 {annotationTemplate.height != null && (
                   <Typography
                     component="span"
