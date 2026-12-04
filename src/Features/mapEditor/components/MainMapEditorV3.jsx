@@ -510,7 +510,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const baseMap = useMainBaseMap();
   // Last toolbar edits of the "Dessin" IMAGE draft, reused by image file drops.
   const templatelessImageDraftProps = useSelector(
-    (s) => s.mapEditor.draftPropsByTemplateId?.[getTemplatelessDraftKey("IMAGE")]
+    (s) =>
+      s.mapEditor.draftPropsByTemplateId?.[getTemplatelessDraftKey("IMAGE")]
   );
   track("baseMap", baseMap?.id);
 
@@ -1524,7 +1525,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       if (rejectedCount > 0) {
         dispatch(
           setToaster({
-            message: "Format non pris en charge : déposez un fichier .obj ou .glb.",
+            message:
+              "Format non pris en charge : déposez un fichier .obj ou .glb.",
             severity: "warning",
           })
         );
@@ -1539,7 +1541,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       try {
         draft = await getObject3DDropDraftFromFile(file);
       } catch (error) {
-        console.error("[handleCommitObject3DFileDrop] unreadable model file", error);
+        console.error(
+          "[handleCommitObject3DFileDrop] unreadable model file",
+          error
+        );
       }
       if (!draft) {
         failedCount += 1;
@@ -1941,9 +1946,33 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // handlers
 
+  const isPrintZoneLayerShown =
+    (forViewerKey === "BASE_MAPS" ||
+      (forViewerKey === "MAP" && isDessinModule)) &&
+    Boolean(baseMap?.getPrintZone?.()) &&
+    !baseMap.isPhoto &&
+    !imageModeActive &&
+    !versionCompareEnabled;
+  const isPrintZoneSheetShown = isPrintZoneLayerShown && showPrintZoneSheet;
+
+  // Zoom out ("Z"): the base map fills the viewport — the print zone sheet
+  // instead while its dashed frame is displayed (the sheet centre is the
+  // world origin, see zonePoseInBg).
   const handleResetCamera = () => {
+    const sheetCameraMatrix =
+      isPrintZoneSheetShown && zonePoseInBg
+        ? getDefaultCameraMatrix({
+            baseSize: resolvedPrintZone,
+            viewport,
+            basePose: {
+              x: -resolvedPrintZone.width / 2,
+              y: -resolvedPrintZone.height / 2,
+              k: 1,
+            },
+          })
+        : null;
     interactionLayerRef.current?.setCameraMatrix(
-      defaultCameraMatrixRef.current
+      sheetCameraMatrix ?? defaultCameraMatrixRef.current
     );
   };
 
@@ -3379,27 +3408,22 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
               {/* Print zone: dashed sheet frame (+ name in Dessin), outside
                         the dimmed group so it stays clickable with a selection. */}
-              {(forViewerKey === "BASE_MAPS" ||
-                (forViewerKey === "MAP" && isDessinModule)) &&
-                baseMap?.getPrintZone?.() &&
-                !baseMap.isPhoto &&
-                !imageModeActive &&
-                !versionCompareEnabled && (
-                  <PrintZoneLayer
-                    baseMap={baseMap}
-                    basePose={basePose}
-                    isSelected={isPrintZoneSelected}
-                    explicitlySelected={isPrintZoneExplicitlySelected}
-                    interactive={printZoneInteractive && !imageModeActive}
-                    showName={forViewerKey === "MAP"}
-                    showSheet={showPrintZoneSheet}
-                    onSelect={handlePrintZoneSelect}
-                    onSelectBaseMap={handleBaseMapNameSelect}
-                    onDeselect={handlePrintZoneDeselect}
-                    onLiveTransform={handlePrintZoneLiveTransform}
-                    onCommit={handlePrintZoneCommit}
-                  />
-                )}
+              {isPrintZoneLayerShown && (
+                <PrintZoneLayer
+                  baseMap={baseMap}
+                  basePose={basePose}
+                  isSelected={isPrintZoneSelected}
+                  explicitlySelected={isPrintZoneExplicitlySelected}
+                  interactive={printZoneInteractive && !imageModeActive}
+                  showName={forViewerKey === "MAP"}
+                  showSheet={showPrintZoneSheet}
+                  onSelect={handlePrintZoneSelect}
+                  onSelectBaseMap={handleBaseMapNameSelect}
+                  onDeselect={handlePrintZoneDeselect}
+                  onLiveTransform={handlePrintZoneLiveTransform}
+                  onCommit={handlePrintZoneCommit}
+                />
+              )}
             </InteractionLayer>
 
             {/* Editor chrome (ortho snap, clipping plane, edit scale…) is
@@ -3467,9 +3491,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
           {/* Viewer / Infos modules: hover tooltip of the overlaid base maps'
               annotations (not pointer-interactive, own hit test). */}
-          {keepOverlayColors && isActiveViewer && baseMapOverlays.length > 0 && (
-            <OverlayAnnotationsTooltip overlays={baseMapOverlays} />
-          )}
+          {keepOverlayColors &&
+            isActiveViewer &&
+            baseMapOverlays.length > 0 && (
+              <OverlayAnnotationsTooltip overlays={baseMapOverlays} />
+            )}
 
           <DialogDeleteSelectedAnnotation />
           {/* Active instance only (this editor is mounted for MAP and
@@ -3573,11 +3599,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             !dessinGridOpen &&
             !versionCompareEnabled &&
             !imageModeActive && (
-            <>
-              <FloatingHelpersDessin />
-              <PanelDrawingHelperPortal />
-            </>
-          )}
+              <>
+                <FloatingHelpersDessin />
+                <PanelDrawingHelperPortal />
+              </>
+            )}
 
           {/* Work-package link mode helper (PLANNING) — self-guards on the
                 linkingWorkPackageId flag. (The business-object one lives in
