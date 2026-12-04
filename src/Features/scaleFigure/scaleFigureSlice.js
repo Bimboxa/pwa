@@ -5,17 +5,19 @@ import {
   saveScaleFigureSettings,
 } from "./services/scaleFigureLocalStorage";
 
-// Scale figure of the 3D editor (« Personnage » command of the commands
-// toolbar): a flat cut-out character standing in the scene and always facing
-// the camera, to read the human scale. A view helper of the device
+// Scale figure (« Personnage » command of the commands toolbar), to read the
+// human scale: in the 3D editor a flat cut-out character standing in the
+// scene and always facing the camera, in the 2D editor a round avatar where
+// it stands (horizontal base maps). A view helper of the device
 // (localStorage), NOT an annotation: nothing is written to the database.
 // - enabled: figure shown.
-// - figureKey: key of the chosen character among
+// - figureKey: key of the chosen outfit among
 //   appConfig.features.scaleFigures.items (null = the first one).
 // - positionByScopeId: world position [x, y, z] of the feet, per scope
 //   (missing = origin of the user frame).
-// Rendered by threedEditor/js/ScaleFigureManager, moved with the 3D
-// « Déplacer » tool (threedAnnotationMove).
+// Rendered by threedEditor/js/ScaleFigureManager (3D) and
+// LayerScaleFigure2d (2D), moved with the 3D « Déplacer » tool
+// (threedAnnotationMove).
 const NO_SCOPE_KEY = "_";
 
 const persisted = loadScaleFigureSettings();
