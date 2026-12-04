@@ -3,6 +3,9 @@ import { setEnabledDrawingMode } from "Features/mapEditor/mapEditorSlice";
 import { setReferencePointPlacementModeActive } from "Features/threedEditor/threedEditorSlice";
 import { setReferencePointsVisible } from "../referencePointsSlice";
 
+import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
+import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
+
 import { REFERENCE_POINT_DRAWING_MODE } from "../constants/referencePoints";
 
 // Arms the placement tool in the displayed editor. Each click then creates a
@@ -37,5 +40,15 @@ export function selectReferencePointPlacementActive(state) {
   return (
     Boolean(state.threedEditor.referencePointPlacementMode.active) ||
     state.mapEditor.enabledDrawingMode === REFERENCE_POINT_DRAWING_MODE
+  );
+}
+
+// Whether the 3D placement tool is armed AND the 3D editor is shown: the
+// drawing helper (popper / Dessin panel) then shows its own body
+// (SectionReferencePointPlacementHelper), in every module.
+export function selectIsReferencePointPlacementThreedActive(state) {
+  return (
+    Boolean(state.threedEditor.referencePointPlacementMode.active) &&
+    isThreedFamilyViewerKey(selectEffectiveViewerKey(state))
   );
 }

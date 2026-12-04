@@ -446,6 +446,11 @@ const threedEditorInitialState = {
   // exits). Mutually exclusive with the other 3D tool modes.
   referencePointPlacementMode: {
     active: false,
+    // Typed user coordinates (X / Y / Z keys then digits): a non-empty
+    // buffer locks that coordinate of the point being placed.
+    coordBuffers: { x: "", y: "", z: "" },
+    // Coordinate the typed digits feed: "x" | "y" | "z" | null.
+    currentAxis: null,
   },
   // "Déplacer" mode for ANNOTATIONS (Dessin/MAP module): grab a snapped
   // vertex of an annotation, the selected annotations then follow the mouse
@@ -1381,8 +1386,26 @@ export const threedEditorSlice = createSlice({
     setAxesPlacementOriginSet: (state, action) => {
       state.axesPlacementMode.originSet = !!action.payload;
     },
+    // Targets a typed coordinate ("x" | "y" | "z") and clears its buffer;
+    // null drops the target (the typed values stay).
+    setReferencePointCoordAxis: (state, action) => {
+      const axis = action.payload;
+      state.referencePointPlacementMode.currentAxis = axis ?? null;
+      if (axis) state.referencePointPlacementMode.coordBuffers[axis] = "";
+    },
+    setReferencePointCoordBuffer: (state, action) => {
+      const { axis, buffer } = action.payload ?? {};
+      if (!(axis in state.referencePointPlacementMode.coordBuffers)) return;
+      state.referencePointPlacementMode.coordBuffers[axis] = buffer ?? "";
+    },
+    clearReferencePointCoordBuffers: (state) => {
+      state.referencePointPlacementMode.coordBuffers = { x: "", y: "", z: "" };
+      state.referencePointPlacementMode.currentAxis = null;
+    },
     setReferencePointPlacementModeActive: (state, action) => {
       state.referencePointPlacementMode.active = !!action.payload;
+      state.referencePointPlacementMode.coordBuffers = { x: "", y: "", z: "" };
+      state.referencePointPlacementMode.currentAxis = null;
       if (action.payload) {
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
@@ -1700,6 +1723,9 @@ export const {
   setAxesPlacementModeActive,
   setAxesPlacementOriginSet,
   setReferencePointPlacementModeActive,
+  setReferencePointCoordAxis,
+  setReferencePointCoordBuffer,
+  clearReferencePointCoordBuffers,
   setEditorMode,
   setDrawingOffset,
   setBaseMapOpacityIn3d,

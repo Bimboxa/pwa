@@ -1,3 +1,4 @@
+import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
 import selectTransformToolTitle from "Features/annotationTransform/utils/selectTransformToolTitle";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
@@ -23,6 +24,8 @@ import {
 // « + fond de plan » placement — null otherwise
 // (the helper keeps its "Mode dessin" title).
 export default function selectDrawingHelperTitle(s) {
+  // « Ajouter un point de repère » (2D drawing mode / 3D tool mode).
+  if (selectReferencePointPlacementActive(s)) return "Point de repère";
   if (selectIsSectionBaseMapPlacementActive(s)) {
     return "Fond de plan de coupe";
   }

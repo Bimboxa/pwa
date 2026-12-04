@@ -54,6 +54,20 @@ Placement:
 | 2D     | drawing mode `REFERENCE_POINT`, a ONE_CLICK mode of `InteractionLayer` (its snaps / grid apply), routed by `MainMapEditorV3` to `useCommitReferencePoint2d` — no annotation draft | in the plane of the current base map (`getReferencePointWorldFromBaseMapPx`)                                                                                                                                                                                                                                                     |
 | 3D     | `threedEditor.referencePointPlacementMode` (mutually exclusive with the other 3D tool modes), `ReferencePointPlacementOverlayThreed`                                              | same cascade as the FIRST point of a 3D drawing (`computeSnapTarget`): vertex → edge / midpoint → scan → ground grid node → surface under the cursor (base map plane or FACE of an existing annotation, nearest first, refined by vertex alignment); off every surface, a free point on the horizontal plane of the frame origin |
 
+While the 3D placement is armed, the **drawing helper** (popper / Dessin
+panel, `SectionDrawingHelperContent`) shows `SectionReferencePointPlacementHelper`
+— no bottom toolbar. `selectIsReferencePointPlacementThreedActive` drives the
+swap in `PopperMapListings`, `PanelDrawing` and `MainThreedEditor`; the X of
+the helper exits through `useExitDrawingMode`.
+
+Typed coordinates (3D, rectangle-sides pattern): `X` / `Y` / `Z` targets a
+user coordinate, digits type it (`-` sign, Backspace). Buffers in
+`threedEditor.referencePointPlacementMode` (`coordBuffers`, `currentAxis`),
+keys handled by the overlay, maths in `utils/referencePointTypedCoords.js`. A
+typed coordinate is forced on the point, the others follow the cursor; click
+or Enter creates the point and clears the buffers; Escape clears them, then
+exits.
+
 ## Rendering
 
 A thin cross hair + small ring + the name, at a fixed screen size
@@ -109,4 +123,4 @@ of the base map:
 - A locked drop only translates the base map (no rotation / scale from two
   points).
 - The 2D placement always lands in the base map plane: no height input at
-  creation.
+  creation, no typed coordinates (3D only).
