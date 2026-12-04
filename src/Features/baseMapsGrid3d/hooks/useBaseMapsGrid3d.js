@@ -8,6 +8,7 @@ import { selectCaptureFramingActive } from "Features/viewers/utils/effectiveView
 import { waitForViewerSwitch } from "Features/viewers/services/syncCamerasOnViewerSwitch";
 import selectBaseMapsGridPinned from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import selectBaseMapsGridDessin from "Features/baseMapsGrid/utils/selectBaseMapsGridDessin";
+import selectBaseMapsGridBaseMapsModule from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import selectCanOpenBaseMapsGrid3d from "../utils/selectCanOpenBaseMapsGrid3d";
 
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
@@ -69,6 +70,10 @@ export default function useBaseMapsGrid3d({
   const captureFramingActive = useSelector(selectCaptureFramingActive);
   const pinned = useSelector(selectBaseMapsGridPinned);
   const dessin = useSelector(selectBaseMapsGridDessin);
+  // Dessin / Fonds de plan modules: a click selects a sheet on the table
+  const selectOnClick = useSelector(
+    (s) => selectBaseMapsGridDessin(s) || selectBaseMapsGridBaseMapsModule(s)
+  );
   const dessinIds = useDessinGridBaseMapIds();
   const canOpen = useSelector(selectCanOpenBaseMapsGrid3d);
   const selectedBaseMapId = useSelector(
@@ -306,17 +311,17 @@ export default function useBaseMapsGrid3d({
 
   const wasActiveRef = useRef(false);
   useEffect(() => {
-    if (dessin && active && !wasActiveRef.current) {
+    if (selectOnClick && active && !wasActiveRef.current) {
       dispatch(setBaseMapsGridSelectedBaseMapId(mainBaseMapId));
     }
     wasActiveRef.current = active;
-  }, [active, dessin, mainBaseMapId, dispatch]);
+  }, [active, selectOnClick, mainBaseMapId, dispatch]);
 
   useEffect(() => {
     const manager = getManager();
     if (!active || !manager?.isActive()) return;
-    manager.setSelected(pinned || dessin ? selectedBaseMapId : null);
-  }, [active, pinned, dessin, selectedBaseMapId]);
+    manager.setSelected(pinned || selectOnClick ? selectedBaseMapId : null);
+  }, [active, pinned, selectOnClick, selectedBaseMapId]);
 
   // effects - image eyes → image, label and eye button of the sheets
 

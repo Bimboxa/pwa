@@ -65,13 +65,17 @@ import PanelBaseMapPrintZone from "./PanelBaseMapPrintZone";
 import CardBaseMapPrintZone from "./CardBaseMapPrintZone";
 import SectionBaseMapSource from "./SectionBaseMapSource";
 import FieldBaseMapVersions from "./FieldBaseMapVersions";
+import SectionBaseMapsImageMode from "./SectionBaseMapsImageMode";
 import PanelBaseMapPositionInMainRef from "./PanelBaseMapPositionInMainRef";
 import SectionBaseMapScene3d from "Features/scene3d/components/SectionBaseMapScene3d";
 import SectionBaseMapLocalScan from "Features/localScans/components/SectionBaseMapLocalScan";
 import PanelBaseMapTransformInThreed from "Features/threedEditor/components/PanelBaseMapTransformInThreed";
 import FieldBaseMapOpacityIn3d from "Features/threedEditor/components/FieldBaseMapOpacityIn3d";
 
-export default function PanelBaseMapProperties() {
+// `isModuleRoot`: the panel is the default panel of the Fonds de plan module
+// (empty selection, main base map) — no back arrow (nothing to go back to)
+// and the global base maps display section at the bottom.
+export default function PanelBaseMapProperties({ isModuleRoot = false }) {
   const dispatch = useDispatch();
 
   // strings
@@ -260,9 +264,11 @@ export default function PanelBaseMapProperties() {
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center" }}>
-          <IconButton onClick={handleBack}>
-            <Back />
-          </IconButton>
+          {!isModuleRoot && (
+            <IconButton onClick={handleBack}>
+              <Back />
+            </IconButton>
+          )}
           <Box sx={{ ml: 1 }}>
             <Typography variant="caption" color="text.secondary">
               Fond de plan
@@ -391,6 +397,8 @@ export default function PanelBaseMapProperties() {
         <FieldBaseMapIsOrthophoto baseMap={baseMap} />
 
         <FieldBaseMapVersions baseMap={baseMap} />
+
+        {isModuleRoot && <SectionBaseMapsImageMode />}
       </BoxFlexVStretch>
 
       <Menu open={menuOpen} anchorEl={anchorEl} onClose={handleMenuClose}>

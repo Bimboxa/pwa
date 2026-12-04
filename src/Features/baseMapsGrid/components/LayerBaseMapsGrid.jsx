@@ -58,6 +58,7 @@ import {
 } from "../services/baseMapsGridRegistry";
 import selectBaseMapsGridPinned from "../utils/selectBaseMapsGridPinned";
 import selectBaseMapsGridDessin from "../utils/selectBaseMapsGridDessin";
+import selectBaseMapsGridBaseMapsModule from "../utils/selectBaseMapsGridBaseMapsModule";
 import composeBaseMapsGridGroupedSheets, {
   GROUP_LABEL_HEIGHT,
   GROUP_LABEL_WIDTH,
@@ -143,6 +144,7 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
   const mainBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
   const pinned = useSelector(selectBaseMapsGridPinned);
   const dessin = useSelector(selectBaseMapsGridDessin);
+  const baseMapsModule = useSelector(selectBaseMapsGridBaseMapsModule);
 
   const imageMode = useSelector((s) => s.viewers.baseMapsImageMode);
   // Dessin: the image eye of the main base map never hides the sheets.
@@ -508,6 +510,9 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
       // SCOPE module: the user leaves the grid — the keeper must not re-open
       // it when the CLOSED phase lands (set before the transition).
       if (pinned) dispatch(setScopeGridWanted(false));
+      // Fonds de plan module: the opened base map is the main one, shown by
+      // the default panel of the module.
+      if (baseMapsModule) dispatch(setSelectedItem(null));
 
       // Editor camera framing the opened sheet in a viewport of `size`.
       const getOpenedSheetEditorCamera = (sheet, size) => {
@@ -577,7 +582,15 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
         );
       }, FADE_DURATION_MS);
     },
-    [isOpen, dispatch, selectMainBaseMap, later, flyGridCamera, pinned]
+    [
+      isOpen,
+      dispatch,
+      selectMainBaseMap,
+      later,
+      flyGridCamera,
+      pinned,
+      baseMapsModule,
+    ]
   );
 
   function handleClose() {
@@ -618,7 +631,8 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
 
   // Clean click (not a pan) anywhere on the table. Outside the "Réorganiser"
   // mode a press on a sheet pans the table like a press on the table itself,
-  // so its click lands here: it opens the sheet (SCOPE module: selects it).
+  // so its click lands here: it opens the sheet (SCOPE and Fonds de plan
+  // modules: selects it).
   // A click on the table itself clears the selection.
   const lastCleanClickRef = useRef(null);
   function handleTableClick({ event }) {
@@ -641,7 +655,7 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
       return;
     }
     if (sheetId) {
-      if (pinned) {
+      if (pinned || baseMapsModule) {
         // selected on the table AND as the item of the properties panel
         dispatch(setBaseMapsGridSelectedBaseMapId(sheetId));
         const baseMap = baseMapByIdRef.current[sheetId];
@@ -658,17 +672,17 @@ export default function LayerBaseMapsGrid({ forViewerKey }) {
       return;
     }
     dispatch(setBaseMapsGridSelectedBaseMapId(null));
-    if (pinned) dispatch(setSelectedItem(null));
+    if (pinned || baseMapsModule) dispatch(setSelectedItem(null));
   }
 
-  // SCOPE module: a double-click on a sheet leaves the grid on that base
+  // SCOPE / Fonds de plan modules: a double-click on a sheet leaves the grid on that base
   // map (the regular closing transition). The viewport has no double-click
   // of its own: it reports the two clean clicks (above), then the native
   // dblclick bubbles here — honoured only when the second click was a clean
   // click on that same sheet (a press that panned the table in between is
   // not a double-click).
   function handleTableDoubleClick(event) {
-    if (!pinned || !isOpen || reorganizing) return;
+    if ((!pinned && !baseMapsModule) || !isOpen || reorganizing) return;
     const sheetId =
       event.target?.closest?.("[data-sheet-id]")?.dataset?.sheetId ?? null;
     if (!sheetId || isAddSheetId(sheetId)) return;

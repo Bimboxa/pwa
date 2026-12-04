@@ -97,6 +97,7 @@ import reorderBaseMapInListing from "../utils/reorderBaseMapInListing";
 import ensureBaseMapSortIndexes from "../utils/ensureBaseMapSortIndexes";
 import areBaseMapsParallel from "../js/areBaseMapsParallel";
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
+import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
 import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants";
 
@@ -272,6 +273,10 @@ export default function SectionBaseMapsList({
   // SCOPE module with its grid displayed (see the header comment); with the
   // grid left, the rows get their regular semantics back.
   const pinned = useSelector(selectBaseMapsGridScopeOpen);
+  // Fonds de plan module with its grid displayed: the highlighted row and
+  // the row click follow the sheet selected on the table (the main base map
+  // does not change while the table is displayed).
+  const gridSelectsRows = useSelector(selectBaseMapsGridBaseMapsModuleOpen);
   const scopeSheetIds = useSelector(
     (s) => s.baseMapsGrid.scopeSheets.baseMapIds
   );
@@ -511,7 +516,7 @@ export default function SectionBaseMapsList({
         : null;
 
     return {
-      isMain,
+      isMain: gridSelectsRows ? map.id === gridSelectedBaseMapId : isMain,
       imageEye,
       annotationsBadge,
       scanButton,
@@ -764,7 +769,7 @@ export default function SectionBaseMapsList({
   }
 
   function handleSelect(map) {
-    if (pinned) {
+    if (pinned || gridSelectsRows) {
       // the sheet on the table + the item of the properties panel — never
       // the main base map (the anchor of the 3D table)
       dispatch(setBaseMapsGridSelectedBaseMapId(map.id));
