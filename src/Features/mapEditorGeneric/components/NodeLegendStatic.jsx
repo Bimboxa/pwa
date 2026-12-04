@@ -257,7 +257,13 @@ export default memo(function NodeLegendStatic({
                 }}>
                     {/*<Polygon style={{ fill: fillColor, scale: 0.8 }} />*/}
                     {fillType === "HATCHING" && <Texture style={{ ...muiIconStyle }} />}
-                    {(fillType === "SOLID" || !fillType) && <Rectangle style={{ ...muiIconStyle }} />}
+                    {/* "\" hatching: the "/" glyph, mirrored */}
+                    {fillType === "HATCHING_LEFT" && (
+                        <Texture style={{ ...muiIconStyle, transform: "rotate(90deg)" }} />
+                    )}
+                    {!["HATCHING", "HATCHING_LEFT"].includes(fillType) && (
+                        <Rectangle style={{ ...muiIconStyle }} />
+                    )}
                 </div>
             );
         }
