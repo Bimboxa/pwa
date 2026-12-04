@@ -40,6 +40,7 @@ import testIsPdf from "Features/pdf/utils/testIsPdf";
 import useReasoningLevels from "../hooks/useReasoningLevels";
 import useLaunchAiSession from "../hooks/useLaunchAiSession";
 import { AUTO_DETECT_DESCRIPTION_MAX_LENGTH } from "../utils/buildAutoDetectMessage";
+import getDefaultAiSessionName from "../utils/getDefaultAiSessionName";
 
 const ATTACH_ACCEPT = ".pdf,application/pdf,image/png,image/jpeg,image/webp";
 // One text for both uses: extra guidance for the listing's templates, and
@@ -115,7 +116,6 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const listingId = listing?.id;
   useEffect(() => {
     if (!open) return;
-    setName(`Repérage auto ${listing?.name ?? ""}`.trim());
     setContext(
       (listing?.promptIaInstructions ?? "").slice(0, CONTEXT_MAX_LENGTH)
     );
@@ -125,6 +125,15 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
     setFileError(null);
     setLaunchError(null);
   }, [open, listingId]);
+
+  // effect - default name "<base map> • <listing>" (the base map may resolve
+  // after the dialog opens)
+
+  const baseMapId = baseMap?.id;
+  useEffect(() => {
+    if (!open) return;
+    setName(getDefaultAiSessionName({ baseMap, listing }));
+  }, [open, listingId, baseMapId]);
 
   // effect - checked templates = the ones visible in the popper
 

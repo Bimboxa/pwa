@@ -12,8 +12,9 @@ import getUserIdMaster from "Features/auth/utils/getUserIdMaster";
 import { setAiSessionFiles } from "../utils/aiSessionFilesRegistry";
 import buildAutoDetectMessage from "../utils/buildAutoDetectMessage";
 import createAiChatSession from "../utils/createAiChatSession";
-
-const SESSION_NAME_MAX_LENGTH = 120; // relay limit
+import getDefaultAiSessionName, {
+  SESSION_NAME_MAX_LENGTH,
+} from "../utils/getDefaultAiSessionName";
 
 // Launch a "Détection auto" session on a listing:
 //   1. a new chat session (the conversation with the relay), named and set
@@ -45,7 +46,7 @@ export default function useLaunchAiSession() {
 
       const sessionName =
         (name ?? "").trim().slice(0, SESSION_NAME_MAX_LENGTH) ||
-        `Repérage auto ${listing.name ?? ""}`.trim();
+        getDefaultAiSessionName({ baseMap, listing });
       const { message, autoDetect } = buildAutoDetectMessage({
         currentListing: templateIds.length > 0,
         autonomous,

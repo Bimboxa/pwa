@@ -622,7 +622,7 @@ db.version(48).stores({
 // what it cost, what it drew; the conversation itself stays in memory
 // (chatSlice).
 //   {id, projectId, scopeId, listingId, listingName, baseMapId, baseMapName,
-//    name ("Repérage auto <listing>"), kind: "AUTO_DETECTION",
+//    name ("<base map> • <listing>"), kind: "AUTO_DETECTION",
 //    status: "RUNNING" | "DONE" | "FAILED" | "STOPPED", error,
 //    level: {id, label, model} — the relay level picked at launch,
 //    models: [string] — the models the relay actually used,
