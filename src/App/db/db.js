@@ -293,6 +293,8 @@ db.version(32).stores({
   //  moduleOrder: [moduleKey] (left-band order, full list),
   //  moduleLabelsByKey / moduleIconKeysByKey: {moduleKey: label | iconKey},
   //  disabledToolKeys: [toolKey] (root-disabled: gone in every module),
+  //  knownToolKeys: [toolKey] (opt-in tools known at write time — an
+  //  opt-in tool the row does not know stays off, scopeConfigSelectors),
   //  disabledToolKeysByModule: {moduleKey: [toolKey]},
   //  toolOrder: [toolKey] (right-band order, full list)}
   // One row per scope by convention. Collaborative configuration of the

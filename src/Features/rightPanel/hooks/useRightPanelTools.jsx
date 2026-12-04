@@ -249,7 +249,9 @@ export default function useRightPanelTools() {
       // Whole-Krto Prompt IA (Features/promptIaScope): zip of the base maps
       // of the active folders for an external AI chat, then import of its
       // answer. SCOPE module only — the per-listing Prompt IA lives in the
-      // « Dessin auto » band.
+      // « Dessin auto » band. Off by default (opt-in tool, see
+      // scopeConfigSelectors OPT_IN_TOOL_KEYS); the per-listing
+      // « Détection auto » dialog keeps its own Prompt IA tab regardless.
       viewers: ["SCOPE"],
     },
     OBJECTS_LIBRARY: {
