@@ -272,6 +272,7 @@ import {
   REFERENCE_POINT_DRAWING_MODE,
   REFERENCE_POINTS_SNAP_ID,
 } from "Features/referencePoints/constants/referencePoints";
+import { BASE_MAP_POINT_HEIGHT_DRAWING_MODE } from "Features/baseMapPointHeight/constants/baseMapPointHeight";
 
 // constants
 
@@ -301,7 +302,8 @@ const REVOLUTION_AXIS_DRAWING_MODES = [
 // reference point (Features/referencePoints).
 const isSnapOnDrawingMode = (mode) =>
   REVOLUTION_AXIS_DRAWING_MODES.includes(mode) ||
-  mode === REFERENCE_POINT_DRAWING_MODE;
+  mode === REFERENCE_POINT_DRAWING_MODE ||
+  mode === BASE_MAP_POINT_HEIGHT_DRAWING_MODE;
 
 // Multi-point drawing modes (one point per click). With Shift held, their
 // angle snap also offers 0° / 90° relative to the last drawn segment.
@@ -346,7 +348,7 @@ const GRID_ON_AXIS_LOCK_TOLERANCE_PX = 1;
 // last point): the modes of the drawing preview, also the only ones — with
 // the move tool destination — where the editor grid snaps the cursor. Pick /
 // fill / paste modes are left out: their click targets what is under it.
-const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", REFERENCE_POINT_DRAWING_MODE, "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
+const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", REFERENCE_POINT_DRAWING_MODE, BASE_MAP_POINT_HEIGHT_DRAWING_MODE, "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
 const DRAG_THRESHOLD_PX = 3; // Seuil de déplacement pour activer le drag
 const SCREEN_BRUSH_RADIUS_PX = 12; // Rayon fixe à l'écran
 const LOUPE_SIZE = 200; // Taille écran de la loupe
@@ -7350,7 +7352,7 @@ const InteractionLayer = forwardRef(({
     // REVOLUTION_AXIS_PLACEMENT drops a plan axis on a vertical base map and
     // REPOSITION_REVOLUTION_PLACEMENT moves an existing one: same single-click
     // gesture, told apart by the commit router (MainMapEditorV3).
-    else if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE].includes(enabledDrawingMode)) {
+    else if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE, BASE_MAP_POINT_HEIGHT_DRAWING_MODE].includes(enabledDrawingMode)) {
       // Apply snapping if Shift is pressed or ortho snap is enabled
       let finalPos = toLocalCoords(worldPos);
       if ((event.shiftKey || event.evt?.shiftKey) && drawingPoints.length > 0) {
@@ -9571,7 +9573,7 @@ const InteractionLayer = forwardRef(({
       }
 
       // --- CORRECTION DU BUG "ONE_CLICK" ---
-      if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE].includes(enabledDrawingMode)) {
+      if (["ONE_CLICK", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", REFERENCE_POINT_DRAWING_MODE, BASE_MAP_POINT_HEIGHT_DRAWING_MODE].includes(enabledDrawingMode)) {
         // Si on est en mode un seul clic (Marker/Point), on commit tout de suite !
         commitPoint();
       }

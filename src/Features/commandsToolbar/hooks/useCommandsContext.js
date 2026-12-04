@@ -11,6 +11,7 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
+import { selectBaseMapPointHeightPickingActive } from "Features/baseMapPointHeight/utils/baseMapPointHeightPicking";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtractPickMode";
 import { selectSweepPickAnnotationId } from "Features/mapEditor/utils/sweepPickMode";
@@ -153,6 +154,10 @@ export default function useCommandsContext({ enabled = true } = {}) {
   // « Point de repère » placement armed in the displayed editor.
   const referencePointPlacementActive = useSelector((s) =>
     selectReferencePointPlacementActive(s)
+  );
+  // « Altitude d'un point du fond de plan » armed in either editor.
+  const baseMapPointHeightPickingActive = useSelector(
+    selectBaseMapPointHeightPickingActive
   );
   // « Repère » group: visibility of the in-scene axes + "already at the
   // world origin, no rotation" (disables « Réinitialiser »).
@@ -333,6 +338,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
+      baseMapPointHeightPickingActive,
       showSceneAxes,
       appConfig,
       axesFrameIsDefault,
@@ -405,6 +411,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
+      baseMapPointHeightPickingActive,
       showSceneAxes,
       appConfig,
       axesFrameIsDefault,

@@ -114,6 +114,8 @@ import PopperReferencePoint from "Features/referencePoints/components/PopperRefe
 import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
 import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
 import { REFERENCE_POINT_DRAWING_MODE } from "Features/referencePoints/constants/referencePoints";
+import useCommitBaseMapPointHeight2d from "Features/baseMapPointHeight/hooks/useCommitBaseMapPointHeight2d";
+import { BASE_MAP_POINT_HEIGHT_DRAWING_MODE } from "Features/baseMapPointHeight/constants/baseMapPointHeight";
 import PhotoPlanGuideLinesLayer from "Features/photoPlans/components/PhotoPlanGuideLinesLayer";
 import PhotoPlanReprojectedAnnotationsLayer from "Features/photoPlans/components/PhotoPlanReprojectedAnnotationsLayer";
 import TopPhotoPlanChips from "Features/photoPlans/components/TopPhotoPlanChips";
@@ -1120,6 +1122,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     [referencePointsOnBaseMap]
   );
   const commitReferencePoint2d = useCommitReferencePoint2d(baseMap);
+  const commitBaseMapPointHeight2d = useCommitBaseMapPointHeight2d(baseMap);
 
   // handler - commit drawing
 
@@ -3100,6 +3103,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 // « Point de repère »: a scope landmark, not an annotation.
                 if (enabledDrawingMode === REFERENCE_POINT_DRAWING_MODE) {
                   return commitReferencePoint2d(points);
+                }
+                // « Altitude d'un point du fond de plan »: a pick, not an annotation.
+                if (enabledDrawingMode === BASE_MAP_POINT_HEIGHT_DRAWING_MODE) {
+                  return commitBaseMapPointHeight2d(points);
                 }
                 // COMPLETE_ANNOTATION: extend existing annotation
                 if (options?.completeAnnotationId) {

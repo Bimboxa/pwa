@@ -28,6 +28,7 @@ import DialogAutoRemoteContainerConnexion from "Features/sync/components/DialogA
 import PageLanding from "Features/init/components/PageLanding";
 import DialogAutoSelectScope from "Features/scopeSelector/components/DialogAutoSelectScope";
 import Toaster from "Features/layout/components/Toaster";
+import DialogBaseMapPointHeight from "Features/baseMapPointHeight/components/DialogBaseMapPointHeight";
 import useAutoFetchOrgaDataFolder from "Features/orgaData/hooks/useAutoFetchOrgaDataFolder";
 import DialogAutoListingsConfig from "Features/listingsConfig/components/DialogAutoListingsConfig";
 import DialogAutoSyncTasks from "Features/sync/components/DialogAutoSyncTasks";
@@ -124,6 +125,7 @@ export default function MainAppLayout() {
         </ScopeGate>
       </Box>
       <Toaster />
+      <DialogBaseMapPointHeight />
       <PageLanding />
       {/* {!openLandingPage && (warningWasShowed || !remoteContainer) && (
         <DialogAutoSelectScope />

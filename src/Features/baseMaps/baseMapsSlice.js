@@ -19,6 +19,10 @@ const baseMapsInitialState = {
   // Dashed sheet of the print zone in the 2D editors (PrintZoneLayer):
   // hidden by default, toggled from the base map properties panel.
   showPrintZone: false,
+  // Point picked by the « Altitude d'un point du fond de plan » command
+  // (Features/baseMapPointHeight), waiting for its dialog:
+  // { baseMapId, worldY } (worldY: current absolute altitude, m) or null.
+  baseMapPointHeightPick: null,
   // Enhanced image results (background fetch results)
   enhancedImageResults: {}, // { [baseMapId]: { blob, objectUrl, completedAt } }
   enhancedImageErrors: {}, // { [baseMapId]: { error, failedAt } }
@@ -36,6 +40,9 @@ export const baseMapsSlice = createSlice({
     //
     triggerBaseMapsUpdate: (state) => {
       state.baseMapsUpdatedAt = Date.now();
+    },
+    setBaseMapPointHeightPick: (state, action) => {
+      state.baseMapPointHeightPick = action.payload ?? null;
     },
     //
     setSelectedBaseMapId: (state, action) => {
@@ -118,6 +125,7 @@ export const {
   //
   setSelectedBaseMapId,
   triggerBaseMapsUpdate,
+  setBaseMapPointHeightPick,
   //
   createMap,
   updateMap,

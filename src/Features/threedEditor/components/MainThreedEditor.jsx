@@ -35,6 +35,7 @@ import useScaleFigure from "Features/scaleFigure/hooks/useScaleFigure";
 import PopperScaleFigure from "Features/scaleFigure/components/PopperScaleFigure";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
 import ReferencePointPlacementOverlayThreed from "Features/referencePoints/components/ReferencePointPlacementOverlayThreed";
+import BaseMapPointHeightOverlayThreed from "Features/baseMapPointHeight/components/BaseMapPointHeightOverlayThreed";
 import useSyncReferencePointsThreed from "Features/referencePoints/hooks/useSyncReferencePointsThreed";
 import pickReferencePointAtEvent from "Features/referencePoints/utils/pickReferencePointAtEvent";
 import getReferencePointTooltip from "Features/referencePoints/utils/getReferencePointTooltip";
@@ -580,7 +581,9 @@ export default function MainThreedEditor() {
     (s) =>
       s.threedEditor.axesPlacementMode.active ||
       // Same for the placement of reference points.
-      s.threedEditor.referencePointPlacementMode.active
+      s.threedEditor.referencePointPlacementMode.active ||
+      // … and the pick of a base map point (« Altitude d'un point »).
+      s.threedEditor.baseMapPointHeightMode.active
   );
   const baseMapPoseModeActive = useSelector(
     (s) =>
@@ -754,13 +757,19 @@ export default function MainThreedEditor() {
   const referencePointPlacementActive = useSelector(
     (s) => s.threedEditor.referencePointPlacementMode.active
   );
-  const axesPlacementActiveRef = useRef(
-    axesPlacementActive || referencePointPlacementActive
+  // Same for the pick of a base map point (« Altitude d'un point du fond de
+  // plan » command, BaseMapPointHeightOverlayThreed).
+  const baseMapPointHeightActive = useSelector(
+    (s) => s.threedEditor.baseMapPointHeightMode.active
   );
+  const pointerOwnedByPlacement =
+    axesPlacementActive ||
+    referencePointPlacementActive ||
+    baseMapPointHeightActive;
+  const axesPlacementActiveRef = useRef(pointerOwnedByPlacement);
   useEffect(() => {
-    axesPlacementActiveRef.current =
-      axesPlacementActive || referencePointPlacementActive;
-  }, [axesPlacementActive, referencePointPlacementActive]);
+    axesPlacementActiveRef.current = pointerOwnedByPlacement;
+  }, [pointerOwnedByPlacement]);
 
   // Same pattern for the "Déplacer" (move annotation) mode —
   // useMoveAnnotationPointerHandlers owns the pointer while active.
@@ -4086,6 +4095,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <RotateBaseMapOverlayThreed />}
       {isThreedViewer && <AxesPlacementOverlayThreed />}
       {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
+      {isThreedViewer && <BaseMapPointHeightOverlayThreed />}
       {isThreedViewer && <BlankBaseMapPlacementOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}
       {isThreedViewer && <RotateAnnotationOverlayThreed />}

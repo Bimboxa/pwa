@@ -15,6 +15,7 @@ import {
   setMergeFacesModeActive,
   setMeshingTool,
   setMoveAnnotationModeActive,
+  setBaseMapPointHeightModeActive,
   setReferencePointPlacementModeActive,
   setRotateAnnotationModeActive,
   setVertexOffsetModeActive,
@@ -70,6 +71,10 @@ export default function useExitDrawingMode() {
     // « Ajouter un point de repère » armed in the 3D editor.
     if (state.threedEditor.referencePointPlacementMode.active) {
       dispatch(setReferencePointPlacementModeActive(false));
+    }
+    // « Altitude d'un point du fond de plan » armed in the 3D editor.
+    if (state.threedEditor.baseMapPointHeightMode.active) {
+      dispatch(setBaseMapPointHeightModeActive(false));
     }
     // « Déplacer » on an offset zone: the zone goes back where it was.
     cancelOffsetZoneMove({ state, dispatch });
