@@ -137,7 +137,11 @@ const projectOnArc = (px, py, center, r, start, end, isCW, forceCenter) => {
 
 // Returns { x, y, distance, type: 'VERTEX' | 'MIDPOINT' | 'PROJECTION', cutIndex?, ... }
 // modes: { vertex, midpoint, projection } — controls which snap types are computed
-const getBestSnap = (mousePos, annotations, threshold, { vertex = true, midpoint = false, projection = false } = {}) => {
+// guideLineSegmentFilter (optional): (annotation, guideLineIndex) => boolean.
+// When given, only the guideLines it accepts offer their SEGMENTS as
+// midpoint / projection candidates (point insertion). Their vertices stay
+// snap targets either way. Without it, every guideLine is a candidate.
+const getBestSnap = (mousePos, annotations, threshold, { vertex = true, midpoint = false, projection = false, guideLineSegmentFilter } = {}) => {
     if (!annotations || !annotations.length) return null;
 
     annotations = annotations.filter((ann) => !ann.outOfSnapScope);
@@ -368,7 +372,8 @@ const getBestSnap = (mousePos, annotations, threshold, { vertex = true, midpoint
         // behaviour as the contour, so the user can drop a new point on a
         // guideLine segment by clicking/dragging its midpoint or projection.
         if (Array.isArray(ann.guideLines)) {
-            ann.guideLines.forEach((gl) => {
+            ann.guideLines.forEach((gl, glIndex) => {
+                if (guideLineSegmentFilter && !guideLineSegmentFilter(ann, glIndex)) return;
                 if (gl?.points?.length >= 2) {
                     contoursToCheck.push({
                         points: gl.points,
