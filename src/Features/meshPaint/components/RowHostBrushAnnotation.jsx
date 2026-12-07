@@ -25,6 +25,8 @@ export default function RowHostBrushAnnotation({
   const titleS = "Annotation 2D";
   const lineS = "Ligne";
   const surfaceS = "Surface";
+  const zoneS = "Zone";
+  const segmentS = "Segment";
 
   // data
 
@@ -32,7 +34,12 @@ export default function RowHostBrushAnnotation({
 
   // helpers
 
-  const isLine = annotation?.type === "POLYLINE";
+  const isLine =
+    annotation?.type === "POLYLINE" || annotation?.type === "STRIP";
+  // zone / segment painted with the 2D brush (Features/hostParts)
+  const partKind = annotation?.hostPart?.kind;
+  const kindS =
+    partKind === "ZONE" ? zoneS : partKind === "SEGMENT" ? segmentS : null;
   const qties = annotation?.qties;
   const qtyS =
     qties?.enabled === false
@@ -103,7 +110,7 @@ export default function RowHostBrushAnnotation({
             color: "text.secondary",
           }}
         >
-          {`${isLine ? lineS : surfaceS} · ${qtyS}`}
+          {`${kindS ?? (isLine ? lineS : surfaceS)} · ${qtyS}`}
         </Typography>
       </Box>
     </Box>

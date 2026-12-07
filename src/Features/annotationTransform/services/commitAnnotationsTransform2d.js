@@ -12,6 +12,7 @@ import moveMeshPaintsWithBboxHostService from "Features/meshPaint/services/moveM
 import getTransformPointUpdates from "../utils/getTransformPointUpdates";
 import getFreeTextMoveUpdates from "../utils/getFreeTextMoveUpdates";
 import getObject3DTransformUpdates from "../utils/getObject3DTransformUpdates";
+import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import {
   isFreeTextType,
   isObject3DType,
@@ -59,9 +60,13 @@ export default async function commitAnnotationsTransform2d({
   if (!imageSize) return;
   const deltaPxById =
     transform.kind === "MOVE" ? transform.deltaPxByAnnotationId : null;
+  // An annotation painted on a part of a host (Features/hostParts) never
+  // moves on its own: it shares the points of its host and follows it.
   const carried = (allAnnotations ?? []).filter(
     (a) =>
-      annotationIds.includes(a.id) && (!deltaPxById || deltaPxById.has(a.id))
+      annotationIds.includes(a.id) &&
+      !isHostPartAnnotation(a) &&
+      (!deltaPxById || deltaPxById.has(a.id))
   );
   if (!carried.length) return;
 

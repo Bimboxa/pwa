@@ -24,12 +24,17 @@ import {
   setMeshBrushPartMode,
   setRepairMode,
   setTemplateBrushDuplicateTarget,
+  setTemplateBrushTargetMode,
 } from "Features/mapEditor/mapEditorSlice";
 import { REPAIR_MODES } from "Features/localizedRepair/constants/repairShortcuts";
 import { selectMeshBrushPartType } from "Features/meshPaint/utils/meshBrushSelectors";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
 import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
+import {
+  BRUSH_TARGET_ANNOTATION,
+  BRUSH_TARGET_PART,
+} from "Features/hostParts/constants/hostPartConstants";
 import { isSurfaceCutDraft } from "Features/surfaceCut/utils/surfaceCutTools";
 import {
   selectIsCutAngleDrawActive,
@@ -341,6 +346,13 @@ export default function SectionDrawingHelperContent() {
   const templateBrushDuplicateS =
     "Cliquez sur une annotation pour la dupliquer avec le gabarit";
   const templateBrushSwitchS = "Dupliquer l'annotation cible";
+  const templateBrushTargetS = "Cible du pinceau";
+  const templateBrushTargetAnnotationS = "Annotation";
+  const templateBrushTargetPartS = "Partie";
+  const templateBrushPartZoneS =
+    "Cliquez sur une zone d'une surface pour la peindre avec le gabarit";
+  const templateBrushPartSegmentS =
+    "Cliquez sur un segment d'une surface pour le peindre avec le gabarit";
   const templateBrushHiddenS =
     "Le gabarit actif est masqué : les annotations converties ou dupliquées ne seront pas visibles.";
   const boundaryDetectS =
@@ -416,6 +428,15 @@ export default function SectionDrawingHelperContent() {
     !isThreedToggledEditor && isMeshBrushDrawingMode(enabledDrawingMode);
   const templateBrushDuplicateTarget = useSelector(
     (s) => s.mapEditor.templateBrushDuplicateTarget
+  );
+  // « Partie » target: the click paints a zone (surface template) or a
+  // segment (line template) of a polygon with a linked annotation
+  // (Features/hostParts).
+  const isTemplateBrushPart =
+    useSelector((s) => s.mapEditor.templateBrushTargetMode) ===
+    BRUSH_TARGET_PART;
+  const templateBrushDraftType = useSelector(
+    (s) => s.annotations.newAnnotation?.type
   );
   // The armed template (or its listing) is hidden: a paint would not show
   // (3D), a converted / duplicated annotation would vanish (2D) — warn.
@@ -849,9 +870,13 @@ export default function SectionDrawingHelperContent() {
             textAlign: "center",
           }}
         >
-          {templateBrushDuplicateTarget
-            ? templateBrushDuplicateS
-            : templateBrushConvertS}
+          {isTemplateBrushPart
+            ? templateBrushDraftType === "POLYGON"
+              ? templateBrushPartZoneS
+              : templateBrushPartSegmentS
+            : templateBrushDuplicateTarget
+              ? templateBrushDuplicateS
+              : templateBrushConvertS}
         </Box>
       )}
       {isTemplateBrush2d && isArmedTemplateHidden && (
@@ -860,6 +885,47 @@ export default function SectionDrawingHelperContent() {
         </Alert>
       )}
       {isTemplateBrush2d && (
+        <Paper
+          elevation={0}
+          sx={{
+            px: 1,
+            py: 0.5,
+            bgcolor: "background.default",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary">
+            {templateBrushTargetS}
+          </Typography>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={
+              isTemplateBrushPart ? BRUSH_TARGET_PART : BRUSH_TARGET_ANNOTATION
+            }
+            onChange={(e, value) => {
+              if (value) dispatch(setTemplateBrushTargetMode(value));
+            }}
+          >
+            <ToggleButton
+              value={BRUSH_TARGET_ANNOTATION}
+              sx={{ py: 0.25, px: 1, textTransform: "none" }}
+            >
+              {templateBrushTargetAnnotationS}
+            </ToggleButton>
+            <ToggleButton
+              value={BRUSH_TARGET_PART}
+              sx={{ py: 0.25, px: 1, textTransform: "none" }}
+            >
+              {templateBrushTargetPartS}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Paper>
+      )}
+      {isTemplateBrush2d && !isTemplateBrushPart && (
         <Paper
           elevation={0}
           sx={{

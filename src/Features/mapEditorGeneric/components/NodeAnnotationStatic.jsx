@@ -27,6 +27,7 @@ import NodeBlockInstanceStatic from "Features/blocks/components/NodeBlockInstanc
 
 import resolveAnnotationDefaults from "Features/annotations/utils/resolveAnnotationDefaults";
 import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation";
+import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import getAnnotationOffsetLineConfig from "Features/annotations/utils/getAnnotationOffsetLineConfig";
 
 // Memoized with the default shallow compare. Callers must keep props
@@ -116,8 +117,12 @@ function NodeAnnotationStatic({
     imagesHidden,
     // isMesh3d: the points are the plan projection of a stored 3D mesh —
     // movable as a whole, never vertex-edited (that would break the link).
+    // Painted on a part of a host (Features/hostParts): the points are those
+    // of the host, edited through it only.
     disableVertexEditing:
-      disableVertexEditing || Boolean(resolvedAnnotation?.isMesh3d),
+      disableVertexEditing ||
+      Boolean(resolvedAnnotation?.isMesh3d) ||
+      isHostPartAnnotation(resolvedAnnotation),
   };
 
   // Note: point-based types (POLYGON, POLYLINE, STRIP) store their points

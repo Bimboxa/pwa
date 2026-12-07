@@ -22,6 +22,7 @@ import SectionAnnotationPhotoPlan from "Features/photoPlans/components/SectionAn
 import SectionAnnotationFolioContent from "Features/detailFolio/components/SectionAnnotationFolioContent";
 import SectionAnnotationMesh3d from "Features/annotationMesh3d/components/SectionAnnotationMesh3d";
 import SectionAnnotationPaintedParts from "Features/meshPaint/components/SectionAnnotationPaintedParts";
+import SectionAnnotationHostPart from "Features/hostParts/components/SectionAnnotationHostPart";
 import SectionAnnotationSurfaceCuts from "Features/threedFaceCut/components/SectionAnnotationSurfaceCuts";
 import SectionBaseMapLinkProperties from "Features/baseMapLinks/components/SectionBaseMapLinkProperties";
 import SectionOffsetZoneProperties from "Features/offsetZones/components/SectionOffsetZoneProperties";
@@ -180,6 +181,9 @@ export default function SectionAnnotationPropertiesBody({
                 2D annotations hosted by this annotation, grouped by painting
                 template. Self-hiding otherwise. */}
             <SectionAnnotationPaintedParts annotation={annotation} />
+            {/* Zone / segment painted on a host with the 2D brush (« Partie »
+                target): its link to the host. Self-hiding otherwise. */}
+            <SectionAnnotationHostPart annotation={annotation} />
             {/* Surface cuts (3D « Découpe horizontale / verticale » on a
                 lathe / shell): remove them all. Self-hiding otherwise. */}
             <SectionAnnotationSurfaceCuts annotation={annotation} />

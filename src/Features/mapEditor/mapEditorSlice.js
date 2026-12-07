@@ -93,6 +93,12 @@ const mapEditorInitialState = {
   // is created instead (drawing helper switch « Dupliquer l'annotation
   // cible », hotkey D). Persistent across arms.
   templateBrushDuplicateTarget: false,
+  // « Pinceau » in the 2D editor: what a click targets — "ANNOTATION" (the
+  // whole annotation is converted / duplicated, see above) or "PART" (a zone
+  // or a segment of a POLYGON is painted with a linked annotation — see
+  // Features/hostParts). Drawing helper toggle « Annotation / Partie »,
+  // persistent across arms.
+  templateBrushTargetMode: "ANNOTATION",
   // RAMP tool — transient params shown in the bottom drawing toolbar while the
   // "Rampe" tool is active. Not persisted on the annotation/template.
   rampWidthM: 1, // band width in meters, centered on the drawn median line
@@ -515,6 +521,10 @@ export const mapEditorSlice = createSlice({
     },
     setTemplateBrushDuplicateTarget: (state, action) => {
       state.templateBrushDuplicateTarget = Boolean(action.payload);
+    },
+    setTemplateBrushTargetMode: (state, action) => {
+      state.templateBrushTargetMode =
+        action.payload === "PART" ? "PART" : "ANNOTATION";
     },
     setRampWidthM: (state, action) => {
       state.rampWidthM = action.payload;
@@ -1150,6 +1160,7 @@ export const {
   setMeshBrushPaintAllFaces,
   setMeshBrushPaintAllEdges,
   setTemplateBrushDuplicateTarget,
+  setTemplateBrushTargetMode,
   setAutoOffsetsOnCommit,
   setAvoidVisibleAnnotationsOnCommit,
   setRevolutionOnCommit,

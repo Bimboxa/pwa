@@ -14,6 +14,7 @@ import {
 } from "Features/meshPaint/services/copyMeshPaintsService";
 import { filterMeshPaintsWritableHere } from "Features/meshPaint/services/meshPaintWriteGuard";
 import applyAffineToPaintGeometry from "Features/meshPaint/utils/applyAffineToPaintGeometry";
+import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 
 import getTransformedPointRefs from "../utils/getTransformedPointRefs";
 
@@ -125,6 +126,18 @@ async function commitWrapperTransformWrites({
     }
   }
 
+  // Annotations painted on a part of a transformed host (2D brush,
+  // Features/hostParts) share its points and follow it: their references
+  // never force a duplicate.
+  const followerIds = new Set(
+    allAnnotations
+      .filter(
+        (ann) =>
+          isHostPartAnnotation(ann) && selectedSet.has(ann.autoCreatedFrom)
+      )
+      .map((ann) => ann.id)
+  );
+
   // 2. Classify points: exclusive vs shared_external
   const exclusivePoints = new Set(); // can update directly
   const sharedExternalPoints = new Set(); // need to duplicate
@@ -136,7 +149,9 @@ async function commitWrapperTransformWrites({
       continue;
     }
 
-    const isExclusive = [...refs].every((annId) => selectedSet.has(annId));
+    const isExclusive = [...refs].every(
+      (annId) => selectedSet.has(annId) || followerIds.has(annId)
+    );
     if (isExclusive) {
       exclusivePoints.add(pointId);
     } else {

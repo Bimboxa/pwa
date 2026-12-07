@@ -123,8 +123,13 @@ export default function ToolbarDrawingDraft() {
   const templateBrushDuplicateTarget = useSelector(
     (s) => s.mapEditor.templateBrushDuplicateTarget
   );
+  // ... or, with the « Partie » target, a zone / segment is painted.
+  const templateBrushTargetMode = useSelector(
+    (s) => s.mapEditor.templateBrushTargetMode
+  );
   const brushActionS =
-    toolsEditor === DRAWING_TOOLS_EDITOR_3D
+    toolsEditor === DRAWING_TOOLS_EDITOR_3D ||
+    templateBrushTargetMode === "PART"
       ? paintS
       : templateBrushDuplicateTarget
         ? duplicateS
