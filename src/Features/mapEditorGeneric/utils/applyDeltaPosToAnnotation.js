@@ -544,6 +544,13 @@ export default function applyDeltaPosToAnnotation(annotation, deltaPos, partType
                 points: transformPoints(line.points),
             }));
         }
+
+        if (_annotation.innerLineFaces) {
+            _annotation.innerLineFaces = _annotation.innerLineFaces.map(line => ({
+                ...line,
+                points: transformPoints(line.points),
+            }));
+        }
     }
 
     return _annotation;

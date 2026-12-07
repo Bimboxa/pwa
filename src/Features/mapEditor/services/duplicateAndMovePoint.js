@@ -48,6 +48,7 @@ export default async function duplicateAndMovePoint({ originalPointId, annotatio
             "layoutLines",
             "heightCuts",
             "heightCutFaces",
+            "innerLineFaces",
             "point",
             ...SEGMENT_FLAG_FIELDS.map(({ idField }) => idField),
         ];

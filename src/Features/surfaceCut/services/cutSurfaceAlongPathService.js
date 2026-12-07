@@ -46,6 +46,7 @@ const LINE_FIELDS = [
   "layoutLines",
   "heightCuts",
   "heightCutFaces",
+  "innerLineFaces",
 ];
 
 // Why a surface was not cut, least telling first (the toaster shows the

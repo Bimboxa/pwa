@@ -52,6 +52,7 @@ export default function applyWrapperTransformToPoints({
       ...(ann.layoutLines ?? []),
       ...(ann.heightCuts ?? []),
       ...(ann.heightCutFaces ?? []),
+      ...(ann.innerLineFaces ?? []),
     ]) {
       for (const pt of line?.points ?? []) {
         const pointId = pt.pointId ?? pt.id;

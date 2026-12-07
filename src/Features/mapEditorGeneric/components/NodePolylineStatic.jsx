@@ -721,16 +721,17 @@ function NodePolylineStatic({
   ]);
 
   // Inner zones: the zones delimited by the inner lines, recomputed here for
-  // the same reason (the hover / selection fills follow the drag previews).
-  // Only the selected annotation needs them (click targets).
+  // the same reason (the hover / selection fills and the tints follow the
+  // drag previews). Needed by the selected annotation (click targets) and by
+  // any annotation with a zone moved as a block (tint + delta label).
   const innerZoneLines = mergedAnnotation.innerLines;
   const innerZonePoints = mergedAnnotation.innerPoints;
   const innerZoneFaceEntries = mergedAnnotation.innerLineFaces;
+  const showInnerZoneHits =
+    Boolean(selected) && !isTransient && !printMode && !disableVertexEditing;
   const innerZones = useMemo(() => {
     if (type !== "POLYGON" || !innerZoneLines?.length) return [];
-    if (!selected || isTransient || printMode || disableVertexEditing) {
-      return [];
-    }
+    if (!showInnerZoneHits && !innerZoneFaceEntries?.length) return [];
     if (mergedAnnotation.isMesh3d) return [];
     return computeInnerLineZones({
       contour: points,
@@ -746,10 +747,7 @@ function NodePolylineStatic({
     innerZoneLines,
     innerZonePoints,
     innerZoneFaceEntries,
-    selected,
-    isTransient,
-    printMode,
-    disableVertexEditing,
+    showInnerZoneHits,
     mergedAnnotation.isMesh3d,
   ]);
 
@@ -2105,8 +2103,9 @@ function NodePolylineStatic({
       {/* INNER ZONES (Hit Areas + Selection Feedback): the zones delimited
           by the inner lines of the selected annotation. Right above the main
           fill: everything painted later stays clickable over a zone. */}
-      {innerZones.length > 0 && (
+      {showInnerZoneHits && innerZones.length > 0 && (
         <NodeInnerZonesStatic
+          layer="HIT"
           annotation={mergedAnnotation}
           zones={innerZones}
           selectedPartId={selectedPartId}
@@ -2271,6 +2270,16 @@ function NodePolylineStatic({
           annotation={mergedAnnotation}
           faces={heightFaces}
           traces={heightCutTraces}
+        />
+      )}
+
+      {/* INNER ZONES (Ink): tint and delta label of the zones moved as
+          blocks — part of the plan drawing. */}
+      {innerZones.length > 0 && (
+        <NodeInnerZonesStatic
+          layer="INK"
+          annotation={mergedAnnotation}
+          zones={innerZones}
         />
       )}
 

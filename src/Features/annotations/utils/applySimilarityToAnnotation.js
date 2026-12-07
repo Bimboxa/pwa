@@ -41,6 +41,7 @@ const POINT_ID_LINE_KEYS = [
   "layoutLines",
   "heightCuts",
   "heightCutFaces",
+  "innerLineFaces",
   "innerLines",
 ];
 

@@ -190,6 +190,7 @@ export default function useCloneAnnotationAndEntity() {
                 delete clonedAnnotation.layoutLines;
                 delete clonedAnnotation.heightCuts;
                 delete clonedAnnotation.heightCutFaces;
+                delete clonedAnnotation.innerLineFaces;
                 delete clonedAnnotation.innerPoints;
                 delete clonedAnnotation.innerLines;
                 delete clonedAnnotation.hiddenSegmentsIdx;

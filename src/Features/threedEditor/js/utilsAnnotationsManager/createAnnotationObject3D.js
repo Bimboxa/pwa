@@ -1007,6 +1007,18 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
           isoHeightChords,
           // Inner lines: the top face folds on them (faces of a roof...).
           innerEdges: getInnerLineEdges(annotation),
+          // Inner zones moved as blocks (delta in meters), in basemap-local
+          // units. Only when a zone actually steps.
+          innerZones: annotation.innerLineZones?.some((z) => z.delta !== 0)
+            ? annotation.innerLineZones.map((z) => ({
+                points: pointsToLocal(z.points, baseMap),
+                holes: (z.holes || []).map((hole) =>
+                  pointsToLocal(hole, baseMap)
+                ),
+                delta: z.delta,
+                side: z.side,
+              }))
+            : null,
           // Prism sides of a POLYGON with a height: no side face on a hidden
           // segment, an edge and a face split at every break point.
           prismSides: true,

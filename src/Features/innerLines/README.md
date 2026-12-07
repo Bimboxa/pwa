@@ -1,0 +1,106 @@
+# innerLines — zones intérieures d'une surface
+
+Les **lignes intérieures** (`annotation.innerLines`) d'un POLYGON relient des
+sommets du contour et / ou des points intérieurs (`annotation.innerPoints`).
+Elles découpent la surface en **zones**. Ce document décrit les zones : leur
+calcul, leur sélection en 2D et les deux façons de régler leur hauteur.
+
+## Calcul des zones
+
+`computeInnerLineZones` (pur, testé) part de la partition du maillage
+(`partitionPolygonByInnerGraph`) et **fusionne les faces brutes** : la
+partition ajoute des arêtes auxiliaires (pointe d'une ligne pendante, pont
+d'une boucle isolée) qui ne sont pas des limites pour l'utilisateur. Une boucle
+fermée au milieu d'une dalle donne donc deux zones : la boucle, et le reste de
+la dalle avec la boucle en trou.
+
+- Seules les lignes **dessinées** délimitent des zones. Les lignes automatiques
+  (`isAuto`) sont recalculées après chaque changement de hauteur : elles
+  re-découperaient la zone qu'on vient d'éditer.
+- Moins de deux zones : aucune zone (rien à choisir).
+- Les zones ne sont **pas stockées** : elles sont recalculées à la résolution
+  (`useAnnotationsV2`, `resolveAnnotationRowForBuild`) et dans
+  `NodePolylineStatic` pour suivre les aperçus de drag.
+
+```js
+annotation.innerLineZones = [
+  {
+    key,               // "Z:<hash des ids des coins>" ou "F:<id de l'entrée>"
+    points, holes,     // anneaux de la zone, SANS les ouvertures (pixels)
+    polygons,          // [{ points, holes }] une fois les ouvertures retirées
+    cornerIds,         // ids des points du contour / intérieurs sur ses anneaux
+    arcPointIds,       // points de contrôle des arcs de son contour
+    interiorIds,       // points intérieurs strictement dedans
+    labelPoint, area,
+    delta, side, faceEntryId, // mode « Décaissé »
+  },
+];
+```
+
+La clé n'est jamais un index : elle survit aux déplacements et aux changements
+de hauteur. Elle change quand une ligne ajoutée ou supprimée modifie les coins
+de la zone (la sous-sélection tombe alors, sans écriture périmée).
+
+## Sélection 2D
+
+Sur l'annotation sélectionnée, `NodeInnerZonesStatic` (calque `HIT`) pose une
+surface cliquable par zone, juste au-dessus du remplissage : segments,
+ouvertures, lignes intérieures et sommets sont peints après et restent
+cliquables. Part id : `{annotationId}::INNER_ZONE::{key}`
+(`innerZonePartIds`). `useSelectedAnnotationPart` renvoie `kind: "INNER_ZONE"`
+et la barre flottante affiche `ToolbarEditInnerZone`.
+
+## Hauteur d'une zone
+
+| Mode | Effet | Stockage |
+|---|---|---|
+| « Continu » | la hauteur est écrite sur tous les points de la zone ; les zones voisines qui partagent ces points se mettent en pente | `offsetTop` des points (`setInnerZoneHeightService`, une écriture, un undo) |
+| « Décaissé » | la zone monte / descend en bloc, des contremarches ferment la marche ; côté haut ou bas pour un prisme | `annotation.innerLineFaces` (`updateInnerZoneFaceService`) |
+
+```js
+// delta d'une zone : une graine (UN point de db.points) posée dans la zone
+annotation.innerLineFaces = [{ id, points: [{ pointId }], delta, side }];
+```
+
+Même forme que `heightCutFaces`, dans un tableau séparé. **Tout service qui
+déplace, duplique, colle ou remappe des points et qui liste `heightCutFaces`
+doit lister `innerLineFaces`.** Un delta remis à 0 supprime l'entrée (touche
+Suppr sur la zone, ou bouton de la barre).
+
+En mode « Continu », une ligne « Niveau » (`isoHeight`) dont une seule
+extrémité appartient à la zone perd son drapeau.
+
+## Maillage et quantités
+
+`triangulateAnnotationGeometry` reçoit `innerGraph.zones` (uniquement si une
+zone a un delta, le chemin par défaut est inchangé) :
+
+- chaque triangle est rattaché à sa zone par son centroïde ;
+- les sommets d'une zone décalée sont dupliqués à son niveau ;
+- une contremarche est émise le long de chaque arête partagée par deux zones de
+  niveaux différents ; les murs du pourtour suivent la zone qu'ils bordent ;
+- sortie : `innerStepsApplied`, `riserRange`, `areaRisers` (hors `areaSides`).
+
+`getAnnotationQties` : `surfaceDeveloped` gagne les contremarches, la `surface`
+en plan est inchangée. En 2D, le calque `INK` de `NodeInnerZonesStatic` teinte
+les zones décalées et affiche leur delta.
+
+## Limites
+
+- Le mode « Décaissé » est ignoré quand des courbes de niveau, une coque ou une
+  ligne de pente pilotent la surface, sur un `isMesh3d`, et si la partition
+  échoue.
+- Découpes de hauteur (`heightCuts`) et lignes intérieures ne se combinent pas.
+- Une zone décaissée sur une surface en pente est décalée parallèlement : ce
+  n'est pas un palier horizontal.
+- Une zone coupée en deux par une nouvelle ligne : seule la moitié qui contient
+  la graine garde son delta.
+- Pas de sélection de zone en 3D ; les poignées 3D des sommets et arêtes
+  restent au niveau de base.
+
+## Tests
+
+```bash
+node --test src/Features/innerLines/utils/computeInnerLineZones.test.mjs
+node --test src/Features/innerLines/utils/innerZoneSteps.test.mjs
+```

@@ -17,6 +17,7 @@ import resolveCuts from "./resolveCuts";
 import resolveProfileLine from "./resolveProfileLine";
 import resolveHeightCuts from "../../heightCuts/utils/resolveHeightCuts";
 import computeHeightFaces from "../../heightCuts/utils/computeHeightFaces";
+import computeInnerLineZones from "../../innerLines/utils/computeInnerLineZones";
 import {
   SEGMENT_FLAG_FIELDS,
   getAnnotationRingClosed,
@@ -124,6 +125,26 @@ export default function resolveAnnotationRowForBuild({
           traces: heightCuts.traces,
           faceEntries: heightCuts.faceEntries,
           scale: meterByPx > 0 ? meterByPx : 1,
+        });
+  }
+
+  // inner zones (zones delimited by the inner lines, with their block
+  // deltas) — same derivation as useAnnotationsV2
+  if (row.innerLines?.length && row.type === "POLYGON") {
+    const innerLineFaces = resolveHeightCuts({
+      heightCutFaces: row.innerLineFaces,
+      pointsIndex,
+      imageSize,
+    }).faceEntries;
+    resolved.innerLineFaces = innerLineFaces;
+    resolved.innerLineZones = row.isMesh3d
+      ? []
+      : computeInnerLineZones({
+          contour: resolved.points,
+          innerPoints: resolved.innerPoints,
+          innerLines: row.innerLines,
+          holes: (resolved.cuts ?? []).map((cut) => cut.points),
+          faceEntries: innerLineFaces,
         });
   }
 

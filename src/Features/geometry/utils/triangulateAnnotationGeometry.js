@@ -102,6 +102,13 @@ export default function triangulateAnnotationGeometry({
   // an iso-chord partition or a shell applied (they take precedence); on
   // failure the plain earcut + Steiner path runs (same heights, lines no
   // longer mesh edges).
+  // `zones` (optional, innerLines/utils/computeInnerLineZones): the zones the
+  // lines delimit, [{ points, holes, delta, side }] in the units of the
+  // rings, delta in the units of `height`. A zone with a delta moves as a
+  // BLOCK (levels as in triangulateHeightFaces: a sheet moves by delta, a
+  // prism moves its TOP or its BOTTOM) and risers close the step with its
+  // neighbours — `riserRange` / `areaRisers`, `innerStepsApplied`. Ignored
+  // when the partition does not apply.
   innerGraph = null,
   // Shell (profileLines): { mode: "DOME"|"TENT",
   //   profiles: [{ polyline: [{x, y, height}, ...] }] } — heights in meters
@@ -374,6 +381,7 @@ export default function triangulateAnnotationGeometry({
   // then carved, like the iso-chord branch above.
   let innerPartitionApplied = false;
   let innerLineSegments = null;
+  let innerFeatureSegments = null;
   let innerUsedIds = null;
   if (!bandedTris && innerGraph?.edges?.length) {
     const solid = partitionPolygonByInnerGraph({
@@ -405,6 +413,7 @@ export default function triangulateAnnotationGeometry({
       extraPts = part.extraPoints;
       innerPartitionApplied = true;
       innerUsedIds = part.usedInnerIds;
+      innerFeatureSegments = part.featureSegments;
       const zTop = (p) =>
         verticalLift + height + (p.offsetBottom ?? 0) + (p.offsetTop ?? 0);
       innerLineSegments = part.featureSegments.map(([a, b]) => [
@@ -472,23 +481,93 @@ export default function triangulateAnnotationGeometry({
   }
   const isExtruded = height > 0;
 
+  // Inner zones moved as blocks (innerGraph.zones): the zone of every top
+  // triangle and the deltas of its two levels. Null on the plain path.
+  const steps = innerPartitionApplied
+    ? buildInnerZoneSteps({
+        zones: innerGraph.zones,
+        tris,
+        flatPts,
+        isExtruded,
+      })
+    : null;
+  // Levels of a point as a vertex of zone `zone` (-1: no zone, plain levels).
+  const isStepped = (zone) => Boolean(steps) && zone >= 0 && steps.moved[zone];
+  const botZ = (p, zone) =>
+    verticalLift +
+    (p.offsetBottom ?? 0) +
+    (isStepped(zone) ? steps.dBot[zone] : 0);
+  const topZ = (p, zone) => {
+    const z =
+      verticalLift + height + (p.offsetBottom ?? 0) + (p.offsetTop ?? 0);
+    if (!isStepped(zone)) return z;
+    const moved = z + steps.dTop[zone];
+    // A prism never turns inside out.
+    return isExtruded ? Math.max(moved, botZ(p, zone)) : moved;
+  };
+
   const positions = [];
   const indices = [];
+
+  // Vertex of flat point `v` for a triangle of zone `zone`: the shared one,
+  // or a copy at the level of a moved zone (one per zone).
+  const makeVertexOf = (base, zOf) => {
+    const copies = new Map();
+    return (v, zone) => {
+      if (!isStepped(zone)) return base + v;
+      const key = `${v}_${zone}`;
+      let index = copies.get(key);
+      if (index === undefined) {
+        index = positions.length / 3;
+        const p = flatPts[v];
+        positions.push(p.x, p.y, zOf(p, zone));
+        copies.set(key, index);
+      }
+      return index;
+    };
+  };
 
   // 1. TOP FACE — one vertex per flat point, lifted to its top z.
   const topBase = 0;
   for (const p of flatPts) {
-    const z =
-      verticalLift + height + (p.offsetBottom ?? 0) + (p.offsetTop ?? 0);
-    positions.push(p.x, p.y, z);
+    positions.push(p.x, p.y, topZ(p, -1));
   }
+  const topVertexOf = makeVertexOf(topBase, topZ);
   const topStart = indices.length;
   if (!(openTop && isExtruded)) {
-    for (const [a, b, c] of tris) {
-      indices.push(topBase + a, topBase + b, topBase + c);
-    }
+    tris.forEach(([a, b, c], t) => {
+      const zone = steps ? steps.zoneOfTri[t] : -1;
+      indices.push(
+        topVertexOf(a, zone),
+        topVertexOf(b, zone),
+        topVertexOf(c, zone)
+      );
+    });
   }
   const topRange = [topStart, indices.length - topStart];
+
+  // Edges of the top mesh with the triangles on each side (stepped build
+  // only): the zone of a border edge, the steps between two zones.
+  const stepEdges = steps ? buildStepEdges(tris, steps.zoneOfTri) : null;
+  const flatIndexOf = steps ? new Map(flatPts.map((p, i) => [p, i])) : null;
+  // Wall levels of a border segment: those of the zone it belongs to.
+  const wallLevels = steps
+    ? (a, b) => {
+        const ia = flatIndexOf.get(a);
+        const ib = flatIndexOf.get(b);
+        const sides =
+          ia === undefined || ib === undefined
+            ? null
+            : stepEdges.get(stepEdgeKey(ia, ib));
+        const zone = sides?.length === 1 ? sides[0].zone : -1;
+        return {
+          aBot: botZ(a, zone),
+          bBot: botZ(b, zone),
+          aTop: topZ(a, zone),
+          bTop: topZ(b, zone),
+        };
+      }
+    : null;
 
   let bottomRange = [0, 0];
   let sideRange = [0, 0];
@@ -501,25 +580,118 @@ export default function triangulateAnnotationGeometry({
     // normal points downward.
     bottomBase = positions.length / 3;
     for (const p of flatPts) {
-      const z = verticalLift + (p.offsetBottom ?? 0);
-      positions.push(p.x, p.y, z);
+      positions.push(p.x, p.y, botZ(p, -1));
     }
+    const bottomVertexOf = makeVertexOf(bottomBase, botZ);
     const bottomStart = indices.length;
     if (!openBottom) {
-      for (const [a, b, c] of tris) {
-        indices.push(bottomBase + a, bottomBase + c, bottomBase + b);
-      }
+      tris.forEach(([a, b, c], t) => {
+        const zone = steps ? steps.zoneOfTri[t] : -1;
+        indices.push(
+          bottomVertexOf(a, zone),
+          bottomVertexOf(c, zone),
+          bottomVertexOf(b, zone)
+        );
+      });
     }
     bottomRange = [bottomStart, indices.length - bottomStart];
 
     // 3. SIDE WALLS — outer contour and each hole. For holes, reverse winding
     // so the wall faces inward (toward the hole).
     const sideStart = indices.length;
-    emitRingWalls(positions, indices, contour, height, verticalLift, false, getSideMeta, sideLabels);
+    emitRingWalls(positions, indices, contour, height, verticalLift, false, getSideMeta, sideLabels, wallLevels);
     for (const h of validHoles) {
-      emitRingWalls(positions, indices, h, height, verticalLift, true, getSideMeta, sideLabels);
+      emitRingWalls(positions, indices, h, height, verticalLift, true, getSideMeta, sideLabels, wallLevels);
     }
     sideRange = [sideStart, indices.length - sideStart];
+  }
+
+  // 3b. RISERS (stepped build) — along an edge shared by two zones, each
+  // zone raises the part of its wall the other one does not cover. A sheet
+  // has one level: the riser joins the two sheets, raised once (by the
+  // higher zone).
+  let riserRange = [0, 0];
+  if (steps) {
+    const riserStart = indices.length;
+    // Wound like the walls of the outer ring.
+    const flip =
+      tris.length > 0 &&
+      Math.sign(
+        triPlanarArea(
+          flatPts[tris[0][0]],
+          flatPts[tris[0][1]],
+          flatPts[tris[0][2]]
+        )
+      ) !== Math.sign(ringSignedArea(contour));
+    const pushRiser = (a, b, aLo, bLo, aHi, bHi) => {
+      const v0 = positions.length / 3;
+      positions.push(a.x, a.y, aLo, b.x, b.y, bLo, b.x, b.y, bHi, a.x, a.y, aHi);
+      if (flip) indices.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
+      else indices.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+    };
+    const EPS = 1e-9;
+    for (const sides of stepEdges.values()) {
+      if (sides.length !== 2 || sides[0].zone === sides[1].zone) continue;
+      if (!isStepped(sides[0].zone) && !isStepped(sides[1].zone)) continue;
+      for (const [own, other] of [sides, [sides[1], sides[0]]]) {
+        const a = flatPts[own.a];
+        const b = flatPts[own.b];
+        const ownTop = [topZ(a, own.zone), topZ(b, own.zone)];
+        const otherTop = [topZ(a, other.zone), topZ(b, other.zone)];
+        if (!isExtruded) {
+          if (ownTop[0] + ownTop[1] > otherTop[0] + otherTop[1] + EPS) {
+            pushRiser(a, b, otherTop[0], otherTop[1], ownTop[0], ownTop[1]);
+          }
+          continue;
+        }
+        const ownBot = [botZ(a, own.zone), botZ(b, own.zone)];
+        const otherBot = [botZ(a, other.zone), botZ(b, other.zone)];
+        if (otherBot[0] + otherBot[1] > ownBot[0] + ownBot[1] + EPS) {
+          pushRiser(
+            a,
+            b,
+            ownBot[0],
+            ownBot[1],
+            Math.min(ownTop[0], otherBot[0]),
+            Math.min(ownTop[1], otherBot[1])
+          );
+        }
+        if (otherTop[0] + otherTop[1] < ownTop[0] + ownTop[1] - EPS) {
+          pushRiser(
+            a,
+            b,
+            Math.max(ownBot[0], otherTop[0]),
+            Math.max(ownBot[1], otherTop[1]),
+            ownTop[0],
+            ownTop[1]
+          );
+        }
+      }
+    }
+    riserRange = [riserStart, indices.length - riserStart];
+
+    // The inner lines are drawn at every level they border.
+    if (innerFeatureSegments) {
+      innerLineSegments = [];
+      for (const [a, b] of innerFeatureSegments) {
+        const ia = flatIndexOf.get(a);
+        const ib = flatIndexOf.get(b);
+        const sides =
+          ia === undefined || ib === undefined
+            ? null
+            : stepEdges.get(stepEdgeKey(ia, ib));
+        const zones = [...new Set((sides || []).map((side) => side.zone))];
+        const seen = new Set();
+        for (const zone of zones.length ? zones : [-1]) {
+          const za = topZ(a, zone);
+          const zb = topZ(b, zone);
+          const key = `${Math.round(za * 1e6)}_${Math.round(zb * 1e6)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          innerLineSegments.push([a.x, a.y, za, b.x, b.y, zb]);
+        }
+      }
+    }
   }
 
   // Per-triangle face labels (0 on the top / bottom faces), only when a wall
@@ -539,19 +711,23 @@ export default function triangulateAnnotationGeometry({
   const areaSides = isExtruded
     ? sumTriangleAreas3D(positions, indices, sideRange)
     : 0;
+  const areaRisers = steps
+    ? sumTriangleAreas3D(positions, indices, riserRange)
+    : 0;
 
   // Volume of the slanted prism: per top triangle, the prism above its planar
   // footprint has volume = planarTriArea * avgVerticalSpan, where
   // avgVerticalSpan = avg(top_z - bottom_z) over the triangle's three vertices.
   let volume = 0;
   if (isExtruded) {
-    for (const [a, b, c] of tris) {
+    tris.forEach(([a, b, c], t) => {
       const planarArea = Math.abs(triPlanarArea(flatPts[a], flatPts[b], flatPts[c]));
-      const spanA = height + (flatPts[a].offsetTop ?? 0);
-      const spanB = height + (flatPts[b].offsetTop ?? 0);
-      const spanC = height + (flatPts[c].offsetTop ?? 0);
-      volume += planarArea * ((spanA + spanB + spanC) / 3);
-    }
+      const zone = steps ? steps.zoneOfTri[t] : -1;
+      const span = (p) => topZ(p, zone) - botZ(p, zone);
+      volume +=
+        planarArea *
+        ((span(flatPts[a]) + span(flatPts[b]) + span(flatPts[c])) / 3);
+    });
   }
 
   const k2 = unitScale * unitScale;
@@ -581,6 +757,11 @@ export default function triangulateAnnotationGeometry({
     // 3D segments of the inner lines ([ax,ay,az, bx,by,bz][]) at the top
     // level, null when the partition did not apply.
     innerLineSegments,
+    // True when zones moved as blocks (innerGraph.zones): `riserRange` /
+    // `areaRisers` hold the vertical faces between two zones (NOT included
+    // in `sideRange` / `areaSides`).
+    innerStepsApplied: Boolean(steps),
+    ...(steps ? { riserRange, areaRisers: areaRisers * k2 } : {}),
     topRange,
     bottomRange,
     sideRange,
@@ -1031,7 +1212,7 @@ function buildSideMetaLookup(contour, holes, sideSegments) {
 // per-point bottom/top z. Reverse winding for hole rings. With `getSideMeta`
 // (buildSideMetaLookup), hidden segments get no quad and the face label of
 // each emitted triangle is appended to `sideLabels`.
-function emitRingWalls(positions, indices, ring, height, verticalLift, reverseWinding, getSideMeta = null, sideLabels = null) {
+function emitRingWalls(positions, indices, ring, height, verticalLift, reverseWinding, getSideMeta = null, sideLabels = null, getLevels = null) {
   for (let i = 0; i < ring.length; i++) {
     const j = (i + 1) % ring.length;
     const a = ring[i];
@@ -1039,12 +1220,18 @@ function emitRingWalls(positions, indices, ring, height, verticalLift, reverseWi
     const meta = getSideMeta ? getSideMeta(a, b) : PLAIN_SIDE;
     if (meta.hidden) continue;
     sideLabels?.push(meta.label, meta.label);
-    const aBot = verticalLift + (a.offsetBottom ?? 0);
-    const bBot = verticalLift + (b.offsetBottom ?? 0);
-    const aTop =
-      verticalLift + height + (a.offsetBottom ?? 0) + (a.offsetTop ?? 0);
-    const bTop =
-      verticalLift + height + (b.offsetBottom ?? 0) + (b.offsetTop ?? 0);
+    // `getLevels` (stepped inner zones): the levels of the zone the segment
+    // borders.
+    const { aBot, bBot, aTop, bTop } = getLevels
+      ? getLevels(a, b)
+      : {
+          aBot: verticalLift + (a.offsetBottom ?? 0),
+          bBot: verticalLift + (b.offsetBottom ?? 0),
+          aTop:
+            verticalLift + height + (a.offsetBottom ?? 0) + (a.offsetTop ?? 0),
+          bTop:
+            verticalLift + height + (b.offsetBottom ?? 0) + (b.offsetTop ?? 0),
+        };
     const v0 = positions.length / 3;
     positions.push(a.x, a.y, aBot, b.x, b.y, bBot, b.x, b.y, bTop, a.x, a.y, aTop);
     if (reverseWinding) {
@@ -1053,6 +1240,74 @@ function emitRingWalls(positions, indices, ring, height, verticalLift, reverseWi
       indices.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     }
   }
+}
+
+// Inner zones moved as blocks: the zone of every top triangle (by its
+// centroid) and, per zone, whether it moves and the deltas of its two levels
+// — a sheet moves by `delta`, a prism moves its TOP or its BOTTOM. Null when
+// no zone moves.
+function buildInnerZoneSteps({ zones, tris, flatPts, isExtruded }) {
+  const list = (zones || []).filter((zone) => zone?.points?.length >= 3);
+  const deltas = list.map((zone) => Number(zone.delta) || 0);
+  if (!deltas.some((delta) => delta !== 0)) return null;
+
+  const inRing = (x, y, ring) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i];
+      const b = ring[j];
+      if (
+        a.y > y !== b.y > y &&
+        x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+      ) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+  const zoneOfTri = new Int32Array(tris.length).fill(-1);
+  tris.forEach(([a, b, c], t) => {
+    const x = (flatPts[a].x + flatPts[b].x + flatPts[c].x) / 3;
+    const y = (flatPts[a].y + flatPts[b].y + flatPts[c].y) / 3;
+    zoneOfTri[t] = list.findIndex(
+      (zone) =>
+        inRing(x, y, zone.points) &&
+        !(zone.holes || []).some((hole) => inRing(x, y, hole))
+    );
+  });
+
+  return {
+    zoneOfTri,
+    moved: deltas.map((delta) => delta !== 0),
+    dTop: deltas.map((delta, i) =>
+      !isExtruded || list[i].side !== "BOTTOM" ? delta : 0
+    ),
+    dBot: deltas.map((delta, i) =>
+      isExtruded && list[i].side === "BOTTOM" ? delta : 0
+    ),
+  };
+}
+
+function stepEdgeKey(i, j) {
+  return i < j ? `${i}_${j}` : `${j}_${i}`;
+}
+
+// Edge of the top mesh -> its sides [{ a, b, zone }]: one per triangle, with
+// the edge as the triangle walks it (a -> b) and the zone of the triangle.
+function buildStepEdges(tris, zoneOfTri) {
+  const edges = new Map();
+  tris.forEach((tri, t) => {
+    for (let k = 0; k < 3; k++) {
+      const a = tri[k];
+      const b = tri[(k + 1) % 3];
+      const key = stepEdgeKey(a, b);
+      const side = { a, b, zone: zoneOfTri[t] };
+      const sides = edges.get(key);
+      if (sides) sides.push(side);
+      else edges.set(key, [side]);
+    }
+  });
+  return edges;
 }
 
 function ringSignedArea(ring) {

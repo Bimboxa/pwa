@@ -221,6 +221,7 @@ export default async function pasteAnnotationService({
       layoutLines: _srcLayoutLines,
       heightCuts: _srcHeightCuts,
       heightCutFaces: _srcHeightCutFaces,
+      innerLineFaces: _srcInnerLineFaces,
       ...sourceAnnotationCleaned
     } = storedAnnotation ?? sourceAnnotation;
 
@@ -552,6 +553,7 @@ export default async function pasteAnnotationService({
       for (const [field, baseField] of [
         ["heightCuts", "baseHeightCuts"],
         ["heightCutFaces", "baseHeightCutFaces"],
+        ["innerLineFaces", "baseInnerLineFaces"],
       ]) {
         if (!item[baseField]?.length) continue;
         clonedAnnotation[field] = item[baseField].map((l) => {

@@ -60,7 +60,8 @@ import getDraftFieldVisibility from 'Features/mapEditor/utils/getDraftFieldVisib
 import isOpeningAnnotation, { getOpeningType } from 'Features/annotations/utils/isOpeningAnnotation';
 import { isSurfaceCutDraft } from 'Features/surfaceCut/utils/surfaceCutTools';
 import { HEIGHT_CUT_PART_TYPE, HEIGHT_FACE_PART_TYPE } from 'Features/heightCuts/constants/heightCutConstants';
-import { INNER_ZONE_PART_TYPE } from 'Features/innerLines/utils/innerZonePartIds';
+import { INNER_ZONE_PART_TYPE, parseInnerZonePartId } from 'Features/innerLines/utils/innerZonePartIds';
+import { removeInnerZoneFaceService } from 'Features/innerLines/services/updateInnerZoneFaceService';
 import removeHeightFacePartService from 'Features/heightCuts/services/removeHeightFacePartService';
 import deleteInnerLinesService from "Features/innerLines/services/deleteInnerLinesService";
 import { INNER_LINE_PART_TYPE, parseInnerLinePartId } from "Features/innerLines/utils/innerLinePartIds";
@@ -6409,9 +6410,20 @@ const InteractionLayer = forwardRef(({
             }
 
             // C'bis. Inner zone of a POLYGON: derived from the inner lines,
-            // nothing to delete — Suppr only drops the sub-selection (and
-            // must not fall through to the annotation deletion).
+            // there is no zone to delete — Suppr puts a zone moved as a
+            // block back to its level (its seed entry is removed), then drops
+            // the sub-selection (never the annotation deletion).
             if (type === INNER_ZONE_PART_TYPE) {
+              const zoneKey = parseInnerZonePartId(selectedPartId);
+              const zone = annotationsRef.current
+                ?.find((a) => a.id === selectedNode.nodeId)
+                ?.innerLineZones?.find((z) => z.key === zoneKey);
+              if (zone?.faceEntryId) {
+                removeInnerZoneFaceService({
+                  annotationId: selectedNode.nodeId,
+                  faceEntryId: zone.faceEntryId,
+                });
+              }
               dispatch(setSubSelection({ partId: null, partType: null }));
               e.stopPropagation();
               return;

@@ -10,7 +10,10 @@ import { getInteriorPoint } from "../../heightCuts/utils/computeHeightFaces.js";
 
 import { getValidInnerLines } from "./getInnerLineEdges.js";
 
+// Side of a prism the block delta of a zone applies to (a flat surface has
+// one sheet only: the delta moves it whatever the side).
 export const INNER_ZONE_SIDE_TOP = "TOP";
+export const INNER_ZONE_SIDE_BOTTOM = "BOTTOM";
 
 // Zones of a POLYGON delimited by its inner lines: what the user sees as the
 // "inner zones" of the surface (hover / selection in the 2D editor, height of
@@ -169,7 +172,14 @@ export default function computeInnerLineZones({
     .map((hole) => [closeRing(hole.map((p) => [p.x, p.y]))]);
 
   const arcPoints = rawContour.filter((p) => p.type === "circle" && p.id);
-  const seeds = (faceEntries || []).filter((entry) => hasXY(entry?.seed));
+  // The seed is read on the entry's point first: it follows the drag
+  // previews, `seed` is only its resolve-time copy.
+  const seeds = (faceEntries || [])
+    .map((entry) => ({
+      ...entry,
+      seed: hasXY(entry?.points?.[0]) ? entry.points[0] : entry?.seed,
+    }))
+    .filter((entry) => hasXY(entry.seed));
   const usedEntryIds = new Set();
   const keyCounts = new Map();
 
@@ -187,7 +197,7 @@ export default function computeInnerLineZones({
         !usedEntryIds.has(entry.id) &&
         isInsideZone(entry.seed, points, zoneHoles)
     );
-    let baseKey = `Z:${hashIds(zone.cornerIds)}`;
+    let baseKey = getInnerZoneBaseKey(zone.cornerIds);
     let delta = 0;
     let side = INNER_ZONE_SIDE_TOP;
     if (seed) {
@@ -235,6 +245,11 @@ export default function computeInnerLineZones({
     });
   }
   return out.length >= 2 ? out : [];
+}
+
+// Key of a zone without a seed entry (before the `:n` suffix of a collision).
+export function getInnerZoneBaseKey(cornerIds) {
+  return `Z:${hashIds(cornerIds || [])}`;
 }
 
 // The zone (rings in the units of `point`) holding a point, else null.

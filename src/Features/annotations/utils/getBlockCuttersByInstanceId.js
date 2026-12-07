@@ -21,6 +21,7 @@ const UNRESOLVED_LINE_KEYS = [
   "isoHeightLines",
   "heightCuts",
   "heightCutFaces",
+  "innerLineFaces",
 ];
 
 const isLive = (row) => Boolean(row) && !row.deletedAt;

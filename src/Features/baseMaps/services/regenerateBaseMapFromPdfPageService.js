@@ -271,6 +271,7 @@ export default async function regenerateBaseMapFromPdfPageService({
         "layoutLines",
         "heightCuts",
         "heightCutFaces",
+        "innerLineFaces",
         "innerLines",
       ]) {
         if (Array.isArray(next[key])) {
