@@ -44,6 +44,23 @@ function getBbox(points) {
   };
 }
 
+// Length in meters of the annotation's span guide line ("Ligne guide" of
+// variant « Portée »): the first one drawn, measured along its vertices.
+function getSpanLength(annotation, meterByPx) {
+  const span = (annotation.guideLines ?? []).find(
+    (line) => line?.isSpan && (line.points?.length ?? 0) >= 2
+  );
+  if (!span) return null;
+  let length = 0;
+  for (let i = 0; i + 1 < span.points.length; i++) {
+    const a = span.points[i];
+    const b = span.points[i + 1];
+    if (![a?.x, a?.y, b?.x, b?.y].every(Number.isFinite)) return null;
+    length += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return length > 0 ? round(length * meterByPx) : null;
+}
+
 // `pluginKey`: the plugin asking. It sees which of ITS templates an
 // annotation belongs to (`pluginTemplateKey`) and the values typed in the
 // properties panel for ITS fields (`props`) — never another plugin's.
@@ -107,6 +124,11 @@ export default function annotationToPluginShape(
     points,
     frame,
     bbox: getBbox(points),
+    // Krto's own "Hauteur" of the annotation (meters), null when not set.
+    height:
+      Number(annotation.height) > 0 ? round(Number(annotation.height)) : null,
+    // Length (meters) of its span guide line (« Portée »), null without one.
+    spanLength: scaled ? getSpanLength(annotation, meterByPx) : null,
     qties: getNumericQties(annotation.qties),
   };
 }
