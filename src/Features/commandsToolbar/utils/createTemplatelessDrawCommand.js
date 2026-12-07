@@ -24,7 +24,7 @@ export function getTemplatelessShapesForEditor(ctx) {
     : TEMPLATELESS_DRAWING_SHAPES;
 }
 
-// Shape the « D » hotkey draws: the last-used one when the editor offers it,
+// Shape the « Dessin » pickers start on: the last-used one when the editor offers it,
 // else the default (line), else the first offered.
 export function getRememberedTemplatelessShapeKey(ctx) {
   const shapes = getTemplatelessShapesForEditor(ctx);
@@ -42,9 +42,8 @@ export function getRememberedTemplatelessShapeKey(ctx) {
 // Dessin module the annotation has no listing either; in a business-objects
 // module with an active object of a located listing (locate mode) it is
 // written in that listing and LOCATES the object (ctx.locateBusinessObject).
-// They share the « D » hotkey: only the remembered shape's command
-// fires (the others yield) and carries the badge, so « D » keeps drawing the
-// last-used type as before. `Icon` (a component) replaces the shape's icon
+// They carry no hotkey: « D » is the « Crayon » command's (DRAW_PENCIL).
+// `Icon` (a component) replaces the shape's icon
 // element in the toolbar only (the shape pickers keep their own icon).
 //
 // `meshes`: the command is also offered in the Maillage module's 3D editor
@@ -59,8 +58,6 @@ export default function createTemplatelessDrawCommand(
 ) {
   const shape = TEMPLATELESS_DRAWING_SHAPES.find((s) => s.key === shapeKey);
   if (!shape) throw new Error(`Unknown templateless shape ${shapeKey}`);
-  const isRemembered = (ctx) =>
-    getRememberedTemplatelessShapeKey(ctx) === shapeKey;
   // Maillage module (`meshes` commands only): 3D editor, no draw gate.
   const getMeshesState = (ctx) => {
     if (!ctx.isThreedEditor) {
@@ -91,11 +88,6 @@ export default function createTemplatelessDrawCommand(
     editors: THREED_DRAWING_SHAPES.includes(shapeKey)
       ? ALL_EDITORS
       : [EDITOR_2D],
-    hotkey: {
-      key: "d",
-      yieldWhen: (state, ctx) => !isRemembered(ctx),
-      showBadgeWhen: isRemembered,
-    },
     getState(ctx) {
       if (meshes && ctx.viewerKey === "MESHES") return getMeshesState(ctx);
       // Templateless annotations belong to a scope of the Dessin module, or
@@ -114,8 +106,12 @@ export default function createTemplatelessDrawCommand(
         return { enabled: false, reason: "Sélectionnez un plan de repérage" };
       }
       if (ctx.enabledDrawingMode) {
+        // A pencil draft rides the line pipeline: it is the « Crayon »
+        // command's, never the « Ligne » one's.
         const active =
-          ctx.isTemplatelessDraft && ctx.templatelessDrawingShape === shapeKey;
+          ctx.isTemplatelessDraft &&
+          !ctx.isPencilDraft &&
+          ctx.templatelessDrawingShape === shapeKey;
         return active
           ? { enabled: true, active: true }
           : { enabled: false, reason: DRAW_IN_PROGRESS_REASON };

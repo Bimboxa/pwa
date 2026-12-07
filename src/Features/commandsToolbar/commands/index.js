@@ -2,6 +2,7 @@ import { TOOLBAR_LAYOUTS } from "../constants/toolbarLayout";
 
 import addCommentCommand from "./addComment/addCommentCommand";
 import addLocatedCommentCommand from "./addLocatedComment/addLocatedCommentCommand";
+import drawPencilCommand from "./drawPencil/drawPencilCommand";
 import drawPolylineCommand from "./drawPolyline/drawPolylineCommand";
 import drawPolygonCommand from "./drawPolygon/drawPolygonCommand";
 import drawRectangleCommand from "./drawRectangle/drawRectangleCommand";
@@ -123,8 +124,9 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 // - registry order = hotkey resolution order (first enabled match wins).
 // ---------------------------------------------------------------------------
 export const COMMANDS = [
-  // « Dessin » — one command per templateless annotation type (hotkey D on
-  // the last-used one)
+  // « Crayon » (hotkey D), then « Dessin » — one command per templateless
+  // annotation type
+  drawPencilCommand,
   drawPolylineCommand,
   drawPolygonCommand,
   drawRectangleCommand,
