@@ -13,6 +13,7 @@ import useUpdateAnnotations from "../hooks/useUpdateAnnotations";
 import useAnnotationTemplateCandidates from "../hooks/useAnnotationTemplateCandidates";
 import useChangeAnnotationsTemplate, {
   getTemplateChangeTargets,
+  useAnnotationTemplatesById,
 } from "../hooks/useChangeAnnotationsTemplate";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
@@ -115,6 +116,7 @@ export default function ToolbarEditAnnotations({
     useAnnotationTemplateCandidates(annotations, { variant: "sameType" }) ?? {};
   const updateAnnotations = useUpdateAnnotations();
   const changeAnnotationsTemplate = useChangeAnnotationsTemplate();
+  const templatesById = useAnnotationTemplatesById();
 
   // state
 
@@ -344,7 +346,7 @@ export default function ToolbarEditAnnotations({
 
   // Selected rows a candidate template may be assigned to (same shape).
   function getTemplateTargets(template) {
-    return getTemplateChangeTargets(annotations, template);
+    return getTemplateChangeTargets(annotations, template, { templatesById });
   }
 
   // The selection's common template, when it has exactly one.

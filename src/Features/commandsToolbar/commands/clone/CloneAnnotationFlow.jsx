@@ -69,7 +69,9 @@ export default function CloneAnnotationFlow({
     [mesh3dParts, selectedAnnotation]
   );
   const { candidates: cloneCandidates, listings: cloneListings } =
-    useAnnotationTemplateCandidates(candidatesReference) ?? {};
+    useAnnotationTemplateCandidates(candidatesReference, {
+      ignoreListingRestriction: true,
+    }) ?? {};
 
   // state
 

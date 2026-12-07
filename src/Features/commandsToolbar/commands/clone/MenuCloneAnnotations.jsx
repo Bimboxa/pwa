@@ -41,7 +41,9 @@ export default function MenuCloneAnnotations({
   const firstAnnotation = annotations[0];
   const cloneAnnotationsAndEntities = useCloneAnnotationsAndEntities();
   const { candidates: cloneCandidates, listings: cloneListings } =
-    useAnnotationTemplateCandidates(firstAnnotation) ?? {};
+    useAnnotationTemplateCandidates(firstAnnotation, {
+      ignoreListingRestriction: true,
+    }) ?? {};
 
   // state
 

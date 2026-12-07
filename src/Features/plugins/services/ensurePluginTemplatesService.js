@@ -36,6 +36,10 @@ const VALUE_MAP_ENTITY_MODEL = {
 
 // Template row fields that follow the plugin's declaration.
 function getTemplateShapeProps(template) {
+  // turned on by the declaration (the advanced option of the template)
+  const sameListing = template.changeInSameListing && {
+    changeTemplateInSameListing: true,
+  };
   if (template.type === "POINT")
     return {
       type: "POINT",
@@ -43,6 +47,7 @@ function getTemplateShapeProps(template) {
       variant: "CIRCLE",
       size: 20,
       sizeUnit: "PX",
+      ...sameListing,
     };
   return {
     type: template.type,
@@ -50,6 +55,7 @@ function getTemplateShapeProps(template) {
     fillOpacity: 0.3,
     closeLine: template.type === "POLYGON",
     ...(template.calepinage && { hasLayoutLines: true }),
+    ...sameListing,
   };
 }
 
@@ -359,6 +365,11 @@ async function ensurePluginTemplates({
         }
         if (template.calepinage && !existing.hasLayoutLines)
           updates.hasLayoutLines = true;
+        if (
+          template.changeInSameListing &&
+          !existing.changeTemplateInSameListing
+        )
+          updates.changeTemplateInSameListing = true;
         for (const [key, value] of Object.entries(declared)) {
           if (
             JSON.stringify(existing[key] ?? null) !==

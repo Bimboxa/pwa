@@ -1,7 +1,10 @@
 import { Box, Typography } from "@mui/material";
 
 import MenuPickAnnotationTemplate from "../../components/MenuPickAnnotationTemplate";
-import { getTemplateChangeTargets } from "Features/annotations/hooks/useChangeAnnotationsTemplate";
+import {
+  getTemplateChangeTargets,
+  useAnnotationTemplatesById,
+} from "Features/annotations/hooks/useChangeAnnotationsTemplate";
 
 // Template picker of « Changer de style », shared by the command button
 // (right-click / group menu) and the helper panel of the armed mode:
@@ -21,6 +24,10 @@ export default function MenuPickChangeStyleTemplate({
   const titleS = "Changer de style";
   const emptyS = "Aucun style compatible avec la sélection";
 
+  // data
+
+  const templatesById = useAnnotationTemplatesById();
+
   // helpers
 
   const count = annotations?.length ?? 0;
@@ -30,13 +37,15 @@ export default function MenuPickChangeStyleTemplate({
   const commonTemplateId = templateIds.length === 1 ? templateIds[0] : null;
 
   const filterTemplate = (t) =>
-    getTemplateChangeTargets(annotations, t).length > 0;
+    getTemplateChangeTargets(annotations, t, { templatesById }).length > 0;
 
   // Mixed selection: a candidate may apply to a subset of the rows only.
   const getItemSuffix =
     count > 1
       ? (t) => {
-          const n = getTemplateChangeTargets(annotations, t).length;
+          const n = getTemplateChangeTargets(annotations, t, {
+            templatesById,
+          }).length;
           return n !== count ? `· ${n}` : null;
         }
       : null;

@@ -386,6 +386,15 @@ export default function FormAnnotationTemplateVariantBlock({
     onChange({ ...annotationTemplate, subtractOnContact });
   }
 
+  // « Changement de gabarit : même bibliothèque »: the template of the
+  // annotations may only be changed for a template of the same listing
+  // (default: any active listing of the scope).
+  function handleChangeTemplateInSameListingChange(
+    changeTemplateInSameListing
+  ) {
+    onChange({ ...annotationTemplate, changeTemplateInSameListing });
+  }
+
   // IMAGE: « Objet 2D » — a scaled symbol rather than a photo (fixed size,
   // no scale / change-image buttons, ignored by the Photos panel).
   function handleIsObject2DChange(isObject2D) {
@@ -1057,6 +1066,15 @@ export default function FormAnnotationTemplateVariantBlock({
               label="Soustraire au contact"
               value={Boolean(annotationTemplate?.subtractOnContact)}
               onChange={handleSubtractOnContactChange}
+              options={{ type: "switch", showAsField: true }}
+            />
+          )}
+
+          {!isCreating && (
+            <FieldCheck
+              label="Changement de gabarit : même bibliothèque"
+              value={Boolean(annotationTemplate?.changeTemplateInSameListing)}
+              onChange={handleChangeTemplateInSameListingChange}
               options={{ type: "switch", showAsField: true }}
             />
           )}

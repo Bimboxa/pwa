@@ -161,6 +161,9 @@ function sanitizeTemplate(template) {
     // "Repère local" section (show / hide, angle, drag on the plan) and
     // gives the frame back in annotations.query (`frame`).
     localFrame: template.type === "POLYGON" && template.localFrame === true,
+    // The template of an annotation of this template may only be changed
+    // for a template of the same listing (Krto's advanced template option).
+    changeInSameListing: template.changeInSameListing === true,
     fields,
   };
 }
