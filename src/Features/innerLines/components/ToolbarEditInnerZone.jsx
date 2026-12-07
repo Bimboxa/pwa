@@ -5,6 +5,7 @@ import { setSubSelection } from "Features/selection/selectionSlice";
 
 import {
   Box,
+  Button,
   IconButton,
   ToggleButton,
   ToggleButtonGroup,
@@ -16,6 +17,9 @@ import RestartAlt from "@mui/icons-material/RestartAlt";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import FieldAnnotationHeight from "Features/annotations/components/FieldAnnotationHeight";
 
+import convertInnerZoneToCutService, {
+  canConvertInnerZoneToCut,
+} from "Features/innerLines/services/convertInnerZoneToCutService";
 import setInnerZoneHeightService from "Features/innerLines/services/setInnerZoneHeightService";
 import updateInnerZoneFaceService from "Features/innerLines/services/updateInnerZoneFaceService";
 import {
@@ -43,6 +47,9 @@ const MODE_STEPPED = "STEPPED";
 //   the zone, nothing is averaged.
 // - « Décaissé »: the zone moves as a block by a delta, its neighbours stay
 //   where they are and risers close the step (side: top / bottom of a prism).
+//
+// « Trou » turns the zone into an opening of the polygon (a cut): only for a
+// closed loop of inner lines standing clear of the contour and the openings.
 export default function ToolbarEditInnerZone({
   annotation,
   part,
@@ -65,6 +72,11 @@ export default function ToolbarEditInnerZone({
   const lockedTooltipS =
     "Les hauteurs de cette surface sont pilotées par ses courbes de niveau, ses profils ou sa ligne de pente.";
   const resetS = "Remettre la zone à son niveau";
+  const holeS = "Trou";
+  const holeTooltipS =
+    "Transformer la zone en trou : ses lignes intérieures deviennent le contour d'une ouverture.";
+  const holeDisabledTooltipS =
+    "Seule une zone fermée par des lignes intérieures, sans contact avec le contour ni avec une ouverture, peut devenir un trou.";
 
   // data
 
@@ -105,6 +117,7 @@ export default function ToolbarEditInnerZone({
     hasLines(annotation?.profileLines) ||
     hasLines(annotation?.guideLines);
   const hasPrismHeight = Number(annotation?.height) > 0;
+  const canBeHole = canConvertInnerZoneToCut({ annotation, zone });
 
   // Records edited by the two fields (FieldAnnotationHeight edits a key of a
   // record): the id changes with the zone, so a value still being typed is
@@ -166,6 +179,15 @@ export default function ToolbarEditInnerZone({
         patch: { delta: 0 },
       })
     );
+  }
+
+  async function handleConvertToHole() {
+    const cutId = await convertInnerZoneToCutService({
+      annotationId: annotation.id,
+      zone,
+    });
+    // The zone is gone with its lines.
+    if (cutId) dispatch(setSubSelection({ partId: null, partType: null }));
   }
 
   // render
@@ -259,6 +281,20 @@ export default function ToolbarEditInnerZone({
       )}
 
       <Box sx={{ flex: 1 }} />
+      <Tooltip title={canBeHole ? holeTooltipS : holeDisabledTooltipS}>
+        <Box>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={!canBeHole}
+            onClick={handleConvertToHole}
+            sx={{ py: 0.25, minWidth: 0, textTransform: "none" }}
+          >
+            {holeS}
+          </Button>
+        </Box>
+      </Tooltip>
       {mode === MODE_STEPPED && hasEntry && (
         <Tooltip title={resetS}>
           <IconButton
