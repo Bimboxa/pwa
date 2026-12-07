@@ -74,11 +74,9 @@ import {
 import { setShowAnnotations } from "Features/baseMapEditor/baseMapEditorSlice";
 import SwitchGeneric from "Features/layout/components/SwitchGeneric";
 import ToggleContentMode from "Features/popperMapListings/components/ToggleContentMode";
-import ToggleButtonCompact from "Features/popperMapListings/components/ToggleButtonCompact";
 import SectionPopperScopeContent from "Features/popperMapListings/components/SectionPopperScopeContent";
 import SectionPopperScopeQuantities from "Features/popperMapListings/components/SectionPopperScopeQuantities";
 import useScopeQuantityListings from "Features/popperMapListings/hooks/useScopeQuantityListings";
-import BandAnnotationsSummary from "Features/popperMapListings/components/BandAnnotationsSummary";
 import BandBaseMapsSummary from "Features/popperMapListings/components/BandBaseMapsSummary";
 import IconButtonToggleCollapsed from "Features/layout/components/IconButtonToggleCollapsed";
 import usePopperBaseMapsCounts from "Features/popperMapListings/hooks/usePopperBaseMapsCounts";
@@ -1959,7 +1957,8 @@ export default function PopperMapListings() {
     [annotationTemplates]
   );
 
-  // "Compact" toggle of the header (Dessin popper, ToggleButtonCompact): the
+  // Compact display mode of the listings (Dessin popper, third state of
+  // ToggleListingsDisplayMode in the "Listes d'annotations" header): the
   // popper is a legend of the SELECTED base map — every listing at once,
   // narrowed to the listings / groups / templates with a visible annotation
   // on it (no listing selector; the rows keep the Dessin behaviour: a click
@@ -2067,7 +2066,6 @@ export default function PopperMapListings() {
     }, {});
   }, [countedAnnotations, annotationTemplateById]);
 
-  const propertiesS = "Propriétés";
   const leaveActiveObjectS = "Quitter la sélection";
 
   const titleS =
@@ -2099,11 +2097,10 @@ export default function PopperMapListings() {
   const baseMapsListDetached = useSelector(
     (s) => s.popperMapListings.baseMapsListDetached
   );
-  // « X annotations sur N fonds de plan » band under the header, on the
-  // annotations side (BandAnnotationsSummary) — same gate as the listings
-  // block (not in the legend poppers, not in locate mode). It carries the
-  // "Compact" toggle and the properties button, which leave the header.
-  const hasAnnotationsBand = !isLegendPopper && !isLocateBusinessObjectMode;
+  // Poppers with the "Listes d'annotations" block (not the legend poppers,
+  // not the locate mode): gate of the per-base-map counts and, with the
+  // listings, of the block's header (showListingsHeader).
+  const hasListingsBlock = !isLegendPopper && !isLocateBusinessObjectMode;
   const showPhotosToggle = isViewerModule && projectPhotos.length > 0;
   // "Objets" side (business-objects modules, far left of the toggle,
   // labelled after the module): the module's listings and objects tree.
@@ -2159,10 +2156,10 @@ export default function PopperMapListings() {
     !showScopeQuantitiesBody &&
     !showObjectsBody &&
     !showMeshesBody;
-  // Side title row with the properties button: not in the Viewer / SCOPE
-  // modules nor the BaseMaps module (read-only legends, no popper properties
-  // there).
-  const showSideProperties =
+  // "..." menu of the "Listes d'annotations" header (cleanup commands on the
+  // listings): not in the Viewer / SCOPE modules nor the BaseMaps module
+  // (read-only legends).
+  const showListingsMoreActions =
     !isBaseMapsViewer && !isViewerModule && !isScopeModule;
   // Business-objects module with an ACTIVE object: the header is titled with
   // the object on its tinted background (same as its tree row) and the
@@ -2419,20 +2416,16 @@ export default function PopperMapListings() {
     : scopeFilterListing
       ? [scopeFilterListing]
       : scopedListings;
-  // Counts of the annotations band and of the "Fonds de plan" side rows,
-  // aligned on the listing counters. Compact: displayedListings is narrowed
-  // to the selected base map's listings — the per-base-map counts keep every
-  // listing of the scope.
-  const {
-    countByBaseMapId: bandCountByBaseMapId,
-    displayedAnnotationsCount,
-    displayedBaseMapsCount,
-  } = usePopperBaseMapsCounts({
+  // Counts of the "Fonds de plan" side rows, aligned on the listing
+  // counters. Compact: displayedListings is narrowed to the selected base
+  // map's listings — the per-base-map counts keep every listing of the
+  // scope.
+  const { countByBaseMapId: bandCountByBaseMapId } = usePopperBaseMapsCounts({
     listingIds: (isCompact ? visibleListings : displayedListings)?.map(
       (l) => l.id
     ),
     displayedBaseMapIds: displayedAnnotationsBaseMapIds,
-    enabled: hasAnnotationsBand,
+    enabled: hasListingsBlock,
   });
   // No listing yet → the "+ Liste" chip becomes the main CTA (contained, orange).
   const hasNoListing = !displayedListings?.length;
@@ -2456,7 +2449,8 @@ export default function PopperMapListings() {
   const selectorCountsById = useMemo(() => {
     if (!valueMapItems.length) return listingCountsById;
     const counts = { ...listingCountsById };
-    for (const item of valueMapItems) counts[item.listing.id] = item.maps.length;
+    for (const item of valueMapItems)
+      counts[item.listing.id] = item.maps.length;
     return counts;
   }, [listingCountsById, valueMapItems]);
 
@@ -2482,6 +2476,12 @@ export default function PopperMapListings() {
     !isCompact &&
     !isLocateBusinessObjectMode &&
     (selectorListings?.length > 0 || canAddListing);
+  // "Listes d'annotations" header (BandActiveListing): with the listings of
+  // the block above, and in the compact mode — where it is the only way
+  // out of the mode (header alone, the body lists every listing).
+  const showListingsHeader = isCompact
+    ? hasListingsBlock
+    : showActiveListingBlock && selectorListings?.length > 0;
   const { isLinkedListing } = useLinkedListings();
   const activeListingAccent =
     activeListing && isLinkedListing(activeListing.id)
@@ -2615,45 +2615,6 @@ export default function PopperMapListings() {
   // (explicit width / height, reset on a double-click of the handle).
   const defaultMaxHeight = "calc(100% - 130px)";
 
-  // "Compact" toggle (Dessin popper): legend of the selected base map, left
-  // of the properties button. In the annotations band, or in the header of
-  // the poppers without band.
-  const compactButton = isDessinPopper &&
-    !isLocateBusinessObjectMode &&
-    !hasActiveObjectHeader && <ToggleButtonCompact />;
-
-  // Properties of the popper (annotations side). Hidden in the Viewer
-  // module and the BaseMaps module (read-only legends, no popper properties
-  // there). On the objects side the button is kept in the layout, invisible,
-  // so the header does not jump between sides.
-  const propertiesButton = showSideProperties && !hasActiveObjectHeader && (
-    <Tooltip title={propertiesS} arrow placement="top">
-      <IconButton
-        size="small"
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          dispatch(
-            setSelectedItem({
-              id: selectedScopeId,
-              type: "POPPER_MAP_LISTINGS",
-            })
-          );
-          dispatch(setSelectedMenuItemKey("SELECTION_PROPERTIES"));
-        }}
-        sx={{
-          color: "panel.textLight",
-          p: 0.25,
-          cursor: "pointer",
-          visibility: showObjectsBody ? "hidden" : "visible",
-          pointerEvents: showObjectsBody ? "none" : "auto",
-        }}
-      >
-        <Tune sx={{ fontSize: 16 }} />
-      </IconButton>
-    </Tooltip>
-  );
-
   return (
     <Paper
       ref={paperRef}
@@ -2749,12 +2710,6 @@ export default function PopperMapListings() {
           </Tooltip>
         )}
 
-        {/* "Compact" toggle and properties button: in the header of the
-            legend poppers only — the others carry them in the annotations
-            band below. */}
-        {!hasAnnotationsBand && compactButton}
-        {!hasAnnotationsBand && propertiesButton}
-
         {/* BaseMaps module, "Fonds de plan" side: new folder. */}
         {isBaseMapsViewer && showBaseMapsBody && (
           <IconButtonCreateBaseMapListing />
@@ -2766,19 +2721,6 @@ export default function PopperMapListings() {
           onToggle={() => dispatch(setCollapsed(!collapsed))}
         />
       </Box>
-
-      {/* Annotations side: « X annotations sur N fonds de plan » band right
-          under the header, with the "Compact" toggle and the properties
-          button on the right. */}
-      {showStandardBody && hasAnnotationsBand && (
-        <BandAnnotationsSummary
-          annotationsCount={displayedAnnotationsCount}
-          baseMapsCount={displayedBaseMapsCount}
-        >
-          {compactButton}
-          {propertiesButton}
-        </BandAnnotationsSummary>
-      )}
 
       {/* BaseMaps module: "Afficher les annotations" switch (same state as
           the left panel's), right under the header on both sides. Turning it
@@ -2885,17 +2827,17 @@ export default function PopperMapListings() {
           under its « N fonds de plan » band carrying the detach icon of the
           list (not in the list-only popper of the BaseMaps module, attached
           whatever the detach flag).
-          Poppers with the annotations band (Dessin…): counts aligned on the
-          band, no "Visibilité auto" row — selecting a base map there always
-          hides the others' image and annotations. */}
+          Poppers with the listings block (Dessin…): counts aligned on the
+          listing counters, no "Visibilité auto" row — selecting a base map
+          there always hides the others' image and annotations. */}
       {!collapsed && showBaseMapsBody && (
         <Box sx={{ overflow: "auto", flex: 1 }}>
           <SectionBaseMapsList
             countByBaseMapIdOverride={
-              hasAnnotationsBand ? bandCountByBaseMapId : scopeCountByBaseMapId
+              hasListingsBlock ? bandCountByBaseMapId : scopeCountByBaseMapId
             }
-            hideAutoVisibility={hasAnnotationsBand}
-            forceAutoVisibility={hasAnnotationsBand}
+            hideAutoVisibility={hasListingsBlock}
+            forceAutoVisibility={hasListingsBlock}
             renderHeader={
               isBaseMapsListOnly
                 ? undefined
@@ -3013,9 +2955,9 @@ export default function PopperMapListings() {
             showActiveListingBlock. Kept out of the scrollable body so it
             stays in sight while the templates scroll. No rule under it: the
             grey continues into the body, up to the templates card. */}
-          {showActiveListingBlock && (
+          {(showActiveListingBlock || showListingsHeader) && (
             <Box sx={{ flexShrink: 0 }}>
-              {!selectorListings?.length ? (
+              {!showListingsHeader ? (
                 <FieldActiveListing
                   listings={selectorListings}
                   activeListing={activeListing}
@@ -3028,6 +2970,11 @@ export default function PopperMapListings() {
                   activeListing={activeListing}
                   countsByListingId={selectorCountsById}
                   showAddListing={canAddListing}
+                  showCompact={isDessinPopper}
+                  headerOnly={isCompact}
+                  showMoreActions={
+                    showListingsMoreActions && !hasActiveObjectHeader
+                  }
                 />
               )}
             </Box>
@@ -3211,45 +3158,45 @@ export default function PopperMapListings() {
                         />
                       )
                     : activeListing && (
-                      /* Templates card of the active listing: the white
+                        /* Templates card of the active listing: the white
                          accent card of its selected row / band above
                          (same inset), so the templates read as the
                          listing's. Everything of the listing lives inside
                          (group headers, rows, "Nouveau gabarit", orphans,
                          procedures). Without any template, the dashed
                          empty state stands alone on the grey. */
-                      <Box
-                        sx={
-                          activeListingHasTemplates
-                            ? {
-                                mx: 1,
-                                my: 1,
-                                overflow: "hidden",
-                                ...activeListingCardSx(activeListingAccent),
-                              }
-                            : { pb: 1 }
-                        }
-                      >
-                        <ListingRow
-                          key={activeListing.id}
-                          listing={activeListing}
-                          isExpanded
-                          alwaysExpanded
-                          hideCaret
-                          // The selector above already names the listing.
-                          hideHeader
-                          annotationCount={
-                            listingCountsById?.[activeListing.id] || 0
+                        <Box
+                          sx={
+                            activeListingHasTemplates
+                              ? {
+                                  mx: 1,
+                                  my: 1,
+                                  overflow: "hidden",
+                                  ...activeListingCardSx(activeListingAccent),
+                                }
+                              : { pb: 1 }
                           }
-                          annotations={
-                            annotationsByListingId?.[activeListing.id]
-                          }
-                          annotationTemplateById={annotationTemplateById}
-                          paintedQtiesByTemplateId={paintedQtiesByTemplateId}
-                          visibleTemplateIds={visibleTemplateIds}
-                        />
-                      </Box>
-                    )}
+                        >
+                          <ListingRow
+                            key={activeListing.id}
+                            listing={activeListing}
+                            isExpanded
+                            alwaysExpanded
+                            hideCaret
+                            // The selector above already names the listing.
+                            hideHeader
+                            annotationCount={
+                              listingCountsById?.[activeListing.id] || 0
+                            }
+                            annotations={
+                              annotationsByListingId?.[activeListing.id]
+                            }
+                            annotationTemplateById={annotationTemplateById}
+                            paintedQtiesByTemplateId={paintedQtiesByTemplateId}
+                            visibleTemplateIds={visibleTemplateIds}
+                          />
+                        </Box>
+                      )}
             </>
           </Box>
         </>

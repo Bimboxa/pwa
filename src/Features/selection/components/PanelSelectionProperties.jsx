@@ -28,7 +28,6 @@ import PanelBaseMapVersionProperties from "Features/baseMaps/components/PanelBas
 import PanelLayerProperties from "Features/layers/components/PanelLayerProperties";
 import PanelMultiAnnotationProperties from "./PanelMultiAnnotationProperties";
 import PanelPropertiesScope from "Features/scopes/components/PanelPropertiesScope";
-import PanelPropertiesPopperMapListings from "Features/popperMapListings/components/PanelPropertiesPopperMapListings";
 import PanelTemplatelessAnnotations from "Features/annotations/components/PanelTemplatelessAnnotations";
 import PanelPropertiesPoints from "Features/points/components/PanelPropertiesPoints";
 import PanelPropertiesSegment from "Features/points/components/PanelPropertiesSegment";
@@ -308,8 +307,6 @@ export default function PanelSelectionProperties() {
     type = "ANNOTATION_TEMPLATE";
   } else if (selectedItem?.type === "LAYER") {
     type = "LAYER";
-  } else if (selectedItem?.type === "POPPER_MAP_LISTINGS") {
-    type = "POPPER_MAP_LISTINGS";
   } else if (selectedItem?.type === "TEMPLATELESS_ANNOTATIONS") {
     type = "TEMPLATELESS_ANNOTATIONS";
   } else if (showAnnotationsProperties) {
@@ -394,8 +391,6 @@ export default function PanelSelectionProperties() {
       {type === "LAYER" && <PanelLayerProperties />}
 
       {type === "SCOPE" && <PanelPropertiesScope />}
-
-      {type === "POPPER_MAP_LISTINGS" && <PanelPropertiesPopperMapListings />}
 
       {type === "TEMPLATELESS_ANNOTATIONS" && <PanelTemplatelessAnnotations />}
 

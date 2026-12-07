@@ -2,11 +2,7 @@ import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setHiddenListingsIds } from "Features/listings/listingsSlice";
-import { setListingsPanelExpanded } from "Features/popperMapListings/popperMapListingsSlice";
-
 import { Box, Tooltip, Typography } from "@mui/material";
-import ExpandLess from "@mui/icons-material/ExpandLess";
-import ExpandMore from "@mui/icons-material/ExpandMore";
 import Add from "@mui/icons-material/Add";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 
@@ -15,7 +11,9 @@ import DialogChooseListingSource from "Features/listings/components/DialogChoose
 import useLinkedListings from "Features/listings/hooks/useLinkedListings";
 import SectionPopperListings from "Features/popperMapListings/components/SectionPopperListings";
 import ButtonCountPill from "Features/popperMapListings/components/ButtonCountPill";
+import ToggleListingsDisplayMode from "Features/popperMapListings/components/ToggleListingsDisplayMode";
 import MenuMoreActionsActiveListing from "./MenuMoreActionsActiveListing";
+import MenuMoreActionsListings from "./MenuMoreActionsListings";
 
 import bandButtonSx from "Features/popperMapListings/utils/bandButtonSx";
 import activeListingCardSx from "Features/popperMapListings/utils/activeListingCardSx";
@@ -24,16 +22,21 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 // BandActiveListing — active listing block of the Dessin popper and of the
 // docked Dessin panel (PanelDrawing), right under the header and above the
 // templates of the active listing:
-// 1. the "Listes d'annotations" header: a "+" (new listing) and the
-//    expand / collapse button of the listings panel (SectionPopperListings:
-//    select, solo, show / hide, reorder, create), shown between the header
-//    and the band — expanded by default;
+// 1. the "Listes d'annotations" header: the display mode toggle
+//    (ToggleListingsDisplayMode: listings panel folded / unfolded, plus the
+//    compact legend with `showCompact`), a "+" (new listing) and a "..."
+//    menu (MenuMoreActionsListings: delete the unused templates of the
+//    scope, only with `showMoreActions`). The listings panel
+//    (SectionPopperListings: select, solo, show / hide, reorder, create)
+//    shows between the header and the band — expanded by default;
 // 2. the active listing band (highlighted like the selected base map row):
 //    the listing avatar, its full name, the "..." menu and, at the end of the
 //    row, its annotations count as a pill that toggles the listing visibility
 //    (same badge as the base map selector of the top bar).
 // The expanded state lives in redux (popperMapListings.listingsPanelExpanded)
 // so it survives the popper remount between the 2D and 3D editors.
+// `headerOnly` (compact legend of the Dessin popper): the header alone — the
+// host lists every listing itself, there is no active listing to pick.
 // ---------------------------------------------------------------------------
 
 // The panel lives in the non-scrollable block of the popper, above the
@@ -46,16 +49,18 @@ export default function BandActiveListing({
   activeListing,
   countsByListingId,
   showAddListing = true,
+  showCompact = false,
+  headerOnly = false,
+  showMoreActions = false,
 }) {
   const dispatch = useDispatch();
 
   // strings
 
   const listingsS = "Listes d'annotations";
-  const expandS = "Déplier les listes";
-  const collapseS = "Replier les listes";
   const addListingS = "Nouvelle liste";
   const moreS = "Actions sur la liste active";
+  const moreListingsS = "Plus d'actions";
   const hideListingS = "Masquer la liste";
   const showListingS = "Afficher la liste";
 
@@ -73,6 +78,7 @@ export default function BandActiveListing({
   // state
 
   const [moreMenuAnchor, setMoreMenuAnchor] = useState(null);
+  const [listingsMenuAnchor, setListingsMenuAnchor] = useState(null);
   const [openCreateListing, setOpenCreateListing] = useState(false);
 
   // helpers
@@ -103,10 +109,6 @@ export default function BandActiveListing({
     );
   };
 
-  const handleToggleExpanded = () => {
-    dispatch(setListingsPanelExpanded(!expanded));
-  };
-
   // render
 
   return (
@@ -114,10 +116,9 @@ export default function BandActiveListing({
     // active band card sits on it (not on the white popper Paper, which
     // would show as a second white frame around the card).
     <Box sx={{ bgcolor: "background.default" }}>
-      {/* "Listes" header: title, then the "+" and the expand / collapse
-          button of the listings panel. */}
+      {/* "Listes" header: title, then the display mode toggle, the "+" and
+          the "..." menu. */}
       <Box
-        onClick={handleToggleExpanded}
         sx={{
           display: "flex",
           alignItems: "center",
@@ -125,7 +126,6 @@ export default function BandActiveListing({
           pl: 1.5,
           pr: 1,
           py: 0.5,
-          cursor: "pointer",
           userSelect: "none",
           // Same tinted background on both hosts (the docked panel's and
           // the white popper's): the header, the listings panel and the
@@ -133,7 +133,6 @@ export default function BandActiveListing({
           // listing and its templates stand out as white accent cards (no
           // rule between them).
           bgcolor: "background.default",
-          "&:hover": { bgcolor: "action.hover" },
         }}
       >
         <Typography
@@ -148,6 +147,8 @@ export default function BandActiveListing({
         >
           {listingsS}
         </Typography>
+
+        <ToggleListingsDisplayMode showCompact={showCompact} />
 
         {showAddListing && (
           <Tooltip title={addListingS} arrow placement="top">
@@ -164,26 +165,24 @@ export default function BandActiveListing({
           </Tooltip>
         )}
 
-        <Tooltip title={expanded ? collapseS : expandS} arrow placement="top">
-          <Box
-            component="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleToggleExpanded();
-            }}
-            sx={bandButtonSx}
-          >
-            {expanded ? (
-              <ExpandLess sx={{ fontSize: 18 }} />
-            ) : (
-              <ExpandMore sx={{ fontSize: 18 }} />
-            )}
-          </Box>
-        </Tooltip>
+        {showMoreActions && (
+          <Tooltip title={moreListingsS} arrow placement="top">
+            <Box
+              component="button"
+              onClick={(e) => setListingsMenuAnchor(e.currentTarget)}
+              sx={{
+                ...bandButtonSx,
+                ...(listingsMenuAnchor && { bgcolor: "action.selected" }),
+              }}
+            >
+              <MoreHoriz sx={{ fontSize: 18 }} />
+            </Box>
+          </Tooltip>
+        )}
       </Box>
 
       {/* Listings panel, between the header and the active listing band. */}
-      {expanded && (
+      {expanded && !headerOnly && (
         <Box
           sx={{
             maxHeight: PANEL_MAX_HEIGHT,
@@ -207,7 +206,7 @@ export default function BandActiveListing({
           "..." menu button, then the annotations count pill toggling the
           listing visibility. Hidden while the listings panel is expanded:
           its selected row already shows the same. */}
-      {activeListing && !expanded && (
+      {activeListing && !expanded && !headerOnly && (
         /* Padding on a wrapper, not margins on the card: a bottom margin
            would collapse through the grey block and show the white Paper
            as a strip under the band. */
@@ -273,6 +272,11 @@ export default function BandActiveListing({
         anchorEl={moreMenuAnchor}
         onClose={() => setMoreMenuAnchor(null)}
         listing={activeListing}
+      />
+
+      <MenuMoreActionsListings
+        anchorEl={listingsMenuAnchor}
+        onClose={() => setListingsMenuAnchor(null)}
       />
 
       {openCreateListing && (

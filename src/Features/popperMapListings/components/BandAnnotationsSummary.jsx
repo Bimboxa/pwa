@@ -1,12 +1,12 @@
 import BandSideSummary from "./BandSideSummary";
 
 // ---------------------------------------------------------------------------
-// BandAnnotationsSummary — band right under the header of the Dessin popper
-// (and of the docked Dessin panel), on the annotations side only:
+// BandAnnotationsSummary — band right under the header of the docked Dessin
+// panel (PanelDrawing), on the annotations side only:
 // « X annotations sur N fonds de plan » on the left (counts from
-// usePopperBaseMapsCounts), the actions of the side on the right
-// (`children`: the "Compact" toggle and the "Propriétés" button in the
-// popper, nothing in the docked panel).
+// usePopperBaseMapsCounts), optional actions on the right (`children`).
+// The Dessin popper has no such band any more: its display mode toggle and
+// properties live in the "Listes d'annotations" header (BandActiveListing).
 // ---------------------------------------------------------------------------
 
 export default function BandAnnotationsSummary({
