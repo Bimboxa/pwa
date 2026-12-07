@@ -61,7 +61,7 @@
   var PROTOCOL = 1;
   var KEY = "krto-test-host:v1";
   var METHODS = ["handshake", "context.get", "baseMaps.list", "annotations.query", "templates.ensure",
-    "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "valueMaps.set", "ui.showSurface", "ui.notify"];
+    "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "annotations.setHosted", "annotations.setProps", "valueMaps.set", "ui.showSurface", "ui.notify"];
   var EVENTS = ["selection.changed", "annotations.changed", "procedure.run"];
   var COLORS = { ok: "#2e7d32", warn: "#ed6c02", ko: "#d32f2f" };
   var $ = function (id) { return document.getElementById(id); };
@@ -146,6 +146,15 @@
           (o.layoutLines || []).map(function (l) { return " · " + (l.label || "barres") + " tous les " + Math.round(l.spacing * 100) + " cm"; }).join(""));
       });
       return { created: list.length, removed: 0, kept: 0, skipped: 0 };
+    },
+    // hosted annotation / field values pushed by the plugin: only logged
+    "annotations.setHosted": function (p) {
+      log("   ⛓ [" + p.exclusiveGroup + "] " + p.hostId + " → " + (p.templateKey || "aucun"));
+      return { action: p.templateKey ? "ADDED" : "REMOVED", annotationId: null };
+    },
+    "annotations.setProps": function (p) {
+      log("   ✎ props " + p.annotationId + " " + JSON.stringify(p.props || {}));
+      return { updated: true };
     },
     // the maps the plugin computed: only logged here (no plan to colour)
     "valueMaps.set": function (p) {

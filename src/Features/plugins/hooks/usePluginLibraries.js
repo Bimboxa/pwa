@@ -29,6 +29,10 @@ export default function usePluginLibraries(pluginModuleKeys) {
           name: listing.label ?? item.label ?? item.key,
           templates: listing.templates.map((template) => ({
             label: template.label,
+            ...(template.group && {
+              group: template.group,
+              groupLabel: template.group,
+            }),
             type: template.type,
             drawingShape: template.type,
             fillColor: template.color,

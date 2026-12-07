@@ -53,7 +53,9 @@ const getChildPartKey = (child) =>
  *   - part already painted with the SAME template: that paint is removed
  *     (whatever `replace`);
  *   - painted with ANOTHER template: the new annotation is stacked on the
- *     part, or takes the place of the others when `replace` is true.
+ *     part, or takes the place of the others when `replace` is true. A
+ *     template with a `brushExclusiveGroup` always takes the place of the
+ *     annotations of the templates of the same group.
  * One undo step either way.
  *
  * `partKey` = the `key` of the zone (computePolygonZones) or of the segment
@@ -99,8 +101,30 @@ export default async function paintHostPartService({
     (child) => child.annotationTemplateId === template.id
   );
   const sameTemplate = onPartSameTemplate.length > 0;
+  // `brushExclusiveGroup` of the template: one annotation of the group at
+  // most on a part — the others of the group go, whatever `replace`.
+  let onPartSameGroup = [];
+  if (template.brushExclusiveGroup && !sameTemplate && !replace) {
+    const templates = await db.annotationTemplates.bulkGet([
+      ...new Set(onPart.map((c) => c.annotationTemplateId).filter(Boolean)),
+    ]);
+    const groupTemplateIds = new Set(
+      templates
+        .filter(
+          (t) => t && t.brushExclusiveGroup === template.brushExclusiveGroup
+        )
+        .map((t) => t.id)
+    );
+    onPartSameGroup = onPart.filter((child) =>
+      groupTemplateIds.has(child.annotationTemplateId)
+    );
+  }
   // same template: only its own paint goes; else the others go on replace
-  const removed = sameTemplate ? onPartSameTemplate : replace ? onPart : [];
+  const removed = sameTemplate
+    ? onPartSameTemplate
+    : replace
+      ? onPart
+      : onPartSameGroup;
 
   const props = getNewAnnotationPropsFromAnnotationTemplate(template);
   const id = nanoid();
