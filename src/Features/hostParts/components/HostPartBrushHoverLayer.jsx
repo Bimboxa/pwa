@@ -1,0 +1,232 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useSelector } from "react-redux";
+import { useLiveQuery } from "dexie-react-hooks";
+
+import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
+import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+
+import db from "App/db/db";
+
+import {
+  BRUSH_TARGET_PART,
+  HOST_PART_HOVER_COLOR,
+  HOST_PART_KIND_SEGMENT,
+  HOST_PART_KIND_ZONE,
+  HOST_PART_SEGMENT_PICK_PX,
+} from "../constants/hostPartConstants";
+import buildHostPartsModel from "../utils/buildHostPartsModel";
+import computePolygonZones from "../utils/computePolygonZones";
+import getPolygonSegments from "../utils/getPolygonSegments";
+import {
+  clearHoveredHostPart,
+  setHoveredHostPart,
+} from "../utils/hoveredHostPartStore";
+import isHostPartAnnotation from "../utils/isHostPartAnnotation";
+import pickHostPart from "../utils/pickHostPart";
+
+// 2D brush armed with the « Partie » target (see ../README.md): finds the
+// zone (surface template) or the segment (line template) of a POLYGON under
+// the cursor and outlines it in neon green. Mounted in the annotations group
+// of StaticMapContent: its local frame is the pixel frame of the resolved
+// annotations.
+//
+// Pure overlay (no pointer events): the hovered part is published to
+// hoveredHostPartStore, read by the click of the brush
+// (useHostPartBrushClick).
+export default function HostPartBrushHoverLayer({ annotations }) {
+  // data
+
+  const enabledDrawingMode = useSelector((s) => s.mapEditor.enabledDrawingMode);
+  const targetMode = useSelector((s) => s.mapEditor.templateBrushTargetMode);
+  const templateId = useSelector(
+    (s) => s.annotations.newAnnotation?.annotationTemplateId
+  );
+  const active =
+    isMeshBrushDrawingMode(enabledDrawingMode) &&
+    targetMode === BRUSH_TARGET_PART &&
+    Boolean(templateId);
+
+  const templateShape = useLiveQuery(async () => {
+    if (!active) return null;
+    const template = await db.annotationTemplates.get(templateId);
+    return template ? resolveDrawingShape(template) : null;
+  }, [active, templateId]);
+
+  // helpers
+
+  const kind =
+    templateShape === "POLYGON"
+      ? HOST_PART_KIND_ZONE
+      : templateShape === "POLYLINE"
+        ? HOST_PART_KIND_SEGMENT
+        : null;
+
+  // render
+
+  if (!active || !kind) return null;
+  return <HoverLayer annotations={annotations} kind={kind} />;
+}
+
+function isHostCandidate(annotation) {
+  return (
+    annotation?.type === "POLYGON" &&
+    !annotation.hidden &&
+    !annotation.isMesh3d &&
+    !annotation.isForeignFootprint &&
+    !annotation.isMeshCell &&
+    !annotation._layerStacked &&
+    !isHostPartAnnotation(annotation)
+  );
+}
+
+const toPath = (ring) =>
+  ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
+
+function HoverLayer({ annotations, kind }) {
+  // state
+
+  const groupRef = useRef(null);
+  const [hovered, setHovered] = useState(null);
+  const hoveredKeyRef = useRef(null);
+
+  // helpers
+
+  const hosts = useMemo(
+    () => (annotations ?? []).filter(isHostCandidate),
+    [annotations]
+  );
+
+  // parts of a host, computed once per resolved annotation object
+  const partsCache = useMemo(() => new WeakMap(), []);
+  const hostsRef = useRef(hosts);
+  hostsRef.current = hosts;
+
+  // effects
+
+  useEffect(() => {
+    const owner = {};
+    let frame = null;
+    let lastEvent = null;
+
+    const getParts = (host) => {
+      let parts = partsCache.get(host);
+      if (!parts) {
+        const model = buildHostPartsModel(host);
+        parts = {
+          zones: kind === HOST_PART_KIND_ZONE ? computePolygonZones(model) : [],
+          segments:
+            kind === HOST_PART_KIND_SEGMENT ? getPolygonSegments(model) : [],
+        };
+        partsCache.set(host, parts);
+      }
+      return parts;
+    };
+
+    const publish = (next) => {
+      const key = next ? `${next.hostId}#${next.partKey}` : null;
+      if (key === hoveredKeyRef.current) return;
+      hoveredKeyRef.current = key;
+      setHovered(next);
+      if (next) {
+        const { hostId, partKey, valid } = next;
+        setHoveredHostPart({ hostId, kind, partKey, valid }, owner);
+      } else {
+        clearHoveredHostPart(owner);
+      }
+    };
+
+    const update = () => {
+      frame = null;
+      const group = groupRef.current;
+      const svg = group?.ownerSVGElement;
+      const ctm = group?.getScreenCTM?.();
+      if (!lastEvent || !svg || !ctm) return publish(null);
+      const { clientX, clientY } = lastEvent;
+      const rect = svg.getBoundingClientRect();
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      )
+        return publish(null);
+
+      const point = new DOMPoint(clientX, clientY).matrixTransform(
+        ctm.inverse()
+      );
+      const scale = Math.hypot(ctm.a, ctm.b) || 1;
+      const tolerance = HOST_PART_SEGMENT_PICK_PX / scale;
+
+      let best = null;
+      for (const host of hostsRef.current) {
+        const { zones, segments } = getParts(host);
+        const hit = pickHostPart({ kind, point, zones, segments, tolerance });
+        if (!hit) continue;
+        // the smallest zone / the nearest segment wins between hosts
+        const score = hit.zone ? hit.zone.area : hit.distance;
+        if (!best || score < best.score) best = { host, hit, score };
+      }
+      if (!best) return publish(null);
+      const { host, hit } = best;
+      publish(
+        hit.zone
+          ? {
+              hostId: host.id,
+              partKey: hit.zone.key ?? `invalid:${hit.zone.vertexIds.length}`,
+              valid: hit.zone.valid,
+              zone: hit.zone,
+            }
+          : {
+              hostId: host.id,
+              partKey: hit.segment.key,
+              valid: true,
+              segment: hit.segment,
+            }
+      );
+      return undefined;
+    };
+
+    const onMove = (event) => {
+      lastEvent = event;
+      if (frame == null) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      if (frame != null) cancelAnimationFrame(frame);
+      hoveredKeyRef.current = null;
+      clearHoveredHostPart(owner);
+    };
+  }, [kind, partsCache]);
+
+  // render
+
+  return (
+    <g ref={groupRef} style={{ pointerEvents: "none" }}>
+      {hovered?.zone && (
+        <path
+          d={[hovered.zone.ring, ...hovered.zone.holes].map(toPath).join(" ")}
+          fill={HOST_PART_HOVER_COLOR}
+          fillOpacity={0.2}
+          fillRule="evenodd"
+          stroke={HOST_PART_HOVER_COLOR}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+      {hovered?.segment && (
+        <line
+          x1={hovered.segment.a.x}
+          y1={hovered.segment.a.y}
+          x2={hovered.segment.b.x}
+          y2={hovered.segment.b.y}
+          stroke={HOST_PART_HOVER_COLOR}
+          strokeWidth={3}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </g>
+  );
+}

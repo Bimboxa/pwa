@@ -157,6 +157,8 @@ import useCreateAnnotationsFromDetectedStrips from "Features/smartDetect/hooks/u
 import useCreateAnnotationsFromDetectedFeatures from "Features/smartDetect/hooks/useCreateAnnotationsFromDetectedFeatures";
 import useCommitLocalizedRepair from "Features/localizedRepair/hooks/useCommitLocalizedRepair";
 import useTemplateBrushClick from "Features/meshPaint/hooks/useTemplateBrushClick";
+import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClick";
+import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
 import PopperBaseMapsList from "Features/popperMapListings/components/PopperBaseMapsList";
 import PortalEditorFloatingPanels from "Features/layout/components/PortalEditorFloatingPanels";
@@ -1193,6 +1195,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const handleCommitLocalizedRepair = useCommitLocalizedRepair();
   // « Pinceau » armed in 2D: convert / duplicate the clicked annotation.
   const handleTemplateBrushClick = useTemplateBrushClick();
+  const handleHostPartBrushClick = useHostPartBrushClick();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
   const commitBlockInstance = useCommitBlockInstance();
 
@@ -2523,8 +2526,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             POINT_BASED_TYPES.includes(item.annotationType)
         )
         .map((item) => item.nodeId);
+      // An annotation painted on a part of a host (Features/hostParts) never
+      // moves on its own: it shares the points of its host and follows it.
       const wrapperAnnotations =
-        annotations?.filter((a) => wrapperAnnotationIds.includes(a.id)) ?? [];
+        annotations?.filter(
+          (a) => wrapperAnnotationIds.includes(a.id) && !isHostPartAnnotation(a)
+        ) ?? [];
       if (wrapperAnnotations.length === 0) return;
 
       // For ROTATE with existing rotation, use canonical bbox (consistent pivot)
@@ -2548,7 +2555,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       });
 
       await commitWrapperTransform({
-        selectedAnnotationIds: wrapperAnnotationIds,
+        selectedAnnotationIds: wrapperAnnotations.map((a) => a.id),
         allAnnotations: annotations,
         pointUpdates,
         imageSize,
@@ -3217,6 +3224,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitDetectedFeatures={handleCommitDetectedFeatures}
               onCommitLocalizedRepair={handleCommitLocalizedRepair}
               onTemplateBrushClick={handleTemplateBrushClick}
+              onHostPartBrushClick={handleHostPartBrushClick}
               baseMapImageSize={
                 baseMap?.getImageSize?.() || baseMap?.getImageSize?.()
               }

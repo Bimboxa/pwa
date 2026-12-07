@@ -10,6 +10,7 @@ import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties"
 
 import { MESH_BRUSH_AUTO_GEN_KIND } from "Features/meshPaint/services/commitMeshBrush2dService";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
+import { HOST_PART_AUTO_GEN_KIND } from "Features/hostParts/constants/hostPartConstants";
 
 const EMPTY = Object.freeze({ groups: Object.freeze([]), count: 0 });
 const NO_IDS = Object.freeze([]);
@@ -21,7 +22,9 @@ const NO_IDS = Object.freeze([]);
  *     / POV filters as the quantity consumers, own template eye ignored so a
  *     hidden template's paints stay listed);
  *   - the 2D annotations the brush created on it instead of a paint
- *     (autoCreatedFrom = host, autoGenKind MESH_BRUSH), with their own
+ *     (autoCreatedFrom = host, autoGenKind MESH_BRUSH) and the zones /
+ *     segments painted on it with the 2D brush (autoGenKind PART_BRUSH,
+ *     Features/hostParts), with their own
  *     quantities (useAnnotationsV2 withQties, only queried when such
  *     annotations exist).
  *
@@ -72,7 +75,8 @@ export default function useHostPaintedParts(annotation) {
           (a) =>
             !a.deletedAt &&
             a.autoCreatedFrom === hostId &&
-            a.autoGenKind === MESH_BRUSH_AUTO_GEN_KIND
+            (a.autoGenKind === MESH_BRUSH_AUTO_GEN_KIND ||
+              a.autoGenKind === HOST_PART_AUTO_GEN_KIND)
         )
         .toArray();
       return rows.map((a) => a.id);
@@ -139,11 +143,12 @@ export default function useHostPaintedParts(annotation) {
     for (const a of brushAnnotations) {
       const group = getGroup(a.annotationTemplateId ?? "__none__");
       group.annotations.push(a);
-      if (a.type === "POLYLINE") group.linesCount += 1;
+      const isLine = a.type === "POLYLINE" || a.type === "STRIP";
+      if (isLine) group.linesCount += 1;
       else group.polygonsCount += 1;
       const qties = a.qties;
       if (qties?.enabled === false) continue;
-      if (a.type === "POLYLINE") {
+      if (isLine) {
         if (Number.isFinite(qties?.length)) group.length += qties.length;
       } else if (Number.isFinite(qties?.surface)) {
         group.surface += qties.surface;

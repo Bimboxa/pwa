@@ -26,6 +26,7 @@ import {
 
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
+import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
 import NodeLabelStatic from "Features/mapEditorGeneric/components/NodeLabelStatic";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import resolveAnnotationDefaults from "Features/annotations/utils/resolveAnnotationDefaults";
@@ -678,6 +679,9 @@ function StaticMapContent({
 
         {/* maille group highlight when a maille is selected */}
         <MeshSelectionHighlight annotations={annotations} />
+
+        {/* part (zone / segment) under the 2D brush, « Partie » target */}
+        <HostPartBrushHoverLayer annotations={annotations} />
 
         {/* clipping plane segment (2D-defined cut plane) */}
         {clippingPlanEnabled &&

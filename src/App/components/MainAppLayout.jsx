@@ -42,6 +42,7 @@ import ProfileLinesSourceSync from "Features/elevation/components/ProfileLinesSo
 import PathArraySync from "Features/pathArray/components/PathArraySync";
 import SystemsSync from "Features/systems/components/SystemsSync";
 import ComponentsSync from "Features/annotationComponents/components/ComponentsSync";
+import HostPartsSync from "Features/hostParts/components/HostPartsSync";
 
 export default function MainAppLayout() {
   const dispatch = useDispatch();
@@ -143,6 +144,7 @@ export default function MainAppLayout() {
       <PathArraySync />
       <SystemsSync />
       <ComponentsSync />
+      <HostPartsSync />
     </DndContext>
   );
 }

@@ -27,7 +27,10 @@ import useHostPaintedParts from "Features/meshPaint/hooks/useHostPaintedParts";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import useSelectAnnotationFromPanel from "Features/panelDrawing/hooks/useSelectAnnotationFromPanel";
 
+import { withUndoGroup } from "App/db/undoManager";
+import useDeleteAnnotations from "Features/annotations/hooks/useDeleteAnnotations";
 import deleteMeshPaintsService from "Features/meshPaint/services/deleteMeshPaintsService";
+import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import { formatQtyValue } from "Features/annotations/utils/mergePaintedQtiesIntoTemplateQties";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
@@ -39,8 +42,11 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // · 3,20 ml"). A paint row click highlights + frames the paint in 3D (and a
 // 3D click on a paint highlights its row here); the hover delete removes the
 // paint, and the header's « Tout retirer » removes every paint of the host
-// at once (one undo step; the 2D annotations the brush created are regular
+// at once (one undo step; the 2D annotations the 3D brush created are regular
 // annotations and stay). An annotation row click selects that annotation.
+// The zones / segments painted with the 2D brush (« Partie » target,
+// Features/hostParts) are listed the same way — linked annotations that
+// follow the host; « Tout retirer » removes them too.
 // Self-hiding without part.
 // ---------------------------------------------------------------------------
 
@@ -57,7 +63,7 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
   const deleteErrorS = "Suppression de la peinture impossible";
   const removeAllS = "Tout retirer";
   const removeAllTooltipS =
-    "Retirer toutes les faces et arêtes peintes de cette annotation";
+    "Retirer toutes les parties peintes de cette annotation";
 
   // data
 
@@ -77,6 +83,7 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
     selectLinkedListingSourceForSelectedScope
   );
   const selectAnnotationFromPanel = useSelectAnnotationFromPanel();
+  const deleteAnnotations = useDeleteAnnotations();
 
   // state
 
@@ -105,6 +112,14 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
   const removablePaintIds = groups.flatMap((group) =>
     group.parts.filter(canDelete).map((part) => part.id)
   );
+
+  // ... and every zone / segment painted on it with the 2D brush.
+  const removableHostPartIds = groups.flatMap((group) =>
+    group.annotations
+      .filter((a) => isHostPartAnnotation(a) && canDelete(a))
+      .map((a) => a.id)
+  );
+  const removableCount = removablePaintIds.length + removableHostPartIds.length;
 
   const getSummary = (group) =>
     [
@@ -161,16 +176,21 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
 
   const handleRemoveAllPaints = async () => {
     const ids = removablePaintIds;
-    if (ids.length === 0) return;
+    const hostPartIds = removableHostPartIds;
+    const total = ids.length + hostPartIds.length;
+    if (total === 0) return;
     try {
-      await deleteMeshPaintsService({ ids });
+      await withUndoGroup(async () => {
+        if (ids.length) await deleteMeshPaintsService({ ids });
+        if (hostPartIds.length) await deleteAnnotations(hostPartIds);
+      });
       if (ids.includes(highlightedPaintId)) {
         dispatch(setHighlightedMeshPaintId(null));
       }
       dispatch(
         setToaster({
-          message: `${plural(ids.length, "partie peinte", "parties peintes")} ${
-            ids.length > 1 ? "retirées" : "retirée"
+          message: `${plural(total, "partie peinte", "parties peintes")} ${
+            total > 1 ? "retirées" : "retirée"
           }`,
           severity: "info",
         })
@@ -240,7 +260,7 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
         >
           {titleS}
         </Typography>
-        {removablePaintIds.length > 0 && (
+        {removableCount > 0 && (
           <Tooltip title={removeAllTooltipS}>
             <Button
               size="small"

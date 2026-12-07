@@ -428,6 +428,7 @@ const InteractionLayer = forwardRef(({
   onCommitDetectedFeatures,
   onCommitLocalizedRepair,
   onTemplateBrushClick,
+  onHostPartBrushClick,
   onCommitImageDrop,
   onCommitImageFileDrop,
   onImageFileDropError,
@@ -3784,6 +3785,12 @@ const InteractionLayer = forwardRef(({
 
   // « Pinceau » armed in 2D (MESH_BRUSH): convert / duplicate the clicked
   // annotation (useTemplateBrushClick, wired by MainMapEditorV3).
+  // ... or, with the « Partie » target, paint the hovered zone / segment of
+  // a polygon (useHostPartBrushClick, Features/hostParts).
+  const onHostPartBrushClickRef = useRef(onHostPartBrushClick);
+  useEffect(() => {
+    onHostPartBrushClickRef.current = onHostPartBrushClick;
+  }, [onHostPartBrushClick]);
   const onTemplateBrushClickRef = useRef(onTemplateBrushClick);
   useEffect(() => {
     onTemplateBrushClickRef.current = onTemplateBrushClick;
@@ -6987,6 +6994,9 @@ const InteractionLayer = forwardRef(({
     // useTemplateBrushClick (rules + toaster). Edit rights on the target are
     // needed to convert it only; a duplicate leaves it untouched.
     if (enabledDrawingMode === "MESH_BRUSH") {
+      // « Partie » target: the click paints the part outlined by
+      // HostPartBrushHoverLayer (true = handled, whatever is under it).
+      if (onHostPartBrushClickRef.current?.()) return;
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
       const nodeId = hit?.dataset?.nodeId;
