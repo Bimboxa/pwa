@@ -7,7 +7,12 @@
 // `qties` computed with withQties). Without a scale on the base map the
 // geometry cannot be expressed in meters: `points` is null, `scaled` false.
 
-import { getLocalFrame, getLocalFrameOriginPx } from "./annotationLocalFrame.js";
+import isHostPartAnnotation from "../../hostParts/utils/isHostPartAnnotation.js";
+
+import {
+  getLocalFrame,
+  getLocalFrameOriginPx,
+} from "./annotationLocalFrame.js";
 
 const round = (v) => Math.round(v * 1e4) / 1e4;
 
@@ -48,6 +53,8 @@ export default function annotationToPluginShape(
 ) {
   const isOwnTemplate = Boolean(pluginKey) && template?.pluginKey === pluginKey;
 
+  const isHosted = isHostPartAnnotation(annotation);
+
   const meterByPx = baseMap?.meterByPx ?? null;
   const scaled = Number.isFinite(meterByPx) && meterByPx > 0;
 
@@ -72,7 +79,10 @@ export default function annotationToPluginShape(
       angle: getLocalFrame(annotation).angle,
       origin:
         scaled && originPx
-          ? { x: round(originPx.x * meterByPx), y: round(originPx.y * meterByPx) }
+          ? {
+              x: round(originPx.x * meterByPx),
+              y: round(originPx.y * meterByPx),
+            }
           : null,
     };
   }
@@ -86,7 +96,13 @@ export default function annotationToPluginShape(
     templateId: annotation.annotationTemplateId ?? null,
     templateLabel: template?.label ?? null,
     pluginTemplateKey: isOwnTemplate ? template.pluginTemplateKey : null,
-    props: isOwnTemplate ? { ...(annotation.pluginProps?.[pluginKey] ?? {}) } : {},
+    props: isOwnTemplate
+      ? { ...(annotation.pluginProps?.[pluginKey] ?? {}) }
+      : {},
+    // Painted with the brush on a part of another annotation (its HOST): the
+    // id of that annotation and the kind of part ("ZONE" | "SEGMENT").
+    hostId: isHosted ? annotation.autoCreatedFrom : null,
+    hostPartKind: isHosted ? (annotation.hostPart.kind ?? null) : null,
     scaled,
     points,
     frame,

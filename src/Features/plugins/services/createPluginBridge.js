@@ -28,6 +28,8 @@ export const METHOD_PERMISSIONS = {
   "selection.get": "selection:read",
   "annotations.setResults": "results:write",
   "annotations.setOutputs": "annotations:write",
+  "annotations.setHosted": "annotations:write",
+  "annotations.setProps": "annotations:write",
   "valueMaps.set": "valueMaps:write",
   "ui.showSurface": "ui",
   "ui.notify": "ui",

@@ -11,7 +11,7 @@ import sanitizePluginOutputs from "../utils/sanitizePluginOutputs";
 const MIN_POINTS = { POLYGON: 3, POLYLINE: 2, POINT: 1 };
 
 // Rows of the scope's listings owned by the plugin, with their templates.
-async function getPluginTemplates({ projectId, scopeId, pluginKey }) {
+export async function getPluginTemplates({ projectId, scopeId, pluginKey }) {
   const listings = (
     await db.listings.where("projectId").equals(projectId).toArray()
   ).filter(

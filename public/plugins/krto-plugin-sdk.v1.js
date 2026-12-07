@@ -158,6 +158,26 @@
       setOutputs: function (group, annotations) {
         return request("annotations.setOutputs", { group: group, annotations: annotations });
       },
+      // Which template of an EXCLUSIVE GROUP (template option
+      // `exclusiveGroup`) is painted on one of the plugin's POLYGON
+      // annotations — the link the user makes with Krto's brush: the
+      // annotation shares the geometry of its host and is deleted with it.
+      // templateKey: null removes the group's annotation. Idempotent.
+      // -> { action: "NONE"|"ADDED"|"REPLACED"|"REMOVED", annotationId }
+      setHosted: function (hostId, exclusiveGroup, templateKey) {
+        return request("annotations.setHosted", {
+          hostId: hostId,
+          exclusiveGroup: exclusiveGroup,
+          templateKey: templateKey || null,
+        });
+      },
+      // Values of the plugin's fields on an annotation of one of its
+      // templates (the ones the user types in the properties panel).
+      // props: { [fieldKey]: value | null }; fields left out are untouched.
+      // -> { updated }
+      setProps: function (annotationId, props) {
+        return request("annotations.setProps", { annotationId: annotationId, props: props });
+      },
     },
     valueMaps: {
       // Maps of one of the plugin's VALUE-MAP listings (declared with

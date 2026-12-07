@@ -9,6 +9,7 @@ import {
   normalizeFrameAngle,
 } from "../utils/annotationLocalFrame.js";
 import annotationToPluginShape from "../utils/annotationToPluginShape.js";
+import computePluginCalepinageLines from "../utils/computePluginCalepinageLines.js";
 import sanitizePluginOutputs from "../utils/sanitizePluginOutputs.js";
 import sanitizePluginResults from "../utils/sanitizePluginResults.js";
 import sanitizePluginTemplatesSpec, {
@@ -510,3 +511,119 @@ function setup(grantedPermissions) {
 }
 
 console.log("createPluginBridge: ok");
+
+// --- templates: group, brush, exclusive group, calepinage coupling
+{
+  const { listings } = sanitizePluginTemplatesSpec({
+    listing: { label: "Main" },
+    templates: [{ key: "zone", label: "Zone", type: "POLYGON" }],
+    listings: [
+      {
+        key: "renforts",
+        label: "Renfort",
+        templates: [
+          {
+            key: "joncs",
+            label: "Joncs",
+            type: "POLYGON",
+            group: "Carbone",
+            defaultTool: "brush",
+            brushHosts: ["zone", "zone", 3],
+            exclusiveGroup: "renfort",
+            fields: [
+              { key: "eX", label: "Esp. X", type: "number", unit: "mm" },
+              { key: "note", label: "Note", type: "text" },
+            ],
+            calepinage: {
+              lines: [
+                { axis: "x", spacingField: "eX", spacingUnit: "mm", label: "X {eX}" },
+                { axis: "y", spacingField: "note" }, // not a number field
+                { axis: "z", spacingField: "eX" }, // unknown axis
+              ],
+            },
+          },
+          { key: "pt", label: "Pt", type: "POINT", defaultTool: "brush", exclusiveGroup: "g" },
+        ],
+      },
+    ],
+  });
+  const [joncs, pt] = listings[1].templates;
+  assert.equal(joncs.group, "Carbone");
+  assert.equal(joncs.defaultTool, "brush");
+  assert.deepEqual(joncs.brushHosts, ["zone"]);
+  assert.equal(joncs.exclusiveGroup, "renfort");
+  assert.equal(joncs.calepinage, true);
+  assert.deepEqual(joncs.calepinageRule, {
+    lines: [
+      { axis: "x", spacingField: "eX", spacingUnit: "mm", label: "X {eX}", color: null },
+    ],
+  });
+  assert.equal(pt.defaultTool, null);
+  assert.equal(pt.exclusiveGroup, null);
+  assert.equal(listings[0].templates[0].calepinageRule, null);
+}
+
+// --- host link in the plugin shape
+{
+  const hosted = annotationToPluginShape({
+    id: "a",
+    type: "POLYGON",
+    points: [],
+    autoCreatedFrom: "h",
+    autoGenKind: "PART_BRUSH",
+    hostPart: { kind: "ZONE" },
+  });
+  assert.equal(hosted.hostId, "h");
+  assert.equal(hosted.hostPartKind, "ZONE");
+  // a detached copy keeps no link
+  assert.equal(
+    annotationToPluginShape({ id: "b", autoCreatedFrom: "h" }).hostId,
+    null
+  );
+}
+
+// --- calepinage lines derived from the coupling
+{
+  const rule = {
+    lines: [
+      { axis: "x", spacingField: "eX", spacingUnit: "mm", label: "X Ø{d}" },
+      { axis: "y", spacingField: "eY", spacingUnit: "mm" },
+    ],
+  };
+  // 400 x 200 px rectangle
+  const points = [
+    { x: 0, y: 0 },
+    { x: 400, y: 0 },
+    { x: 400, y: 200 },
+    { x: 0, y: 200 },
+  ];
+  const lines = computePluginCalepinageLines({
+    rule,
+    fields: [{ key: "d", defaultValue: 8 }],
+    props: { eX: 150 },
+    angle: 0,
+    points,
+  });
+  // no value for eY: only the X line
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].spacingCm, 15);
+  assert.equal(lines[0].label, "X Ø8");
+  // bars along X are carried by a vertical line spanning the height
+  const [a, b] = lines[0].points;
+  assert.ok(Math.abs(a.x - b.x) < 1e-6);
+  assert.ok(Math.abs(Math.abs(a.y - b.y) - 200) < 1e-6);
+
+  // frame turned by 90°: the X bars now run along the plan's Y
+  const [turned] = computePluginCalepinageLines({
+    rule,
+    props: { eX: 150 },
+    angle: 90,
+    points,
+  });
+  assert.ok(Math.abs(turned.points[0].y - turned.points[1].y) < 1e-6);
+  assert.ok(
+    Math.abs(Math.abs(turned.points[0].x - turned.points[1].x) - 400) < 1e-6
+  );
+}
+
+console.log("plugins: host link, template options and calepinage coupling OK");

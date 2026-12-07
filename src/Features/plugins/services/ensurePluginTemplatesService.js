@@ -5,11 +5,13 @@ import db from "App/db/db";
 import { withoutUndo } from "App/db/undoManager";
 
 import getAnnotationTemplateCode from "Features/annotations/utils/getAnnotationTemplateCode";
+import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
 import getDefaultLocatedEntityModel from "Features/listings/utils/getDefaultLocatedEntityModel";
 import { VALUE_MAP_ENTITY_MODEL_TYPE } from "Features/valueMaps/utils/sanitizeValueMapDefinition";
 
 import getPluginListingKey from "../utils/getPluginListingKey";
 import sanitizePluginTemplatesSpec, {
+  PLUGIN_BRUSH_TOOL,
   PLUGIN_MAIN_LISTING_KEY,
 } from "../utils/sanitizePluginTemplatesSpec";
 
@@ -51,6 +53,65 @@ function getTemplateShapeProps(template) {
   };
 }
 
+// Template row fields refreshed at every "templates.ensure": they follow the
+// plugin's declaration, on a new template as on a known one.
+function getTemplateDeclaredProps(template) {
+  return {
+    pluginFields: template.fields,
+    pluginObjectLabel: template.objectLabel,
+    pluginLocalFrame: template.localFrame,
+    // coupling fields -> layout lines (services/syncPluginCalepinageService)
+    pluginCalepinage: template.calepinageRule,
+    // `group` is read by the library picker, `groupLabel` by the app
+    group: template.group,
+    groupLabel: template.group,
+    defaultTool:
+      template.defaultTool === PLUGIN_BRUSH_TOOL ? MESH_BRUSH_TOOL_KEY : null,
+    brushExclusiveGroup: template.exclusiveGroup,
+  };
+}
+
+// The plugin now declares a known template in another of its listings: the
+// template row follows (done by the caller) and so do its annotations and
+// their points, which carry the listing id too.
+async function moveTemplateToListing({ template, listingId }) {
+  await withoutUndo(() =>
+    db.transaction("rw", db.annotations, db.points, async () => {
+      const annotations = (
+        await db.annotations
+          .where("listingId")
+          .equals(template.listingId)
+          .toArray()
+      ).filter((a) => a.annotationTemplateId === template.id);
+      if (!annotations.length) return;
+      const pointIds = new Set();
+      const add = (refs) =>
+        (refs ?? []).forEach((ref) => {
+          const id = ref?.id ?? ref?.pointId;
+          if (id) pointIds.add(id);
+        });
+      for (const annotation of annotations) {
+        add(annotation.points);
+        add(annotation.innerPoints);
+        add([annotation.point]);
+        (annotation.cuts ?? []).forEach((cut) => add(cut?.points));
+        (annotation.layoutLines ?? []).forEach((line) => add(line?.points));
+      }
+      await db.annotations
+        .where("id")
+        .anyOf(annotations.map((a) => a.id))
+        .modify({ listingId });
+      await db.points
+        .where("id")
+        .anyOf([...pointIds])
+        .modify((point) => {
+          if (point.listingId === template.listingId)
+            point.listingId = listingId;
+        });
+    })
+  );
+}
+
 // Several surfaces of a plugin start together and each calls
 // "templates.ensure": without a queue two calls could both find no listing
 // and both create it. One call at a time (per tab).
@@ -89,9 +150,9 @@ async function mergeDuplicateListings({ listings, scopeId, pluginKey }) {
       async () => {
         for (const [duplicate, kept] of duplicates) {
           const live = async (table, listingId) =>
-            (
-              await table.where("listingId").equals(listingId).toArray()
-            ).filter((row) => !row.deletedAt);
+            (await table.where("listingId").equals(listingId).toArray()).filter(
+              (row) => !row.deletedAt
+            );
 
           const keptTemplateByKey = new Map(
             (await live(db.annotationTemplates, kept.id))
@@ -151,9 +212,11 @@ async function mergeDuplicateListings({ listings, scopeId, pluginKey }) {
 //  - listings and templates are found again through their plugin keys
 //    (listing.pluginKey + pluginListingKey, template.pluginKey +
 //    pluginTemplateKey), so a rename by the user is kept;
-//  - a known template only gets its field list and its object name
-//    refreshed (the plugin's schema evolves with the plugin, without a Krto
-//    release);
+//  - a known template only gets what the plugin declares refreshed (field
+//    list, object name, group, default tool, brush hosts, calepinage rule:
+//    the plugin's schema evolves with the plugin, without a Krto release);
+//    declared in another listing of the plugin, it is moved there with its
+//    annotations;
 //  - a value-map listing (type "VALUE_MAP") is created without template;
 //    its field / variant definition (`listing.valueMap`) follows the
 //    plugin's declaration;
@@ -194,6 +257,25 @@ async function ensurePluginTemplates({
   const resultListings = [];
   const resultTemplates = [];
 
+  // Live templates of the plugin in this scope, whatever their listing: a
+  // template the plugin moved to another of its listings is found again.
+  const ownListingIds = projectListings
+    .filter((l) => l.scopeId === scopeId && l.pluginKey === pluginKey)
+    .map((l) => l.id);
+  const ownTemplateByKey = new Map(
+    (ownListingIds.length
+      ? await db.annotationTemplates
+          .where("listingId")
+          .anyOf(ownListingIds)
+          .toArray()
+      : []
+    )
+      .filter((t) => !t.deletedAt && t.pluginKey === pluginKey)
+      .map((t) => [t.pluginTemplateKey, t])
+  );
+  // template key -> { id, brushHosts, brushHostTemplateIds } (second pass)
+  const ensured = new Map();
+
   for (const wantedListing of wanted) {
     let listing = projectListings.find(
       (l) =>
@@ -214,6 +296,7 @@ async function ensurePluginTemplates({
         scopeId,
         pluginKey,
         pluginListingKey: wantedListing.key,
+        pluginListingLabel: wantedListing.label ?? null,
         name: wantedListing.label ?? pluginKey,
         rank: lastRank,
         entityModelKey: entityModel.key,
@@ -224,13 +307,31 @@ async function ensurePluginTemplates({
       };
       await db.listings.add(listing);
       changed = true;
-    } else if (
-      wantedListing.valueMap &&
-      JSON.stringify(listing.valueMap ?? null) !==
-        JSON.stringify(wantedListing.valueMap)
-    ) {
-      await db.listings.update(listing.id, { valueMap: wantedListing.valueMap });
-      changed = true;
+    } else {
+      const updates = {};
+      if (
+        wantedListing.valueMap &&
+        JSON.stringify(listing.valueMap ?? null) !==
+          JSON.stringify(wantedListing.valueMap)
+      )
+        updates.valueMap = wantedListing.valueMap;
+      // The listing follows the label the plugin declares, unless the user
+      // renamed it (its name is not the label declared last time any more).
+      if (
+        wantedListing.label &&
+        (listing.pluginListingLabel ?? null) !== wantedListing.label
+      ) {
+        updates.pluginListingLabel = wantedListing.label;
+        if (
+          listing.pluginListingLabel == null ||
+          listing.name === listing.pluginListingLabel
+        )
+          updates.name = wantedListing.label;
+      }
+      if (Object.keys(updates).length) {
+        await db.listings.update(listing.id, updates);
+        changed = true;
+      }
     }
     resultListings.push({ key: wantedListing.key, id: listing.id });
 
@@ -243,27 +344,37 @@ async function ensurePluginTemplates({
     let lastOrderIndex = lastOf(rows.map((t) => t.orderIndex));
 
     for (const template of wantedListing.templates) {
-      const existing = rows.find(
-        (t) => t.pluginKey === pluginKey && t.pluginTemplateKey === template.key
-      );
+      const declared = getTemplateDeclaredProps(template);
+      const existing = ownTemplateByKey.get(template.key);
       if (existing) {
-        const enableLayoutLines =
-          template.calepinage && !existing.hasLayoutLines;
-        if (
-          JSON.stringify(existing.pluginFields ?? []) !==
-            JSON.stringify(template.fields) ||
-          (existing.pluginObjectLabel ?? null) !== template.objectLabel ||
-          Boolean(existing.pluginLocalFrame) !== template.localFrame ||
-          enableLayoutLines
-        ) {
-          await db.annotationTemplates.update(existing.id, {
-            pluginFields: template.fields,
-            pluginObjectLabel: template.objectLabel,
-            pluginLocalFrame: template.localFrame,
-            ...(enableLayoutLines && { hasLayoutLines: true }),
+        const updates = {};
+        if (existing.listingId !== listing.id) {
+          lastOrderIndex = generateKeyBetween(lastOrderIndex, null);
+          await moveTemplateToListing({
+            template: existing,
+            listingId: listing.id,
           });
+          updates.listingId = listing.id;
+          updates.orderIndex = lastOrderIndex;
+        }
+        if (template.calepinage && !existing.hasLayoutLines)
+          updates.hasLayoutLines = true;
+        for (const [key, value] of Object.entries(declared)) {
+          if (
+            JSON.stringify(existing[key] ?? null) !==
+            JSON.stringify(value ?? null)
+          )
+            updates[key] = value;
+        }
+        if (Object.keys(updates).length) {
+          await db.annotationTemplates.update(existing.id, updates);
           changed = true;
         }
+        ensured.set(template.key, {
+          id: existing.id,
+          brushHosts: template.brushHosts,
+          brushHostTemplateIds: existing.brushHostTemplateIds,
+        });
         resultTemplates.push({
           key: template.key,
           id: existing.id,
@@ -286,9 +397,7 @@ async function ensurePluginTemplates({
         orderIndex: lastOrderIndex,
         pluginKey,
         pluginTemplateKey: template.key,
-        pluginFields: template.fields,
-        pluginObjectLabel: template.objectLabel,
-        pluginLocalFrame: template.localFrame,
+        ...declared,
       };
       row.code = getAnnotationTemplateCode({
         annotation: row,
@@ -296,7 +405,28 @@ async function ensurePluginTemplates({
       });
       await db.annotationTemplates.add(row);
       changed = true;
+      ownTemplateByKey.set(template.key, row);
+      ensured.set(template.key, {
+        id: row.id,
+        brushHosts: template.brushHosts,
+      });
       resultTemplates.push({ key: template.key, id: row.id, created: true });
+    }
+  }
+
+  // Second pass — hosts of the brush: the template keys the plugin gave are
+  // turned into template ids, once every template exists.
+  for (const { id, brushHosts, brushHostTemplateIds } of ensured.values()) {
+    const hostIds = brushHosts
+      .map((key) => ownTemplateByKey.get(key)?.id)
+      .filter(Boolean);
+    if (
+      JSON.stringify(brushHostTemplateIds ?? []) !== JSON.stringify(hostIds)
+    ) {
+      await db.annotationTemplates.update(id, {
+        brushHostTemplateIds: hostIds,
+      });
+      changed = true;
     }
   }
 

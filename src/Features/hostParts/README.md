@@ -37,6 +37,12 @@ gabarit armé est créée sur la partie, **reliée à son hôte**.
     l'hôte deviennent transparentes au pinceau : deux « matériaux » limités
     au gabarit de l'hôte s'empilent sur la même zone sans se poser de
     question.
+  - **groupe exclusif** (`annotationTemplate.brushExclusiveGroup`, posé par
+    un plugin — option `exclusiveGroup` de `templates.ensure`) : une seule
+    annotation des gabarits du groupe par partie. Peindre un autre gabarit du
+    groupe prend la place du premier, quelle que soit la bascule
+    « Ajouter / Remplacer » (`paintHostPartService`). Exemple : le type de
+    renfort d'une zone de calcul.
 - Chaîne d'hôtes : la suppression d'un hôte emporte toute la chaîne
   (`collectHostPartDescendants`), le déplacement aussi (`followerIds`), et
   une zone peinte divisée emporte une copie des zones peintes sur elle.

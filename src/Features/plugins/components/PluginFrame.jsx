@@ -26,22 +26,21 @@ import { Box } from "@mui/material";
 
 import createPluginBridge from "../services/createPluginBridge";
 import ensurePluginTemplatesService from "../services/ensurePluginTemplatesService";
-import {
-  getPluginData,
-  setPluginData,
-} from "../services/pluginStorageService";
+import { getPluginData, setPluginData } from "../services/pluginStorageService";
 import { subscribePluginProcedures } from "../services/pluginProcedureBus";
+import setPluginHostedAnnotationService, {
+  PLUGIN_HOSTED_ACTION,
+} from "../services/setPluginHostedAnnotationService";
 import setPluginOutputsService from "../services/setPluginOutputsService";
+import setPluginPropsService from "../services/setPluginPropsService";
 import setPluginResultsService from "../services/setPluginResultsService";
 import setPluginValueMapsService from "../services/setPluginValueMapsService";
 import annotationToPluginShape from "../utils/annotationToPluginShape";
-import getPluginListingKey from "../utils/getPluginListingKey";
 import {
   PLUGIN_MAIN_EDITOR_KEY,
   getPluginModuleKey,
   getPluginToolKey,
 } from "../utils/pluginKeys";
-import { PLUGIN_MAIN_LISTING_KEY } from "../utils/sanitizePluginTemplatesSpec";
 import { getPluginOrigin } from "../utils/selectPlugins";
 
 // The plugin runs on ITS OWN origin (different from the PWA's), so
@@ -104,30 +103,33 @@ export default function PluginFrame({ plugin, surface }) {
   const url = surface?.url ?? plugin.url;
   const isModuleSurface = kind === "main" || kind === "panel";
 
-  const ownListing = useLiveQuery(async () => {
+  // A tool / background surface only sees the annotations of the plugin's
+  // own listings (the ones it declared: hypotheses, loads, reinforcement...).
+  const ownListingIds = useLiveQuery(async () => {
     if (isModuleSurface || !projectId || !scopeId) return null;
     const listings = await db.listings
       .where("projectId")
       .equals(projectId)
       .toArray();
-    return (
-      listings.find(
+    return listings
+      .filter(
         (l) =>
-          !l.deletedAt &&
-          l.scopeId === scopeId &&
-          l.pluginKey === plugin.key &&
-          getPluginListingKey(l) === PLUGIN_MAIN_LISTING_KEY
-      ) ?? null
-    );
+          !l.deletedAt && l.scopeId === scopeId && l.pluginKey === plugin.key
+      )
+      .map((l) => l.id);
   }, [isModuleSurface, projectId, scopeId, plugin.key]);
 
-  const annotations = useAnnotationsV2({
+  const scopeAnnotations = useAnnotationsV2({
     caller: "PluginFrame",
     filterBySelectedScope: true,
     withQties: true,
-    filterByListingId: isModuleSurface ? undefined : ownListing?.id,
-    enabled: isModuleSurface || Boolean(ownListing?.id),
+    enabled: isModuleSurface || Boolean(ownListingIds?.length),
   });
+  const annotations = useMemo(() => {
+    if (isModuleSurface) return scopeAnnotations;
+    const ids = new Set(ownListingIds ?? []);
+    return (scopeAnnotations ?? []).filter((a) => ids.has(a.listingId));
+  }, [isModuleSurface, scopeAnnotations, ownListingIds]);
   const annotationTemplates = useAnnotationTemplates();
   const { value: baseMaps } = useBaseMaps({ includeDetails: true }) ?? {};
 
@@ -165,7 +167,9 @@ export default function PluginFrame({ plugin, surface }) {
     const getContext = () => {
       const { project, scope } = dataRef.current;
       return {
-        project: project ? { id: project.id, name: project.name ?? null } : null,
+        project: project
+          ? { id: project.id, name: project.name ?? null }
+          : null,
         scope: scope ? { id: scope.id, name: scope.name ?? null } : null,
       };
     };
@@ -197,29 +201,31 @@ export default function PluginFrame({ plugin, surface }) {
         const { annotations, annotationTemplates, baseMaps } = dataRef.current;
         const baseMapById = byId(baseMaps);
         const templateById = byId(annotationTemplates);
-        return (annotations ?? [])
-          // what the plugin drew itself (annotations.setOutputs) is not an
-          // input: it would echo as a change of the plugin's own data
-          .filter((a) => !a.pluginOutput)
-          .filter((a) => !Array.isArray(types) || types.includes(a.type))
-          .filter(
-            (a) =>
-              !Array.isArray(templateIds) ||
-              templateIds.includes(a.annotationTemplateId)
-          )
-          .filter((a) => !baseMapId || a.baseMapId === baseMapId)
-          .map((a) =>
-            annotationToPluginShape(a, {
-              baseMap: baseMapById.get(a.baseMapId),
-              template: templateById.get(a.annotationTemplateId),
-              pluginKey: plugin.key,
-            })
-          )
-          .filter(
-            (a) =>
-              !Array.isArray(templateKeys) ||
-              templateKeys.includes(a.pluginTemplateKey)
-          );
+        return (
+          (annotations ?? [])
+            // what the plugin drew itself (annotations.setOutputs) is not an
+            // input: it would echo as a change of the plugin's own data
+            .filter((a) => !a.pluginOutput)
+            .filter((a) => !Array.isArray(types) || types.includes(a.type))
+            .filter(
+              (a) =>
+                !Array.isArray(templateIds) ||
+                templateIds.includes(a.annotationTemplateId)
+            )
+            .filter((a) => !baseMapId || a.baseMapId === baseMapId)
+            .map((a) =>
+              annotationToPluginShape(a, {
+                baseMap: baseMapById.get(a.baseMapId),
+                template: templateById.get(a.annotationTemplateId),
+                pluginKey: plugin.key,
+              })
+            )
+            .filter(
+              (a) =>
+                !Array.isArray(templateKeys) ||
+                templateKeys.includes(a.pluginTemplateKey)
+            )
+        );
       },
 
       "annotations.setResults": async (params) => {
@@ -243,6 +249,8 @@ export default function PluginFrame({ plugin, surface }) {
           dispatch(triggerAnnotationsUpdate());
         // the answer to a procedure the user launched: tell what it drew
         const count = result.created + result.kept;
+        // an empty set that removed nothing (a clean-up at start): silent
+        if (!count && !result.skipped && !result.removed) return result;
         dispatch(
           setToaster({
             message: result.skipped
@@ -251,6 +259,29 @@ export default function PluginFrame({ plugin, surface }) {
             severity: result.skipped ? "warning" : "success",
           })
         );
+        return result;
+      },
+
+      // which template of an exclusive group is painted on a host
+      "annotations.setHosted": async (params) => {
+        const result = await setPluginHostedAnnotationService({
+          projectId,
+          scopeId,
+          pluginKey: plugin.key,
+          params,
+        });
+        if (result.action !== PLUGIN_HOSTED_ACTION.NONE)
+          dispatch(triggerAnnotationsUpdate());
+        return result;
+      },
+
+      // values of the plugin's fields on one of its annotations
+      "annotations.setProps": async (params) => {
+        const result = await setPluginPropsService({
+          pluginKey: plugin.key,
+          params,
+        });
+        if (result.updated) dispatch(triggerAnnotationsUpdate());
         return result;
       },
 
@@ -358,7 +389,13 @@ export default function PluginFrame({ plugin, surface }) {
         getPluginData({ scopeId, pluginKey: plugin.key, key }),
 
       "storage.set": ({ key, value }) =>
-        setPluginData({ scopeId, projectId, pluginKey: plugin.key, key, value }),
+        setPluginData({
+          scopeId,
+          projectId,
+          pluginKey: plugin.key,
+          key,
+          value,
+        }),
     };
   }, [plugin.key, scopeId, projectId, dispatch]);
 
@@ -394,7 +431,14 @@ export default function PluginFrame({ plugin, surface }) {
       window.removeEventListener("message", handleMessage);
       bridgeRef.current = null;
     };
-  }, [origin, plugin.key, plugin.grantedPermissions, handlers, kind, surface?.key]);
+  }, [
+    origin,
+    plugin.key,
+    plugin.grantedPermissions,
+    handlers,
+    kind,
+    surface?.key,
+  ]);
 
   useEffect(() => {
     bridgeRef.current?.emit("selection.changed", handlers["selection.get"]());
