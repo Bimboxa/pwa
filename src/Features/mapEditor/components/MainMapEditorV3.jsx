@@ -207,6 +207,10 @@ import moveProfileLineService from "Features/elevation/services/moveProfileLineS
 import computeWrapperBbox from "../utils/computeWrapperBbox";
 import applyWrapperTransformToPoints from "../utils/applyWrapperTransformToPoints";
 import removeCutAsync from "../services/removeCutAsync";
+import {
+  clipInnerLinesAfterCutChangeService,
+  snapshotInnerLinesService,
+} from "Features/innerLines/services/syncInnerLinesWithCutsService";
 import useHandleCutSegment from "../hooks/useHandleCutSegment";
 import useHandleIsolateSegment from "Features/isolateSegment/hooks/useHandleIsolateSegment";
 import useHandleTechnicalReturn from "../hooks/useHandleTechnicalReturn";
@@ -2084,6 +2088,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           y: p.y * imageSize.height,
         }));
         if (cutPx.length >= 3) {
+          // The fold re-mints the contour ids: the inner lines are captured
+          // first, then re-attached to the new contour.
+          const innerLinesBefore = await snapshotInnerLinesService(hostAnn.id);
           const reflowResult = await applyOpeningOnPolygon({
             host: hostAnn,
             openingPointsPx: cutPx,
@@ -2095,6 +2102,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           });
           if (reflowResult?.handled && reflowResult.updatedAnnotation) {
             await updateAnnotation(reflowResult.updatedAnnotation);
+            if (innerLinesBefore) {
+              await clipInnerLinesAfterCutChangeService({
+                annotationId: hostAnn.id,
+                before: innerLinesBefore,
+              });
+            }
           }
         }
       }

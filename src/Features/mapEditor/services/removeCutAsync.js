@@ -1,14 +1,22 @@
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import { extendInnerLinesAfterCutRemovalService } from "Features/innerLines/services/syncInnerLinesWithCutsService";
 
 /**
  * Supprime un cut (trou) d'une annotation et nettoie les points orphelins.
+ * Inner lines left hanging on the removed cut are extended (one undo step).
  *
  * @param {Object} params
  * @param {string} params.annotationId - L'ID de l'annotation
  * @param {number} params.cutIndex - L'index du cut à supprimer dans le tableau annotation.cuts
  * @param {Array} params.annotations - La liste complète des annotations (état actuel avant suppression)
  */
-export default async function removeCutAsync({ annotationId, cutIndex, annotations }) {
+export default async function removeCutAsync(params) {
+    await withUndoGroup(() => removeCut(params));
+}
+
+async function removeCut({ annotationId, cutIndex, annotations }) {
     try {
         // 1. Récupérer l'annotation cible
         const targetAnnotation = annotations.find(a => a.id === annotationId);
@@ -28,6 +36,13 @@ export default async function removeCutAsync({ annotationId, cutIndex, annotatio
 
         await db.annotations.update(annotationId, { cuts: newCuts });
         console.log(`[removeCutAsync] Cut ${cutIndex} removed from annotation ${annotationId}.`);
+
+        // The inner lines clipped on this cut are extended — before the
+        // orphan cleanup: the service reads the removed ring's point rows.
+        await extendInnerLinesAfterCutRemovalService({
+            annotationId,
+            removedCutPointIds: pointsInCut.map((p) => p.id),
+        });
 
         // 4. Nettoyage des points orphelins
         if (pointsInCut.length === 0) return;
@@ -87,4 +102,4 @@ export default async function removeCutAsync({ annotationId, cutIndex, annotatio
     } catch (error) {
         console.error("[removeCutAsync] Error:", error);
     }
-};
+}

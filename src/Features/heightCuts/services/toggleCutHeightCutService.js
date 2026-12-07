@@ -1,6 +1,12 @@
 import { nanoid } from "@reduxjs/toolkit";
 
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
+
+import {
+  clipInnerLinesAfterCutChangeService,
+  extendInnerLinesAfterCutRemovalService,
+} from "Features/innerLines/services/syncInnerLinesWithCutsService";
 
 import { HEIGHT_CUT_SIDE_TOP } from "../constants/heightCutConstants";
 import { isClosedTrace } from "../utils/computeHeightFaces";
@@ -13,6 +19,9 @@ import { isClosedTrace } from "../utils/computeHeightFaces";
 //   becomes a height cut (delta 0, top side). Its per-segment flags, which
 //   only make sense on a hole, are dropped.
 // - { annotationId, heightCutId } : the closed height cut becomes a hole.
+//
+// The inner lines follow: clipped to the new hole, or extended over the
+// former one (one undo step with the switch).
 //
 // Returns true when the annotation was updated.
 export default async function toggleCutHeightCutService({
@@ -32,9 +41,12 @@ export default async function toggleCutHeightCutService({
       ),
     };
     if (trace.label) cut.label = trace.label;
-    await db.annotations.update(annotationId, {
-      cuts: [...(raw.cuts ?? []), cut],
-      heightCuts: raw.heightCuts.filter((t) => t.id !== heightCutId),
+    await withUndoGroup(async () => {
+      await db.annotations.update(annotationId, {
+        cuts: [...(raw.cuts ?? []), cut],
+        heightCuts: raw.heightCuts.filter((t) => t.id !== heightCutId),
+      });
+      await clipInnerLinesAfterCutChangeService({ annotationId });
     });
     return true;
   }
@@ -43,8 +55,7 @@ export default async function toggleCutHeightCutService({
   if (!ids.size) return false;
   const cutIdx = (raw.cuts ?? []).findIndex(
     (cut) =>
-      cut?.points?.length === ids.size &&
-      cut.points.every((p) => ids.has(p.id))
+      cut?.points?.length === ids.size && cut.points.every((p) => ids.has(p.id))
   );
   if (cutIdx < 0) return false;
   const cut = raw.cuts[cutIdx];
@@ -57,9 +68,15 @@ export default async function toggleCutHeightCutService({
     side: HEIGHT_CUT_SIDE_TOP,
   };
   if (cut.label) heightCut.label = cut.label;
-  await db.annotations.update(annotationId, {
-    cuts: raw.cuts.filter((_, i) => i !== cutIdx),
-    heightCuts: [...(raw.heightCuts ?? []), heightCut],
+  await withUndoGroup(async () => {
+    await db.annotations.update(annotationId, {
+      cuts: raw.cuts.filter((_, i) => i !== cutIdx),
+      heightCuts: [...(raw.heightCuts ?? []), heightCut],
+    });
+    await extendInnerLinesAfterCutRemovalService({
+      annotationId,
+      removedCutPointIds: cut.points.map((p) => p.id),
+    });
   });
   return true;
 }
