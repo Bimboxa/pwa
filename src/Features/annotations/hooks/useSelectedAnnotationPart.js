@@ -27,6 +27,11 @@ import {
 } from "Features/innerLines/utils/innerLinePartIds";
 
 import {
+  INNER_ZONE_PART_TYPE,
+  parseInnerZonePartId,
+} from "Features/innerLines/utils/innerZonePartIds";
+
+import {
   HOLE_SEG_PART_TYPE,
   getSelectedHoleSegments,
   isHoleSegPartId,
@@ -65,7 +70,7 @@ function partitionPartIds(partIds) {
 // on a single resolved object instead of decoding partId strings themselves.
 //
 // Returns: {
-//   kind: "NONE" | "SEGMENT" | "SEGMENTS" | "CUT_SEG" | "CUT" | "POINT" | "GUIDE" | "ISO" | "PROFILE" | "LAYOUT_LINE",
+//   kind: "NONE" | "SEGMENT" | "SEGMENTS" | "CUT_SEG" | "CUT" | "POINT" | "GUIDE" | "ISO" | "INNER_LINE" | "INNER_ZONE" | "PROFILE" | "LAYOUT_LINE",
 //   captionFr: string,           // "Segment" / "Segments" / "Ouverture" / "Point" / "Guide"
 //   label: string,               // user-facing detail (e.g. "Segment 3", "Ouverture #1", "2 segments")
 //   pointRefs: [{id, ...}],       // ordered DB-style refs spanning the part (used for clone)
@@ -239,6 +244,24 @@ export function resolveSelectedAnnotationPart({
       pointRefs: ends,
       geometryPx: ends,
       targetAnnotationType: "POLYLINE",
+    };
+  }
+
+  // --- INNER_ZONE (zone delimited by the inner lines, keyed by its key) -----
+  if (effectivePartType === INNER_ZONE_PART_TYPE) {
+    const key = parseInnerZonePartId(partId);
+    const zone = annotation.innerLineZones?.find((z) => z.key === key);
+    if (!zone) return { kind: "NONE" };
+    return {
+      kind: "INNER_ZONE",
+      captionFr: "Zone",
+      label: "Zone intérieure",
+      // Derived geometry: no db point refs (nothing to clone).
+      pointRefs: [],
+      geometryPx: zone.points,
+      holesPx: zone.holes,
+      targetAnnotationType: null,
+      zone,
     };
   }
 

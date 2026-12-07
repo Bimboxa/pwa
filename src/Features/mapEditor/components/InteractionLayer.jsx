@@ -60,6 +60,7 @@ import getDraftFieldVisibility from 'Features/mapEditor/utils/getDraftFieldVisib
 import isOpeningAnnotation, { getOpeningType } from 'Features/annotations/utils/isOpeningAnnotation';
 import { isSurfaceCutDraft } from 'Features/surfaceCut/utils/surfaceCutTools';
 import { HEIGHT_CUT_PART_TYPE, HEIGHT_FACE_PART_TYPE } from 'Features/heightCuts/constants/heightCutConstants';
+import { INNER_ZONE_PART_TYPE } from 'Features/innerLines/utils/innerZonePartIds';
 import removeHeightFacePartService from 'Features/heightCuts/services/removeHeightFacePartService';
 import deleteInnerLinesService from "Features/innerLines/services/deleteInnerLinesService";
 import { INNER_LINE_PART_TYPE, parseInnerLinePartId } from "Features/innerLines/utils/innerLinePartIds";
@@ -6402,6 +6403,15 @@ const InteractionLayer = forwardRef(({
                 annotation: annotationsRef.current?.find((a) => a.id === selectedNode.nodeId),
                 partId: selectedPartId,
               });
+              dispatch(setSubSelection({ partId: null, partType: null }));
+              e.stopPropagation();
+              return;
+            }
+
+            // C'bis. Inner zone of a POLYGON: derived from the inner lines,
+            // nothing to delete — Suppr only drops the sub-selection (and
+            // must not fall through to the annotation deletion).
+            if (type === INNER_ZONE_PART_TYPE) {
               dispatch(setSubSelection({ partId: null, partType: null }));
               e.stopPropagation();
               return;
