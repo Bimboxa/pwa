@@ -19,12 +19,14 @@ import {
 } from "@mui/icons-material";
 
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
-import FieldCheck from "Features/form/components/FieldCheck";
+import FieldGuideLineVariant from "Features/annotations/components/FieldGuideLineVariant";
 
 import useSelectedGuideLineData from "Features/annotations/hooks/useSelectedGuideLineData";
 import useApplyGuideLineSlope from "Features/annotations/hooks/useApplyGuideLineSlope";
 import useDeleteGuideLine from "Features/annotations/hooks/useDeleteGuideLine";
 import useUpdateGuideLine from "Features/annotations/hooks/useUpdateGuideLine";
+
+import { getGuideLineVariantPatch } from "Features/annotations/utils/guideLineVariants";
 
 export default function PanelPropertiesGuideline() {
   const dispatch = useDispatch();
@@ -38,7 +40,9 @@ export default function PanelPropertiesGuideline() {
     guideLine,
     hasGuideLine,
     count,
+    variant,
     isStairs,
+    isSpan,
     stairsCount,
   } = useSelectedGuideLineData();
   const applySlope = useApplyGuideLineSlope();
@@ -93,12 +97,11 @@ export default function PanelPropertiesGuideline() {
     updateGuideLine(index, { stairsCount: next });
   }
 
-  function handleIsStairsChange(checked) {
-    // Seed an explicit stairsCount when enabling so the DB record is complete.
-    updateGuideLine(index, {
-      isStairs: checked,
-      ...(checked ? { stairsCount } : {}),
-    });
+  function handleVariantChange(nextVariant) {
+    updateGuideLine(
+      index,
+      getGuideLineVariantPatch(nextVariant, { stairsCount })
+    );
   }
 
   function handleKeyDown(e) {
@@ -158,13 +161,8 @@ export default function PanelPropertiesGuideline() {
       </Box>
 
       <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 2 }}>
-        <FieldCheck
-          value={isStairs}
-          onChange={handleIsStairsChange}
-          label="Escaliers"
-          options={{ type: "switch", showAsSection: true }}
-        />
-        {isStairs ? (
+        <FieldGuideLineVariant value={variant} onChange={handleVariantChange} />
+        {isSpan ? null : isStairs ? (
           <TextField
             label="Nbre marches"
             type="number"
@@ -191,13 +189,15 @@ export default function PanelPropertiesGuideline() {
           />
         )}
         <Typography variant="caption" color="text.secondary">
-          {isStairs
-            ? "La volée est découpée en marches égales le long de la ligne guide. Les nez de marches sont dessinés perpendiculairement à la ligne, et ΔH répartit la hauteur totale sur les marches."
-            : isSlopeInherited
-              ? "Cette ligne prolonge la pente du tronçon voisin, à partir de la courbe de niveau dont elle part."
-              : isIsoDriven
-                ? "La pente est déduite des hauteurs des deux courbes de niveau reliées par la ligne. La modifier change la hauteur de la courbe de niveau d'arrivée."
-                : "La hauteur de chaque sommet est interpolée le long de la ligne guide (lignes iso perpendiculaires). La surface et le périmètre sont recalculés en conséquence."}
+          {isSpan
+            ? "La ligne indique le sens de portée (d'une dalle par exemple) : le symbole de portée est dessiné en son milieu, le long du tracé. Elle n'a aucun effet sur les hauteurs."
+            : isStairs
+              ? "La volée est découpée en marches égales le long de la ligne guide. Les nez de marches sont dessinés perpendiculairement à la ligne, et ΔH répartit la hauteur totale sur les marches."
+              : isSlopeInherited
+                ? "Cette ligne prolonge la pente du tronçon voisin, à partir de la courbe de niveau dont elle part."
+                : isIsoDriven
+                  ? "La pente est déduite des hauteurs des deux courbes de niveau reliées par la ligne. La modifier change la hauteur de la courbe de niveau d'arrivée."
+                  : "La hauteur de chaque sommet est interpolée le long de la ligne guide (lignes iso perpendiculaires). La surface et le périmètre sont recalculés en conséquence."}
         </Typography>
       </Box>
     </BoxFlexVStretch>

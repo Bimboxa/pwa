@@ -4,11 +4,14 @@ import { selectSelectedItem } from "Features/selection/selectionSlice";
 
 import useSelectedAnnotation from "Features/annotations/hooks/useSelectedAnnotation";
 
+import { getGuideLineVariant } from "Features/annotations/utils/guideLineVariants";
+
 // Resolves the data backing the guideLine ("Ligne guide") properties panel for
 // the currently sub-selected guideLine. The selected index is encoded in the
 // partId: `${annotationId}::GUIDE_LINE::${index}`.
 //
-// Returns { annotation, index, guideLine, slopePct, hasGuideLine, count }.
+// Returns { annotation, index, guideLine, slopePct, variant, isStairs, isSpan,
+// stairsCount, hasGuideLine, count }.
 export default function useSelectedGuideLineData() {
   const annotation = useSelectedAnnotation();
   const selectedItem = useSelector(selectSelectedItem);
@@ -23,7 +26,9 @@ export default function useSelectedGuideLineData() {
   const slopePct = Number.isFinite(guideLine?.slopePct)
     ? guideLine.slopePct
     : 0;
-  const isStairs = Boolean(guideLine?.isStairs);
+  const variant = getGuideLineVariant(guideLine);
+  const isStairs = variant === "STAIRS";
+  const isSpan = variant === "SPAN";
   const stairsCount =
     Number.isFinite(guideLine?.stairsCount) && guideLine.stairsCount >= 1
       ? Math.round(guideLine.stairsCount)
@@ -34,7 +39,9 @@ export default function useSelectedGuideLineData() {
     index,
     guideLine,
     slopePct,
+    variant,
     isStairs,
+    isSpan,
     stairsCount,
     hasGuideLine,
     count: guideLines.length,

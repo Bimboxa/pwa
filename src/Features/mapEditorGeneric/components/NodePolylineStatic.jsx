@@ -1494,16 +1494,24 @@ function NodePolylineStatic({
         const angleDeg =
           (Math.atan2(head.y - prev.y, head.x - prev.x) * 180) / Math.PI;
 
+        // Tangent at the middle, in drawing order (span arrows direction).
+        const midA = at(L2D * 0.49);
+        const midB = at(L2D * 0.51);
+        const midAngleDeg =
+          (Math.atan2(midB.y - midA.y, midB.x - midA.x) * 180) / Math.PI;
+
         return {
           index,
           partId: `${annotationId}::GUIDE_LINE::${index}`,
           polyline,
           slopePct,
           isStairs: Boolean(g?.isStairs),
+          isSpan: Boolean(g?.isSpan),
           shaft,
           head,
           angleDeg,
           mid: at(L2D / 2),
+          midAngleDeg,
         };
       })
       .filter(Boolean);
@@ -2809,7 +2817,10 @@ function NodePolylineStatic({
         guideLinesData
           // Stairs guideLines replace the slope with a step count: no % arrow.
           .filter(
-            (gl) => !gl.isStairs && Math.round(Math.abs(gl.slopePct)) >= 1
+            (gl) =>
+              !gl.isStairs &&
+              !gl.isSpan &&
+              Math.round(Math.abs(gl.slopePct)) >= 1
           )
           .map((gl) => {
             const headLen = 12;
@@ -2861,6 +2872,39 @@ function NodePolylineStatic({
               </g>
             );
           })}
+
+      {/* SPAN DIRECTION ("sens de portée") — structural span symbol at the
+          middle of an `isSpan` guideLine: one stroke along the line with a
+          HALF arrowhead (single 45° barb) at each end, on opposite sides.
+          Always visible (part of the plan drawing), fixed size in page pt of
+          the print zone (slopeScaleTransform, like the slope value). */}
+      {guideLinesData
+        .filter((gl) => gl.isSpan)
+        .map((gl) => {
+          const L = 44; // symbol length in page pt
+          const barb = 6; // barb extent (along and across) in page pt
+          const h = L / 2;
+          return (
+            <g
+              key={`span-${gl.partId}`}
+              transform={`translate(${gl.mid.x}, ${gl.mid.y})`}
+              style={{ pointerEvents: "none" }}
+            >
+              <g transform={`rotate(${gl.midAngleDeg})`}>
+                <g transform={slopeScaleTransform}>
+                  <polyline
+                    points={`${-h + barb},${-barb} ${-h},0 ${h},0 ${h - barb},${barb}`}
+                    fill="none"
+                    stroke="#000"
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              </g>
+            </g>
+          );
+        })}
 
       {/* Slope arrows (uphill) + percentage. With inner lines: one per
           face, at its centre. Otherwise the single best-fit plane of the

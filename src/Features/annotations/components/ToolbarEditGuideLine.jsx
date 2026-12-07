@@ -8,9 +8,10 @@ import useInvertGuideLine from "Features/annotations/hooks/useInvertGuideLine";
 import useUpdateGuideLine from "Features/annotations/hooks/useUpdateGuideLine";
 
 import { getGuideLineLength } from "Features/annotations/utils/resolveIsoDrivenGuideLines";
+import { getGuideLineVariantPatch } from "Features/annotations/utils/guideLineVariants";
 
 import FieldAnnotationHeight from "./FieldAnnotationHeight";
-import FieldGuideLineIsStairsSwitch from "./FieldGuideLineIsStairsSwitch";
+import FieldGuideLineVariant from "./FieldGuideLineVariant";
 
 // Inline editor for the currently sub-selected guideLine ("Ligne guide"). Shows
 // the slope (%) and the height delta ΔH (m) — editing either one updates the
@@ -18,7 +19,8 @@ import FieldGuideLineIsStairsSwitch from "./FieldGuideLineIsStairsSwitch";
 // direction. Same field UI as the height / offset fields of the toolbar.
 // In stairs mode (isStairs) the slope field is replaced by the step count
 // ("Nbre marches"); ΔH keeps driving slopePct so the flight total height stays
-// editable.
+// editable. In span mode (isSpan, "Portée") the line only carries the span
+// direction of a slab: no slope / ΔH field, "Inverser" flips the arrows.
 // Iso-driven line (hanging on isoHeight edges): the slope shown is the one
 // derived from the iso heights; editing it moves the end iso edge. A free
 // line following its neighbour's slope is read-only.
@@ -31,7 +33,9 @@ export default function ToolbarEditGuideLine({ accentColor }) {
     slopePct,
     guideLine,
     hasGuideLine,
+    variant,
     isStairs,
+    isSpan,
     stairsCount,
   } = useSelectedGuideLineData();
   const applySlope = useApplyGuideLineSlope();
@@ -80,12 +84,11 @@ export default function ToolbarEditGuideLine({ accentColor }) {
     invertGuideLine({ index });
   }
 
-  function handleIsStairsChange(checked) {
-    // Seed an explicit stairsCount when enabling so the DB record is complete.
-    updateGuideLine(index, {
-      isStairs: checked,
-      ...(checked ? { stairsCount } : {}),
-    });
+  function handleVariantChange(nextVariant) {
+    updateGuideLine(
+      index,
+      getGuideLineVariantPatch(nextVariant, { stairsCount })
+    );
   }
 
   function handleStairsCountChange(o) {
@@ -108,11 +111,12 @@ export default function ToolbarEditGuideLine({ accentColor }) {
         borderColor: "divider",
       }}
     >
-      <FieldGuideLineIsStairsSwitch
-        checked={isStairs}
-        onChange={handleIsStairsChange}
+      <FieldGuideLineVariant
+        compact
+        value={variant}
+        onChange={handleVariantChange}
       />
-      {isStairs ? (
+      {isSpan ? null : isStairs ? (
         <FieldAnnotationHeight
           annotation={{ id: glId, stairsCount }}
           field="stairsCount"
@@ -130,16 +134,22 @@ export default function ToolbarEditGuideLine({ accentColor }) {
           disabled={isSlopeInherited}
         />
       )}
-      <FieldAnnotationHeight
-        annotation={{ id: glId, deltaH }}
-        field="deltaH"
-        label="ΔH"
-        unit="m"
-        onChange={handleDeltaHChange}
-        disabled={!deltaHEnabled}
-      />
+      {!isSpan && (
+        <FieldAnnotationHeight
+          annotation={{ id: glId, deltaH }}
+          field="deltaH"
+          label="ΔH"
+          unit="m"
+          onChange={handleDeltaHChange}
+          disabled={!deltaHEnabled}
+        />
+      )}
       <Box sx={{ flex: 1 }} />
-      <Tooltip title="Inverser le sens de la pente">
+      <Tooltip
+        title={
+          isSpan ? "Inverser le sens de portée" : "Inverser le sens de la pente"
+        }
+      >
         <IconButton
           size="small"
           onClick={handleInvert}
