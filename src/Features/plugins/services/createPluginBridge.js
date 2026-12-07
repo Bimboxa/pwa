@@ -1,4 +1,4 @@
-// Host side of the Krto plugin protocol (docs/plugins/KRTO_PLUGIN_API.md).
+// Host side of the Krto plugin protocol (KRTO_PLUGIN_API.md, kept outside this repo).
 // Pure: no DOM, no React — the frame component feeds it the window
 // "message" events and gives it a `post` function.
 //

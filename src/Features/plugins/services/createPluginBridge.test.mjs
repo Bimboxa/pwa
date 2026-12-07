@@ -100,7 +100,7 @@ function setup(grantedPermissions) {
 // declared templates are reduced to plain, bounded data
 {
   const spec = sanitizePluginTemplatesSpec({
-    listing: { label: "  Notes de calcul  " },
+    listing: { label: "  Mon plugin  " },
     templates: [
       {
         key: "zone",
@@ -119,7 +119,7 @@ function setup(grantedPermissions) {
       { key: "obj", label: "Unsupported", type: "OBJECT_3D" },
     ],
   });
-  assert.equal(spec.listingLabel, "Notes de calcul");
+  assert.equal(spec.listingLabel, "Mon plugin");
   assert.equal(spec.templates.length, 1);
   const [zone] = spec.templates;
   assert.equal(zone.color, null);
@@ -227,7 +227,7 @@ function setup(grantedPermissions) {
 // --- several listings, POINT templates, calepinage, procedures -------------
 {
   const spec = sanitizePluginTemplatesSpec({
-    listing: { label: "Notes de calcul" },
+    listing: { label: "Mon plugin" },
     templates: [
       { key: "poteau", label: "Poteau", type: "POINT", calepinage: true },
       { key: "zone", label: "Zone", type: "POLYGON" },

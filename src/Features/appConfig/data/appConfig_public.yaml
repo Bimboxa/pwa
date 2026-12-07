@@ -258,18 +258,18 @@ features:
   # Dessin (keys of useViewers.jsx); absent => core modules only. One key
   # per business object type: BUSINESS_OBJECTS (STANDARD),
   # BUSINESS_OBJECTS_<TYPE> for the other registry types.
-  # Plugins (Features/plugins, docs/plugins/KRTO_PLUGIN_API.md): third-party
+  # Plugins (Features/plugins, KRTO_PLUGIN_API.md, kept outside this repo): third-party
   # pages embedded as modules, opt-in per scope. The declaration is the trust
   # decision: which page (origin) and which permissions at most.
   # plugins:
   #   items:
-  #     - key: NOTE_CALCUL
-  #       label: Notes de calcul
+  #     - key: MY_PLUGIN
+  #       label: Mon plugin
   #       iconKey: engineering
-  #       url: "https://example.org/notes-de-calcul/index.html"
+  #       url: "https://example.org/my-plugin/index.html"
   #       # optional: the plugin's surfaces (panel beside the plan, tools,
   #       # background), read at runtime — same origin as `url`
-  #       manifestUrl: "https://example.org/notes-de-calcul/krto/krto-plugin.json"
+  #       manifestUrl: "https://example.org/my-plugin/krto/krto-plugin.json"
   #       # optional: lets a scope set another address for the page
   #       # (Configuration > module page). The scope then chooses the origin
   #       # that receives the permissions below.
