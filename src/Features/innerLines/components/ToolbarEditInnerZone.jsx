@@ -6,8 +6,6 @@ import { setSubSelection } from "Features/selection/selectionSlice";
 import {
   Box,
   IconButton,
-  InputAdornment,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -16,10 +14,14 @@ import {
 import RestartAlt from "@mui/icons-material/RestartAlt";
 
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
-import FieldsHeightCutDelta from "Features/heightCuts/components/FieldsHeightCutDelta";
+import FieldAnnotationHeight from "Features/annotations/components/FieldAnnotationHeight";
 
 import setInnerZoneHeightService from "Features/innerLines/services/setInnerZoneHeightService";
 import updateInnerZoneFaceService from "Features/innerLines/services/updateInnerZoneFaceService";
+import {
+  INNER_ZONE_SIDE_BOTTOM,
+  INNER_ZONE_SIDE_TOP,
+} from "Features/innerLines/utils/computeInnerLineZones";
 import {
   INNER_ZONE_PART_TYPE,
   getInnerZonePartId,
@@ -31,16 +33,21 @@ const MODE_STEPPED = "STEPPED";
 
 // Edit row of the sub-selected inner zone of a POLYGON (part.kind
 // "INNER_ZONE", a zone delimited by the inner lines): its height, in one of
-// two ways.
+// two ways (« Décaissé » by default). The fields are the ones of the polygon
+// row (FieldAnnotationHeight, committed on blur / Enter).
 //
 // - « Continu »: the height is written on every point of the zone (its
 //   corners and the inner points it holds), so the zone becomes level and its
 //   neighbours slope towards it. When its points sit at different heights the
-//   field is empty and shows their range: typing a value levels the zone,
-//   nothing is averaged.
+//   field is empty and their range is shown beside it: typing a value levels
+//   the zone, nothing is averaged.
 // - « Décaissé »: the zone moves as a block by a delta, its neighbours stay
 //   where they are and risers close the step (side: top / bottom of a prism).
-export default function ToolbarEditInnerZone({ annotation, part, accentColor }) {
+export default function ToolbarEditInnerZone({
+  annotation,
+  part,
+  accentColor,
+}) {
   const dispatch = useDispatch();
 
   // strings
@@ -51,8 +58,10 @@ export default function ToolbarEditInnerZone({ annotation, part, accentColor }) 
     "La hauteur est appliquée aux points de la zone : les zones voisines se mettent en pente.";
   const steppedTooltipS =
     "La zone monte ou descend en bloc, avec des faces verticales sur son pourtour.";
-  const heightLabelS = "Hauteur";
-  const mixedS = "hauteurs variables";
+  const heightLabelS = "ht.";
+  const deltaLabelS = "Delta";
+  const topS = "Haut";
+  const bottomS = "Bas";
   const lockedTooltipS =
     "Les hauteurs de cette surface sont pilotées par ses courbes de niveau, ses profils ou sa ligne de pente.";
   const resetS = "Remettre la zone à son niveau";
@@ -65,7 +74,7 @@ export default function ToolbarEditInnerZone({ annotation, part, accentColor }) 
 
   // state
 
-  const [mode, setMode] = useState(hasEntry ? MODE_STEPPED : MODE_CONTINUOUS);
+  const [mode, setMode] = useState(MODE_STEPPED);
   // A zone already moved as a block opens on its delta.
   useEffect(() => {
     if (hasEntry) setMode(MODE_STEPPED);
@@ -97,22 +106,25 @@ export default function ToolbarEditInnerZone({ annotation, part, accentColor }) 
     hasLines(annotation?.guideLines);
   const hasPrismHeight = Number(annotation?.height) > 0;
 
-  // state (height field)
-
-  const [text, setText] = useState(formatHeight(height));
-  useEffect(() => {
-    setText(formatHeight(height));
-  }, [height, zone?.key, annotation?.id]);
+  // Records edited by the two fields (FieldAnnotationHeight edits a key of a
+  // record): the id changes with the zone, so a value still being typed is
+  // committed on the zone it was typed for.
+  const fieldTargetId = `${annotation?.id}::${zone?.key}`;
+  const heightTarget = { id: fieldTargetId, zoneHeight: height };
+  const deltaTarget = {
+    id: fieldTargetId,
+    zoneDelta: Number(zone?.delta) || 0,
+  };
+  const side =
+    zone?.side === INNER_ZONE_SIDE_BOTTOM
+      ? INNER_ZONE_SIDE_BOTTOM
+      : INNER_ZONE_SIDE_TOP;
 
   // handlers
 
-  function commitHeight() {
-    const trimmed = String(text).trim();
-    const value = Number(trimmed.replace(",", "."));
-    if (trimmed === "" || !Number.isFinite(value)) {
-      setText(formatHeight(height));
-      return;
-    }
+  function handleHeightChange(next) {
+    const value = next?.zoneHeight;
+    if (!Number.isFinite(value)) return;
     if (!isMixed && Math.abs(value - height) <= EPS) return;
     setInnerZoneHeightService({
       annotationId: annotation.id,
@@ -129,6 +141,11 @@ export default function ToolbarEditInnerZone({ annotation, part, accentColor }) 
         partType: INNER_ZONE_PART_TYPE,
       })
     );
+  }
+
+  function handleDeltaChange(next) {
+    const delta = next?.zoneDelta;
+    if (Number.isFinite(delta)) handleFaceChange({ delta });
   }
 
   async function handleFaceChange(patch) {
@@ -190,53 +207,53 @@ export default function ToolbarEditInnerZone({ annotation, part, accentColor }) 
 
       {mode === MODE_CONTINUOUS && (
         <Tooltip title={isLocked ? lockedTooltipS : ""}>
-          <TextField
-            size="small"
-            label={heightLabelS}
-            value={text}
-            disabled={isLocked}
-            placeholder={
-              isMixed ? `${formatHeight(min)} … ${formatHeight(max)}` : ""
-            }
-            onChange={(e) => setText(e.target.value)}
-            onBlur={commitHeight}
-            onMouseDown={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (e.key === "Enter") e.target.blur();
-              if (e.key === "Escape") {
-                setText(formatHeight(height));
-                e.target.blur();
-              }
-            }}
-            slotProps={{
-              inputLabel: { shrink: true },
-              input: {
-                endAdornment: <InputAdornment position="end">m</InputAdornment>,
-              },
-              htmlInput: { inputMode: "decimal" },
-            }}
-            sx={{ width: 150 }}
-          />
+          <Box>
+            <FieldAnnotationHeight
+              annotation={heightTarget}
+              onChange={handleHeightChange}
+              field="zoneHeight"
+              label={heightLabelS}
+              disabled={isLocked}
+              commitOnBlur
+            />
+          </Box>
         </Tooltip>
       )}
       {mode === MODE_CONTINUOUS && isMixed && (
         <Typography variant="caption" sx={{ color: "text.secondary" }} noWrap>
-          {mixedS}
+          {`${formatHeight(min)} … ${formatHeight(max)} m`}
         </Typography>
       )}
 
       {mode === MODE_STEPPED && (
         <Tooltip title={isLocked ? lockedTooltipS : ""}>
-          <Box>
-            <FieldsHeightCutDelta
-              delta={zone.delta}
-              side={zone.side}
-              showSide={hasPrismHeight}
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <FieldAnnotationHeight
+              annotation={deltaTarget}
+              onChange={handleDeltaChange}
+              field="zoneDelta"
+              label={deltaLabelS}
               disabled={isLocked}
-              onDeltaChange={(delta) => handleFaceChange({ delta })}
-              onSideChange={(side) => handleFaceChange({ side })}
+              commitOnBlur
             />
+            {hasPrismHeight && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                disabled={isLocked}
+                value={side}
+                onChange={(_, value) =>
+                  value && handleFaceChange({ side: value })
+                }
+              >
+                <ToggleButton value={INNER_ZONE_SIDE_TOP} sx={{ py: 0.25 }}>
+                  {topS}
+                </ToggleButton>
+                <ToggleButton value={INNER_ZONE_SIDE_BOTTOM} sx={{ py: 0.25 }}>
+                  {bottomS}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Box>
         </Tooltip>
       )}
