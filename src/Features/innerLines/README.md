@@ -63,6 +63,9 @@ et la barre flottante affiche `ToolbarEditInnerZone`.
 
 ## Hauteur d'une zone
 
+La barre s'ouvre sur « Décaissé ». Les deux champs sont ceux de la ligne du
+polygone (`FieldAnnotationHeight`, validation à la sortie du champ ou Entrée).
+
 | Mode | Effet | Stockage |
 |---|---|---|
 | « Continu » | la hauteur est écrite sur tous les points de la zone ; les zones voisines qui partagent ces points se mettent en pente | `offsetTop` des points (`setInnerZoneHeightService`, une écriture, un undo) |
