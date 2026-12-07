@@ -626,4 +626,26 @@ console.log("createPluginBridge: ok");
   );
 }
 
+// --- height and span guide line in the plugin shape
+{
+  const shape = annotationToPluginShape(
+    {
+      id: "z",
+      type: "POLYGON",
+      points: [],
+      height: "0.25",
+      guideLines: [
+        { points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }, // a slope: ignored
+        { isSpan: true, points: [{ x: 0, y: 0 }, { x: 300, y: 400 }] },
+      ],
+    },
+    { baseMap: { meterByPx: 0.01 } }
+  );
+  assert.equal(shape.height, 0.25);
+  assert.equal(shape.spanLength, 5);
+  const bare = annotationToPluginShape({ id: "b", points: [] });
+  assert.equal(bare.height, null);
+  assert.equal(bare.spanLength, null);
+}
+
 console.log("plugins: host link, template options and calepinage coupling OK");
