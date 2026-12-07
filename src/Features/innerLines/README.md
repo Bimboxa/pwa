@@ -84,6 +84,23 @@ Suppr sur la zone, ou bouton de la barre).
 En mode « Continu », une ligne « Niveau » (`isoHeight`) dont une seule
 extrémité appartient à la zone perd son drapeau.
 
+## Transformer une zone en trou
+
+Le bouton « Trou » de la barre (`convertInnerZoneToCutService`, un seul undo)
+transforme la zone en ouverture (`annotation.cuts`) :
+
+- l'anneau du trou reçoit ses **propres points** (un sommet d'ouverture n'est
+  jamais une extrémité de ligne) ;
+- les lignes de la boucle, les lignes et points intérieurs à la zone et son
+  delta « Décaissé » sont supprimés ; les lignes restantes sont recoupées
+  (`clipInnerLinesAfterCutChangeService`) ;
+- un coin de la boucle qui porte une hauteur, ou encore utilisé par une autre
+  ligne, reste un point intérieur sur le bord du trou.
+
+Disponible seulement pour une boucle fermée de lignes intérieures, sans coin
+sur le contour, sans ouverture sur son bord et sans trou
+(`canConvertInnerZoneToCut`).
+
 ## Maillage et quantités
 
 `triangulateAnnotationGeometry` reçoit `innerGraph.zones` (uniquement si une
