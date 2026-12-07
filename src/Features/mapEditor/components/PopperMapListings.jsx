@@ -1960,23 +1960,26 @@ export default function PopperMapListings() {
   // Compact display mode of the listings (Dessin popper, third state of
   // ToggleListingsDisplayMode in the "Listes d'annotations" header): the
   // popper is a legend of the SELECTED base map — every listing at once,
-  // narrowed to the listings / groups / templates with a visible annotation
-  // on it (no listing selector; the rows keep the Dessin behaviour: a click
-  // draws with the template).
-  // Visible = template eye on (allAnnotations), listing not hidden (the 2D
-  // map excludes the hidden listings, this popper's set does not) and the
-  // main base map's annotations displayed. The other displayed base maps
-  // (2D overlays, 3D display modes) stay out: counters and quantities are
-  // the selected base map's.
+  // narrowed to the listings / groups / templates with an annotation on it
+  // (no listing selector; the rows keep the Dessin behaviour: a click draws
+  // with the template).
+  // Kept = listing not hidden (the 2D map excludes the hidden listings, this
+  // popper's set does not) and the main base map's annotations displayed.
+  // The template eye does NOT remove rows: eye-hidden templates stay listed
+  // (greyed) so they can be re-enabled — only the counters and quantities
+  // are narrowed to the visible annotations. The other displayed base maps
+  // (2D overlays, 3D display modes) stay out: rows, counters and quantities
+  // are the selected base map's.
   const compact = useSelector((s) => s.popperMapListings.compact);
   const isCompact = isDessinPopper && compact && !isLocateBusinessObjectMode;
   const isMainBaseMapAnnotationsShown =
     Boolean(baseMap?.id) && displayedAnnotationsBaseMapIds.includes(baseMap.id);
-  const compactAnnotations = useMemo(() => {
+  // Rows of the compact legend: eye-hidden templates' annotations included.
+  const compactAnnotationsInclHidden = useMemo(() => {
     if (!isCompact) return null;
     if (!isMainBaseMapAnnotationsShown) return [];
     const hiddenListingIdSet = new Set(hiddenListingsIds);
-    return (allAnnotations ?? []).filter(
+    return (allAnnotationsInclHidden ?? []).filter(
       (a) =>
         a.baseMapId === baseMap.id &&
         Boolean(annotationTemplateById?.[a.annotationTemplateId]) &&
@@ -1988,10 +1991,15 @@ export default function PopperMapListings() {
     isCompact,
     isMainBaseMapAnnotationsShown,
     hiddenListingsIds,
-    allAnnotations,
+    allAnnotationsInclHidden,
     baseMap?.id,
     annotationTemplateById,
   ]);
+  // Counters and quantities of the compact legend: visible annotations only.
+  const compactAnnotations = useMemo(
+    () => compactAnnotationsInclHidden?.filter((a) => !a.hidden) ?? null,
+    [compactAnnotationsInclHidden]
+  );
   // Annotations behind the listing counters and the rows' quantities.
   const countedAnnotations = compactAnnotations ?? allAnnotations;
 
@@ -2245,9 +2253,9 @@ export default function PopperMapListings() {
     (s) => s.threedEditor.hideMainBaseMapAnnotationsIn3d
   );
   const legendAnnotations = useMemo(() => {
-    // "Compact" Dessin popper: the visible annotations of the selected base
-    // map only (eye-hidden templates leave the legend).
-    if (compactAnnotations) return compactAnnotations;
+    // "Compact" Dessin popper: the annotations of the selected base map
+    // only, eye-hidden templates included (their rows stay, greyed).
+    if (compactAnnotationsInclHidden) return compactAnnotationsInclHidden;
     let arr = allAnnotationsInclHidden ?? [];
     if (mirrors3dFilters && hideMainAnnotationsIn3d)
       arr = arr.filter((a) => a.baseMapId !== baseMap?.id);
@@ -2255,7 +2263,7 @@ export default function PopperMapListings() {
       arr = arr.filter((a) => scopeAnnotationIdSet.has(a.id));
     return arr;
   }, [
-    compactAnnotations,
+    compactAnnotationsInclHidden,
     allAnnotationsInclHidden,
     mirrors3dFilters,
     hideMainAnnotationsIn3d,
@@ -2328,19 +2336,19 @@ export default function PopperMapListings() {
     [isMeshesModule, annotationTemplates]
   );
   // "Compact" Dessin popper: the painting templates count like the drawn
-  // ones — eye on (paintedQtiesByTemplateId), listing not hidden, main base
-  // map's annotations displayed.
+  // ones — listing not hidden, main base map's annotations displayed.
+  // Eye-hidden templates keep their row (unfiltered painted quantities).
   const compactPaintedTemplates = useMemo(() => {
     if (!isCompact || !isMainBaseMapAnnotationsShown) return [];
     const hiddenListingIdSet = new Set(hiddenListingsIds);
-    return Object.keys(paintedQtiesByTemplateId ?? {})
+    return Object.keys(painted.qtiesByTemplateId ?? {})
       .map((templateId) => annotationTemplateById?.[templateId])
       .filter((t) => t && !hiddenListingIdSet.has(t.listingId));
   }, [
     isCompact,
     isMainBaseMapAnnotationsShown,
     hiddenListingsIds,
-    paintedQtiesByTemplateId,
+    painted,
     annotationTemplateById,
   ]);
   const visibleTemplateIds = useMemo(() => {
