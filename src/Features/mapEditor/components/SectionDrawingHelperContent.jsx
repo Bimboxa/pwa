@@ -24,6 +24,7 @@ import {
   setMeshBrushPartMode,
   setRepairMode,
   setTemplateBrushDuplicateTarget,
+  setTemplateBrushPartMode,
   setTemplateBrushTargetMode,
 } from "Features/mapEditor/mapEditorSlice";
 import { REPAIR_MODES } from "Features/localizedRepair/constants/repairShortcuts";
@@ -32,6 +33,8 @@ import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools"
 import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
 import {
+  BRUSH_PART_MODE_ADD,
+  BRUSH_PART_MODE_REPLACE,
   BRUSH_TARGET_ANNOTATION,
   BRUSH_TARGET_PART,
 } from "Features/hostParts/constants/hostPartConstants";
@@ -349,6 +352,9 @@ export default function SectionDrawingHelperContent() {
   const templateBrushTargetS = "Cible du pinceau";
   const templateBrushTargetAnnotationS = "Annotation";
   const templateBrushTargetPartS = "Partie";
+  const templateBrushPartModeS = "Partie déjà peinte";
+  const templateBrushPartModeAddS = "Ajouter";
+  const templateBrushPartModeReplaceS = "Remplacer";
   const templateBrushPartZoneS =
     "Cliquez sur une zone d'une surface pour la peindre avec le gabarit";
   const templateBrushPartSegmentS =
@@ -435,6 +441,10 @@ export default function SectionDrawingHelperContent() {
   const isTemplateBrushPart =
     useSelector((s) => s.mapEditor.templateBrushTargetMode) ===
     BRUSH_TARGET_PART;
+  // on a part already painted with another template: stack or replace
+  const templateBrushPartMode = useSelector(
+    (s) => s.mapEditor.templateBrushPartMode
+  );
   const templateBrushDraftType = useSelector(
     (s) => s.annotations.newAnnotation?.type
   );
@@ -921,6 +931,49 @@ export default function SectionDrawingHelperContent() {
               sx={{ py: 0.25, px: 1, textTransform: "none" }}
             >
               {templateBrushTargetAnnotationS}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Paper>
+      )}
+      {isTemplateBrush2d && isTemplateBrushPart && (
+        <Paper
+          elevation={0}
+          sx={{
+            px: 1,
+            py: 0.5,
+            bgcolor: "background.default",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+          }}
+        >
+          <Typography variant="caption" color="text.secondary">
+            {templateBrushPartModeS}
+          </Typography>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={
+              templateBrushPartMode === BRUSH_PART_MODE_REPLACE
+                ? BRUSH_PART_MODE_REPLACE
+                : BRUSH_PART_MODE_ADD
+            }
+            onChange={(e, value) => {
+              if (value) dispatch(setTemplateBrushPartMode(value));
+            }}
+          >
+            <ToggleButton
+              value={BRUSH_PART_MODE_ADD}
+              sx={{ py: 0.25, px: 1, textTransform: "none" }}
+            >
+              {templateBrushPartModeAddS}
+            </ToggleButton>
+            <ToggleButton
+              value={BRUSH_PART_MODE_REPLACE}
+              sx={{ py: 0.25, px: 1, textTransform: "none" }}
+            >
+              {templateBrushPartModeReplaceS}
             </ToggleButton>
           </ToggleButtonGroup>
         </Paper>

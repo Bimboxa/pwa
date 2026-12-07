@@ -19,7 +19,27 @@ gabarit armé est créée sur la partie, **reliée à son hôte**.
 - Survol : la partie est surlignée en vert fluo `#76ff03` (bord 1 px + fond
   transparent pour une zone, trait pour un segment).
 - Clic : partie nue → annotation créée ; déjà peinte avec le **même** gabarit
-  → retirée ; avec un **autre** gabarit → remplacée. Un pas d'undo.
+  → retirée (toujours) ; avec un **autre** gabarit → selon la bascule
+  **« Ajouter / Remplacer »** de l'aide (`mapEditor.templateBrushPartMode`,
+  « Ajouter » par défaut) : la nouvelle annotation s'empile sur la partie
+  (plusieurs gabarits sur une même partie, un seul exemplaire par gabarit),
+  ou prend la place des autres. Un pas d'undo.
+- **Hôte visé** (`utils/isBrushHostCandidate`, `HostPartBrushHoverLayer`) :
+  - par défaut, le polygone **du dessus sous la souris** (dernier dessiné),
+    **partie peinte comprise** : une zone peinte peut elle-même être peinte
+    (chaîne d'hôtes). Seule exception : une partie peinte avec le gabarit armé
+    est traversée (on vise son hôte), pour qu'un second clic la retire au
+    lieu de la peindre sur elle-même ;
+  - réglage avancé du gabarit **« Hôtes du pinceau »**
+    (`annotationTemplate.brushHostTemplateIds`,
+    `FieldAnnotationTemplateBrushHosts`) : gabarits des **seuls** hôtes que
+    le pinceau de ce gabarit peut peindre. Les parties déjà peintes sur
+    l'hôte deviennent transparentes au pinceau : deux « matériaux » limités
+    au gabarit de l'hôte s'empilent sur la même zone sans se poser de
+    question.
+- Chaîne d'hôtes : la suppression d'un hôte emporte toute la chaîne
+  (`collectHostPartDescendants`), le déplacement aussi (`followerIds`), et
+  une zone peinte divisée emporte une copie des zones peintes sur elle.
 - Panneau de l'hôte : section **« Parties peintes »**
   (`meshPaint/components/SectionAnnotationPaintedParts`), « Tout retirer »
   les supprime aussi. Panneau de la partie : section « Partie peinte » avec
@@ -103,4 +123,7 @@ d'écriture. Pour chaque hôte, `utils/planHostPartsSync` (pur) :
 - Une partie dont le gabarit est masqué n'est pas chargée dans l'éditeur :
   un déplacement de l'hôte duplique alors ses points et la synchro la
   re-rattache par l'instantané (au risque de la perdre si l'hôte a bougé loin).
+- Chaîne d'hôtes : un **segment** peint sur une zone peinte n'est pas recopié
+  quand cette zone est divisée (seules les zones le sont). « Parties
+  peintes » d'un hôte ne liste que ses parties directes.
 - En 3D, une partie est une annotation ordinaire (pas de traitement dédié).

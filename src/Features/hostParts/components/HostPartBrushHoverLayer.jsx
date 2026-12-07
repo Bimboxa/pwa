@@ -22,12 +22,16 @@ import {
   clearHoveredHostPart,
   setHoveredHostPart,
 } from "../utils/hoveredHostPartStore";
-import isHostPartAnnotation from "../utils/isHostPartAnnotation";
+import isBrushHostCandidate, {
+  getBrushHostTemplateIds,
+} from "../utils/isBrushHostCandidate";
 import pickHostPart from "../utils/pickHostPart";
 
 // 2D brush armed with the « Partie » target (see ../README.md): finds the
 // zone (surface template) or the segment (line template) of a POLYGON under
-// the cursor and outlines it in neon green. Mounted in the annotations group
+// the cursor and outlines it in neon green. The host is the TOPMOST polygon
+// under the cursor — a painted part included (a part can host another one) —
+// among the candidates of the armed template (utils/isBrushHostCandidate). Mounted in the annotations group
 // of StaticMapContent: its local frame is the pixel frame of the resolved
 // annotations.
 //
@@ -47,11 +51,11 @@ export default function HostPartBrushHoverLayer({ annotations }) {
     targetMode === BRUSH_TARGET_PART &&
     Boolean(templateId);
 
-  const templateShape = useLiveQuery(async () => {
+  const template = useLiveQuery(async () => {
     if (!active) return null;
-    const template = await db.annotationTemplates.get(templateId);
-    return template ? resolveDrawingShape(template) : null;
+    return (await db.annotationTemplates.get(templateId)) ?? null;
   }, [active, templateId]);
+  const templateShape = template ? resolveDrawingShape(template) : null;
 
   // helpers
 
@@ -65,25 +69,26 @@ export default function HostPartBrushHoverLayer({ annotations }) {
   // render
 
   if (!active || !kind) return null;
-  return <HoverLayer annotations={annotations} kind={kind} />;
+  return (
+    <HoverLayer annotations={annotations} kind={kind} template={template} />
+  );
 }
 
-function isHostCandidate(annotation) {
+function isVisibleFlatPolygon(annotation) {
   return (
     annotation?.type === "POLYGON" &&
     !annotation.hidden &&
     !annotation.isMesh3d &&
     !annotation.isForeignFootprint &&
     !annotation.isMeshCell &&
-    !annotation._layerStacked &&
-    !isHostPartAnnotation(annotation)
+    !annotation._layerStacked
   );
 }
 
 const toPath = (ring) =>
   ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
 
-function HoverLayer({ annotations, kind }) {
+function HoverLayer({ annotations, kind, template }) {
   // state
 
   const groupRef = useRef(null);
@@ -92,10 +97,22 @@ function HoverLayer({ annotations, kind }) {
 
   // helpers
 
-  const hosts = useMemo(
-    () => (annotations ?? []).filter(isHostCandidate),
-    [annotations]
-  );
+  const templateId = template?.id;
+  const hostTemplateIdsKey = getBrushHostTemplateIds(template).join(",");
+  // in draw order: the last one is the topmost
+  const hosts = useMemo(() => {
+    const armed = {
+      id: templateId,
+      brushHostTemplateIds: hostTemplateIdsKey
+        ? hostTemplateIdsKey.split(",")
+        : [],
+    };
+    return (annotations ?? []).filter(
+      (annotation) =>
+        isVisibleFlatPolygon(annotation) &&
+        isBrushHostCandidate(annotation, armed)
+    );
+  }, [annotations, templateId, hostTemplateIdsKey]);
 
   // parts of a host, computed once per resolved annotation object
   const partsCache = useMemo(() => new WeakMap(), []);
@@ -163,9 +180,11 @@ function HoverLayer({ annotations, kind }) {
         const { zones, segments } = getParts(host);
         const hit = pickHostPart({ kind, point, zones, segments, tolerance });
         if (!hit) continue;
-        // the smallest zone / the nearest segment wins between hosts
-        const score = hit.zone ? hit.zone.area : hit.distance;
-        if (!best || score < best.score) best = { host, hit, score };
+        // zone: the topmost host under the cursor (the last drawn) wins;
+        // segment: the nearest one, the topmost between equal distances
+        const score = hit.zone ? 0 : hit.distance;
+        if (!best || score <= best.score + tolerance * 1e-3)
+          best = { host, hit, score: Math.min(score, best?.score ?? score) };
       }
       if (!best) return publish(null);
       const { host, hit } = best;

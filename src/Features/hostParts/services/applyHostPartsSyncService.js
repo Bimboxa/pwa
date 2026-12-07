@@ -4,9 +4,11 @@ import db from "App/db/db";
 
 import {
   buildMappingRels,
+  collectHostPartDescendants,
   deleteHostPartRowsInTx,
   loadHostPartsContext,
 } from "./hostPartRows";
+import { HOST_PART_KIND_ZONE } from "../constants/hostPartConstants";
 import planHostPartsSync, {
   isEmptyHostPartsPlan,
 } from "../utils/planHostPartsSync";
@@ -17,6 +19,11 @@ import planHostPartsSync, {
  * copy of its child per extra piece, a part that is gone loses its child.
  * A host that is deleted or no longer a polygon loses all of them. A copy of
  * a child (own points) is detached: it loses its tags.
+ *
+ * Chains of hosts (a painted zone hosting parts of its own): the copy of a
+ * split ZONE child takes a copy of the zones painted on it, down the chain —
+ * each sub-zone keeps the whole stack. The other descendants follow at the
+ * next pass of the watcher (their host is the child just rewritten).
  *
  * Derived rows: one transaction without undo entry (tx.skipUndo) — undoing
  * the edit of the host re-derives them (useHostPartsSync).
@@ -30,10 +37,28 @@ export default async function applyHostPartsSyncService({ hostId }) {
   if (isEmptyHostPartsPlan(plan)) return false;
 
   const childById = new Map(children.map((child) => [child.id, child]));
-  const templateIds = [
+
+  // zones painted on the split zone children, down the chain (parents first)
+  const splitZoneIds = [
     ...new Set(
       plan.creates
-        .map((c) => childById.get(c.fromId)?.annotationTemplateId)
+        .filter((c) => c.fields?.hostPart?.kind === HOST_PART_KIND_ZONE)
+        .map((c) => c.fromId)
+    ),
+  ];
+  const descendants = splitZoneIds.length
+    ? (
+        await collectHostPartDescendants({
+          hostIds: splitZoneIds,
+          projectId: host?.projectId ?? children[0]?.projectId,
+        })
+      ).filter((row) => row.hostPart?.kind === HOST_PART_KIND_ZONE)
+    : [];
+
+  const templateIds = [
+    ...new Set(
+      [...plan.creates.map((c) => childById.get(c.fromId)), ...descendants]
+        .map((row) => row?.annotationTemplateId)
         .filter(Boolean)
     ),
   ];
@@ -44,11 +69,9 @@ export default async function applyHostPartsSyncService({ hostId }) {
 
   const rowsToAdd = [];
   const relsToAdd = [];
-  for (const { fromId, fields } of plan.creates) {
-    const source = childById.get(fromId);
-    if (!source) continue;
+  const addCopy = (source, fields, extra) => {
     const id = nanoid();
-    const row = { ...source, ...fields, id };
+    const row = { ...source, ...fields, ...extra, id };
     delete row.createdAt;
     delete row.updatedAt;
     rowsToAdd.push(row);
@@ -59,6 +82,21 @@ export default async function applyHostPartsSyncService({ hostId }) {
         template: templateById.get(source.annotationTemplateId),
       })
     );
+    return id;
+  };
+  for (const { fromId, fields } of plan.creates) {
+    const source = childById.get(fromId);
+    if (!source) continue;
+    const copyIdBySourceId = new Map([[fromId, addCopy(source, fields)]]);
+    if (fields?.hostPart?.kind !== HOST_PART_KIND_ZONE) continue;
+    for (const descendant of descendants) {
+      const hostCopyId = copyIdBySourceId.get(descendant.autoCreatedFrom);
+      if (!hostCopyId) continue;
+      copyIdBySourceId.set(
+        descendant.id,
+        addCopy(descendant, fields, { autoCreatedFrom: hostCopyId })
+      );
+    }
   }
 
   await db.transaction(

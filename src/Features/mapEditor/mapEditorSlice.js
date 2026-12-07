@@ -99,6 +99,12 @@ const mapEditorInitialState = {
   // Features/hostParts). Drawing helper toggle « Partie / Annotation »
   // (« Partie » first and by default), persistent across arms.
   templateBrushTargetMode: "PART",
+  // « Pinceau » in the 2D editor, « Partie » target: what a click does on a
+  // part already painted with ANOTHER template — "ADD" (the new annotation
+  // is stacked on the part, default) or "REPLACE" (it takes the place of the
+  // others). A click with a template already on the part removes it in both
+  // modes. Drawing helper toggle « Ajouter / Remplacer ».
+  templateBrushPartMode: "ADD",
   // RAMP tool — transient params shown in the bottom drawing toolbar while the
   // "Rampe" tool is active. Not persisted on the annotation/template.
   rampWidthM: 1, // band width in meters, centered on the drawn median line
@@ -525,6 +531,10 @@ export const mapEditorSlice = createSlice({
     setTemplateBrushTargetMode: (state, action) => {
       state.templateBrushTargetMode =
         action.payload === "ANNOTATION" ? "ANNOTATION" : "PART";
+    },
+    setTemplateBrushPartMode: (state, action) => {
+      state.templateBrushPartMode =
+        action.payload === "REPLACE" ? "REPLACE" : "ADD";
     },
     setRampWidthM: (state, action) => {
       state.rampWidthM = action.payload;
@@ -1161,6 +1171,7 @@ export const {
   setMeshBrushPaintAllEdges,
   setTemplateBrushDuplicateTarget,
   setTemplateBrushTargetMode,
+  setTemplateBrushPartMode,
   setAutoOffsetsOnCommit,
   setAvoidVisibleAnnotationsOnCommit,
   setRevolutionOnCommit,

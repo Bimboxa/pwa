@@ -322,6 +322,15 @@ export default function remapDexieExportIds(jsonData, opts) {
           ),
         };
       }
+      // 2D brush « Partie »: templates of the only hosts a template may paint.
+      if (
+        tableName === "annotationTemplates" &&
+        Array.isArray(row.brushHostTemplateIds)
+      ) {
+        row.brushHostTemplateIds = row.brushHostTemplateIds.map((id) =>
+          remapId("annotationTemplates", id)
+        );
+      }
       // Component template: the templates it generates. Component source:
       // its per-template enabled map (keyed by template id).
       if (

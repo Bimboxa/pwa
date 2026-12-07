@@ -13,6 +13,7 @@ import FieldSystemListing from "Features/systems/components/FieldSystemListing";
 import FieldBlockOfTemplate from "Features/blocks/components/FieldBlockOfTemplate";
 import FieldAnnotationTemplateComponentItems from "Features/annotationComponents/components/FieldAnnotationTemplateComponentItems";
 import FieldAnnotationTemplatePathArray from "Features/pathArray/components/FieldAnnotationTemplatePathArray";
+import FieldAnnotationTemplateBrushHosts from "Features/hostParts/components/FieldAnnotationTemplateBrushHosts";
 import FieldIcon from "Features/form/components/FieldIcon";
 import FieldAnnotationTemplateFill from "./FieldAnnotationTemplateFill";
 import FieldAnnotationTemplatePoint from "./FieldAnnotationTemplatePoint";
@@ -946,6 +947,14 @@ export default function FormAnnotationTemplateVariantBlock({
               onChange={onChange}
               overrideFields={overrideFields}
               onOverrideFieldsChange={handleOverrideFieldsChange}
+            />
+          )}
+
+          {/* 2D brush « Partie »: templates of the only hosts it may paint */}
+          {!isCreating && ["POLYLINE", "POLYGON"].includes(drawingShape) && (
+            <FieldAnnotationTemplateBrushHosts
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
             />
           )}
 

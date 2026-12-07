@@ -26,6 +26,12 @@ export const HOST_PART_SOURCE_INNER_LINE = "INNER_LINE";
 export const BRUSH_TARGET_ANNOTATION = "ANNOTATION";
 export const BRUSH_TARGET_PART = "PART";
 
+// mapEditor.templateBrushPartMode: what a click does on a part already
+// painted with ANOTHER template — "ADD" (the new annotation is stacked on
+// it) or "REPLACE" (it takes its place). The same template always toggles.
+export const BRUSH_PART_MODE_ADD = "ADD";
+export const BRUSH_PART_MODE_REPLACE = "REPLACE";
+
 // Hover of the part under the brush.
 export const HOST_PART_HOVER_COLOR = "#76ff03";
 // Screen distance (px) under which a segment is pinched.

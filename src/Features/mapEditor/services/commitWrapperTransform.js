@@ -130,14 +130,21 @@ async function commitWrapperTransformWrites({
   // Annotations painted on a part of a transformed host (2D brush,
   // Features/hostParts) share its points and follow it: their references
   // never force a duplicate.
-  const followerIds = new Set(
-    allAnnotations
-      .filter(
-        (ann) =>
-          isHostPartAnnotation(ann) && selectedSet.has(ann.autoCreatedFrom)
-      )
-      .map((ann) => ann.id)
-  );
+  // Down the whole chain (a painted zone can host parts of its own).
+  const followerIds = new Set();
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const ann of allAnnotations) {
+      if (followerIds.has(ann.id) || !isHostPartAnnotation(ann)) continue;
+      if (
+        selectedSet.has(ann.autoCreatedFrom) ||
+        followerIds.has(ann.autoCreatedFrom)
+      ) {
+        followerIds.add(ann.id);
+        grew = true;
+      }
+    }
+  }
 
   // 2. Classify points: exclusive vs shared_external
   const exclusivePoints = new Set(); // can update directly

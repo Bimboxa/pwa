@@ -32,9 +32,37 @@ export async function collectHostPartChildren({
     .toArray();
 }
 
-// A host can carry parts: a live flat POLYGON row.
+// A host can carry parts: a live flat POLYGON row — a painted part included
+// (a zone painted on a host can itself be painted: chains of hosts).
 export function isHostPartHostRow(host) {
   return isLive(host) && host.type === "POLYGON" && !host.isMesh3d;
+}
+
+// Live annotations painted on the parts of the given hosts AND, down the
+// chain, on the parts of those (a painted zone can host parts of its own).
+export async function collectHostPartDescendants({
+  hostIds,
+  projectId,
+  baseMapIds,
+}) {
+  const out = [];
+  const seen = new Set((hostIds ?? []).filter(Boolean));
+  let frontier = [...seen];
+  while (frontier.length) {
+    const children = (
+      await collectHostPartChildren({
+        hostIds: frontier,
+        projectId,
+        baseMapIds,
+      })
+    ).filter((child) => !seen.has(child.id));
+    children.forEach((child) => seen.add(child.id));
+    out.push(...children);
+    frontier = children
+      .filter((child) => child.type === "POLYGON")
+      .map((child) => child.id);
+  }
+  return out;
 }
 
 // { host, model, children } of one host — `model` in NORMALIZED coordinates

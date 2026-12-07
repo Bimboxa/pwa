@@ -50,8 +50,10 @@ const getChildPartKey = (child) =>
  *   - bare part: an annotation of the template is created on it — sharing
  *     the point refs of the host, tagged `autoCreatedFrom` / `autoGenKind` /
  *     `hostPart`, on the layer of the host;
- *   - part already painted with the SAME template: the paint is removed;
- *   - painted with ANOTHER template: replaced.
+ *   - part already painted with the SAME template: that paint is removed
+ *     (whatever `replace`);
+ *   - painted with ANOTHER template: the new annotation is stacked on the
+ *     part, or takes the place of the others when `replace` is true.
  * One undo step either way.
  *
  * `partKey` = the `key` of the zone (computePolygonZones) or of the segment
@@ -66,6 +68,7 @@ export default async function paintHostPartService({
   kind,
   partKey,
   template,
+  replace = false,
 }) {
   const { host, model, children } = await loadHostPartsContext(hostId);
   if (!host || !model) throw fail(PAINT_HOST_PART_ERROR.NO_HOST);
@@ -92,9 +95,12 @@ export default async function paintHostPartService({
   const onPart = children.filter(
     (child) => getChildPartKey(child) === `${prefix}:${partKey}`
   );
-  const sameTemplate = onPart.some(
+  const onPartSameTemplate = onPart.filter(
     (child) => child.annotationTemplateId === template.id
   );
+  const sameTemplate = onPartSameTemplate.length > 0;
+  // same template: only its own paint goes; else the others go on replace
+  const removed = sameTemplate ? onPartSameTemplate : replace ? onPart : [];
 
   const props = getNewAnnotationPropsFromAnnotationTemplate(template);
   const id = nanoid();
@@ -124,7 +130,7 @@ export default async function paintHostPartService({
       db.annotations,
       db.relAnnotationMappingCategory,
       async () => {
-        await deleteHostPartRowsInTx(onPart.map((child) => child.id));
+        await deleteHostPartRowsInTx(removed.map((child) => child.id));
         if (sameTemplate) return;
         await db.annotations.add(row);
         const rels = buildMappingRels({
@@ -139,7 +145,7 @@ export default async function paintHostPartService({
 
   if (sameTemplate) return { action: PAINT_HOST_PART_ACTION.REMOVED };
   return {
-    action: onPart.length
+    action: removed.length
       ? PAINT_HOST_PART_ACTION.REPLACED
       : PAINT_HOST_PART_ACTION.ADDED,
     annotationId: id,

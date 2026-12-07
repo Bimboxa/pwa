@@ -344,3 +344,30 @@ test("sync: a copy of a child (own points) is detached, not deleted", () => {
     detachIds: ["copy"],
   });
 });
+
+test("brush host candidates: topmost by default, template list when set", async () => {
+  const { default: isBrushHostCandidate } =
+    await import("./isBrushHostCandidate.js");
+  const part = (annotationTemplateId) => ({
+    annotationTemplateId,
+    autoCreatedFrom: "host",
+    autoGenKind: "PART_BRUSH",
+    hostPart: { kind: "ZONE" },
+  });
+  const host = { annotationTemplateId: "slab" };
+
+  // no list: any polygon, a part included — but a part of the armed template
+  const free = { id: "matA" };
+  assert.equal(isBrushHostCandidate(host, free), true);
+  assert.equal(isBrushHostCandidate(part("matB"), free), true);
+  assert.equal(isBrushHostCandidate(part("matA"), free), false);
+
+  // list: only the annotations of the listed templates
+  const limited = { id: "matA", brushHostTemplateIds: ["slab"] };
+  assert.equal(isBrushHostCandidate(host, limited), true);
+  assert.equal(isBrushHostCandidate(part("matB"), limited), false);
+  assert.equal(
+    isBrushHostCandidate({ annotationTemplateId: "x" }, limited),
+    false
+  );
+});

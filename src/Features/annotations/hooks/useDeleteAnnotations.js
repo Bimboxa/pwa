@@ -11,7 +11,7 @@ import { getLiveMeshPaintIdsByHostIds } from "Features/meshPaint/services/delete
 import collectPathArrayChildren from "Features/pathArray/services/collectPathArrayChildren";
 import collectSystemChildren from "Features/systems/services/collectSystemChildren";
 import collectComponentChildren from "Features/annotationComponents/services/collectComponentChildren";
-import { collectHostPartChildren } from "Features/hostParts/services/hostPartRows";
+import { collectHostPartDescendants } from "Features/hostParts/services/hostPartRows";
 
 export default function useDeleteAnnotations() {
   const dispatch = useDispatch();
@@ -122,12 +122,13 @@ export default function useDeleteAnnotations() {
 
     // 1a-septies. Cascade to the annotations painted on the parts of a host
     // (2D brush « Partie », Features/hostParts): derived from their host, they
-    // go with it — same undo group. They share its points too.
+    // go with it — same undo group. They share its points too. Down the
+    // whole chain: a painted zone can host parts of its own.
     const hostCandidates = validAnnotations.filter(
       (a) => a.type === "POLYGON" && a.baseMapId
     );
     const hostPartChildren = (
-      await collectHostPartChildren({
+      await collectHostPartDescendants({
         hostIds: hostCandidates.map((a) => a.id),
         baseMapIds: hostCandidates.map((a) => a.baseMapId),
       })

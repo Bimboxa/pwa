@@ -10,6 +10,7 @@ import { resolveDrawingShape } from "Features/annotations/constants/drawingShape
 import db from "App/db/db";
 
 import {
+  BRUSH_PART_MODE_REPLACE,
   BRUSH_TARGET_PART,
   HOST_PART_KIND_SEGMENT,
   HOST_PART_KIND_ZONE,
@@ -72,6 +73,9 @@ export default function useHostPartBrushClick() {
           kind,
           partKey: part.partKey,
           template,
+          replace:
+            store.getState().mapEditor.templateBrushPartMode ===
+            BRUSH_PART_MODE_REPLACE,
         });
         dispatch(triggerAnnotationsUpdate());
       } catch (error) {
