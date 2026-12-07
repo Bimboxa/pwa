@@ -1,9 +1,12 @@
-// Per-listing auto-numbering of annotation labels ("Numérotation
-// automatique" listing option). Replaces the former entity `num` field with
+// Auto-numbering of annotation labels: "Nommage des annotations" on an
+// annotation template, or the "Numérotation automatique" listing option
+// (the template wins). Replaces the former entity `num` field with
 // `increment: auto`: the number is written to the annotation's OWN `label`.
 //
-// listing.autoNumberPrefix   optional string prefix, e.g. "P"  → "P12"
-// listing.autoNumberPadStart optional zero padding, e.g. 3     → "012"
+// Both sources carry the same fields (the `listing` argument below is either
+// a listing or an annotation template):
+// autoNumberPrefix   optional string prefix, e.g. "P"  → "P12"
+// autoNumberPadStart optional zero padding, e.g. 3     → "012"
 
 function parseAutoNumber(label, prefix) {
   if (label == null) return NaN;
