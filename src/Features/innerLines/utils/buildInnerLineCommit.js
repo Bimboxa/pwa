@@ -13,7 +13,12 @@ import { getValidInnerLines } from "./getInnerLineEdges";
 //   - positions: Map<pointId, {x, y}> in image pixels, for every ref of the
 //     contour, the cuts and the inner points
 //   - drawnPoints: [{x, y, existingPointId?, snapSegment?}] in image pixels
-//     (the InteractionLayer drawing points, snap metadata included)
+//     (the InteractionLayer drawing points, snap metadata included). Two
+//     optional fields serve the recomputation after a cut change (see
+//     applyInnerLineSegments): `onCutEdge` — the point sits on the edge of a
+//     cut, it is accepted as an inner point without the inside test — and
+//     `offsets` ({offsetTop, offsetBottom}) for the inner point it creates.
+//   - lineProps: fields copied on every created line (e.g. { isoHeight })
 //   - makeId: () => new unique id
 //   - tolerance: pixels under which a click counts as ON a vertex / an edge
 //
@@ -37,6 +42,7 @@ export default function buildInnerLineCommit({
   drawnPoints,
   makeId,
   tolerance = 1,
+  lineProps = null,
 }) {
   if (!annotation || !Array.isArray(drawnPoints) || drawnPoints.length < 2)
     return null;
@@ -216,8 +222,8 @@ export default function buildInnerLineCommit({
       return id;
     }
 
-    if (!isInside(p)) return null;
-    return addInnerPoint(p, null);
+    if (!p.onCutEdge && !isInside(p)) return null;
+    return addInnerPoint(p, p.offsets ?? null);
   };
   const chain = drawnPoints.map(resolveVertex);
 
@@ -302,7 +308,11 @@ export default function buildInnerLineCommit({
     }
 
     const id = makeId();
-    lines.push({ id, points: [{ pointId: a }, { pointId: b }] });
+    lines.push({
+      ...(lineProps || {}),
+      id,
+      points: [{ pointId: a }, { pointId: b }],
+    });
     createdLineIds.push(id);
   }
   if (createdLineIds.length === 0) return null;
@@ -333,7 +343,7 @@ export default function buildInnerLineCommit({
   };
 }
 
-function pointInRing(p, ring) {
+export function pointInRing(p, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
@@ -349,7 +359,7 @@ function pointInRing(p, ring) {
 }
 
 // Projection of p on segment [a, b]: { x, y, t (clamped to [0, 1]), d }.
-function projectOnSegment(p, a, b) {
+export function projectOnSegment(p, a, b) {
   const abx = b.x - a.x;
   const aby = b.y - a.y;
   const len2 = abx * abx + aby * aby;

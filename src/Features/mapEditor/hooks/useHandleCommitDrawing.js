@@ -20,6 +20,7 @@ import getLinkedListingReadOnlyMessage from "Features/listings/utils/getLinkedLi
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
 import getAnnotationTemplateFromNewAnnotation from "Features/annotations/utils/getAnnotationTemplateFromNewAnnotation";
 import imageUrlToPng from "Features/images/utils/imageUrlToPng";
 import useSelectedListing from "Features/listings/hooks/useSelectedListing";
@@ -31,6 +32,10 @@ import getAnnotationBBox from "Features/annotations/utils/getAnnotationBbox";
 import mergePolygonAnnotationsService from "Features/annotations/services/mergePolygonAnnotationsService";
 import avoidVisibleAnnotationsService from "Features/annotations/services/avoidVisibleAnnotationsService";
 import applyOpeningOnPolygon from "Features/annotations/utils/applyOpeningOnPolygon";
+import {
+    clipInnerLinesAfterCutChangeService,
+    snapshotInnerLinesService,
+} from "Features/innerLines/services/syncInnerLinesWithCutsService";
 import { getNextLayerIndexKey } from "Features/annotations/utils/layerStackOrder";
 import {
   SEGMENT_FLAG_FIELDS,
@@ -418,26 +423,40 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                 _updatedAnnotation?.id &&
                 rawPoints?.length >= 3
             ) {
-                const contourResult = await applyOpeningOnPolygon({
-                    host: _updatedAnnotation,
-                    // Keep the arc `type` so a circular opening (CUT_CIRCLE) that
-                    // exits the host carves a rounded edge instead of a diamond.
-                    openingPointsPx: rawPoints.map((p) =>
-                        p.type
-                            ? { x: p.x, y: p.y, type: p.type }
-                            : { x: p.x, y: p.y }
-                    ),
-                    imageSize: { width, height },
-                    baseMapId,
-                    projectId,
-                    listingId,
-                });
-                if (contourResult?.handled) {
+                // The notch re-mints the contour ids: the inner lines are
+                // captured first, then clipped / re-attached to the new
+                // contour (one undo step with the notch).
+                const hostId = _updatedAnnotation.id;
+                const innerLinesBefore = await snapshotInnerLinesService(hostId);
+                let notched = false;
+                await withUndoGroup(async () => {
+                    const contourResult = await applyOpeningOnPolygon({
+                        host: _updatedAnnotation,
+                        // Keep the arc `type` so a circular opening (CUT_CIRCLE) that
+                        // exits the host carves a rounded edge instead of a diamond.
+                        openingPointsPx: rawPoints.map((p) =>
+                            p.type
+                                ? { x: p.x, y: p.y, type: p.type }
+                                : { x: p.x, y: p.y }
+                        ),
+                        imageSize: { width, height },
+                        baseMapId,
+                        projectId,
+                        listingId,
+                    });
+                    if (!contourResult?.handled) return;
+                    notched = true;
                     if (contourResult.updatedAnnotation) {
                         await updateAnnotation(contourResult.updatedAnnotation);
+                        if (innerLinesBefore) {
+                            await clipInnerLinesAfterCutChangeService({
+                                annotationId: hostId,
+                                before: innerLinesBefore,
+                            });
+                        }
                     }
-                    return;
-                }
+                });
+                if (notched) return;
             }
         }
 
@@ -458,6 +477,9 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // the (possibly re-derived) host anchor written to relAnnotationOpenings.
         let openingCarve = null;
         let openingAnchor = null;
+        // Host POLYGON whose cuts this commit changes: its inner lines are
+        // clipped to the new opening once the commit is written.
+        let innerLinesClipHostId = null;
         // Thickness inherited from the host wall (POLYLINE / STRIP band width,
         // in CM) so the opening gap covers the wall exactly; null keeps the
         // template value (POLYGON host, free placement).
@@ -489,6 +511,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                 const bandPx = polys?.[0]?.points?.map((p) => ({ x: p.x, y: p.y }));
 
                 if (bandPx?.length >= 3) {
+                    const innerLinesBefore = await snapshotInnerLinesService(host.id);
                     const contourResult = await applyOpeningOnPolygon({
                         host,
                         openingPointsPx: bandPx,
@@ -500,6 +523,12 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                     if (contourResult?.handled) {
                         if (contourResult.updatedAnnotation) {
                             await updateAnnotation(contourResult.updatedAnnotation);
+                            if (innerLinesBefore) {
+                                await clipInnerLinesAfterCutChangeService({
+                                    annotationId: host.id,
+                                    before: innerLinesBefore,
+                                });
+                            }
                             // The carve re-minted every ring point id — re-derive
                             // the anchor ids + notch ids on the carved ring.
                             const derived = deriveOpeningContourAnchor({
@@ -542,6 +571,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                             },
                         });
                         openingCarve = { mode: "CUT", cutId };
+                        innerLinesClipHostId = host.id;
                     }
                 }
             }
@@ -913,6 +943,9 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                     };
                 } else {
                     const newCuts = _updatedAnnotation?.cuts ? [..._updatedAnnotation?.cuts, cut] : [cut];
+                    if (_updatedAnnotation?.type === "POLYGON") {
+                        innerLinesClipHostId = _updatedAnnotation.id;
+                    }
                     _updatedAnnotation = {
                         ..._updatedAnnotation,
                         cuts: newCuts,
@@ -1402,17 +1435,31 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // Sauvegarde DB — single transaction: deferred point rows + snap
         // updates + annotation (+ mapping rels) commit atomically, so the
         // liveQueries re-run once per drawing commit.
-        if (_updatedAnnotation) {
-            await updateAnnotation(_updatedAnnotation, {
-                pointRowsToSave: pendingPointRows,
-                annotationUpdatesInTx: pendingAnnotationUpdates,
+        const writeCommit = async () => {
+            if (_updatedAnnotation) {
+                await updateAnnotation(_updatedAnnotation, {
+                    pointRowsToSave: pendingPointRows,
+                    annotationUpdatesInTx: pendingAnnotationUpdates,
+                });
+            } else {
+                await createAnnotation(_newAnnotation, {
+                    pointRowsToSave: pendingPointRows,
+                    annotationUpdatesInTx: pendingAnnotationUpdates,
+                    siblingRows: bboxSiblingRows,
+                });
+            }
+        };
+        if (innerLinesClipHostId) {
+            // A hole was added to a POLYGON: its inner lines are clipped to
+            // it, in the same undo step as the opening.
+            await withUndoGroup(async () => {
+                await writeCommit();
+                await clipInnerLinesAfterCutChangeService({
+                    annotationId: innerLinesClipHostId,
+                });
             });
         } else {
-            await createAnnotation(_newAnnotation, {
-                pointRowsToSave: pendingPointRows,
-                annotationUpdatesInTx: pendingAnnotationUpdates,
-                siblingRows: bboxSiblingRows,
-            });
+            await writeCommit();
         }
 
         // FREE_TEXT: disarm the tool and select the fresh annotation so its
