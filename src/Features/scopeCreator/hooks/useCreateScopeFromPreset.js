@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useDispatch } from "react-redux";
+import { useDispatch, useStore } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { nanoid } from "@reduxjs/toolkit";
 import { generateKeyBetween } from "fractional-indexing";
@@ -26,6 +26,7 @@ import {
 } from "Features/remoteScopeConfigurations/remoteScopeConfigurationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 
+import db from "App/db/db";
 import { withoutUndo } from "App/db/undoManager";
 
 import useCreateScope from "Features/scopes/hooks/useCreateScope";
@@ -72,6 +73,7 @@ import EMPTY_SCOPE_CONFIGURATION from "../data/emptyScopeConfiguration";
 
 export default function useCreateScopeFromPreset({ projectId }) {
   const dispatch = useDispatch();
+  const store = useStore();
   const navigate = useNavigate();
 
   // data
@@ -649,6 +651,21 @@ export default function useCreateScopeFromPreset({ projectId }) {
           scopeId: scope.id,
           listingIds: listingIdsToDisable,
         });
+        // The main base map (and selected folder) inherited from the
+        // previously opened scope may belong to a folder just hidden: a
+        // hidden folder does not exist for the new scope, so drop it here
+        // rather than rely on the scope-open guard.
+        const { selectedBaseMapId, selectedBaseMapsListingId } =
+          store.getState().mapEditor;
+        const mainRecord = selectedBaseMapId
+          ? await db.baseMaps.get(selectedBaseMapId)
+          : null;
+        if (mainRecord && listingIdsToDisable.includes(mainRecord.listingId)) {
+          dispatch(setSelectedMainBaseMapId(null));
+        }
+        if (listingIdsToDisable.includes(selectedBaseMapsListingId)) {
+          dispatch(setSelectedBaseMapsListingId(null));
+        }
       }
     }
 

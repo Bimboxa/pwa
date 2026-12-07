@@ -7,6 +7,10 @@ import {
 } from "../mapEditorSlice";
 import { setBaseMapsGridSelectedBaseMapId } from "Features/baseMapsGrid/baseMapsGridSlice";
 
+import { useLiveQuery } from "dexie-react-hooks";
+
+import db from "App/db/db";
+
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useDisabledBaseMapListingIds from "Features/baseMapEditor/hooks/useDisabledBaseMapListingIds";
 
@@ -41,6 +45,22 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
   // to know it belongs to a hidden folder.
   const { value: baseMaps } = useBaseMaps({ includeDisabledListings: true });
   const { disabledListingIds, synced } = useDisabledBaseMapListingIds();
+  // Folder of the two selections, read by id (raw rows): the project list
+  // above leaves out some base maps (other project, detail, blocks...), and
+  // a selection it does not hold must still be recognised as hidden.
+  const selectedListingIds = useLiveQuery(async () => {
+    const [main, grid] = await Promise.all(
+      [selectedBaseMapId, gridSelectedBaseMapId].map((id) =>
+        id ? db.baseMaps.get(id) : null
+      )
+    );
+    return {
+      mainId: selectedBaseMapId,
+      main: main?.listingId ?? null,
+      gridId: gridSelectedBaseMapId,
+      grid: grid?.listingId ?? null,
+    };
+  }, [selectedBaseMapId, gridSelectedBaseMapId]);
 
   // helpers
 
@@ -86,14 +106,17 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
   // trigger a re-selection here.
   useEffect(() => {
     if (!scopeId || baseMaps === undefined || !synced) return;
-    if (disabledListingIds.length === 0) return;
-    const byId = new Map((baseMaps ?? []).map((bm) => [bm.id, bm]));
-    const isStale = (id) => {
-      const bm = id ? byId.get(id) : null;
-      return Boolean(bm) && !isEnabled(bm);
-    };
+    if (disabledListingIds.length === 0 || !selectedListingIds) return;
+    // the live query may still hold the previous selection's folders
+    if (
+      selectedListingIds.mainId !== selectedBaseMapId ||
+      selectedListingIds.gridId !== gridSelectedBaseMapId
+    )
+      return;
+    const isHidden = (listingId) =>
+      Boolean(listingId) && disabledListingIds.includes(listingId);
 
-    if (isStale(selectedBaseMapId)) {
+    if (isHidden(selectedListingIds.main)) {
       const next = (baseMaps ?? []).find(isEnabled) ?? null;
       console.log(
         "[AUTO] main baseMap folder hidden, switch to",
@@ -102,7 +125,7 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
       dispatch(setSelectedBaseMapsListingId(next?.listingId ?? null));
       dispatch(setSelectedMainBaseMapId(next?.id ?? null));
     }
-    if (isStale(gridSelectedBaseMapId)) {
+    if (isHidden(selectedListingIds.grid)) {
       dispatch(setBaseMapsGridSelectedBaseMapId(null));
     }
   }, [
@@ -112,6 +135,7 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
     synced,
     selectedBaseMapId,
     gridSelectedBaseMapId,
+    selectedListingIds,
     dispatch,
   ]);
 }
