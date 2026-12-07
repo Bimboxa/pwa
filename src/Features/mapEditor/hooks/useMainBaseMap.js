@@ -1,22 +1,23 @@
 import { useSelector } from "react-redux";
 
-import useBaseMap from "Features/baseMaps/hooks/useBaseMap";
+import { selectDisabledBaseMapListingIds } from "Features/scopes/selectors/selectDisabledBaseMapListingIds";
 
-import BaseMap from "Features/baseMaps/js/BaseMap";
+import useBaseMap from "Features/baseMaps/hooks/useBaseMap";
 
 export default function useMainBaseMap() {
   const id = useSelector((s) => s.mapEditor.selectedBaseMapId);
-
-  //const editedEntity = useSelector((s) => s.entities.editedEntity);
-  //const isEditingEntity = useSelector((s) => s.entities.isEditingEntity);
+  const disabledListingIds = useSelector(selectDisabledBaseMapListingIds);
 
   const mainBaseMap = useBaseMap({ id });
 
-  return mainBaseMap;
+  // A folder hidden in the selected scope does not exist for it: a stale
+  // selection pointing at one of its base maps resolves to no main base map
+  // (useAutoSelectEnabledBaseMapOnScopeOpen then fixes the stored id).
+  if (
+    mainBaseMap?.listingId &&
+    disabledListingIds.includes(mainBaseMap.listingId)
+  )
+    return null;
 
-  if (isEditingEntity && editedEntity?.entityModelType === "BASE_MAP") {
-    return new BaseMap({ ...editedEntity }); // DO NOT WORK, miss imageSize computation.
-  } else {
-    return mainBaseMap;
-  }
+  return mainBaseMap;
 }
