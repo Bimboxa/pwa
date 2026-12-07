@@ -83,6 +83,7 @@ import commandsToolbarReducer from "Features/commandsToolbar/commandsToolbarSlic
 import editorGridReducer from "Features/editorGrid/editorGridSlice";
 import scaleFigureReducer from "Features/scaleFigure/scaleFigureSlice";
 import referencePointsReducer from "Features/referencePoints/referencePointsSlice";
+import valueMapsReducer from "Features/valueMaps/valueMapsSlice";
 import duplicatesDetectionReducer from "Features/duplicatesDetection/duplicatesDetectionSlice";
 import panelDrawingReducer from "Features/panelDrawing/panelDrawingSlice";
 import photosReducer from "Features/photos/photosSlice";
@@ -206,6 +207,7 @@ const store = configureStore({
     editorGrid: editorGridReducer,
     scaleFigure: scaleFigureReducer,
     referencePoints: referencePointsReducer,
+    valueMaps: valueMapsReducer,
     duplicatesDetection: duplicatesDetectionReducer,
   },
   middleware: (getDefaultMiddleware) =>

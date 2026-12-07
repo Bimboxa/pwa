@@ -49,6 +49,7 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import SectionListingProcedures from "Features/annotationsAuto/components/SectionListingProcedures";
+import SectionListingPluginProcedures from "Features/plugins/components/SectionListingPluginProcedures";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -140,6 +141,9 @@ import FieldActiveListing from "Features/panelDrawing/components/FieldActiveList
 import BandActiveListing from "Features/panelDrawing/components/BandActiveListing";
 import useProjectPhotos from "Features/photos/hooks/useProjectPhotos";
 import SectionPopperPhotos from "Features/photos/components/SectionPopperPhotos";
+import SectionPopperValueMaps from "Features/valueMaps/components/SectionPopperValueMaps";
+import useValueMapListings from "Features/valueMaps/hooks/useValueMapListings";
+import { isValueMapListing } from "Features/valueMaps/utils/sanitizeValueMapDefinition";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import BandAiSessionRunning from "Features/aiSessions/components/BandAiSessionRunning";
@@ -1138,6 +1142,14 @@ function AnnotationTemplatesForListing({
         <SectionListingProcedures
           listingId={listingId}
           baseMapId={selectedBaseMapId}
+        />
+      )}
+
+      {/* procedures a plugin runs for its own listing — self-hiding */}
+      {canEdit && (
+        <SectionListingPluginProcedures
+          listingId={listingId}
+          sx={{ mx: 1, mb: 1 }}
         />
       )}
 
@@ -2426,13 +2438,36 @@ export default function PopperMapListings() {
   const hasNoListing = !displayedListings?.length;
   const canAddListing = !isBaseMapsViewer && !isThreedViewer;
 
+  // Value-map listings of the scope ("cartes de valeurs", Features/valueMaps)
+  // sit in the listing selector with the annotation listings, in rank order:
+  // picked like any listing, their card then replaces the templates card.
+  // They never leave the selector (no annotation to filter them on), and
+  // their count is their number of maps. Everything else of this popper
+  // (legend, counts, quantities) keeps working on `displayedListings`.
+  const valueMapItems = useValueMapListings();
+  const selectorListings = useMemo(() => {
+    if (!valueMapItems.length || returnListing || scopeFilterListing)
+      return displayedListings;
+    return [
+      ...(displayedListings ?? []),
+      ...valueMapItems.map((item) => item.listing),
+    ].sort((a, b) => String(a.rank ?? "").localeCompare(String(b.rank ?? "")));
+  }, [displayedListings, valueMapItems, returnListing, scopeFilterListing]);
+  const selectorCountsById = useMemo(() => {
+    if (!valueMapItems.length) return listingCountsById;
+    const counts = { ...listingCountsById };
+    for (const item of valueMapItems) counts[item.listing.id] = item.maps.length;
+    return counts;
+  }, [listingCountsById, valueMapItems]);
+
   // The single "current" listing shown (band + templates) below the chips bar.
   // Falls back to the first chip when nothing is selected or the selection is
   // filtered out (e.g. SELECT / legend mode).
   const activeListing =
-    displayedListings?.find((l) => l.id === selectedListingId) ??
-    displayedListings?.[0] ??
+    selectorListings?.find((l) => l.id === selectedListingId) ??
+    selectorListings?.[0] ??
     null;
+  const isActiveListingValueMap = isValueMapListing(activeListing);
 
   // Active listing block (BandActiveListing: "Listes d'annotations" header,
   // listings panel, active band) above the templates: shown whenever there
@@ -2446,7 +2481,7 @@ export default function PopperMapListings() {
     !isLegendPopper &&
     !isCompact &&
     !isLocateBusinessObjectMode &&
-    (displayedListings?.length > 0 || canAddListing);
+    (selectorListings?.length > 0 || canAddListing);
   const { isLinkedListing } = useLinkedListings();
   const activeListingAccent =
     activeListing && isLinkedListing(activeListing.id)
@@ -2980,18 +3015,18 @@ export default function PopperMapListings() {
             grey continues into the body, up to the templates card. */}
           {showActiveListingBlock && (
             <Box sx={{ flexShrink: 0 }}>
-              {hasNoListing ? (
+              {!selectorListings?.length ? (
                 <FieldActiveListing
-                  listings={displayedListings}
+                  listings={selectorListings}
                   activeListing={activeListing}
-                  countsByListingId={listingCountsById}
+                  countsByListingId={selectorCountsById}
                   showAddListing={canAddListing}
                 />
               ) : (
                 <BandActiveListing
-                  listings={displayedListings}
+                  listings={selectorListings}
                   activeListing={activeListing}
-                  countsByListingId={listingCountsById}
+                  countsByListingId={selectorCountsById}
                   showAddListing={canAddListing}
                 />
               )}
@@ -3064,6 +3099,15 @@ export default function PopperMapListings() {
             {/* Viewer module, Photos side of the header toggle: photo albums
                 (2-column grids) replace the annotations legend. */}
             {showPhotosBody && <SectionPopperPhotos />}
+
+            {/* Value-map listings of the scope ("cartes de valeurs":
+                coloured meshes over the plan). Legend poppers show every
+                listing at once: one card each, self-hiding. With the listing
+                selector, the card is the body of the active listing instead
+                (below). */}
+            {!showPhotosBody && !showActiveListingBlock && (
+              <SectionPopperValueMaps baseMapId={baseMap?.id} />
+            )}
 
             {/* Viewer 2D: the legend is scoped to the current baseMap — make
                 the empty case explicit instead of a blank panel. */}
@@ -3155,7 +3199,18 @@ export default function PopperMapListings() {
                         visibleTemplateIds={visibleTemplateIds}
                       />
                     ))
-                  : activeListing && (
+                  : isActiveListingValueMap
+                    ? !showPhotosBody && (
+                        /* Value-map listing picked in the selector: its
+                           card (variants, fields, legend, procedures)
+                           stands where the templates card would. */
+                        <SectionPopperValueMaps
+                          baseMapId={baseMap?.id}
+                          listingId={activeListing.id}
+                          accent={activeListingAccent}
+                        />
+                      )
+                    : activeListing && (
                       /* Templates card of the active listing: the white
                          accent card of its selected row / band above
                          (same inset), so the templates read as the

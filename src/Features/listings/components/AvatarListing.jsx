@@ -2,9 +2,12 @@ import { Avatar } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
 import getListingAvatarString from "Features/listings/utils/getListingAvatarString";
+import { isValueMapListing } from "Features/valueMaps/utils/sanitizeValueMapDefinition";
 
 // ---------------------------------------------------------------------------
-// AvatarListing — round initials avatar of a listing.
+// AvatarListing — initials avatar of a listing: round for an annotation
+// listing, a rounded square for a value-map listing (Features/valueMaps) so
+// the two kinds read apart at a glance.
 // variant: "selected" (intense secondary), "visible" (light secondary),
 // "muted" (grey: hidden listing or no annotation).
 // `linked` (listing linked from another scope, "Depuis un autre Krto"):
@@ -25,6 +28,7 @@ export default function AvatarListing({
   // helpers
 
   const text = getListingAvatarString(listing);
+  const isSquare = isValueMapListing(listing);
 
   const variantSx = (theme) => {
     const accent = linked
@@ -66,6 +70,7 @@ export default function AvatarListing({
           fontWeight: 700,
           letterSpacing: "0.02em",
           flexShrink: 0,
+          ...(isSquare && { borderRadius: `${Math.round(size * 0.25)}px` }),
           cursor: onClick || onDoubleClick ? "pointer" : "default",
           userSelect: "none",
           transition: "transform 120ms, box-shadow 120ms",

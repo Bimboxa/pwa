@@ -180,6 +180,27 @@ export function selectDisabledToolKeys(s) {
   return _disabledToolKeysMemo.value;
 }
 
+// Plugin modules (Features/plugins) enabled for the scope, ENABLED form:
+// a plugin is opt-in, so a scope without the field shows none. Scope row >
+// Krto configuration the scope was created from (scopeConfig
+// .enabledPluginModuleKeys) > none. Every branch returns a stored array, so
+// the reference stays stable.
+const EMPTY_ARR = [];
+
+export function selectEnabledPluginModuleKeys(s) {
+  const fromRow = selectSelectedScopeConfig(s)?.enabledPluginModuleKeys;
+  if (Array.isArray(fromRow)) return fromRow;
+  const fromPreset = selectPresetScopeConfig(s)?.enabledPluginModuleKeys;
+  return Array.isArray(fromPreset) ? fromPreset : EMPTY_ARR;
+}
+
+// Per-scope address of a plugin's page ({pluginKey: url}), set from the
+// module page of the Configuration dialog. Honored only for the plugins the
+// org appConfig marks `allowUrlOverride` (Features/plugins selectPluginItems).
+export function selectPluginUrlsByKey(s) {
+  return selectSelectedScopeConfig(s)?.pluginUrlsByKey ?? EMPTY_OBJ;
+}
+
 export function selectDisabledToolKeysByModule(s) {
   return selectSelectedScopeConfig(s)?.disabledToolKeysByModule ?? EMPTY_OBJ;
 }

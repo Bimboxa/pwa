@@ -12,6 +12,7 @@ import ListAnnotationTemplatesGrouped from "Features/annotations/components/List
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
 import SectionListingProcedures from "Features/annotationsAuto/components/SectionListingProcedures";
+import SectionListingPluginProcedures from "Features/plugins/components/SectionListingPluginProcedures";
 import RowOrphanAnnotations from "Features/mapEditor/components/RowOrphanAnnotations";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
@@ -186,6 +187,12 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
       <SectionListingProcedures
         listingId={listingId}
         baseMapId={selectedBaseMapId}
+      />
+
+      {/* procedures a plugin runs for its own listing — self-hiding */}
+      <SectionListingPluginProcedures
+        listingId={listingId}
+        sx={{ mx: 1, mb: 1 }}
       />
 
       {/* AI session running on the listing ("Détection auto") */}

@@ -11,6 +11,7 @@ import { getBusinessObjectType } from "Features/businessObjects/data/businessObj
 import useScopeConfigActions from "../hooks/useScopeConfigActions";
 import {
   selectDisabledModuleKeys,
+  selectEnabledPluginModuleKeys,
   selectDisabledToolKeys,
   selectDisabledToolKeysByModule,
   selectModuleLabelsByKey,
@@ -21,6 +22,8 @@ import {
 } from "../utils/scopeConfigSelectors";
 
 import { Box, Divider, TextField, Typography } from "@mui/material";
+
+import SectionPluginUrlConfig from "Features/plugins/components/SectionPluginUrlConfig";
 
 import RowSwitchConfig from "./RowSwitchConfig";
 import FieldModuleIconPicker from "./FieldModuleIconPicker";
@@ -37,6 +40,7 @@ export default function PageModuleConfig({ module, tools }) {
   // data
 
   const disabledModuleKeys = useSelector(selectDisabledModuleKeys);
+  const enabledPluginModuleKeys = useSelector(selectEnabledPluginModuleKeys);
   // Dessin-only setting (moved from the popper's properties panel). Session
   // state: auto-enabled when the baseMap has layers (PopperMapListings).
   const showLayers = useSelector((s) => s.popperMapListings.showLayers);
@@ -92,7 +96,10 @@ export default function PageModuleConfig({ module, tools }) {
   // helpers
 
   const locked = LOCKED_MODULE_KEYS.has(module.key);
-  const enabled = locked || !disabledModuleKeys.includes(module.key);
+  // Plugin modules are opt-in per scope (enabled form list).
+  const enabled = module.isPlugin
+    ? enabledPluginModuleKeys.includes(module.key)
+    : locked || !disabledModuleKeys.includes(module.key);
   const businessObjectTypeKey = getBusinessObjectTypeKeyFromModuleKey(
     module.key
   );
@@ -135,6 +142,8 @@ export default function PageModuleConfig({ module, tools }) {
         disabled={locked}
         onChange={() => toggleModule(module.key)}
       />
+
+      {module.isPlugin && <SectionPluginUrlConfig moduleKey={module.key} />}
 
       {renamable && (
         <>

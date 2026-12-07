@@ -137,6 +137,7 @@ let theme = createTheme(
         zones: cyan[700],
         comments: blueGrey[800],
         businessObjects: brown[600],
+        plugins: blueGrey[600],
       },
       anchor: {
         default: red[500],

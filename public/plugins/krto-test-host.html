@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Krto — hôte de test pour plugin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Krto test host — v1. A stand-in for Krto, to develop a plugin WITHOUT the
+  PWA. Copy this file next to your manifest (krto/test-host.html) and open it
+  through your local server. It reads ./krto-plugin.json, shows the plugin's
+  surfaces (panel, tool, background) and plays Krto's part of the protocol
+  (docs: KRTO_PLUGIN_API.md) with sample zones kept in this browser.
+
+  What it simulates: handshake, context, storage, annotations (query /
+  changed), templates.ensure (the fields become an editable properties
+  panel), selection (get / changed), annotations.setResults, ui.showSurface.
+  What it does not: drawing, base map images, permissions refusal.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #1f2430; background: #eef0f4; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #1f2430; color: #fff; }
+  header b { font-size: 14px; }
+  header span { opacity: .7; }
+  header button { margin-left: auto; }
+  main { display: grid; grid-template-columns: var(--panel, 440px) minmax(280px, 1fr) 360px; gap: 8px; padding: 8px; min-height: 0; }
+  main.full { grid-template-columns: 1fr; }
+  main.full > :not(#colPanel) { display: none; }
+  section { background: #fff; border-radius: 6px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  h2 { margin: 0; padding: 6px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; border-bottom: 1px solid #e3e6ec; }
+  iframe { border: 0; width: 100%; flex: 1; min-height: 0; }
+  iframe.bg { position: fixed; left: -20000px; width: 1280px; height: 800px; visibility: hidden; }
+  #plan { padding: 10px; overflow: auto; flex: 1; }
+  .zone { border: 2px solid #1565c0; border-radius: 6px; padding: 8px; margin-bottom: 8px; cursor: pointer; }
+  .zone.sel { box-shadow: 0 0 0 3px rgba(21,101,192,.25); }
+  .zone .res { font-size: 12px; margin-top: 4px; }
+  .props { margin-top: 8px; display: grid; grid-template-columns: 1fr 110px; gap: 4px 8px; align-items: center; }
+  .props input, .props select { width: 100%; font: inherit; padding: 2px 4px; }
+  #log { font: 11px/1.35 ui-monospace, monospace; padding: 6px 10px; overflow: auto; height: 150px; border-top: 1px solid #e3e6ec; white-space: pre-wrap; color: #4b5563; }
+  button { font: inherit; padding: 4px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <b>Krto — hôte de test</b><span id="info"></span>
+  <button id="btnAdd">+ Zone</button>
+  <button id="btnReset">Réinitialiser</button>
+</header>
+<main id="main">
+  <section id="colPanel"><h2 id="panelTitle">Module — panneau</h2></section>
+  <section>
+    <h2>Plan (simulé) — cliquez une zone pour la sélectionner</h2>
+    <div id="plan"></div>
+    <div id="log"></div>
+  </section>
+  <section id="colTool"><h2>Outil</h2></section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var PROTOCOL = 1;
+  var KEY = "krto-test-host:v1";
+  var METHODS = ["handshake", "context.get", "baseMaps.list", "annotations.query", "templates.ensure",
+    "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "valueMaps.set", "ui.showSurface", "ui.notify"];
+  var EVENTS = ["selection.changed", "annotations.changed", "procedure.run"];
+  var COLORS = { ok: "#2e7d32", warn: "#ed6c02", ko: "#d32f2f" };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ── the simulated scope ────────────────────────────────────────────────
+  function fresh() {
+    return {
+      storage: {},
+      templates: [], // declared by the plugin
+      annotations: [
+        { id: "zone-a", label: "Radier R1", templateKey: null, props: {}, surface: 31 },
+        { id: "zone-b", label: "Voile V2", templateKey: null, props: {}, surface: 12.5 },
+      ],
+      results: {},
+    };
+  }
+  var db;
+  try { db = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { db = fresh(); }
+  var selection = [];
+  var frames = []; // { el, win, kind, ready }
+  var manifest = null;
+
+  function persist() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  function log(text) {
+    var el = $("log");
+    el.textContent += text + "\n";
+    el.scrollTop = el.scrollHeight;
+  }
+  function shape(a) {
+    var side = Math.sqrt(a.surface);
+    return {
+      id: a.id, type: "POLYGON", label: a.label, baseMapId: "plan-1", listingId: "listing-1",
+      templateId: a.templateKey, templateLabel: "Zone de calcul",
+      pluginTemplateKey: a.templateKey || (db.templates[0] && db.templates[0].key) || null,
+      props: Object.assign({}, a.props), scaled: true,
+      points: [{ x: 0, y: 0 }, { x: side, y: 0 }, { x: side, y: side }, { x: 0, y: side }],
+      bbox: { x: 0, y: 0, width: side, height: side },
+      qties: { surface: a.surface, length: 4 * side },
+    };
+  }
+
+  // ── protocol ───────────────────────────────────────────────────────────
+  function post(frame, message) { frame.win.postMessage(message, location.origin); }
+  function emit(event, payload) {
+    frames.forEach(function (f) {
+      if (f.ready) post(f, { krto: PROTOCOL, kind: "event", event: event, payload: payload || null });
+    });
+    log("← " + event);
+  }
+  var handlers = {
+    "context.get": function () { return { project: { id: "p1", name: "Projet test" }, scope: { id: "s1", name: "Scope test" } }; },
+    "baseMaps.list": function () { return [{ id: "plan-1", name: "Plan test", meterByPx: 0.01, imageSize: { width: 2000, height: 1500 } }]; },
+    "annotations.query": function (p) {
+      return db.annotations.map(shape).filter(function (a) {
+        return !p.templateKeys || p.templateKeys.indexOf(a.pluginTemplateKey) !== -1;
+      });
+    },
+    "templates.ensure": function (p) {
+      var isFirst = !db.templates.length;
+      db.templates = (p.templates || []).map(function (t) { return { key: t.key, label: t.label, fields: t.fields || [] }; });
+      persist(); renderPlan();
+      // the sample zones only become "Zone de calcul" once the template exists
+      if (isFirst) setTimeout(function () { emit("annotations.changed"); }, 0);
+      return { listingId: "listing-1", templates: db.templates.map(function (t) { return { key: t.key, id: t.key, created: false }; }) };
+    },
+    "storage.get": function (p) { return db.storage[p.key] === undefined ? null : db.storage[p.key]; },
+    "storage.set": function (p) {
+      if (p.value === null) delete db.storage[p.key]; else db.storage[p.key] = p.value;
+      persist(); return true;
+    },
+    "selection.get": function () { return { annotationIds: selection.slice() }; },
+    "annotations.setResults": function (p) {
+      (p.results || []).forEach(function (r) { db.results[r.id] = r; });
+      persist(); renderPlan();
+      return { updated: (p.results || []).length };
+    },
+    // what the plugin draws: only logged here (no plan to draw on)
+    "annotations.setOutputs": function (p) {
+      var list = p.annotations || [];
+      list.forEach(function (o) {
+        log("   ✎ [" + p.group + "] " + (o.label || o.key) + " — " + (o.points || []).length + " points" +
+          (o.layoutLines || []).map(function (l) { return " · " + (l.label || "barres") + " tous les " + Math.round(l.spacing * 100) + " cm"; }).join(""));
+      });
+      return { created: list.length, removed: 0, kept: 0, skipped: 0 };
+    },
+    // the maps the plugin computed: only logged here (no plan to colour)
+    "valueMaps.set": function (p) {
+      var list = p.maps || [];
+      list.forEach(function (m) {
+        log("   ▦ [" + p.listing + "] " + m.baseMapId + " — " + (m.nodes || []).length / 2 + " nœuds, " +
+          (m.triangles || []).length / 3 + " triangles, champs : " + Object.keys(m.values || {}).join(", "));
+      });
+      return { listingId: p.listing, stored: list.length, removed: 0, skipped: 0 };
+    },
+    "ui.notify": function (p) { log("   ✉ [" + (p.severity || "info") + "] " + p.message); return true; },
+    "ui.showSurface": function (p) { showModule(p.surface === "main" ? "main" : "panel"); return true; },
+  };
+  window.addEventListener("message", function (event) {
+    var msg = event.data;
+    if (!msg || msg.krto !== PROTOCOL || msg.kind !== "request") return;
+    var frame = frames.filter(function (f) { return f.win === event.source; })[0];
+    if (!frame) return;
+    var answer = function (body) { post(frame, Object.assign({ krto: PROTOCOL, kind: "response", id: msg.id }, body)); };
+    log("→ [" + frame.kind + "] " + msg.method);
+    if (msg.method === "handshake") {
+      frame.ready = true;
+      return answer({ result: Object.assign({
+        apiVersion: "1", methods: METHODS, events: EVENTS,
+        permissions: (msg.params && msg.params.permissions) || [],
+        plugin: { key: "TEST" }, surface: { kind: frame.kind.split(":")[0], key: frame.kind.split(":")[1] || null },
+        selection: { annotationIds: selection.slice() },
+      }, handlers["context.get"]()) });
+    }
+    if (!handlers[msg.method]) return answer({ error: { code: "METHOD_NOT_FOUND", message: msg.method } });
+    try { answer({ result: handlers[msg.method](msg.params || {}) }); }
+    catch (e) { answer({ error: { code: "HOST_ERROR", message: String(e && e.message || e) } }); }
+  });
+
+  // ── frames ─────────────────────────────────────────────────────────────
+  function mount(parent, kind, url, cls) {
+    var el = document.createElement("iframe");
+    if (cls) el.className = cls;
+    el.src = url;
+    parent.appendChild(el);
+    var frame = { el: el, win: el.contentWindow, kind: kind, ready: false };
+    frames.push(frame);
+    return frame;
+  }
+  function unmount(kind) {
+    frames = frames.filter(function (f) {
+      if (f.kind !== kind) return true;
+      f.el.remove();
+      return false;
+    });
+  }
+  function showModule(kind) {
+    unmount("panel"); unmount("main");
+    var surface = manifest.surfaces[kind] || manifest.surfaces.main || manifest.surfaces.panel;
+    if (!surface) return;
+    $("main").classList.toggle("full", kind === "main");
+    $("panelTitle").textContent = kind === "main" ? "Module — plein écran (ui.showSurface('panel') pour revenir)" : "Module — panneau";
+    mount($("colPanel"), kind, new URL(surface.url, location.href).href);
+  }
+
+  // ── simulated plan + properties panel ──────────────────────────────────
+  function renderPlan() {
+    var fields = (db.templates[0] && db.templates[0].fields) || [];
+    $("plan").innerHTML = "";
+    db.annotations.forEach(function (a) {
+      var r = db.results[a.id];
+      var el = document.createElement("div");
+      el.className = "zone" + (selection.indexOf(a.id) !== -1 ? " sel" : "");
+      if (r && COLORS[r.status]) el.style.borderColor = COLORS[r.status];
+      var head = document.createElement("b");
+      head.textContent = a.label + " — " + a.surface + " m²";
+      el.appendChild(head);
+      if (r) {
+        var res = document.createElement("div");
+        res.className = "res";
+        res.textContent = (r.label || r.status) + (r.values || []).map(function (v) { return " · " + v.label + " " + v.value; }).join("");
+        el.appendChild(res);
+      }
+      el.onclick = function () { selection = [a.id]; renderPlan(); emit("selection.changed", { annotationIds: selection.slice() }); };
+      if (selection.indexOf(a.id) !== -1 && fields.length) {
+        var props = document.createElement("div");
+        props.className = "props";
+        fields.forEach(function (f) {
+          var label = document.createElement("label");
+          label.textContent = f.label + (f.unit ? " (" + f.unit + ")" : "");
+          var input;
+          if (f.type === "select") {
+            input = document.createElement("select");
+            [""].concat(f.options || []).forEach(function (o) {
+              var opt = document.createElement("option");
+              opt.value = o; opt.textContent = o || "—";
+              input.appendChild(opt);
+            });
+          } else {
+            input = document.createElement("input");
+            input.placeholder = f.defaultValue === null || f.defaultValue === undefined ? "" : f.defaultValue;
+          }
+          input.value = a.props[f.key] === undefined ? "" : a.props[f.key];
+          input.onclick = function (e) { e.stopPropagation(); };
+          input.onchange = function () {
+            var raw = input.value.trim();
+            var value = f.type === "number" ? Number(raw.replace(",", ".")) : raw;
+            if (raw === "" || (f.type === "number" && !isFinite(value))) delete a.props[f.key];
+            else a.props[f.key] = value;
+            persist(); emit("annotations.changed");
+          };
+          props.appendChild(label); props.appendChild(input);
+        });
+        el.appendChild(props);
+      }
+      $("plan").appendChild(el);
+    });
+  }
+
+  $("btnAdd").onclick = function () {
+    var n = db.annotations.length + 1;
+    db.annotations.push({ id: "zone-" + Date.now(), label: "Zone " + n, templateKey: null, props: {}, surface: 20 });
+    persist(); renderPlan(); emit("annotations.changed");
+  };
+  $("btnReset").onclick = function () { localStorage.removeItem(KEY); location.reload(); };
+
+  // ── start ──────────────────────────────────────────────────────────────
+  fetch("krto-plugin.json", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (m) {
+      manifest = m;
+      var s = m.surfaces || {};
+      $("info").textContent = (m.name || m.id) + " " + (m.version || "");
+      if (s.panel && s.panel.width) $("main").style.setProperty("--panel", s.panel.width + "px");
+      renderPlan();
+      // one button per procedure of the manifest ("Dessin auto" band in Krto)
+      ((m.contributes || {}).procedures || []).forEach(function (procedure) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "▶ " + procedure.label;
+        button.onclick = function () { emit("procedure.run", { key: procedure.key }); };
+        $("btnAdd").parentNode.appendChild(button);
+      });
+      if (s.background) mount(document.body, "background", new URL(s.background.url, location.href).href, "bg");
+      showModule(s.panel ? "panel" : "main");
+      var tool = (s.tools || [])[0];
+      if (tool) mount($("colTool"), "tool:" + tool.key, new URL(tool.url, location.href).href);
+      else $("colTool").style.display = "none";
+    })
+    .catch(function (e) { $("info").textContent = "krto-plugin.json illisible : " + e.message; });
+})();
+</script>
+</body>
+</html>

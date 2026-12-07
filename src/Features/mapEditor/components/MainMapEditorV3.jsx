@@ -110,6 +110,8 @@ import PhotoPlanMaskLayer from "Features/photoPlans/components/PhotoPlanMaskLaye
 import LayerAiDetectionScan from "Features/aiSessions/components/LayerAiDetectionScan";
 import LayerScaleFigure2d from "Features/scaleFigure/components/LayerScaleFigure2d";
 import LayerReferencePoints2d from "Features/referencePoints/components/LayerReferencePoints2d";
+import LayerAnnotationLocalFrames2d from "Features/plugins/components/LayerAnnotationLocalFrames2d";
+import LayerValueMaps2d from "Features/valueMaps/components/LayerValueMaps2d";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
 import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
 import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
@@ -3317,6 +3319,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                     overlayImageDisplay={overlayImageDisplay}
                   />
                 </g>
+                {/* Value maps ("cartes de valeurs") of the scope on this
+                        base map: coloured mesh over the plan. Display-only. */}
+                <LayerValueMaps2d baseMap={baseMap} basePose={basePose} />
                 {/* 2. LAYER ÉDITION BASEMAP (Exclusif) */}
                 {isBaseMapSelected && (
                   <EditedBaseMapLayer
@@ -3424,6 +3429,15 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   annotations={annotations}
                   interactive={!enabledDrawingMode}
                   readOnly={isReadOnlyScope}
+                />
+
+                {/* Local frames ("repère local") of the annotations showing
+                        theirs: moved / turned by drag. */}
+                <LayerAnnotationLocalFrames2d
+                  annotations={annotations}
+                  baseMap={baseMap}
+                  basePose={basePose}
+                  interactive={!enabledDrawingMode && !isReadOnlyScope}
                 />
 
                 {/* PhotoPlan quick-flatten guide lines (Transfo. tool):

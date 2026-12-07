@@ -6,6 +6,7 @@
 
 import { isThreedFamilyViewerKey } from "./threedViewerKeys";
 import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/businessObjectModuleKeys";
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 
 export const selectSelectedModuleKey = (s) => s.viewers.selectedViewerKey;
 
@@ -38,6 +39,15 @@ export const selectEffectiveViewerKey = (s) => {
     return s.pov.viewerMode === "THREED" && !s.appConfig.disable3D
       ? "THREED"
       : "MAP";
+  // Plugin modules (Features/plugins): the plugin docked beside the shared
+  // 2D / 3D editors, or its own page full screen (no stored editor, or
+  // PLUGIN_MAIN_EDITOR_KEY) — the module key itself, which shows no editor.
+  if (isPluginModuleKey(moduleKey)) {
+    const pluginEditorKey = s.viewers.editorKeyByModule?.[moduleKey];
+    if (pluginEditorKey === "THREED" && !s.appConfig.disable3D) return "THREED";
+    if (pluginEditorKey === "MAP" || pluginEditorKey === "THREED") return "MAP";
+    return moduleKey;
+  }
   const editorKey = s.viewers.editorKeyByModule?.[moduleKey] ?? moduleKey;
   // disable3D: a module whose active editor is 3D falls back to its 2D editor
   // (the shared "MAP" instance, or the BaseMap module's own instance).

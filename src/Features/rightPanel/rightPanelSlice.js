@@ -10,6 +10,9 @@ const rightPanelInitialState = {
   // Resizable width for the RESOURCES panel. Null = not yet customized →
   // defaults to 40% of the viewport (computed at render).
   resourcesWidth: null,
+  // Resizable width shared by the plugin tools (PLUGIN_TOOL:…). Null = not
+  // yet customized → default computed at render.
+  pluginToolWidth: null,
   //
   selectedMenuItemKey: null, // SHOWER, ENTITY, ANNOTATION_FORMAT
   //
@@ -35,6 +38,9 @@ export const rightPanelSlice = createSlice({
     setResourcesWidth: (state, action) => {
       state.resourcesWidth = action.payload;
     },
+    setPluginToolWidth: (state, action) => {
+      state.pluginToolWidth = action.payload;
+    },
   },
 });
 
@@ -43,6 +49,7 @@ export const {
   setElevationWidth,
   setElevationViewerWidth,
   setResourcesWidth,
+  setPluginToolWidth,
   setScan3dWidth,
 } = rightPanelSlice.actions;
 

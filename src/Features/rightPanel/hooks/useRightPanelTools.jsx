@@ -42,6 +42,8 @@ import { ORTHOPHOTOS_TOOL_KEY } from "Features/orthophotos/constants/orthophotos
 import useIsMainBaseMapReconstruction3d from "Features/reconstruction3d/hooks/useIsMainBaseMapReconstruction3d";
 import { RECONSTRUCTION_3D_TOOL_KEY } from "Features/reconstruction3d/constants/reconstruction3dTool";
 
+import usePluginTools from "Features/plugins/hooks/usePluginTools";
+
 import sortToolsByOrder from "../utils/sortToolsByOrder";
 
 // Tools that can never be disabled from the Configuration dialog:
@@ -123,6 +125,8 @@ export default function useRightPanelTools() {
   const hasLocalScanBaseMaps = useHasLocalScanBaseMaps();
   const isMainBaseMapOrthophoto = useIsMainBaseMapOrthophoto();
   const isMainBaseMapReconstruction3d = useIsMainBaseMapReconstruction3d();
+  // Tools contributed by the plugins enabled for the scope (Features/plugins).
+  const pluginTools = usePluginTools();
 
   // const - tools without a `viewers` field are available in every viewer
 
@@ -363,6 +367,7 @@ export default function useRightPanelTools() {
       contextual: true,
       disabled: !isMainBaseMapReconstruction3d,
     },
+    ...pluginTools,
   ];
 
   // Per-scope activation (db.scopeConfigs): a root-disabled tool is gone in

@@ -2,8 +2,11 @@ import { useCallback } from "react";
 
 import { useSelector } from "react-redux";
 
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
+
 import {
   selectDefaultDisabledModuleKeys,
+  selectEnabledPluginModuleKeys,
   getEffectiveDisabledModuleKeys,
   getEffectiveDisabledToolKeys,
   OPT_IN_TOOL_KEYS,
@@ -29,6 +32,8 @@ export default function useScopeConfigActions() {
   // Bound to the selected scope; the write itself (system write, row
   // seeding, knownModuleKeys stamp, local-change notification) lives in
   // upsertScopeConfigService, shared with the non-hook callers.
+  const enabledPluginModuleKeys = useSelector(selectEnabledPluginModuleKeys);
+
   const upsert = useCallback(
     (computePatch) =>
       upsertScopeConfigService({
@@ -42,13 +47,24 @@ export default function useScopeConfigActions() {
 
   const toggleModule = useCallback(
     (moduleKey) =>
-      upsert((row) => ({
-        disabledModuleKeys: toggleKey(
-          getEffectiveDisabledModuleKeys(row, defaultDisabledModuleKeys),
-          moduleKey
-        ),
-      })),
-    [upsert, defaultDisabledModuleKeys]
+      upsert((row) =>
+        isPluginModuleKey(moduleKey)
+          ? {
+              // Opt-in list (enabled form): seeded from what the scope was
+              // showing (its row, else its Krto configuration).
+              enabledPluginModuleKeys: toggleKey(
+                row?.enabledPluginModuleKeys ?? enabledPluginModuleKeys,
+                moduleKey
+              ),
+            }
+          : {
+              disabledModuleKeys: toggleKey(
+                getEffectiveDisabledModuleKeys(row, defaultDisabledModuleKeys),
+                moduleKey
+              ),
+            }
+      ),
+    [upsert, defaultDisabledModuleKeys, enabledPluginModuleKeys]
   );
 
   const toggleToolRoot = useCallback(
@@ -118,6 +134,20 @@ export default function useScopeConfigActions() {
     [upsert]
   );
 
+  // Per-scope address of a plugin's page (scopeConfigSelectors
+  // .selectPluginUrlsByKey). Empty removes it: the org's address applies.
+  const setPluginUrl = useCallback(
+    (pluginKey, url) =>
+      upsert((row) => {
+        const next = { ...(row?.pluginUrlsByKey ?? {}) };
+        const trimmed = (url ?? "").trim();
+        if (trimmed) next[pluginKey] = trimmed;
+        else delete next[pluginKey];
+        return { pluginUrlsByKey: next };
+      }),
+    [upsert]
+  );
+
   // Per-scope module icon override (left band, Configuration nav / mockup).
   // A null / empty key removes the override — the type's default icon
   // applies again.
@@ -156,6 +186,7 @@ export default function useScopeConfigActions() {
     setLoupeEnabled,
     setMeshExportSuffixes,
     setModuleLabel,
+    setPluginUrl,
     setModuleIconKey,
     setModuleOrder,
     setToolOrder,
