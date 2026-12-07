@@ -93,6 +93,7 @@ const DEFAULT_SECTIONS = [
     key: "DRAW",
     label: "Dessin",
     entries: [
+      "DRAW_PENCIL",
       "DRAW_POLYLINE",
       "DRAW_POLYGON",
       "DRAW_RECTANGLE",

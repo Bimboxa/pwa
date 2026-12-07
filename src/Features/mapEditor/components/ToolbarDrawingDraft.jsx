@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import { Close as CloseIcon } from "@mui/icons-material";
 import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
+import Create from "@mui/icons-material/Create";
 
 import {
   setEnabledDrawingMode,
@@ -54,6 +55,11 @@ import {
   isTemplatelessAnnotation,
 } from "Features/annotations/utils/templatelessAnnotations";
 import TEMPLATELESS_DRAWING_SHAPES from "Features/annotations/constants/templatelessDrawingShapes.jsx";
+import {
+  PENCIL_LABEL,
+  filterToolsForDraft,
+  isPencilDraft,
+} from "Features/pencil/constants/pencilTools";
 import { FREE_TEXT_DEFAULT_TEXT_COLOR } from "Features/annotations/constants/freeTextConstants";
 import getAnnotationColor from "Features/annotations/utils/getAnnotationColor";
 import buildToolDraft from "Features/mapEditor/utils/buildToolDraft";
@@ -147,9 +153,16 @@ export default function ToolbarDrawingDraft() {
   // 3D).
   const { shapes: templatelessShapes, selectShapeAndDraw } =
     useDrawTemplateless();
+  // « Crayon » draft: a line draft shown under its own name; the menu still
+  // switches to a regular « Dessin » type.
+  const isPencil = isPencilDraft(newAnnotation);
   const templatelessShape =
     !drawnTemplate && isTemplatelessAnnotation(newAnnotation)
-      ? TEMPLATELESS_DRAWING_SHAPES.find((shape) => shape.key === drawingShape)
+      ? isPencil
+        ? { key: "PENCIL", label: PENCIL_LABEL, icon: <Create /> }
+        : TEMPLATELESS_DRAWING_SHAPES.find(
+            (shape) => shape.key === drawingShape
+          )
       : null;
 
   // helpers
@@ -204,13 +217,17 @@ export default function ToolbarDrawingDraft() {
   // Shape groups: the tools of the editor shown, minus those needing a
   // template for a template-less draft ("Dessin" tool). An offset zone draft
   // has no drawing shape: its own group (click by click / rectangle).
+  // A « Crayon » draft only keeps the line tools (no band).
   const tools = toolGroupType
     ? getDrawingToolsByType(toolGroupType)
     : drawingShape
-      ? getDrawingToolsByShape(drawingShape, {
-          editor: toolsEditor,
-          templateless: !newAnnotation?.annotationTemplateId,
-        })
+      ? filterToolsForDraft(
+          getDrawingToolsByShape(drawingShape, {
+            editor: toolsEditor,
+            templateless: !newAnnotation?.annotationTemplateId,
+          }),
+          newAnnotation
+        )
       : isOffsetZoneDraft(newAnnotation)
         ? getOffsetZoneDrawingTools()
         : [];
@@ -525,7 +542,7 @@ export default function ToolbarDrawingDraft() {
             {templatelessShapes.map((shape) => (
               <MenuItem
                 key={shape.key}
-                selected={shape.key === drawingShape}
+                selected={!isPencil && shape.key === drawingShape}
                 onClick={() => handleShapeChange(shape)}
                 sx={{ gap: 1, py: 0.75 }}
               >

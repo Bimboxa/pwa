@@ -244,6 +244,8 @@ import getImageDropDraftFromFile from "Features/imageAnnotations/utils/getImageD
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import useUserEmail from "Features/auth/hooks/useUserEmail";
 import useDeferredDrawingCommit from "../hooks/useDeferredDrawingCommit";
+import useHandlePencilCommit from "Features/pencil/hooks/useHandlePencilCommit";
+import { isPencilDraft } from "Features/pencil/constants/pencilTools";
 import useDeleteAnnotations from "Features/annotations/hooks/useDeleteAnnotations";
 import DeferredCommitDialogOutlet from "./DeferredCommitDialogOutlet";
 import ProcedureAutoLaunchDialogOutlet from "Features/annotationsAuto/components/ProcedureAutoLaunchDialogOutlet";
@@ -1180,6 +1182,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const handleCommitGuideLine = useHandleCommitGuideLine();
   const handleCommitIsoHeightLine = useHandleCommitIsoHeightLine();
   const handleCommitInnerLine = useHandleCommitInnerLine();
+  // « Crayon »: the commit decides between inner lines of the surface
+  // underneath and a templateless line / surface.
+  const handlePencilCommit = useHandlePencilCommit({
+    annotations,
+    commitDrawing: _handleCommitDrawing,
+    getZoom: () => interactionLayerRef.current?.getCameraMatrix?.()?.k,
+  });
   const handleCommitProfileLine = useHandleCommitProfileLine();
   const handleCommitLayoutLine = useHandleCommitLayoutLine();
   const handleCommitRamp = useHandleCommitRamp();
@@ -1214,6 +1223,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   };
 
   const handleCommitDrawing = (rawPoints, options) => {
+    // « Crayon » draft (Features/pencil): its own commit.
+    if (isPencilDraft(newAnnotation)) {
+      return handlePencilCommit(rawPoints, options);
+    }
     // Block instance (Features/blocks, armed from the library): a dedicated
     // write — no template, no db.points; the mode stays armed for the next
     // drop.

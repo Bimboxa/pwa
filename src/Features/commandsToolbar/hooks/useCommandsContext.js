@@ -313,6 +313,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       isTemplatelessDraft: Boolean(
         enabledDrawingMode && newAnnotation?.isTemplateless
       ),
+      // « Crayon » draft (DRAW_PENCIL), a templateless line draft too.
+      isPencilDraft: Boolean(enabledDrawingMode && newAnnotation?.isPencil),
       // Type of the armed draft (DRAW_CUT_LINE tells its own draft apart
       // from the « Dessin » shapes).
       newAnnotationType: newAnnotation?.type ?? null,
@@ -397,6 +399,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       locateBusinessObject?.listingId,
       enabledDrawingMode,
       newAnnotation?.isTemplateless,
+      newAnnotation?.isPencil,
       newAnnotation?.type,
       newAnnotation?.isOffsetZone,
       selectedToolKeyByTemplateId,

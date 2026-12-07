@@ -40,6 +40,7 @@ import {
 import buildToolDraft from "../utils/buildToolDraft";
 import { getDraftSessionKey } from "Features/annotations/utils/templatelessAnnotations";
 import { isOffsetZoneDraft } from "Features/offsetZones/utils/offsetZonePredicates";
+import { filterToolsForDraft } from "Features/pencil/constants/pencilTools";
 import { getOffsetZoneDrawingTools } from "Features/offsetZones/utils/startOffsetZoneTools";
 import {
   SURFACE_CUT_TOOL_TYPE,
@@ -323,11 +324,15 @@ export default function useDrawingToolHotkeys() {
       // The group of the editor shown (the 3D-only « Pinceau » in the Dessin
       // module's 3D editor — this hook stays mounted under it), minus the
       // tools needing a template for a template-less draft.
+      // A « Crayon » draft only keeps the line tools (no band).
       const tools = drawingShape
-        ? getDrawingToolsByShape(drawingShape, {
-            editor: selectDrawingToolsEditor(s),
-            templateless: !s.annotations.newAnnotation?.annotationTemplateId,
-          })
+        ? filterToolsForDraft(
+            getDrawingToolsByShape(drawingShape, {
+              editor: selectDrawingToolsEditor(s),
+              templateless: !s.annotations.newAnnotation?.annotationTemplateId,
+            }),
+            s.annotations.newAnnotation
+          )
         : getOffsetZoneDrawingTools();
       if (tools.length === 0) return;
 

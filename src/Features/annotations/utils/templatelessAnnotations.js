@@ -127,6 +127,9 @@ export function getTemplatelessDraftKey(drawingShape) {
 // Same, from a draft: its template id, or the templateless key.
 export function getDraftSessionKey(draft) {
   if (draft?.annotationTemplateId) return draft.annotationTemplateId;
+  // « Crayon » draft (Features/pencil — key inlined, this file is
+  // import-free): its own last tool and style, apart from the line ones.
+  if (isTemplatelessAnnotation(draft) && draft.isPencil) return "DRAW:PENCIL";
   if (isTemplatelessAnnotation(draft) && draft.drawingShape)
     return getTemplatelessDraftKey(draft.drawingShape);
   return null;

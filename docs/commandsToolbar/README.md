@@ -513,9 +513,30 @@ publishes the claimed letters (`utils/hotkeyClaims.js`);
 A = Axe…).
 
 Several commands may share a letter: each one yields (`yieldWhen`) when it is
-not the one to fire and badges the letter only then (`showBadgeWhen`) — the
-11 « Dessiner — … » commands (`utils/createTemplatelessDrawCommand.js`) share
-« D », which draws the last-used templateless type.
+not the one to fire and badges the letter only then (`showBadgeWhen`).
+
+« D » is the « Crayon » command's (`commands/drawPencil/`, `DRAW_PENCIL`, 2D
+editor, first button of the « Dessin » section); the « Dessiner — … »
+commands (`utils/createTemplatelessDrawCommand.js`) carry no hotkey.
+
+### « Crayon » (`Features/pencil`)
+
+A templateless line draft flagged `isPencil` (`utils/startPencilDraw.js`):
+drawn with the line tools minus the bands, the brush and the vectorization
+tools (`constants/pencilTools.js`, own session key `DRAW:PENCIL`). The commit
+(`hooks/useHandlePencilCommit.js`, routed from `handleCommitDrawing` of
+`MainMapEditorV3`) decides what the trace becomes, in one undo step:
+
+- the trace is split against the POLYGONs underneath
+  (`utils/splitPencilPath.js`, arcs flattened): the pieces on a surface become
+  inner lines of that surface (`commitInnerLineService` — a closed loop makes
+  a zone), the pieces outside become templateless lines, the pieces running
+  along a contour are dropped;
+- with no surface underneath, the trace is committed as drawn: a templateless
+  line, or a templateless surface (POLYGON) when closed.
+
+Hosts are the surfaces the « Ligne intérieure » command accepts (no mesh, no
+iso-height / profile lines, no offset zone).
 
 ## Adding a command
 
