@@ -47,14 +47,25 @@ function getReferenceShape(annotation, currentTemplate) {
 // True when `template` may be assigned to `annotation` (pure, no hooks).
 // `currentTemplate` is the annotation's own template when known (the
 // reference shape falls back to the annotation type without it).
+// `ignoreListingRestriction`: skip the « same listing » rule of the current
+// template (pickers that do not change the annotation's template, e.g. clone).
 export function isTemplateCompatibleWithAnnotation(
   annotation,
   template,
-  { variant, currentTemplate = null } = {}
+  { variant, currentTemplate = null, ignoreListingRestriction = false } = {}
 ) {
   if (!annotation || !template) return false;
   // A block instance draws its block: its template is the block's one.
   if (annotation.type === "BLOCK_INSTANCE") return false;
+  // `changeTemplateInSameListing` (template advanced setting): the template
+  // of its annotations may only be changed within the template's own listing.
+  if (
+    !ignoreListingRestriction &&
+    currentTemplate?.changeTemplateInSameListing &&
+    template.listingId !== currentTemplate.listingId
+  ) {
+    return false;
+  }
   const { annotationKind, referenceShape } = getReferenceShape(
     annotation,
     currentTemplate
@@ -95,7 +106,7 @@ export function isTemplateCompatibleWithAnnotation(
 export function getTemplateCandidatesForAnnotation(
   annotation,
   annotationTemplates,
-  { variant } = {}
+  { variant, ignoreListingRestriction } = {}
 ) {
   if (!annotation || !annotationTemplates) return [];
   const currentTemplate = annotationTemplates.find(
@@ -105,6 +116,7 @@ export function getTemplateCandidatesForAnnotation(
     isTemplateCompatibleWithAnnotation(annotation, t, {
       variant,
       currentTemplate,
+      ignoreListingRestriction,
     })
   );
 }
@@ -120,6 +132,7 @@ export default function useAnnotationTemplateCandidates(
 ) {
   const variant = options?.variant; // sameType
   const filterByListingId = options?.filterByListingId;
+  const ignoreListingRestriction = options?.ignoreListingRestriction;
 
   const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
 
@@ -142,7 +155,7 @@ export default function useAnnotationTemplateCandidates(
       for (const t of getTemplateCandidatesForAnnotation(
         annotation,
         annotationTemplates,
-        { variant }
+        { variant, ignoreListingRestriction }
       )) {
         ids.add(t.id);
       }
@@ -153,7 +166,13 @@ export default function useAnnotationTemplateCandidates(
       annotationTemplates.filter((t) => ids.has(t.id)),
       listings
     );
-  }, [annotationOrAnnotations, annotationTemplates, listings, variant]);
+  }, [
+    annotationOrAnnotations,
+    annotationTemplates,
+    listings,
+    variant,
+    ignoreListingRestriction,
+  ]);
 
   return { candidates, listings };
 }
