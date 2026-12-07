@@ -2112,7 +2112,14 @@ const InteractionLayer = forwardRef(({
         }
         return { ...a, _snapPoints: snapPoints };
       });
-  } else if (selectedAnnotation?.id && !selectedPointId && !selectedPartId) {
+  } else if (
+    selectedAnnotation?.id &&
+    !selectedPointId &&
+    // A selected guideLine keeps the snap on its own annotation: selecting it
+    // unlocks point insertion on THAT line, not on the neighbours.
+    (!selectedPartId ||
+      selectedPartId.startsWith(`${selectedAnnotation.id}::GUIDE_LINE::`))
+  ) {
     annotationsForSnap = [selectedAnnotation];
   }
   // Reference points (Features/referencePoints): their projections on this
@@ -8966,7 +8973,17 @@ const InteractionLayer = forwardRef(({
         hasSelection: Boolean(selectedAnnotation?.id),
         isEditMode: interactionMode === "EDIT" || noModeSegmentDrag,
       });
-      snapResult = getBestSnap(localPos, annotationsForSnap, snapThreshold, snapModes);
+      // Outside a draw, a guideLine only takes a new point (midpoint /
+      // projection marker) once it is itself selected: otherwise no marker
+      // covers it and the click selects the line.
+      const guideLineSegmentFilter = enabledDrawingMode
+        ? undefined
+        : (ann, index) =>
+            selectedPartId === `${ann.id}::GUIDE_LINE::${index}`;
+      snapResult = getBestSnap(localPos, annotationsForSnap, snapThreshold, {
+        ...snapModes,
+        guideLineSegmentFilter,
+      });
 
       if (snapResult) {
         currentSnapRef.current = snapResult;
