@@ -911,16 +911,16 @@ export default function SectionDrawingHelperContent() {
             }}
           >
             <ToggleButton
-              value={BRUSH_TARGET_ANNOTATION}
-              sx={{ py: 0.25, px: 1, textTransform: "none" }}
-            >
-              {templateBrushTargetAnnotationS}
-            </ToggleButton>
-            <ToggleButton
               value={BRUSH_TARGET_PART}
               sx={{ py: 0.25, px: 1, textTransform: "none" }}
             >
               {templateBrushTargetPartS}
+            </ToggleButton>
+            <ToggleButton
+              value={BRUSH_TARGET_ANNOTATION}
+              sx={{ py: 0.25, px: 1, textTransform: "none" }}
+            >
+              {templateBrushTargetAnnotationS}
             </ToggleButton>
           </ToggleButtonGroup>
         </Paper>

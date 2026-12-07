@@ -7,7 +7,7 @@ gabarit armé est créée sur la partie, **reliée à son hôte**.
 
 ## Usage
 
-- Aide au dessin : bascule **« Annotation / Partie »**
+- Aide au dessin : bascule **« Partie / Annotation »** (« Partie » par défaut)
   (`mapEditor.templateBrushTargetMode`, persistante). « Annotation » =
   convertir / dupliquer. « Partie » = ce module.
 - La **forme du gabarit** décide de la partie pincée :
