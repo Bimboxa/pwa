@@ -68,6 +68,8 @@ import SelectorAnnotationTemplateVariantDense from "./SelectorAnnotationTemplate
 import ChipLayerSelector from "Features/layers/components/ChipLayerSelector";
 import ChipBlockLink from "Features/blocks/components/ChipBlockLink";
 import FieldAnnotationHeight from "./FieldAnnotationHeight";
+import FieldAnnotationLabelDense from "./FieldAnnotationLabelDense";
+import IconButtonToggleAnnotationShowLabel from "./IconButtonToggleAnnotationShowLabel";
 import FieldAnnotationThickness from "./FieldAnnotationThickness";
 import FieldAnnotationIsExtSwitch from "./FieldAnnotationIsExtSwitch";
 import FieldAnnotationRevolutionSolidSwitch from "./FieldAnnotationRevolutionSolidSwitch";
@@ -94,6 +96,7 @@ import useSelectedSurfacePieces from "Features/threedFaceCut/hooks/useSelectedSu
 import useSelectedMesh3dParts from "Features/annotationMesh3d/hooks/useSelectedMesh3dParts";
 
 import getAnnotationColor from "../utils/getAnnotationColor";
+import hasAnnotationSubLabel from "../utils/hasAnnotationSubLabel";
 import getAnnotationAnglesCount, {
   getAnnotationEndsCount,
 } from "../utils/getAnnotationAnglesCount";
@@ -598,6 +601,19 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                     />
                   </ButtonBase>
                 </Tooltip>
+              )}
+
+              {/* Annotation name (committed on blur) + label show / hide */}
+              {!isCutLine && selectedAnnotation && (
+                <>
+                  <FieldAnnotationLabelDense annotation={selectedAnnotation} />
+                  {hasAnnotationSubLabel(selectedAnnotation) && (
+                    <IconButtonToggleAnnotationShowLabel
+                      annotation={selectedAnnotation}
+                      locked={isLocked("showLabel")}
+                    />
+                  )}
+                </>
               )}
 
               <Box sx={{ flex: 1, minWidth: 0 }} />
