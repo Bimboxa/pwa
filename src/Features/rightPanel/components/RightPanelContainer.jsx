@@ -2,6 +2,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import {
   setElevationViewerWidth,
+  setPluginToolWidth,
   setResourcesWidth,
   setScan3dWidth,
 } from "../rightPanelSlice";
@@ -44,9 +45,14 @@ import PanelTutorial from "Features/tutorial/components/PanelTutorial";
 import PanelAi from "Features/aiSessions/components/PanelAi";
 import PanelPromptIaScope from "Features/promptIaScope/components/PanelPromptIaScope";
 
+import PanelPluginTool from "Features/plugins/components/PanelPluginTool";
+import { isPluginToolKey } from "Features/plugins/utils/pluginKeys";
+
 import { VIEWER_MODE_TOOL_KEYS } from "../hooks/useRightPanelTools";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
+
+const PLUGIN_TOOL_DEFAULT_WIDTH = 480;
 
 export default function RightPanelContainer() {
   const dispatch = useDispatch();
@@ -70,7 +76,11 @@ export default function RightPanelContainer() {
   const isResources = selectedKey === "RESOURCES";
   const isScan = selectedKey === "SCAN_3D";
   const scanWidth = useSelector((s) => s.rightPanel.scan3dWidth);
-  const isResizable = isElevation || isResources || isScan;
+  // A plugin tool is a third-party page (results, documents…): resizable,
+  // one width shared by all of them.
+  const isPluginTool = isPluginToolKey(selectedKey);
+  const pluginToolWidth = useSelector((s) => s.rightPanel.pluginToolWidth);
+  const isResizable = isElevation || isResources || isScan || isPluginTool;
 
   const viewportWidth =
     typeof window !== "undefined" ? window.innerWidth : 1200;
@@ -100,6 +110,8 @@ export default function RightPanelContainer() {
         ? (elevationViewerWidth ?? elevationDefaultWidth)
         : isResources
           ? (resourcesWidth ?? resourcesDefaultWidth)
+          : isPluginTool
+            ? (pluginToolWidth ?? PLUGIN_TOOL_DEFAULT_WIDTH)
           : isThreedSettings
             ? 380
             : selectedKey === "IA"
@@ -124,7 +136,9 @@ export default function RightPanelContainer() {
           ? setScan3dWidth(Math.max(360, Math.min(next, viewportWidth - 100)))
           : isResources
             ? setResourcesWidth(next)
-            : setElevationViewerWidth(next)
+            : isPluginTool
+              ? setPluginToolWidth(next)
+              : setElevationViewerWidth(next)
       );
     }
     function onUp() {
@@ -236,6 +250,9 @@ export default function RightPanelContainer() {
           {selectedKey === "ASSISTANT_RELAY" && <PanelAssistantRelay />}
           {selectedKey === "PROMPT_IA_SCOPE" && <PanelPromptIaScope />}
           {selectedKey === "IA" && <PanelAi />}
+          {isPluginToolKey(selectedKey) && (
+            <PanelPluginTool toolKey={selectedKey} />
+          )}
         </Box>
       </Slide>
 

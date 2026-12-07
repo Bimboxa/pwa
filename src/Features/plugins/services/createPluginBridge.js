@@ -22,8 +22,23 @@ export const METHOD_PERMISSIONS = {
   "context.get": "scope:read",
   "baseMaps.list": "baseMaps:read",
   "annotations.query": "annotations:read",
+  "templates.ensure": "templates:write",
   "storage.get": "storage",
   "storage.set": "storage",
+  "selection.get": "selection:read",
+  "annotations.setResults": "results:write",
+  "annotations.setOutputs": "annotations:write",
+  "valueMaps.set": "valueMaps:write",
+  "ui.showSurface": "ui",
+  "ui.notify": "ui",
+};
+
+// event -> permission the plugin must hold to receive it (a list: any of)
+export const EVENT_PERMISSIONS = {
+  "selection.changed": "selection:read",
+  "annotations.changed": "annotations:read",
+  // the user launched one of the plugin's procedures ({ key })
+  "procedure.run": ["annotations:write", "valueMaps:write"],
 };
 
 export function getEffectivePermissions(
@@ -80,6 +95,7 @@ export default function createPluginBridge({
           result: {
             apiVersion: PLUGIN_API_VERSION,
             methods: Object.keys(METHOD_PERMISSIONS),
+            events: Object.keys(EVENT_PERMISSIONS),
             permissions,
             ...((await getInit?.(params)) ?? {}),
           },
@@ -112,13 +128,19 @@ export default function createPluginBridge({
     return true;
   }
 
+  // Sent only once the plugin has shaken hands and holds the permission of
+  // the event. Returns whether it was sent.
   function emit(eventName, payload) {
+    const permission = EVENT_PERMISSIONS[eventName];
+    if (!permission || ![].concat(permission).some((p) => allowed.has(p)))
+      return false;
     post({
       krto: PLUGIN_PROTOCOL_VERSION,
       kind: "event",
       event: eventName,
       payload: payload ?? null,
     });
+    return true;
   }
 
   return { handleMessage, emit };

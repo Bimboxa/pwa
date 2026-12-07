@@ -7,6 +7,8 @@
 // `qties` computed with withQties). Without a scale on the base map the
 // geometry cannot be expressed in meters: `points` is null, `scaled` false.
 
+import { getLocalFrame, getLocalFrameOriginPx } from "./annotationLocalFrame.js";
+
 const round = (v) => Math.round(v * 1e4) / 1e4;
 
 function getNumericQties(qties) {
@@ -37,18 +39,43 @@ function getBbox(points) {
   };
 }
 
+// `pluginKey`: the plugin asking. It sees which of ITS templates an
+// annotation belongs to (`pluginTemplateKey`) and the values typed in the
+// properties panel for ITS fields (`props`) — never another plugin's.
 export default function annotationToPluginShape(
   annotation,
-  { baseMap, template } = {}
+  { baseMap, template, pluginKey } = {}
 ) {
+  const isOwnTemplate = Boolean(pluginKey) && template?.pluginKey === pluginKey;
+
   const meterByPx = baseMap?.meterByPx ?? null;
   const scaled = Number.isFinite(meterByPx) && meterByPx > 0;
 
+  // A POINT annotation holds its position in `point`, not in `points`.
+  const source =
+    annotation.type === "POINT" && annotation.point
+      ? [annotation.point]
+      : (annotation.points ?? []);
   const points = scaled
-    ? (annotation.points ?? [])
+    ? source
         .filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y))
         .map((p) => ({ x: round(p.x * meterByPx), y: round(p.y * meterByPx) }))
     : null;
+
+  // Local frame of the object (template declared with `localFrame`): angle
+  // in degrees, counter-clockwise as seen on the plan; origin in meters.
+  let frame = null;
+  if (isOwnTemplate && template.pluginLocalFrame) {
+    const imageSize = baseMap?.getImageSize?.() || baseMap?.image?.imageSize;
+    const originPx = getLocalFrameOriginPx(annotation, imageSize);
+    frame = {
+      angle: getLocalFrame(annotation).angle,
+      origin:
+        scaled && originPx
+          ? { x: round(originPx.x * meterByPx), y: round(originPx.y * meterByPx) }
+          : null,
+    };
+  }
 
   return {
     id: annotation.id,
@@ -58,8 +85,11 @@ export default function annotationToPluginShape(
     listingId: annotation.listingId ?? null,
     templateId: annotation.annotationTemplateId ?? null,
     templateLabel: template?.label ?? null,
+    pluginTemplateKey: isOwnTemplate ? template.pluginTemplateKey : null,
+    props: isOwnTemplate ? { ...(annotation.pluginProps?.[pluginKey] ?? {}) } : {},
     scaled,
     points,
+    frame,
     bbox: getBbox(points),
     qties: getNumericQties(annotation.qties),
   };

@@ -194,6 +194,13 @@ export function selectEnabledPluginModuleKeys(s) {
   return Array.isArray(fromPreset) ? fromPreset : EMPTY_ARR;
 }
 
+// Per-scope address of a plugin's page ({pluginKey: url}), set from the
+// module page of the Configuration dialog. Honored only for the plugins the
+// org appConfig marks `allowUrlOverride` (Features/plugins selectPluginItems).
+export function selectPluginUrlsByKey(s) {
+  return selectSelectedScopeConfig(s)?.pluginUrlsByKey ?? EMPTY_OBJ;
+}
+
 export function selectDisabledToolKeysByModule(s) {
   return selectSelectedScopeConfig(s)?.disabledToolKeysByModule ?? EMPTY_OBJ;
 }

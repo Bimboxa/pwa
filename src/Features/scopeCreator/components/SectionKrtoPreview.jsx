@@ -26,6 +26,10 @@ export default function SectionKrtoPreview({
   // listings ticked in the « Krto source » section ({ key, name, templates })
   sourceLibraries,
   sourceLabel,
+  // listings a plugin of the configuration creates itself ({ key, name,
+  // templates }): read-only cards tagged `pluginLabel`
+  pluginLibraries,
+  pluginLabel,
   onRemoveLibrary,
   extraAnnotationListings,
   onExtraAnnotationListingsChange,
@@ -73,7 +77,7 @@ export default function SectionKrtoPreview({
 
   // render
 
-  function renderLibraryCard(library, isSource) {
+  function renderLibraryCard(library, isSource, tagLabel = sourceLabel) {
     return (
       <Box
         key={library.key}
@@ -97,7 +101,7 @@ export default function SectionKrtoPreview({
             {library.name}
           </Typography>
           {isSource
-            ? sourceLabel && (
+            ? tagLabel && (
                 <Typography
                   variant="caption"
                   noWrap
@@ -111,7 +115,7 @@ export default function SectionKrtoPreview({
                     color: "listingFromOtherScope.contrastText",
                   }}
                 >
-                  {sourceLabel}
+                  {tagLabel}
                 </Typography>
               )
             : !readOnly && (
@@ -240,6 +244,10 @@ export default function SectionKrtoPreview({
           )}
 
           {_sourceLibraries.map((library) => renderLibraryCard(library, true))}
+
+          {(pluginLibraries ?? []).map((library) =>
+            renderLibraryCard(library, true, pluginLabel)
+          )}
 
           {(libraries ?? []).map((library) =>
             renderLibraryCard(library, false)

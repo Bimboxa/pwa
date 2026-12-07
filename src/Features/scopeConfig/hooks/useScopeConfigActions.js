@@ -134,6 +134,20 @@ export default function useScopeConfigActions() {
     [upsert]
   );
 
+  // Per-scope address of a plugin's page (scopeConfigSelectors
+  // .selectPluginUrlsByKey). Empty removes it: the org's address applies.
+  const setPluginUrl = useCallback(
+    (pluginKey, url) =>
+      upsert((row) => {
+        const next = { ...(row?.pluginUrlsByKey ?? {}) };
+        const trimmed = (url ?? "").trim();
+        if (trimmed) next[pluginKey] = trimmed;
+        else delete next[pluginKey];
+        return { pluginUrlsByKey: next };
+      }),
+    [upsert]
+  );
+
   // Per-scope module icon override (left band, Configuration nav / mockup).
   // A null / empty key removes the override — the type's default icon
   // applies again.
@@ -172,6 +186,7 @@ export default function useScopeConfigActions() {
     setLoupeEnabled,
     setMeshExportSuffixes,
     setModuleLabel,
+    setPluginUrl,
     setModuleIconKey,
     setModuleOrder,
     setToolOrder,

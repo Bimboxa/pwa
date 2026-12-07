@@ -114,6 +114,10 @@
     },
     ready: ready,
     request: request,
+    // Events: "selection.changed" ({ annotationIds }), "annotations.changed"
+    // (no payload: query again), "procedure.run" ({ key }: the user launched
+    // one of the manifest's procedures; received by the background surface).
+    // Returns the function that unsubscribes.
     on: function (eventName, cb) {
       (listeners[eventName] = listeners[eventName] || []).push(cb);
       return function () {
@@ -136,6 +140,69 @@
       // filter: { types?: string[], templateIds?: string[], baseMapId?: string }
       query: function (filter) {
         return request("annotations.query", filter);
+      },
+      // What the plugin computed for annotations of ITS templates. Krto shows
+      // it in the properties panel and colours the annotation by status.
+      // results: [{ id, status: "ok"|"warn"|"ko"|"pending"|"none", label?,
+      //   values?: [{ label, value, unit?, status? }] }]
+      setResults: function (results) {
+        return request("annotations.setResults", { results: results });
+      },
+      // Annotations the plugin DRAWS in the scope with its own templates
+      // (the output of a computation). `group` names the set: each call
+      // carries the whole set and replaces what was drawn before for it.
+      // annotations: [{ key, templateKey, baseMapId, label?,
+      //   points: [{ x, y }] (meters, base map frame),
+      //   layoutLines?: [{ points: [{x,y},{x,y}], spacing (m), label?, color? }] }]
+      // -> { created, removed, kept, skipped }
+      setOutputs: function (group, annotations) {
+        return request("annotations.setOutputs", { group: group, annotations: annotations });
+      },
+    },
+    valueMaps: {
+      // Maps of one of the plugin's VALUE-MAP listings (declared with
+      // type "VALUE_MAP": fields, variants): a triangle mesh per base map,
+      // one value per node for each field. Krto colours it on the plan.
+      // Each call carries the whole set of the listing and replaces the
+      // previous one (an empty list clears it).
+      // maps: [{ baseMapId,
+      //   nodes: [x0, y0, x1, y1…] (meters, base map frame),
+      //   triangles: [a0, b0, c0, a1…] (node indices),
+      //   values: { [fieldKey]: number[] | { [variantKey]: number[] } } }]
+      // Plain or typed arrays. -> { listingId, stored, removed, skipped }
+      set: function (listing, maps) {
+        return request("valueMaps.set", { listing: listing, maps: maps });
+      },
+    },
+    selection: {
+      // { annotationIds: string[] } — also the payload of "selection.changed"
+      get: function () {
+        return request("selection.get");
+      },
+    },
+    ui: {
+      // "panel": the plugin docked beside the plan; "main": full screen
+      showSurface: function (surface) {
+        return request("ui.showSurface", { surface: surface });
+      },
+      // A short message shown as a Krto toast, e.g. why a procedure the user
+      // launched could not run. severity: "info" | "success" | "warning" |
+      // "error".
+      notify: function (message, severity) {
+        return request("ui.notify", { message: message, severity: severity });
+      },
+    },
+    templates: {
+      // Declares the plugin's annotation templates and the fields Krto shows
+      // in its properties panel for their annotations. Idempotent: call it at
+      // every start, Krto creates what is missing and updates the rest.
+      // spec: { listing?: { label }, templates: [{ key, label, type, color?,
+      //   objectLabel?, calepinage?,
+      //   fields: [{ key, label, type, unit?, options?, defaultValue?, help? }] }],
+      //   listings?: [{ key, label, templates }] }
+      // type: "POLYGON" | "POLYLINE" | "POINT"
+      ensure: function (spec) {
+        return request("templates.ensure", spec);
       },
     },
     storage: {

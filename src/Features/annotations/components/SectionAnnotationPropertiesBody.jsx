@@ -6,6 +6,7 @@ import { setAnnotationPropertiesTab } from "Features/selection/selectionSlice";
 
 import useSelectedAnnotation from "Features/annotations/hooks/useSelectedAnnotation";
 import useSelectedAnnotationPart from "Features/annotations/hooks/useSelectedAnnotationPart";
+import useAnnotationPluginObject from "Features/plugins/hooks/useAnnotationPluginObject";
 
 import { Box, Typography, Tabs, Tab } from "@mui/material";
 
@@ -24,13 +25,21 @@ import SectionAnnotationPaintedParts from "Features/meshPaint/components/Section
 import SectionAnnotationSurfaceCuts from "Features/threedFaceCut/components/SectionAnnotationSurfaceCuts";
 import SectionBaseMapLinkProperties from "Features/baseMapLinks/components/SectionBaseMapLinkProperties";
 import SectionOffsetZoneProperties from "Features/offsetZones/components/SectionOffsetZoneProperties";
+import SectionAnnotationPluginFields from "Features/plugins/components/SectionAnnotationPluginFields";
+import SectionAnnotationLocalFrame from "Features/plugins/components/SectionAnnotationLocalFrame";
+import BoxPluginObjectProperties from "Features/plugins/components/BoxPluginObjectProperties";
 
 // The label options ("Etiquette") are no longer a tab here: clicking the
 // label chip selects it (ANNOTATION_LABEL) and opens its own panel
 // (PanelAnnotationLabelProperties).
-function getTabs(annotation) {
+//
+// An annotation drawn with a plugin's template (Features/plugins) is the
+// drawing of a plugin object ("Zone de calcul"...): its plugin-defined
+// properties get their own tab, named after the object, beside "Annotation".
+function getTabs(annotation, pluginObject) {
   return [
-    { id: "PROPERTIES", label: "Propriété" },
+    { id: "PROPERTIES", label: pluginObject ? "Annotation" : "Propriété" },
+    ...(pluginObject ? [{ id: "PLUGIN", label: pluginObject.label }] : []),
     ...(annotation?.type === "DETAIL" ? [{ id: "FOLIO", label: "Folio" }] : []),
   ];
 }
@@ -63,10 +72,11 @@ export default function SectionAnnotationPropertiesBody({
     !annotationProp || selectedAnnotation?.id === annotationProp.id;
   const hasPart = partApplies && part && part.kind && part.kind !== "NONE";
   const tab = useSelector((s) => s.selection.annotationPropertiesTab);
+  const pluginObject = useAnnotationPluginObject(annotation);
 
   // helpers
 
-  const tabs = getTabs(annotation);
+  const tabs = getTabs(annotation, pluginObject);
   const tabIds = tabs.map(({ id }) => id);
   // Selected tab may not exist for this annotation (e.g. "FOLIO" then a
   // POLYGON gets selected, or a stale "LABEL") — fall back to the first tab.
@@ -97,9 +107,9 @@ export default function SectionAnnotationPropertiesBody({
     <BoxFlexVStretch ref={containerRef}>
       {/* A single tab is no navigation: hide the bar. */}
       {!hasPart && tabs.length > 1 && (
-        <Tabs value={idx} onChange={handleTabChange}>
+        <Tabs value={idx} onChange={handleTabChange} variant="fullWidth">
           {tabs.map(({ id, label }) => (
-            <Tab key={id} label={label} id={id} />
+            <Tab key={id} label={label} id={id} sx={{ textTransform: "none" }} />
           ))}
         </Tabs>
       )}
@@ -174,6 +184,17 @@ export default function SectionAnnotationPropertiesBody({
                 lathe / shell): remove them all. Self-hiding otherwise. */}
             <SectionAnnotationSurfaceCuts annotation={annotation} />
           </>
+        )}
+
+        {/* Properties defined by a plugin for the annotations of its
+            templates (Features/plugins): the plugin object's own tab. */}
+        {!hasPart && effectiveTab === "PLUGIN" && (
+          <BoxPluginObjectProperties>
+            <SectionAnnotationPluginFields annotation={annotation} />
+            {/* "Repère local" of the object — self-hiding unless the
+                plugin's template asks for one. */}
+            <SectionAnnotationLocalFrame annotation={annotation} />
+          </BoxPluginObjectProperties>
         )}
 
         {!hasPart && effectiveTab === "FOLIO" && (

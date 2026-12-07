@@ -18,6 +18,10 @@ import PanelBaseMaps from "Features/baseMapEditor/components/PanelBaseMaps";
 import PanelPlanningBottom from "Features/planning/components/PanelPlanningBottom";
 import ViewerAdmin from "Features/adminEditor/components/ViewerAdmin";
 import MainPluginViewer from "Features/plugins/components/MainPluginViewer";
+import PanelPlugin from "Features/plugins/components/PanelPlugin";
+import PluginsRuntime from "Features/plugins/components/PluginsRuntime";
+import usePluginManifests from "Features/plugins/hooks/usePluginManifests";
+import { selectSelectedPlugin } from "Features/plugins/utils/selectPlugins";
 import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 import LeftDrawerPanel from "Features/leftPanel/components/LeftDrawerPanel";
 import ScopeGridSheetsController from "Features/listingViewer/components/ScopeGridSheetsController";
@@ -126,9 +130,17 @@ export default function SectionViewer() {
   const toolbarFloating =
     showCommandsToolbar && commandsToolbarDock === "FLOATING";
   const showAdmin = viewerKey === "ADMIN";
-  // Plugin modules (Features/plugins): the plugin's own page, embedded in
-  // the whole editors area. Mounted only while selected.
-  const showPlugin = isPluginModuleKey(viewerKey);
+  // Plugin modules (Features/plugins) follow the multi-editor recipe: the
+  // plugin's "panel" surface docked beside the shared editors, or its own
+  // page in the whole editors area (effectiveKey is then the module key).
+  const showPlugin = isPluginModuleKey(effectiveKey);
+  const selectedPlugin = useSelector(selectSelectedPlugin);
+  const pluginManifests = usePluginManifests();
+  const selectedPluginManifest = selectedPlugin
+    ? pluginManifests[selectedPlugin.key]
+    : null;
+  const showPluginPanel =
+    Boolean(selectedPlugin) && !showPlugin && Boolean(selectedPluginManifest?.panel);
 
   return (
     // overflow hidden clips the sliding POV drawer at the viewer's left edge
@@ -213,6 +225,21 @@ export default function SectionViewer() {
         </LeftDrawerPanel>
       )}
 
+      {/* Plugin module docked beside the plan: same in-flow sibling pattern
+          (the guard is load-bearing for the same reason). */}
+      {showPluginPanel && (
+        <LeftDrawerPanel
+          width={selectedPluginManifest.panel.width}
+          viewerKey={viewerKey}
+          // resizable by drag, width kept per plugin
+          resizeKey={`plugin:${selectedPlugin.key}`}
+          // the panel IS the plugin module: shown whatever the dock toggle
+          alwaysShown
+        >
+          <PanelPlugin plugin={selectedPlugin} manifest={selectedPluginManifest} />
+        </LeftDrawerPanel>
+      )}
+
       {/* Base maps panel: in-flow sibling of the editors area so it serves
           both the 2D and the 3D editor of the module (same pattern as the
           Zones drawer; the guard is load-bearing for the same reason). The
@@ -263,6 +290,9 @@ export default function SectionViewer() {
           {/* ChatGPT relay: live jobs are applied whether or not the "Assistant
           IA" panel is open (renders nothing). */}
           <AssistantRelayRuntime />
+          {/* Plugins enabled for the scope: their background surface keeps
+          their results up to date whatever module is displayed. */}
+          <PluginsRuntime />
           {/* AI sessions ("Détection auto"): run whether or not the "IA"
           panel is open (renders nothing). */}
           <AiSessionsRuntime />

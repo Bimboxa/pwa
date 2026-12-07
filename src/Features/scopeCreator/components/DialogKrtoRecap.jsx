@@ -28,6 +28,8 @@ import useDataImageUrl from "Features/appConfig/hooks/useDataImageUrl";
 import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings";
 import useSourceScopeTemplateLibraries from "../hooks/useSourceScopeTemplateLibraries";
 
+import usePluginLibraries from "Features/plugins/hooks/usePluginLibraries";
+
 import SectionKrtoPreview from "./SectionKrtoPreview";
 import SectionKrtoSource from "./SectionKrtoSource";
 import SectionPromptIaRequest from "./SectionPromptIaRequest";
@@ -224,6 +226,11 @@ export default function DialogKrtoRecap({
       templates: l.annotationTemplates ?? [],
     }));
   const previewLibraries = isPromptIa ? promptIaLibraries : libraries;
+  // Listings brought by the plugins the configuration enables
+  // (Features/plugins): created by the plugin itself at first opening.
+  const pluginLibraries = usePluginLibraries(
+    configuration?.scopeConfig?.enabledPluginModuleKeys
+  );
 
   // helpers — baseMap listings: existing project listings (visibility eyes,
   // per-scope baseMapsSettings.disabledListingIds) vs new listings declared
@@ -911,6 +918,8 @@ export default function DialogKrtoRecap({
           libraries={previewLibraries}
           sourceLibraries={hasSourceSection ? sourceLibraries : undefined}
           sourceLabel={sourceS}
+          pluginLibraries={pluginLibraries}
+          pluginLabel="Plugin"
           readOnly={isPromptIa}
           helper={isPromptIa ? promptIaHelperS : undefined}
           emptyLabel={isPromptIa ? promptIaEmptyS : undefined}

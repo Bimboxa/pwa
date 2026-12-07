@@ -49,7 +49,7 @@ export default function LeftPanel() {
 
   return (
     <Box sx={{ display: "flex", zIndex: 2 }}>
-      {selectedViewerKey !== "MAP" && selectedViewerKey !== "PHOTOS" && selectedViewerKey !== "THREED" && selectedViewerKey !== "MESHES" && selectedViewerKey !== "POINT_OF_VIEW" && selectedViewerKey !== "PORTFOLIO" && selectedViewerKey !== "BASE_MAPS" && selectedViewerKey !== "ZONES" && selectedViewerKey !== "COMMENTS" && !isBusinessObjectsModuleKey(selectedViewerKey) && selectedViewerKey !== "SCOPE" && selectedViewerKey !== "ADMIN" && (
+      {selectedViewerKey !== "MAP" && selectedViewerKey !== "PHOTOS" && selectedViewerKey !== "THREED" && selectedViewerKey !== "MESHES" && selectedViewerKey !== "POINT_OF_VIEW" && selectedViewerKey !== "PORTFOLIO" && selectedViewerKey !== "BASE_MAPS" && selectedViewerKey !== "ZONES" && selectedViewerKey !== "COMMENTS" && !isBusinessObjectsModuleKey(selectedViewerKey) && selectedViewerKey !== "SCOPE" && selectedViewerKey !== "ADMIN" && !isPluginModuleKey(selectedViewerKey) && (
         <VerticalBarInLeftPanel>
           <VerticalSelectorListing onSeeAllClick={handleSeeAllClick} />
         </VerticalBarInLeftPanel>

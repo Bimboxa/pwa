@@ -267,11 +267,24 @@ features:
   #       label: Notes de calcul
   #       iconKey: engineering
   #       url: "https://example.org/notes-de-calcul/index.html"
+  #       # optional: the plugin's surfaces (panel beside the plan, tools,
+  #       # background), read at runtime — same origin as `url`
+  #       manifestUrl: "https://example.org/notes-de-calcul/krto/krto-plugin.json"
+  #       # optional: lets a scope set another address for the page
+  #       # (Configuration > module page). The scope then chooses the origin
+  #       # that receives the permissions below.
+  #       allowUrlOverride: true
   #       grantedPermissions:
   #         - scope:read
   #         - baseMaps:read
   #         - annotations:read
+  #         - templates:write
   #         - storage
+  #         - selection:read
+  #         - results:write
+  #         - annotations:write
+  #         - valueMaps:write
+  #         - ui
   scopeConfig:
     defaultEnabledModuleKeys:
       - PHOTOS
