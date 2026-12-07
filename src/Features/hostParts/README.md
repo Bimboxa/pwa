@@ -80,10 +80,12 @@ d'écriture. Pour chaque hôte, `utils/planHostPartsSync` (pur) :
 
 - `utils/buildHostPartsModel` — modèle géométrique d'un hôte (ligne résolue en
   pixels, ou ligne Dexie + positions normalisées).
-- `utils/computePolygonZones` — zones, sur
-  `geometry/utils/partitionPolygonByInnerGraph` nourri des ouvertures comme
-  arêtes ; fusion des faces séparées par une arête auxiliaire, retrait des
-  faces-ouvertures, ouvertures isolées = trous de la zone.
+- `utils/computePolygonZones` — zones (clé, surface, validité), sur le calcul
+  partagé `geometry/utils/partitionPolygonIntoZones` (aussi derrière les zones
+  intérieures de `innerLines/utils/computeInnerLineZones`) :
+  `partitionPolygonByInnerGraph` nourri des ouvertures comme arêtes, fusion des
+  faces séparées par une arête auxiliaire, retrait des faces-ouvertures,
+  ouvertures isolées = trous de la zone.
 - `utils/getPolygonSegments` — segments (les arêtes d'ouverture sont coupées
   aux `innerPoints` posés dessus).
 - `utils/pickHostPart`, `components/HostPartBrushHoverLayer` — survol

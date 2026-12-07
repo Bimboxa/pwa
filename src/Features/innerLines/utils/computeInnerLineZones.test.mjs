@@ -193,8 +193,9 @@ test("an opening across two zones is cut out of both", () => {
   for (const zone of withCut) {
     assert.ok(near(zone.area, 28));
     assert.equal(zone.polygons.length, 1);
-    // The rings used for identity keep the full zone.
-    assert.equal(zone.points.length, 4);
+    // The ring follows the opening, whose vertices are not corners.
+    assert.equal(zone.points.length, 8);
+    assert.equal(zone.cornerIds.length, 4);
   }
 
   // An opening covering a whole zone leaves a single zone: nothing to pick.
@@ -212,6 +213,56 @@ test("an opening across two zones is cut out of both", () => {
     }),
     []
   );
+});
+
+test("lines stopping on an opening: the opening closes the zones", () => {
+  // Opening 4..6 × 2..4 ; the line M-N was clipped: M-P above, Q-N below.
+  const contour = [
+    { id: "A", x: 0, y: 0 },
+    { id: "M", x: 5, y: 0 },
+    { id: "B", x: 10, y: 0 },
+    { id: "C", x: 10, y: 6 },
+    { id: "N", x: 5, y: 6 },
+    { id: "D", x: 0, y: 6 },
+  ];
+  const cut = [
+    { id: "c1", x: 4, y: 2 },
+    { id: "c2", x: 6, y: 2 },
+    { id: "c3", x: 6, y: 4 },
+    { id: "c4", x: 4, y: 4 },
+  ];
+  const zones = computeInnerLineZones({
+    contour,
+    innerPoints: [
+      { id: "P", x: 5, y: 2 },
+      { id: "Q", x: 5, y: 4 },
+    ],
+    innerLines: [line("l1", "M", "P"), line("l2", "Q", "N")],
+    holes: [cut],
+  });
+  assert.equal(zones.length, 2);
+  for (const zone of zones) {
+    assert.ok(near(zone.area, 28));
+    assert.deepEqual(
+      zone.cornerIds.filter((id) => ["P", "Q"].includes(id)).sort(),
+      ["P", "Q"]
+    );
+    assert.ok(!zone.cornerIds.some((id) => /^c\d|^__cut/.test(id)));
+    assert.equal(zone.interiorIds.length, 0);
+  }
+  assert.notEqual(zones[0].key, zones[1].key);
+
+  // An opening floating in a zone is a hole of it, not a zone.
+  const floating = computeInnerLineZones({
+    contour,
+    innerLines: [line("l1", "M", "N")],
+    holes: [cut.map((p) => ({ ...p, x: p.x + 3 }))],
+  });
+  assert.equal(floating.length, 2);
+  const holed = floating.find((z) => z.holes.length === 1);
+  assert.ok(holed && near(holed.area, 26));
+  assert.equal(holed.cornerIds.length, 4);
+  assert.equal(findInnerLineZoneAt(floating, { x: 8, y: 3 }), null);
 });
 
 test("a seed gives its zone the F: key and the delta", () => {

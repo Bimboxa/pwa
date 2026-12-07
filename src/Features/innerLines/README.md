@@ -7,12 +7,22 @@ calcul, leur sélection en 2D et les deux façons de régler leur hauteur.
 
 ## Calcul des zones
 
-`computeInnerLineZones` (pur, testé) part de la partition du maillage
-(`partitionPolygonByInnerGraph`) et **fusionne les faces brutes** : la
-partition ajoute des arêtes auxiliaires (pointe d'une ligne pendante, pont
-d'une boucle isolée) qui ne sont pas des limites pour l'utilisateur. Une boucle
-fermée au milieu d'une dalle donne donc deux zones : la boucle, et le reste de
-la dalle avec la boucle en trou.
+`computeInnerLineZones` (pur, testé) s'appuie sur le calcul de zones partagé
+`geometry/utils/partitionPolygonIntoZones` — le même que les parties du
+pinceau 2D (`hostParts/utils/computePolygonZones`). Ce noyau part de la
+partition du maillage (`partitionPolygonByInnerGraph`), nourrie des ouvertures
+comme arêtes, et **fusionne les faces brutes** : la partition ajoute des arêtes
+auxiliaires (pointe d'une ligne pendante, pont d'une boucle isolée) qui ne sont
+pas des limites pour l'utilisateur. Une boucle fermée au milieu d'une dalle
+donne donc deux zones : la boucle, et le reste de la dalle avec la boucle en
+trou.
+
+- Les **ouvertures sont des limites**, comme les lignes : deux lignes qui
+  s'arrêtent sur le bord d'une ouverture séparent bien deux zones, une
+  ouverture isolée dans une zone en est un trou. Les sommets d'une ouverture ne
+  sont jamais des coins de la zone (le mode « Continu » ne les touche pas).
+  Une ouverture à cheval sur le contour reste hors du graphe : elle est
+  seulement soustraite (`polygons`).
 
 - Seules les lignes **dessinées** délimitent des zones. Les lignes automatiques
   (`isAuto`) sont recalculées après chaque changement de hauteur : elles
@@ -26,8 +36,9 @@ la dalle avec la boucle en trou.
 annotation.innerLineZones = [
   {
     key,               // "Z:<hash des ids des coins>" ou "F:<id de l'entrée>"
-    points, holes,     // anneaux de la zone, SANS les ouvertures (pixels)
-    polygons,          // [{ points, holes }] une fois les ouvertures retirées
+    points, holes,     // anneaux de la zone (pixels) : une ouverture dedans
+                       // est un trou, une ouverture au bord modèle l'anneau
+    polygons,          // [{ points, holes }] toutes ouvertures retirées
     cornerIds,         // ids des points du contour / intérieurs sur ses anneaux
     arcPointIds,       // points de contrôle des arcs de son contour
     interiorIds,       // points intérieurs strictement dedans
