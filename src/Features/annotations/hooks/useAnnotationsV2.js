@@ -335,6 +335,9 @@ const _collectPointRowRefs = (annotation, pointsIndex) => {
   (annotation?.heightCutFaces ?? []).forEach((f) =>
     (f?.points ?? []).forEach(push)
   );
+  (annotation?.innerLineFaces ?? []).forEach((f) =>
+    (f?.points ?? []).forEach(push)
+  );
   return refs;
 };
 
@@ -357,6 +360,7 @@ import getBlockCuttersByInstanceId, {
 } from "Features/annotations/utils/getBlockCuttersByInstanceId";
 import resolveHeightCuts from "Features/heightCuts/utils/resolveHeightCuts";
 import computeHeightFaces from "Features/heightCuts/utils/computeHeightFaces";
+import computeInnerLineZones from "Features/innerLines/utils/computeInnerLineZones";
 import getEffectiveAnnotationType from "Features/annotations/utils/getEffectiveAnnotationType";
 import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
@@ -2172,6 +2176,27 @@ export default function useAnnotationsV2(options) {
                   traces: heightCuts.traces,
                   faceEntries: heightCuts.faceEntries,
                   scale: meterByPx > 0 ? meterByPx : 1,
+                });
+          }
+
+          // --- INNER ZONES (zones delimited by the inner lines) ---
+          // innerLineFaces: the block delta of a zone, stored as a seed point
+          // (same shape as heightCutFaces).
+          if (annotation.innerLines?.length && annotation.type === "POLYGON") {
+            const innerLineFaces = resolveHeightCuts({
+              heightCutFaces: annotation.innerLineFaces,
+              pointsIndex,
+              imageSize,
+            }).faceEntries;
+            _annotation.innerLineFaces = innerLineFaces;
+            _annotation.innerLineZones = annotation.isMesh3d
+              ? []
+              : computeInnerLineZones({
+                  contour: _annotation.points,
+                  innerPoints: _annotation.innerPoints,
+                  innerLines: _annotation.innerLines,
+                  holes: (_annotation.cuts ?? []).map((cut) => cut.points),
+                  faceEntries: innerLineFaces,
                 });
           }
 

@@ -121,6 +121,7 @@ export function buildClipboardItem(ann, meterByPx) {
     for (const [field, baseField] of [
       ["heightCuts", "baseHeightCuts"],
       ["heightCutFaces", "baseHeightCutFaces"],
+      ["innerLineFaces", "baseInnerLineFaces"],
     ]) {
       if (!Array.isArray(ann[field]) || !ann[field].length) continue;
       item[baseField] = ann[field]

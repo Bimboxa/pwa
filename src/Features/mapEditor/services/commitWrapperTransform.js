@@ -118,6 +118,7 @@ async function commitWrapperTransformWrites({
       ...(ann.layoutLines ?? []),
       ...(ann.heightCuts ?? []),
       ...(ann.heightCutFaces ?? []),
+      ...(ann.innerLineFaces ?? []),
     ]) {
       for (const pt of line?.points ?? []) {
         const pointId = pt.pointId ?? pt.id;
@@ -361,6 +362,14 @@ async function commitWrapperTransformWrites({
           const newHeightCutFaces = replaceLinesRefs(ann.heightCutFaces);
           if (linesChanged(newHeightCutFaces, ann.heightCutFaces)) {
             updates.heightCutFaces = newHeightCutFaces;
+            hasChanges = true;
+          }
+        }
+
+        if (ann.innerLineFaces) {
+          const newInnerLineFaces = replaceLinesRefs(ann.innerLineFaces);
+          if (linesChanged(newInnerLineFaces, ann.innerLineFaces)) {
+            updates.innerLineFaces = newInnerLineFaces;
             hasChanges = true;
           }
         }

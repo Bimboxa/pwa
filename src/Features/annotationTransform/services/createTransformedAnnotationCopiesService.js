@@ -215,6 +215,9 @@ export default async function createTransformedAnnotationCopiesService({
         ...(Array.isArray(remapped.heightCutFaces)
           ? { heightCutFaces: remapped.heightCutFaces }
           : {}),
+        ...(Array.isArray(remapped.innerLineFaces)
+          ? { innerLineFaces: remapped.innerLineFaces }
+          : {}),
         ...(activeLayerId ? { layerId: activeLayerId } : {}),
       };
 

@@ -27,7 +27,7 @@ import { Vector2, ShapeUtils } from "three";
 //     (not a feature edge, never drawn). Same for a floating group of lines.
 //
 // Returns { augContour, augHoles: [], extraPoints, tris, featureSegments,
-// faces, usedInnerIds } or null when nothing applies (no usable edge, inconsistent
+// auxSegments, faces, usedInnerIds } or null when nothing applies (no usable edge, inconsistent
 // faces...). `tris` index over [augContour, ...extraPoints] — the flatPts
 // layout of triangulateAnnotationGeometry. `featureSegments` are the inner
 // lines as [vertexA, vertexB] pairs of the output vertex objects (after the
@@ -422,6 +422,9 @@ export default function partitionPolygonByInnerGraph({
     extraPoints,
     tris,
     featureSegments: features.map((s) => [s.a, s.b]),
+    // The auxiliary / bridge edges (never drawn): two faces sharing one are
+    // the same face for the user (innerLines/utils/computeInnerLineZones).
+    auxSegments: segs.filter((s) => s.aux).map((s) => [s.a, s.b]),
     // The faces as rings of the output vertex objects (a ring walks an
     // auxiliary / bridge edge twice, see above).
     faces: faces.map((face) => face.cycle),

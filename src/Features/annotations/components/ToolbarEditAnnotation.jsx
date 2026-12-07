@@ -82,6 +82,7 @@ import SectionLinkedBusinessObjectsInToolbar from "Features/businessObjects/comp
 import ToolbarEditGuideLine from "./ToolbarEditGuideLine";
 import ToolbarEditIsoHeightLine from "./ToolbarEditIsoHeightLine";
 import ToolbarEditInnerLine from "Features/innerLines/components/ToolbarEditInnerLine";
+import ToolbarEditInnerZone from "Features/innerLines/components/ToolbarEditInnerZone";
 import ToolbarEditProfileLine from "./ToolbarEditProfileLine";
 import ToolbarEditLayoutLine from "./ToolbarEditLayoutLine";
 import ToolbarEditSegment from "./ToolbarEditSegment";
@@ -693,6 +694,15 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
         {/* Inner line edit row — end heights / isoHeight / delete */}
         {hasPart && part.kind === "INNER_LINE" && (
           <ToolbarEditInnerLine accentColor={accentColor} />
+        )}
+
+        {/* Inner zone edit row — height of the zone */}
+        {hasPart && part.kind === "INNER_ZONE" && (
+          <ToolbarEditInnerZone
+            annotation={selectedAnnotation}
+            part={part}
+            accentColor={accentColor}
+          />
         )}
 
         {/* Profile line edit row — open Élévation panel / delete */}

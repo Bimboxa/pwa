@@ -89,6 +89,9 @@ import NodeHeightCutsStatic from "Features/heightCuts/components/NodeHeightCutsS
 import computeHeightFaces from "Features/heightCuts/utils/computeHeightFaces";
 import { getValidInnerLines } from "Features/innerLines/utils/getInnerLineEdges";
 import getInnerLineFaceSlopes from "Features/innerLines/utils/getInnerLineFaceSlopes";
+import NodeInnerZonesStatic from "Features/innerLines/components/NodeInnerZonesStatic";
+import computeInnerLineZones from "Features/innerLines/utils/computeInnerLineZones";
+import { INNER_ZONE_PART_TYPE } from "Features/innerLines/utils/innerZonePartIds";
 import {
   INNER_LINE_PART_TYPE,
   getInnerLinePartId,
@@ -714,6 +717,37 @@ function NodePolylineStatic({
     heightCutTraces,
     heightCutFaceEntries,
     baseMapMeterByPx,
+    mergedAnnotation.isMesh3d,
+  ]);
+
+  // Inner zones: the zones delimited by the inner lines, recomputed here for
+  // the same reason (the hover / selection fills and the tints follow the
+  // drag previews). Needed by the selected annotation (click targets) and by
+  // any annotation with a zone moved as a block (tint + delta label).
+  const innerZoneLines = mergedAnnotation.innerLines;
+  const innerZonePoints = mergedAnnotation.innerPoints;
+  const innerZoneFaceEntries = mergedAnnotation.innerLineFaces;
+  const showInnerZoneHits =
+    Boolean(selected) && !isTransient && !printMode && !disableVertexEditing;
+  const innerZones = useMemo(() => {
+    if (type !== "POLYGON" || !innerZoneLines?.length) return [];
+    if (!showInnerZoneHits && !innerZoneFaceEntries?.length) return [];
+    if (mergedAnnotation.isMesh3d) return [];
+    return computeInnerLineZones({
+      contour: points,
+      innerPoints: innerZonePoints,
+      innerLines: innerZoneLines,
+      holes: (cuts || []).map((cut) => cut.points),
+      faceEntries: innerZoneFaceEntries,
+    });
+  }, [
+    type,
+    points,
+    cuts,
+    innerZoneLines,
+    innerZonePoints,
+    innerZoneFaceEntries,
+    showInnerZoneHits,
     mergedAnnotation.isMesh3d,
   ]);
 
@@ -1881,7 +1915,8 @@ function NodePolylineStatic({
     } else if (
       partType === "MAIN" ||
       partType === "SEG" ||
-      partType === INNER_LINE_PART_TYPE
+      partType === INNER_LINE_PART_TYPE ||
+      partType === INNER_ZONE_PART_TYPE
     ) {
       pointEntriesToRender = (mergedAnnotation.points || []).map((p) => ({
         point: p,
@@ -2065,6 +2100,21 @@ function NodePolylineStatic({
         />
       )}
 
+      {/* INNER ZONES (Hit Areas + Selection Feedback): the zones delimited
+          by the inner lines of the selected annotation. Right above the main
+          fill: everything painted later stays clickable over a zone. */}
+      {showInnerZoneHits && innerZones.length > 0 && (
+        <NodeInnerZonesStatic
+          layer="HIT"
+          annotation={mergedAnnotation}
+          zones={innerZones}
+          selectedPartId={selectedPartId}
+          hoveredPartId={effectiveHoveredPartId}
+          onHoverPart={setHoveredPartId}
+          getPartCursor={getPartCursor}
+        />
+      )}
+
       {/* SUBTRACTION HOLES — their edges belong to this annotation (they
           count in its length) but their geometry is the subtracted
           annotation's: thin solid lines on selection, selectable like the
@@ -2220,6 +2270,16 @@ function NodePolylineStatic({
           annotation={mergedAnnotation}
           faces={heightFaces}
           traces={heightCutTraces}
+        />
+      )}
+
+      {/* INNER ZONES (Ink): tint and delta label of the zones moved as
+          blocks — part of the plan drawing. */}
+      {innerZones.length > 0 && (
+        <NodeInnerZonesStatic
+          layer="INK"
+          annotation={mergedAnnotation}
+          zones={innerZones}
         />
       )}
 

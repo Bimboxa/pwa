@@ -104,6 +104,26 @@ export default function getAnnotationPartQties({ annotation, part, meterByPx }) 
     });
   }
 
+  if (kind === "INNER_ZONE") {
+    // The zone once the openings are cut out (its full rings when an opening
+    // splits it in several pieces).
+    const polygons = part.zone?.polygons || [];
+    const polygon =
+      polygons.length === 1
+        ? polygons[0]
+        : { points: part.geometryPx, holes: part.holesPx };
+    const points = polygon.points || [];
+    if (points.length < 3) return null;
+    return getAnnotationQties({
+      annotation: {
+        type: "POLYGON",
+        points,
+        cuts: (polygon.holes || []).map((hole) => ({ points: hole })),
+      },
+      meterByPx,
+    });
+  }
+
   if (kind === "CUT") {
     const points = part.geometryPx || [];
     if (points.length < 3) return null;

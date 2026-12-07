@@ -1032,9 +1032,18 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
         : 0;
     // « Fosse »: the prism without its top face — the top is not counted.
     const openTop = prismHeight > 0 && isOpenTopPrism(annotation);
+    // Inner zones moved as blocks (innerLines/utils/computeInnerLineZones):
+    // the risers of their steps count in the developed surface, even on a
+    // polygon with no other height.
+    const hasInnerZoneSteps =
+      annotation.type === "POLYGON" &&
+      Boolean(annotation.innerLineZones?.some((zone) => zone.delta !== 0));
     if (
       closeLine &&
-      (hasPerVertexZOffsets(annotation) || hasIsoHeightLines || hasProfileLines)
+      (hasPerVertexZOffsets(annotation) ||
+        hasIsoHeightLines ||
+        hasProfileLines ||
+        hasInnerZoneSteps)
     ) {
       const cutEntries = (annotation.cuts || [])
         .map((c) => ({
@@ -1060,6 +1069,8 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
       const innerPts = (annotation.innerPoints || []).filter(
         (p) => p && typeof p.x === "number"
       );
+      const scaleRing = (ring) =>
+        (ring || []).map((p) => ({ x: p.x * meterByPx, y: p.y * meterByPx }));
       // x/y are in pixels while offsetTop is already in meters. Scale the
       // contour to meters and pass unitScale=1 so all three axes share units —
       // otherwise the slope's vertical component is under-scaled by meterByPx
@@ -1109,7 +1120,18 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
         // Match the 3D faces folding on the inner lines (ids only: the rings
         // and the inner points carry them).
         innerGraph: annotation.innerLines?.length
-          ? { edges: getInnerLineEdges(annotation) }
+          ? {
+              edges: getInnerLineEdges(annotation),
+              // Zones scaled to meters like the rings; deltas are meters.
+              zones: hasInnerZoneSteps
+                ? annotation.innerLineZones.map((zone) => ({
+                    points: scaleRing(zone.points),
+                    holes: (zone.holes || []).map(scaleRing),
+                    delta: zone.delta,
+                    side: zone.side,
+                  }))
+                : null,
+            }
           : null,
         // Match the 3D shell (profileLines). Profiles scaled to meters like
         // the rings; per-vertex heights are already meters.
@@ -1134,9 +1156,9 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
           : null,
       });
       result.surfaceDeveloped =
-        prismHeight > 0
+        (prismHeight > 0
           ? tri.areaTop + tri.areaBottom + tri.areaSides
-          : tri.areaTop;
+          : tri.areaTop) + (tri.areaRisers || 0);
 
       // Developed perimeter: main contour (closed) + each cut ring (closed),
       // matching the planar `length` aggregation but in 3D.

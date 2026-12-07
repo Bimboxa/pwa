@@ -45,6 +45,7 @@ export default async function replacePointBySnap({
       "layoutLines",
       "heightCuts",
       "heightCutFaces",
+      "innerLineFaces",
       "point",
       ...SEGMENT_FLAG_FIELDS.map(({ idField }) => idField),
     ];

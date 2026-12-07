@@ -17,6 +17,7 @@
 //   - annotation.layoutLines[].points[].pointId (layout lines — note key)
 //   - annotation.heightCuts[].points[].pointId (height cut traces — note key)
 //   - annotation.heightCutFaces[].points[].pointId (seed of a height face)
+//   - annotation.innerLineFaces[].points[].pointId (seed of an inner zone)
 export default function collectReferencedPointIds(annotations, target) {
   const ids = target instanceof Set ? target : new Set();
   if (!Array.isArray(annotations)) return ids;
@@ -53,6 +54,10 @@ export default function collectReferencedPointIds(annotations, target) {
           for (const ref of l.points) if (ref?.pointId) ids.add(ref.pointId);
     if (Array.isArray(a.heightCutFaces))
       for (const l of a.heightCutFaces)
+        if (Array.isArray(l?.points))
+          for (const ref of l.points) if (ref?.pointId) ids.add(ref.pointId);
+    if (Array.isArray(a.innerLineFaces))
+      for (const l of a.innerLineFaces)
         if (Array.isArray(l?.points))
           for (const ref of l.points) if (ref?.pointId) ids.add(ref.pointId);
   }

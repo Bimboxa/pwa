@@ -17,6 +17,7 @@ export default function getTransformedPointRefs(ann) {
     ...(ann?.layoutLines ?? []),
     ...(ann?.heightCuts ?? []),
     ...(ann?.heightCutFaces ?? []),
+    ...(ann?.innerLineFaces ?? []),
   ]) {
     for (const pt of line?.points ?? []) add(pt?.pointId ?? pt?.id, pt);
   }

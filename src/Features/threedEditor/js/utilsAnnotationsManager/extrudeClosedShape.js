@@ -447,7 +447,11 @@ export default function extrudeClosedShape(
       shell: hasShell ? options.shell : null,
       // Inner lines ([[idA, idB]] over the ring / innerPoints ids): faces
       // folding on the lines. Skipped internally under iso chords / a shell.
-      innerGraph: hasInnerEdges ? { edges: options.innerEdges } : null,
+      // `innerZones`: the zones the lines delimit, moved as blocks (risers
+      // between two zones).
+      innerGraph: hasInnerEdges
+        ? { edges: options.innerEdges, zones: options.innerZones ?? null }
+        : null,
       // Prism sides: hidden side faces skipped, coplanar ones labelled.
       sideSegments,
       openTop: isOpenTop,
@@ -455,7 +459,11 @@ export default function extrudeClosedShape(
       // The stepped build has no open bottom: not combined with it.
       heightFaces: hasHeightFaces && !isOpenBottom ? options.heightFaces : null,
     });
-    heightFacesApplied = Boolean(tri.heightFacesApplied);
+    // The stepped builds (height faces, inner zones) duplicate the vertices
+    // along their steps: T-junctions are split below like for the holes.
+    heightFacesApplied = Boolean(
+      tri.heightFacesApplied || tri.innerStepsApplied
+    );
     geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",

@@ -215,6 +215,7 @@ export default function TransientTopologyLayer({
             if (ann.layoutLines?.some(l => l?.points?.some(g => movedRef(g)))) return true;
             if (ann.heightCuts?.some(l => l?.points?.some(g => movedRef(g)))) return true;
             if (ann.heightCutFaces?.some(l => l?.points?.some(g => movedRef(g)))) return true;
+            if (ann.innerLineFaces?.some(l => l?.points?.some(g => movedRef(g)))) return true;
             return false;
         });
 
@@ -422,6 +423,13 @@ export default function TransientTopologyLayer({
 
             if (_ann.heightCutFaces?.some(l => l?.points?.some(g => movedRef(g)))) {
                 _ann.heightCutFaces = _ann.heightCutFaces.map(l => ({
+                    ...l,
+                    points: (l?.points || []).map(moveRef),
+                }));
+            }
+
+            if (_ann.innerLineFaces?.some(l => l?.points?.some(g => movedRef(g)))) {
+                _ann.innerLineFaces = _ann.innerLineFaces.map(l => ({
                     ...l,
                     points: (l?.points || []).map(moveRef),
                 }));

@@ -23,6 +23,7 @@ const CLEARED_ARRAY_FIELDS = [
   "layoutLines",
   "heightCuts",
   "heightCutFaces",
+  "innerLineFaces",
   "hiddenSegmentsIdx",
   "isoHeightSegmentsIdx",
   "isExtEdgeSegmentsIdx",

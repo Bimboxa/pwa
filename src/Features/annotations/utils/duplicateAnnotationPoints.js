@@ -201,5 +201,13 @@ export default function duplicateAnnotationPoints(annotation, ctx) {
     );
   }
 
+  if (Array.isArray(annotation.innerLineFaces)) {
+    nextAnnotation.innerLineFaces = annotation.innerLineFaces.map((l) =>
+      l && Array.isArray(l.points)
+        ? { ...l, points: remapGuideLineRefs(l.points) }
+        : l
+    );
+  }
+
   return { annotation: nextAnnotation, pointRecords };
 }

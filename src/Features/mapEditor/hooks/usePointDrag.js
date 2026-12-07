@@ -188,6 +188,7 @@ export default function usePointDrag({
           ...(ann.layoutLines ?? []),
           ...(ann.heightCuts ?? []),
           ...(ann.heightCutFaces ?? []),
+          ...(ann.innerLineFaces ?? []),
         ].some((l) =>
               l?.points?.some((g) => g.pointId === pointId || g.id === pointId)
             );
