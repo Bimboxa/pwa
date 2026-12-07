@@ -118,7 +118,10 @@ export default function useCloneAnnotationsAndEntities() {
           cuts: item.cuts,
           ...(activeLayerId ? { layerId: activeLayerId } : {}),
         };
-        const autoLabel = await allocateAutoLabel(clonedAnnotation.listingId);
+        const autoLabel = await allocateAutoLabel({
+          listingId: clonedAnnotation.listingId,
+          annotationTemplateId: clonedAnnotation.annotationTemplateId,
+        });
         if (autoLabel) clonedAnnotation.label = autoLabel;
 
         if (isPolygonToPolyline || isStripToPolygon) {

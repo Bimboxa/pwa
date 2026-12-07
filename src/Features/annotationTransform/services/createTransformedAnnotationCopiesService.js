@@ -262,7 +262,10 @@ export default async function createTransformedAnnotationCopiesService({
         }).get(resolved.id);
         if (!object3dUpdate) continue;
         Object.assign(copy, object3dUpdate.fields);
-        const autoLabel3d = await allocateAutoLabel(stored.listingId);
+        const autoLabel3d = await allocateAutoLabel({
+          listingId: copy.listingId,
+          annotationTemplateId: copy.annotationTemplateId,
+        });
         if (autoLabel3d) copy.label = autoLabel3d;
         newAnnotations.push(copy);
         sourceIdOfNew.push(stored.id);
@@ -309,7 +312,10 @@ export default async function createTransformedAnnotationCopiesService({
         }
       }
 
-      const autoLabel = await allocateAutoLabel(stored.listingId);
+      const autoLabel = await allocateAutoLabel({
+        listingId: copy.listingId,
+        annotationTemplateId: copy.annotationTemplateId,
+      });
       if (autoLabel) copy.label = autoLabel;
 
       newAnnotations.push(copy);

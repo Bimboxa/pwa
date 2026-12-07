@@ -23,6 +23,7 @@ import FieldAnnotationTemplateRender3d from "./FieldAnnotationTemplateRender3d";
 import FieldAnnotationTemplateColor2D from "./FieldAnnotationTemplateColor2D";
 import FieldAnnotationTemplateLegend from "./FieldAnnotationTemplateLegend";
 import FieldAnnotationTemplateDescription from "./FieldAnnotationTemplateDescription";
+import FieldAnnotationTemplateNaming from "./FieldAnnotationTemplateNaming";
 import FieldAnnotationTemplateLabel from "./FieldAnnotationTemplateLabel";
 import FieldAnnotationTemplateSlope from "./FieldAnnotationTemplateSlope";
 import FieldAnnotationTemplateLabelSize from "./FieldAnnotationTemplateLabelSize";
@@ -190,6 +191,14 @@ export default function FormAnnotationTemplateVariantBlock({
     "DETAIL",
     "IMAGE",
     "OBJECT_3D",
+    "REVOLUTION_AXIS",
+    "REVOLUTION_AXIS_PLACEMENT",
+    "BASE_MAP_LINK",
+  ].includes(drawingShape);
+  // Annotation naming (prefix + number): not for the shapes whose label is
+  // owned by another mechanism (see isAutoNumberExempt in useCreateAnnotation).
+  const hasNaming = ![
+    "DETAIL",
     "REVOLUTION_AXIS",
     "REVOLUTION_AXIS_PLACEMENT",
     "BASE_MAP_LINK",
@@ -905,6 +914,14 @@ export default function FormAnnotationTemplateVariantBlock({
             <FieldAnnotationTemplateDescription
               description={description}
               onDescriptionChange={handleDescriptionChange}
+            />
+          )}
+
+          {/* Default name of the created annotations: prefix + number */}
+          {!isCreating && hasNaming && (
+            <FieldAnnotationTemplateNaming
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
             />
           )}
 

@@ -115,18 +115,23 @@ export default function useCreateAnnotation() {
         _annotation.listingId = null;
       }
 
-      // ── Auto-numbered label (listing option) ────────────────────────────
+      // ── Auto-numbered label (template naming / listing option) ──────────
       // Deliberately overwrites the draft label (the template NAME copied by
       // ALWAYS_COPY_KEYS), like the entity label used to at read time.
       // Read OUTSIDE the transaction below.
       if (!options?.skipAutoNumber && !isAutoNumberExempt(_annotation)) {
         // A batch numbers its rows sequentially from one allocator.
+        // The template naming wins over the listing option.
+        const autoNumberTarget = {
+          listingId: _annotation.listingId,
+          annotationTemplateId: _annotation.annotationTemplateId,
+        };
         const autoLabel = allocateAutoLabel
-          ? await allocateAutoLabel(_annotation.listingId)
-          : await getNextAutoNumberLabelAsync(_annotation.listingId);
+          ? await allocateAutoLabel(autoNumberTarget)
+          : await getNextAutoNumberLabelAsync(autoNumberTarget);
         if (autoLabel) _annotation.label = autoLabel;
         for (const sibling of siblingRows) {
-          const siblingLabel = await allocateAutoLabel(_annotation.listingId);
+          const siblingLabel = await allocateAutoLabel(autoNumberTarget);
           if (siblingLabel) siblingLabelById.set(sibling.id, siblingLabel);
         }
       }
