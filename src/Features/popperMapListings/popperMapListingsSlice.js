@@ -70,7 +70,8 @@ const popperMapListingsSlice = createSlice({
     // "Fonds de plan" side of the annotations popper, which then has no such
     // side.
     baseMapsListDetached: false,
-    // "Compact" toggle of the Dessin popper header (ToggleButtonCompact): the
+    // Compact display mode of the listings (third state of
+    // ToggleListingsDisplayMode, "Listes d'annotations" header): the Dessin
     // popper becomes a legend of the selected base map — every listing at
     // once, narrowed to the listings / groups / templates that have a visible
     // annotation on it, no listing selector. In redux so it survives the

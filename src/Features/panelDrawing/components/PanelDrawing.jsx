@@ -435,7 +435,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
           ) : (
             <>
               {/* « X annotations sur N fonds de plan » — right under the
-                  header, like the Dessin popper (no "Compact" toggle nor
+                  header (docked panel only: no compact mode nor
                   properties button in the docked panel). */}
               <BandAnnotationsSummary
                 annotationsCount={displayedAnnotationsCount}
