@@ -1,9 +1,9 @@
 /*
  * Krto plugin SDK — v1. No dependency, one global: window.Krto.
- * Contract: docs/plugins/KRTO_PLUGIN_API.md
+ * Contract: KRTO_PLUGIN_API.md, kept outside this repo
  *
  *   const init = await Krto.ready({
- *     id: "notes-de-calcul", name: "Notes de calcul", version: "1.4.0",
+ *     id: "my-plugin", name: "Mon plugin", version: "1.4.0",
  *     permissions: ["scope:read", "annotations:read", "storage"],
  *   });
  *   if (!init) { ...standalone mode: the page is not embedded in Krto... }

@@ -15,8 +15,8 @@ export const PLUGIN_MANIFEST_PATH = "krto/krto-plugin.json";
 //   features:
 //     plugins:
 //       items:
-//         - key: NOTE_CALCUL
-//           label: Notes de calcul
+//         - key: MY_PLUGIN
+//           label: Mon plugin
 //           iconKey: engineering          # viewers/data/moduleIconsMap.js
 //           url: "https://.../index.html" # the plugin's entry page
 //           manifestUrl: "https://.../krto/krto-plugin.json"   # optional

@@ -17,9 +17,9 @@
 //       ]
 //     },
 //     "contributes": {
-//       "listing": { "label": "Notes de calcul" },
+//       "listing": { "label": "Mon plugin" },
 //       "templates": [
-//         { "key": "zone-calcul", "label": "Zone de calcul", "type": "POLYGON", "color": "#1565c0" }
+//         { "key": "zone", "label": "Zone", "type": "POLYGON", "color": "#1565c0" }
 //       ],
 //       "listings": [
 //         { "key": "renforts", "label": "Renforts", "templates": [...] }

@@ -28,7 +28,7 @@ export const getPluginToolKey = (pluginKey, toolKey) =>
 export const isPluginToolKey = (key) =>
   typeof key === "string" && key.startsWith(PLUGIN_TOOL_PREFIX);
 
-// "PLUGIN_TOOL:NOTE_CALCUL:verifications" -> { pluginKey, toolKey }
+// "PLUGIN_TOOL:MY_PLUGIN:verifications" -> { pluginKey, toolKey }
 export function parsePluginToolKey(key) {
   if (!isPluginToolKey(key)) return null;
   const rest = key.slice(PLUGIN_TOOL_PREFIX.length);
