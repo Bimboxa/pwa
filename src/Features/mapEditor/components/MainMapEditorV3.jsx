@@ -136,8 +136,10 @@ import OverlayBaseMapsTransformLayer from "Features/baseMapOverlays/components/O
 import OverlayAnnotationsTooltip from "Features/baseMapOverlays/components/OverlayAnnotationsTooltip";
 import useBaseMapOverlays from "Features/baseMapOverlays/hooks/useBaseMapOverlays";
 import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
+import getBaseMapTraceAnnotations from "Features/baseMapTraces/utils/getBaseMapTraceAnnotations";
 import LayerBaseMapTraces2d from "Features/baseMapTraces/components/LayerBaseMapTraces2d";
 import PopperBaseMapTraceSegment from "Features/baseMapTraces/components/PopperBaseMapTraceSegment";
+import PopperBaseMapTracePreview from "Features/baseMapTraces/components/PopperBaseMapTracePreview";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import LayerBaseMapsGrid from "Features/baseMapsGrid/components/LayerBaseMapsGrid";
 import BaseMapsGridPinnedController from "Features/baseMapsGrid/components/BaseMapsGridPinnedController";
@@ -1198,11 +1200,34 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     annotations,
   });
   const { onTransformToolClick, onTransformToolMove } =
-    useAnnotationTransformTool({ annotations, baseMap, projectId });
+    useAnnotationTransformTool({
+      annotations: transformToolAnnotations,
+      baseMap,
+      projectId,
+    });
   const handleCommitGuideLine = useHandleCommitGuideLine();
   const handleCommitIsoHeightLine = useHandleCommitIsoHeightLine();
   const handleCommitInnerLine = useHandleCommitInnerLine();
   // « Crayon »: the commit decides between inner lines of the surface
+  // « Déplacer »: the base map traces join the annotations of the tool as
+  // pseudo POLYLINEs (grab, snap, preview — the drop moves the base map).
+  const baseMapTraceAnnotations = useMemo(
+    () =>
+      isReadOnlyScope
+        ? []
+        : getBaseMapTraceAnnotations({
+            traces: baseMapTraces,
+            hostBaseMapId: baseMap?.id,
+          }),
+    [baseMapTraces, baseMap?.id, isReadOnlyScope]
+  );
+  const transformToolAnnotations = useMemo(
+    () =>
+      baseMapTraceAnnotations.length
+        ? [...(annotations ?? []), ...baseMapTraceAnnotations]
+        : annotations,
+    [annotations, baseMapTraceAnnotations]
+  );
   // underneath and a templateless line / surface.
   const handlePencilCommit = useHandlePencilCommit({
     annotations,
@@ -3348,6 +3373,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitInnerLine={handleCommitInnerLine}
               onCommitProfileLine={handleCommitProfileLine}
               onCommitLayoutLine={handleCommitFittedLayoutLine}
+              transformToolExtraAnnotations={baseMapTraceAnnotations}
               onCommitRamp={handleCommitRamp}
               onProjectionSnapInsert={handleProjectionSnapInsert}
               snappingEnabled={isSnappingEnabled}
@@ -3689,6 +3715,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               enableAlign
             />
           </PortalEditorFloatingPanels>
+            <PopperBaseMapTracePreview
+              traces={baseMapTraces}
+              viewerKey={forViewerKey}
+            />
           <PopperEditScale viewerKey={forViewerKey} />
           <PopperImageScale viewerKey={forViewerKey} />
           <DialogChangeAnnotationImage />

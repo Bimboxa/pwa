@@ -11,6 +11,7 @@ import getCarriedAnnotationIdsFromSelection from "Features/threedAnnotationMove/
 import pickGrabbedAnnotationId from "Features/threedAnnotationMove/utils/pickGrabbedAnnotationId";
 
 import moveRevolutionAxisCenterService from "Features/revolutionAxes/services/moveRevolutionAxisCenterService";
+import moveBaseMapTraceService from "Features/baseMapTraces/services/moveBaseMapTraceService";
 
 import commitAnnotationsTransform2d from "../services/commitAnnotationsTransform2d";
 import createTransformedAnnotationCopiesService from "../services/createTransformedAnnotationCopiesService";
@@ -94,7 +95,9 @@ const isEditableTarget = (el) => {
 // the 3D tools, plus COTE / RULER (db.points too) and, for a move only,
 // FREE_TEXT (inline targetPoint / labelPoint, grabbed on its box).
 // A revolution axis is moved alone, from its centre or one of the ends of its
-// contour (not turned). The rotation pivot may be a free point of the base
+// contour (not turned). The trace of a vertical base map (`isBaseMapTrace`
+// pseudo POLYLINE, Features/baseMapTraces) is moved alone too: the drop
+// translates the base map. The rotation pivot may be a free point of the base
 // map when the annotations to turn are selected (the selection is carried).
 //
 // Returns the handlers InteractionLayer calls from its click / snap-marker /
@@ -173,9 +176,26 @@ export default function useAnnotationTransformTool({
       // its plan (moveRevolutionAxisCenterService). It cannot be turned here
       // — its own blue handles do that.
       // Same for a DISC (centre + radius): moved alone, never turned.
+      // Trace of a vertical base map: a pseudo annotation, moved alone like
+      // the axis (the drop moves the base map), never turned nor copied.
+      const isBaseMapTrace = Boolean(annotation.isBaseMapTrace);
+      if (isBaseMapTrace && (kind !== "MOVE" || annotation.poseLocked)) {
+        dispatch(
+          setToaster({
+            message:
+              kind !== "MOVE"
+                ? getTransformUnsupportedTypeMessage(kind)
+                : "Position pilotée par un trait de coupe",
+            severity: "warning",
+          })
+        );
+        return;
+      }
       const isRevolutionAxisMove =
         kind === "MOVE" &&
-        (annotation.type === "REVOLUTION_AXIS" || annotation.type === "DISC");
+        (isBaseMapTrace ||
+          annotation.type === "REVOLUTION_AXIS" ||
+          annotation.type === "DISC");
       if (!isRevolutionAxisMove && !isCarriableType(annotation.type)) {
         dispatch(
           setToaster({
@@ -205,8 +225,9 @@ export default function useAnnotationTransformTool({
 
       // Ownership / read-only: every carried annotation must be editable
       // (the check toasts on refusal).
+      // (a base map trace is no stored annotation: no owner to check)
       for (const id of carriedAnnotationIds) {
-        if (!canEditAnnotation(id)) return;
+        if (!isBaseMapTrace && !canEditAnnotation(id)) return;
       }
 
       // MOVE: the buffer typed ahead of the grab is picked up — minus its
@@ -254,7 +275,14 @@ export default function useAnnotationTransformTool({
             : null;
         const axis = single?.type === "REVOLUTION_AXIS" ? single : null;
         const disc = single?.type === "DISC" ? single : null;
-        if (disc) {
+        if (single?.isBaseMapTrace) {
+          await moveBaseMapTraceService({
+            traceAnnotation: single,
+            deltaPx: transform.deltaPx,
+            host: currentBaseMap,
+            dispatch,
+          });
+        } else if (disc) {
           // The centre is the disc's own db.points row: moved in place.
           if (!imageSize?.width || !imageSize?.height)
             throw new Error("no image size");

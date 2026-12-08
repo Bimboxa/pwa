@@ -6,10 +6,16 @@ import { createSlice } from "@reduxjs/toolkit";
 //     holds yet — normalized abscissas [0..1] of the base map image. The
 //     edges of the offset bands are breakpoints too, derived from the zones.
 //   - `selectedSegment`: the segment of the selected trace shown in
-//     PopperBaseMapTraceSegment — { baseMapId, key, kind, zoneId, x0, x1 }.
+//     PopperBaseMapTraceSegment — { baseMapId, key, kind, zoneId, x0, x1 };
+//   - `tracedBaseMapIds`: the base maps currently drawn as a trace by the
+//     displayed 2D editor (mirror of useBaseMapTraces, read by the commands);
+//   - `flippedByBaseMapId`: base maps looked at from behind in the trace
+//     preview popper (image mirrored) — a view option, the pose is untouched.
 const initialState = {
   breakpointsByBaseMapId: {},
   selectedSegment: null,
+  tracedBaseMapIds: [],
+  flippedByBaseMapId: {},
 };
 
 const SAME = 1e-6;
@@ -43,6 +49,17 @@ const baseMapTracesSlice = createSlice({
     setSelectedTraceSegment: (state, action) => {
       state.selectedSegment = action.payload ?? null;
     },
+    toggleTraceFlipped: (state, action) => {
+      const baseMapId = action.payload;
+      if (state.flippedByBaseMapId[baseMapId]) {
+        delete state.flippedByBaseMapId[baseMapId];
+      } else {
+        state.flippedByBaseMapId[baseMapId] = true;
+      }
+    },
+    setTracedBaseMapIds: (state, action) => {
+      state.tracedBaseMapIds = action.payload ?? [];
+    },
   },
 });
 
@@ -51,6 +68,17 @@ export const {
   moveTraceBreakpoint,
   removeTraceBreakpoints,
   setSelectedTraceSegment,
+  setTracedBaseMapIds,
+  toggleTraceFlipped,
 } = baseMapTracesSlice.actions;
+
+// The selected base map, when it is drawn as a trace in the 2D editor.
+export const selectSelectedTraceBaseMapId = (state) => {
+  const items = state.selection.selectedItems;
+  if (items?.length !== 1 || items[0].type !== "BASE_MAP") return null;
+  return state.baseMapTraces.tracedBaseMapIds.includes(items[0].id)
+    ? items[0].id
+    : null;
+};
 
 export default baseMapTracesSlice.reducer;

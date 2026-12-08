@@ -7,6 +7,7 @@ import {
   selectSelectedPartIds,
   selectSelectedPointIds,
 } from "Features/selection/selectionSlice";
+import { selectSelectedTraceBaseMapId } from "Features/baseMapTraces/baseMapTracesSlice";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
@@ -109,6 +110,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
   );
   const activeThreedTool = useSelector(selectActiveThreedTool);
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
+  // Base map trace selected in the 2D editor (Features/baseMapTraces).
+  const selectedTraceBaseMapId = useSelector(selectSelectedTraceBaseMapId);
   // Tool of the meshing mode (Maillage module), null while the mode is off.
   const meshingTool = useSelector((s) =>
     s.threedEditor.meshingMode.active ? s.threedEditor.meshingMode.tool : null
@@ -335,6 +338,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       templatelessDrawingShape,
       activeThreedTool,
       offsetZoneMoveActive,
+      selectedTraceBaseMapId,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
@@ -410,6 +414,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       templatelessDrawingShape,
       activeThreedTool,
       offsetZoneMoveActive,
+      selectedTraceBaseMapId,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
