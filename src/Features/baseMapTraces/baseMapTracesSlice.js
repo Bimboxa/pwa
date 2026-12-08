@@ -11,7 +11,12 @@ import { createSlice } from "@reduxjs/toolkit";
 //     displayed 2D editor (mirror of useBaseMapTraces, read by the commands);
 //   - `flippedByBaseMapId`: base maps looked at from behind in the trace
 //     preview popper (image mirrored) — a view option, the pose is untouched.
+//   - `elevationViewPinned`: « Vue de l'élévation » command — the preview
+//     popper stays on screen, on `lastPreviewBaseMapId` (the last base map
+//     whose trace was selected).
 const initialState = {
+  elevationViewPinned: false,
+  lastPreviewBaseMapId: null,
   breakpointsByBaseMapId: {},
   selectedSegment: null,
   tracedBaseMapIds: [],
@@ -49,6 +54,12 @@ const baseMapTracesSlice = createSlice({
     setSelectedTraceSegment: (state, action) => {
       state.selectedSegment = action.payload ?? null;
     },
+    setElevationViewPinned: (state, action) => {
+      state.elevationViewPinned = Boolean(action.payload);
+    },
+    setLastPreviewBaseMapId: (state, action) => {
+      state.lastPreviewBaseMapId = action.payload ?? null;
+    },
     toggleTraceFlipped: (state, action) => {
       const baseMapId = action.payload;
       if (state.flippedByBaseMapId[baseMapId]) {
@@ -70,6 +81,8 @@ export const {
   setSelectedTraceSegment,
   setTracedBaseMapIds,
   toggleTraceFlipped,
+  setElevationViewPinned,
+  setLastPreviewBaseMapId,
 } = baseMapTracesSlice.actions;
 
 // The selected base map, when it is drawn as a trace in the 2D editor.

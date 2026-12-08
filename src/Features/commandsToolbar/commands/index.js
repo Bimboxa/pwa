@@ -82,6 +82,7 @@ import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
 import toggleScaleFigureCommand from "./toggleScaleFigure/toggleScaleFigureCommand";
+import toggleElevationViewCommand from "./toggleElevationView/toggleElevationViewCommand";
 import placeReferencePointCommand from "./placeReferencePoint/placeReferencePointCommand";
 import setBaseMapPointHeightCommand from "./setBaseMapPointHeight/setBaseMapPointHeightCommand";
 import toggleReferencePointsCommand from "./toggleReferencePoints/toggleReferencePointsCommand";
@@ -212,6 +213,7 @@ export const COMMANDS = [
   toggleAxesCommand,
   toggleGridCommand,
   toggleScaleFigureCommand,
+  toggleElevationViewCommand,
   toggleReferencePointsCommand,
   placeReferencePointCommand,
   setBaseMapPointHeightCommand,

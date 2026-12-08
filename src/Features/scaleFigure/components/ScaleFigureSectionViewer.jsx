@@ -39,14 +39,22 @@ function constrainToAxis(start, point) {
 //   The pointer is a crosshair whose two lines run across the whole viewer;
 //   Shift keeps the second point on the horizontal / vertical of the first.
 // Remounted (key) by the popper on refresh: the fit and the measure reset.
+// Also the viewer of the base map trace preview
+// (Features/baseMapTraces/PopperBaseMapTracePreview), which drives the camera
+// (`viewportRef`), hides the annotations (`showAnnotations`) and draws its
+// own marks on the image (`children`, in image px, mirrored with it).
 export default function ScaleFigureSectionViewer({
   baseMapId,
   mirrored,
   figureNorm,
   measuring,
+  viewportRef: viewportRefProp,
+  showAnnotations = true,
+  children,
 }) {
   const theme = useTheme();
-  const viewportRef = useRef(null);
+  const ownViewportRef = useRef(null);
+  const viewportRef = viewportRefProp ?? ownViewportRef;
 
   // strings
 
@@ -58,7 +66,7 @@ export default function ScaleFigureSectionViewer({
   const baseMap = useBaseMap({ id: baseMapId });
 
   const rawAnnotations = useAnnotationsV2({
-    enabled: Boolean(baseMapId),
+    enabled: Boolean(baseMapId) && showAnnotations,
     filterByBaseMapId: baseMapId,
     sortByOrderIndex: true,
     hideBaseMapAnnotations: true,
@@ -80,7 +88,7 @@ export default function ScaleFigureSectionViewer({
 
   const annotationNodes = useMemo(
     () =>
-      (rawAnnotations ?? [])
+      (showAnnotations ? (rawAnnotations ?? []) : [])
         .filter(
           (a) =>
             a.type !== "TEXT" && a.type !== "LABEL" && a.type !== "FREE_TEXT"
@@ -95,7 +103,7 @@ export default function ScaleFigureSectionViewer({
             containerK={1}
           />
         )),
-    [rawAnnotations, meterByPx]
+    [rawAnnotations, meterByPx, showAnnotations]
   );
 
   const start = measuring ? (points[0] ?? null) : null;
@@ -241,6 +249,7 @@ export default function ScaleFigureSectionViewer({
             <NodeSvgImage src={imageUrl} width={width} height={height} />
           )}
           {annotationNodes}
+          {children}
           {/* where the figure stands: vertical line + tick at its feet */}
           {showFigure && (
             <g style={{ pointerEvents: "none" }}>
