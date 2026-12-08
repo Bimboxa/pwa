@@ -56,6 +56,7 @@ const BASE_MAP_SECTION = {
   label: "Fond de plan",
   entries: [
     "MOVE_BASE_MAP",
+    "MOVE_BASE_MAP_NORMAL",
     "ROTATE_BASE_MAP",
     "SET_BASE_MAP_POINT_HEIGHT",
     "CREATE_BLANK_BASE_MAP",

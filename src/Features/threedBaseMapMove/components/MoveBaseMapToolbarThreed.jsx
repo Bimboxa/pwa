@@ -13,6 +13,17 @@ export default function MoveBaseMapToolbarThreed() {
   const carriedBaseMapId = useSelector(
     (s) => s.threedEditor.moveBaseMapMode.carriedBaseMapId
   );
+  const normalOnly = useSelector(
+    (s) => s.threedEditor.moveBaseMapMode.normalOnly
+  );
+
+  // strings
+
+  const title = normalOnly ? "Translater selon la normale" : "Déplacer";
+  const grabHint = "Cliquez un point du fond de plan à déplacer";
+  const dropHint = normalOnly
+    ? "Cliquez un point du plan final (Échap : annuler)"
+    : "Cliquez le point de destination (Maj : verrou sur un axe, Échap : annuler)";
 
   // handlers
 
@@ -38,12 +49,10 @@ export default function MoveBaseMapToolbarThreed() {
     >
       <Stack direction="row" spacing={1} alignItems="center">
         <Typography sx={{ fontSize: 13, fontWeight: 500, px: 0.5 }}>
-          Déplacer
+          {title}
         </Typography>
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {carriedBaseMapId
-            ? "Cliquez le point de destination (Maj : verrou sur un axe, Échap : annuler)"
-            : "Cliquez un point du fond de plan à déplacer"}
+          {carriedBaseMapId ? dropHint : grabHint}
         </Typography>
         <Tooltip title="Quitter le mode déplacement">
           <IconButton size="small" onClick={handleClose}>

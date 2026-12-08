@@ -14,6 +14,7 @@ import { getActiveThreedEditor } from "Features/threedEditor/services/threedEdit
 import { buildIndex } from "Features/threedDrawing/hooks/useVertexSnap";
 import resolveBaseMapGroupFromSnap from "../utils/resolveBaseMapGroupFromSnap";
 import findBaseMapGroupsAtVertex from "../utils/findBaseMapGroupsAtVertex";
+import getBaseMapGroupNormal from "../utils/getBaseMapGroupNormal";
 import syncRevolutionAxesFromVerticalBaseMapService from "Features/revolutionAxes/services/syncRevolutionAxesFromVerticalBaseMapService";
 import resyncRevolutionAxisPlacementsService from "Features/elevation/services/resyncRevolutionAxisPlacementsService";
 import {
@@ -81,11 +82,19 @@ function refreshMoveTargetIndex(grab) {
 // along while carried — the plan axis root and the sibling elevations
 // (revolutionFollowers); the drop then persists through the regular
 // reverse sync (elevation) or resync (plan).
+// "Translater selon la normale" variant (`moveBaseMapMode.normalOnly`): the
+// grab records the world normal of the base map plane (`grab.normal`); the
+// overlay then projects every destination on that normal through the grabbed
+// point, so the drop click designates a point of the FINAL plane and the
+// base map only slides along its normal.
 // `annotations`: the resolved list loaded in 3D (families resolution).
 export default function useMoveBaseMapPointerHandlers({ annotations } = {}) {
   const dispatch = useDispatch();
 
   const active = useSelector((s) => s.threedEditor.moveBaseMapMode.active);
+  const normalOnly = useSelector(
+    (s) => s.threedEditor.moveBaseMapMode.normalOnly
+  );
 
   const annotationsRef = useRef(annotations);
   annotationsRef.current = annotations;
@@ -159,6 +168,17 @@ export default function useMoveBaseMapPointerHandlers({ annotations } = {}) {
         return;
       }
 
+      // Normal variant: the move is constrained to the plane's normal.
+      const normal = normalOnly ? getBaseMapGroupNormal(group) : null;
+      if (normalOnly && !normal) {
+        dispatch(
+          setToaster({
+            message: "Ce fond de plan n'a pas de plan image affiché en 3D",
+          })
+        );
+        return;
+      }
+
       // Revolution family of the carried base map: follows live, never a
       // drop target.
       const followers = collectRevolutionFollowers({
@@ -171,6 +191,7 @@ export default function useMoveBaseMapPointerHandlers({ annotations } = {}) {
         baseMapId,
         startWorld: snap.position.clone(),
         groupStartPosition: group.position.clone(),
+        normal,
         followers,
         targetVerts: [],
         targetAdjacency: new Map(),
@@ -287,5 +308,5 @@ export default function useMoveBaseMapPointerHandlers({ annotations } = {}) {
       // Leaving the mode with a base map in hand: put it back.
       restoreCarriedGroup();
     };
-  }, [active, dispatch]);
+  }, [active, normalOnly, dispatch]);
 }

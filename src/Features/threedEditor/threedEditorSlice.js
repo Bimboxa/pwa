@@ -410,6 +410,10 @@ const threedEditorInitialState = {
     active: false,
     // Base map currently carried (null = waiting for the grab click).
     carriedBaseMapId: null,
+    // "Translater selon la normale" variant: the move is constrained to the
+    // normal of the grabbed base map plane — the drop click designates a
+    // point of the final plane, the two in-plane coordinates are kept.
+    normalOnly: false,
   },
   // "Tourner" mode, CAD-style 3 clicks: 1st snapped click sets the rotation
   // pivot (and picks the base map), 2nd click fixes the reference axis from
@@ -544,6 +548,41 @@ const threedEditorInitialState = {
     items: [],
   },
 };
+
+// Opens / closes the "Déplacer" (move base map) mode — `normalOnly` selects
+// its "Translater selon la normale" variant.
+function applyMoveBaseMapMode(state, active, normalOnly) {
+  state.moveBaseMapMode.active = active;
+  state.moveBaseMapMode.carriedBaseMapId = null;
+  state.moveBaseMapMode.normalOnly = active && normalOnly;
+  if (!active) return;
+  // Mutually exclusive with every other 3D tool mode.
+  closeIsolateFaceMode(state);
+  closeMergeFacesMode(state);
+  closeBaseMapsGrid(state);
+  closeVertexOffsetMode(state);
+  state.drawingMode.active = false;
+  state.drawingMode.inProgressPolyline = [];
+  state.drawingMode.trait3DSegments = [];
+  state.drawingMode.axisLock = null;
+  state.meshingMode.active = false;
+  state.meshingMode.tool = "SELECT";
+  state.walkMode.active = false;
+  state.extrudeMode.active = false;
+  state.extrudeMode.targetAnnotationId = null;
+  state.rotateBaseMapMode.active = false;
+  state.axesPlacementMode.active = false;
+  state.referencePointPlacementMode.active = false;
+  state.baseMapPointHeightMode.active = false;
+  state.axesPlacementMode.originSet = false;
+  state.rotateBaseMapMode.carriedBaseMapId = null;
+  state.moveAnnotationMode.active = false;
+  state.moveAnnotationMode.carriedAnnotationIds = [];
+  state.rotateAnnotationMode.active = false;
+  state.rotateAnnotationMode.carriedAnnotationIds = [];
+  state.rotateAnnotationMode.referenceSet = false;
+  state.rotateAnnotationMode.angleBuffer = "";
+}
 
 export const threedEditorSlice = createSlice({
   name: "threedEditor",
@@ -1283,36 +1322,10 @@ export const threedEditorSlice = createSlice({
       state.clippingPlane.editing = false;
     },
     setMoveBaseMapModeActive: (state, action) => {
-      state.moveBaseMapMode.active = !!action.payload;
-      state.moveBaseMapMode.carriedBaseMapId = null;
-      if (action.payload) {
-        // Mutually exclusive with every other 3D tool mode.
-        closeIsolateFaceMode(state);
-        closeMergeFacesMode(state);
-        closeBaseMapsGrid(state);
-        closeVertexOffsetMode(state);
-        state.drawingMode.active = false;
-        state.drawingMode.inProgressPolyline = [];
-        state.drawingMode.trait3DSegments = [];
-        state.drawingMode.axisLock = null;
-        state.meshingMode.active = false;
-        state.meshingMode.tool = "SELECT";
-        state.walkMode.active = false;
-        state.extrudeMode.active = false;
-        state.extrudeMode.targetAnnotationId = null;
-        state.rotateBaseMapMode.active = false;
-        state.axesPlacementMode.active = false;
-        state.referencePointPlacementMode.active = false;
-        state.baseMapPointHeightMode.active = false;
-        state.axesPlacementMode.originSet = false;
-        state.rotateBaseMapMode.carriedBaseMapId = null;
-        state.moveAnnotationMode.active = false;
-        state.moveAnnotationMode.carriedAnnotationIds = [];
-        state.rotateAnnotationMode.active = false;
-        state.rotateAnnotationMode.carriedAnnotationIds = [];
-        state.rotateAnnotationMode.referenceSet = false;
-        state.rotateAnnotationMode.angleBuffer = "";
-      }
+      applyMoveBaseMapMode(state, !!action.payload, false);
+    },
+    setMoveBaseMapNormalModeActive: (state, action) => {
+      applyMoveBaseMapMode(state, !!action.payload, true);
     },
     setMoveBaseMapCarriedId: (state, action) => {
       state.moveBaseMapMode.carriedBaseMapId = action.payload ?? null;
@@ -1900,6 +1913,7 @@ export const {
   setWalkModeActive,
   setBaseMapsGridModeActive,
   setMoveBaseMapModeActive,
+  setMoveBaseMapNormalModeActive,
   setMoveBaseMapCarriedId,
   setRotateBaseMapModeActive,
   setRotateBaseMapCarriedId,
