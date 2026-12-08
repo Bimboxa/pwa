@@ -49,6 +49,7 @@ import baseMapNormalizedToWorld from "Features/baseMaps/js/baseMapNormalizedToWo
 import { OFFSET_ZONE_COLOR } from "Features/offsetZones/utils/offsetZonePredicates";
 import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
+const DEFAULT_FOOTPRINT_DISTANCE = 5;
 const DEFAULT_WIDTH = 420;
 const DEFAULT_HEIGHT = 320;
 
@@ -197,6 +198,8 @@ export default function PopperBaseMapTracePreview({
 
   const flipS = "Retourner la vue (S)";
   const measureS = "Prendre une cote";
+  const footprintDistanceS =
+    "Distance maximale à la ligne du plan (zones décalées comprises) des annotations projetées";
   const moveS = "Déplacer l'empreinte d'une annotation";
   const moveGrabS = "Cliquez un sommet de l'empreinte à déplacer";
   const moveDropS = "Cliquez la destination (Maj : horizontal / vertical)";
@@ -272,6 +275,12 @@ export default function PopperBaseMapTracePreview({
   const ownAnnotationsOn = Boolean(stored.ownAnnotationsOn);
   const zoomLocked = Boolean(stored.zoomLocked);
   const zoomX2 = Boolean(stored.zoomX2);
+  // Reach (m) of the projected annotations, on both sides of the trace.
+  const footprintDistance =
+    typeof stored.footprintDistance === "number" &&
+    stored.footprintDistance >= 0
+      ? stored.footprintDistance
+      : DEFAULT_FOOTPRINT_DISTANCE;
   const zLocked = Boolean(stored.zLocked);
   const storedZ = stored.zByBaseMapId?.[baseMapId];
   const z = typeof storedZ === "number" ? storedZ : 0;
@@ -335,6 +344,8 @@ export default function PopperBaseMapTracePreview({
       hostAltitude: host?.y,
       topAltitude: top?.y,
       bottomAltitude: bottom?.y,
+      maxDistance: footprintDistance,
+      segments: entry.segments,
     });
     // selected ones drawn last, on top
     return list
@@ -348,6 +359,7 @@ export default function PopperBaseMapTracePreview({
     baseMap,
     hostAnnotations,
     selectedIds,
+    footprintDistance,
     width,
     height,
   ]);
@@ -709,6 +721,26 @@ export default function PopperBaseMapTracePreview({
             />
           </Tooltip>
         </Box>
+        <Tooltip title={footprintDistanceS} arrow>
+          <Box
+            onMouseDown={(e) => e.stopPropagation()}
+            sx={{ display: "flex", cursor: "default" }}
+          >
+            <FieldAnnotationHeight
+              annotation={{ id: "footprintDistance", d: footprintDistance }}
+              field="d"
+              label="±"
+              onChange={(next) =>
+                updateStored({
+                  footprintDistance:
+                    typeof next.d === "number"
+                      ? Math.abs(next.d)
+                      : DEFAULT_FOOTPRINT_DISTANCE,
+                })
+              }
+            />
+          </Box>
+        </Tooltip>
         <CountChip
           count={annotationsCount}
           on={annotationsOn}

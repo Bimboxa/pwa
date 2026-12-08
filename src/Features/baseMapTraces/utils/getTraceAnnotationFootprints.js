@@ -19,6 +19,12 @@ function getFootprintColor(annotation) {
 // - trace: { a, b } ends of the trace in host px (getBaseMapTrace).
 // - hostAltitude: world altitude (m) of the host plane.
 // - topAltitude / bottomAltitude: world altitudes of the image rows 0 / H.
+// - maxDistance (m, optional): annotations further than this from the trace
+//   are left out — measured along the normal, from the trace AS DRAWN: where
+//   an offset zone shifts it (`segments` of buildTraceSegments, with their
+//   `offset` in m along `trace.normalPxPerM`), from the shifted segment.
+//   An annotation is kept as soon as one of its points (or the middle of
+//   one of its edges) is within reach.
 // → [{ id, x, y, width, height, color }] in image px (y down). Annotations
 //   whose projection misses the image are dropped.
 export default function getTraceAnnotationFootprints({
@@ -28,6 +34,8 @@ export default function getTraceAnnotationFootprints({
   hostAltitude,
   topAltitude,
   bottomAltitude,
+  maxDistance = null,
+  segments = [],
 }) {
   const { a, b } = trace ?? {};
   const W = imageSize?.width;
@@ -46,6 +54,34 @@ export default function getTraceAnnotationFootprints({
   const toY = (altitude) =>
     ((altitude - topAltitude) / (bottomAltitude - topAltitude)) * H;
 
+  // Distance (m) of a host point to the trace as drawn, null out of its ends.
+  const n = trace.normalPxPerM;
+  const n2 = n ? n.x * n.x + n.y * n.y : 0;
+  const filterByDistance = Number.isFinite(maxDistance) && n2 > 0;
+  const getDistance = (p) => {
+    const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+    if (t < 0 || t > 1) return null;
+    const d = ((p.x - a.x) * n.x + (p.y - a.y) * n.y) / n2;
+    const offsets = segments
+      .filter((seg) => t >= seg.x0 && t <= seg.x1)
+      .map((seg) => Number(seg.offset) || 0);
+    if (!offsets.length) offsets.push(0);
+    return Math.min(...offsets.map((offset) => Math.abs(d - offset)));
+  };
+  const isWithinReach = (points) => {
+    const samples = [...points];
+    for (let i = 1; i < points.length; i += 1) {
+      samples.push({
+        x: (points[i - 1].x + points[i].x) / 2,
+        y: (points[i - 1].y + points[i].y) / 2,
+      });
+    }
+    return samples.some((p) => {
+      const distance = getDistance(p);
+      return distance != null && distance <= maxDistance;
+    });
+  };
+
   const footprints = [];
   (annotations ?? []).forEach((annotation) => {
     const points = (annotation.points ?? []).filter(
@@ -61,6 +97,7 @@ export default function getTraceAnnotationFootprints({
       t1 = Math.max(t1, t);
     });
     if (t1 < 0 || t0 > 1) return;
+    if (filterByDistance && !isWithinReach(points)) return;
 
     const base = hostAltitude + (Number(annotation.offsetZ) || 0);
     const top = base + (Number(annotation.height) || 0);
