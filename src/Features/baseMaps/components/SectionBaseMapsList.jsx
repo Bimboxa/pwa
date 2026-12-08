@@ -63,6 +63,7 @@ import Check from "@mui/icons-material/Check";
 import Close from "@mui/icons-material/Close";
 
 import DialogMergeBaseMapAsVersion from "Features/baseMapEditor/components/DialogMergeBaseMapAsVersion";
+import DialogDuplicateBaseMap from "Features/baseMaps/components/DialogDuplicateBaseMap";
 import { canMergeBaseMaps } from "Features/baseMaps/services/mergeBaseMapAsVersionsService";
 import {
   DROP_POSITIONS,
@@ -297,6 +298,7 @@ export default function SectionBaseMapsList({
   const [editingItemId, setEditingItemId] = useState(null);
   const [tempTitle, setTempTitle] = useState("");
   const [createVersionForBaseMap, setCreateVersionForBaseMap] = useState(null);
+  const [duplicateForBaseMap, setDuplicateForBaseMap] = useState(null);
   // dnd: the dragged base map (DragOverlay) + the hovered FOREIGN folder
   const [activeDragBaseMap, setActiveDragBaseMap] = useState(null);
   const [overListingId, setOverListingId] = useState(null);
@@ -971,6 +973,7 @@ export default function SectionBaseMapsList({
                         onOpenProperties={() => handleOpenProperties(map)}
                         onRename={() => handleStartRename(map)}
                         onAddVersion={() => setCreateVersionForBaseMap(map)}
+                        onDuplicate={() => setDuplicateForBaseMap(map)}
                         sx={{ color: "panel.textLight", p: 0.25 }}
                       />
                     ) : null
@@ -1055,6 +1058,12 @@ export default function SectionBaseMapsList({
           open={Boolean(createVersionForBaseMap)}
           onClose={() => setCreateVersionForBaseMap(null)}
           onConfirm={handleCreateVersionFromDialog}
+        />
+      )}
+      {duplicateForBaseMap && (
+        <DialogDuplicateBaseMap
+          baseMap={duplicateForBaseMap}
+          onClose={() => setDuplicateForBaseMap(null)}
         />
       )}
     </Box>
