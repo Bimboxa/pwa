@@ -1,6 +1,7 @@
 // contexte.json of the « Prompt IA » zip of an EXISTING Krto: its base maps
-// (real ids — the answer points at them), the listings it already has, the
-// attached files, what is asked and how to answer.
+// (real ids — the answer points at them) and how they sit in space, the
+// listings it already has with what is drawn in them (the answer may
+// continue them), the attached files, what is asked and how to answer.
 //
 // Pure: relative imports only, so it runs under `node --test`.
 
@@ -34,7 +35,7 @@ function getPointsPerCm(source, widthMeters) {
 }
 
 function describeBaseMap(baseMap) {
-  const { image, refSize, meterByPx, source } = baseMap;
+  const { image, refSize, meterByPx, source, geometry } = baseMap;
   const widthMeters =
     meterByPx > 0 && refSize?.width
       ? Math.round(meterByPx * refSize.width * 1000) / 1000
@@ -44,6 +45,26 @@ function describeBaseMap(baseMap) {
     name: baseMap.name ?? null,
     folder: baseMap.folder ?? null,
     image: { file: image.file, width: image.width, height: image.height },
+    // place in space: HORIZONTAL (plan view, `altitude` of its plane in m)
+    // or VERTICAL (elevation / section: altitudes of the top and bottom rows
+    // of the image, `traces` on the plan views it crosses)
+    ...(geometry
+      ? {
+          orientation: geometry.orientation,
+          ...(geometry.orientation === "VERTICAL"
+            ? {
+                altitudeTop: geometry.altitudeTop ?? null,
+                altitudeBottom: geometry.altitudeBottom ?? null,
+                traces: geometry.traces ?? [],
+              }
+            : { altitude: geometry.altitude ?? null }),
+          // parts of the picture shifted along the normal of the base map
+          // (metres), rings normalized in [0, 1]
+          ...(geometry.offsetZones?.length
+            ? { offsetZones: geometry.offsetZones }
+            : {}),
+        }
+      : {}),
     widthMeters,
     meterByPx: meterByPx > 0 ? meterByPx : null,
     // pixels of the PNG per centimetre of the real plan
@@ -87,8 +108,10 @@ function describeBaseMap(baseMap) {
  * @param {Array<Object>} params.baseMaps - {id, name, folder, image: {file,
  *   width, height}, refSize, meterByPx, source: {file, pageNumber,
  *   sourcePageNumber, rotation, bboxInRatio, page} | null, zooms?: [{file,
- *   row, col, width, height, frame: {x0, y0, x1, y1}}]}
- * @param {Array<{name: string, templates: Object[]}>} [params.existingListings]
+ *   row, col, width, height, frame: {x0, y0, x1, y1}}], geometry?: {orientation,
+ *   altitude | altitudeTop + altitudeBottom + traces, offsetZones}}
+ * @param {Array<{id?: string, name: string, templates: Object[], annotations?:
+ *   Object[], annotationsTotal?: number}>} [params.existingListings]
  * @param {Array<Object>} [params.attachments] - {name, file, mime, byteSize,
  *   pageCount?, pages?, csvs?}
  * @returns {Object}
@@ -125,8 +148,14 @@ export default function buildPromptIaScopeContext({
     },
     baseMaps: baseMaps.map(describeBaseMap),
     existingListings: existingListings.map((listing) => ({
+      // to copy in `existingListingId` of a listing that continues this one
+      ...(listing.id ? { id: listing.id } : {}),
       name: listing.name ?? null,
       templates: listing.templates ?? [],
+      // what is drawn already (image space, normalized) — never to redraw
+      annotations: listing.annotations ?? [],
+      annotationsTotal:
+        listing.annotationsTotal ?? listing.annotations?.length ?? 0,
     })),
     attachments: attachments.map((a) => ({
       name: a.name,
@@ -149,6 +178,10 @@ export default function buildPromptIaScopeContext({
         ...(requested.issues ? ["issues"] : []),
       ],
       scopesCount: 1,
+      // a listing of the answer continues an existing one with this key
+      ...(requested.annotations && existingListings.some((l) => l.id)
+        ? { existingListingKey: "existingListingId" }
+        : {}),
       coordinateSpaces: allHavePdf ? ["image", "pdf_user_space"] : ["image"],
       annotationTypes: requested.annotations ? SCOPE_ANNOTATION_TYPES : [],
       businessObjectListingTypes: [...requested.businessObjectListingTypes],

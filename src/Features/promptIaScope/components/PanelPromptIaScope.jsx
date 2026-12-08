@@ -99,6 +99,23 @@ export default function PanelPromptIaScope() {
     };
   }, [allBaseMaps, folders]);
 
+  // listings the answer may continue, with the templates the model can use
+  // (`subtractOnContact`: the template carves the annotations it touches)
+  const existingListings = useMemo(
+    () =>
+      (listings ?? []).map((listing) => ({
+        id: listing.id,
+        name: listing.name,
+        templates: getVisibleListingTemplates(templates, listing.id)
+          .filter(isPromptIaTemplate)
+          .map((template) => ({
+            ...summarizeTemplateForPrompt(template),
+            ...(template.subtractOnContact ? { subtractOnContact: true } : {}),
+          })),
+      })),
+    [listings, templates]
+  );
+
   // state
 
   const [uncheckedKindKeys, setUncheckedKindKeys] = useState([]);
@@ -135,12 +152,7 @@ export default function PanelPromptIaScope() {
             entries,
             baseMaps,
             folderNameByListingId,
-            existingListings: (listings ?? []).map((listing) => ({
-              name: listing.name,
-              templates: getVisibleListingTemplates(templates, listing.id)
-                .filter(isPromptIaTemplate)
-                .map(summarizeTemplateForPrompt),
-            })),
+            existingListings,
             requested,
             format,
             zooms,
@@ -149,6 +161,7 @@ export default function PanelPromptIaScope() {
 
   const output = useImportPromptIaScopeOutput({
     baseMaps,
+    existingListings,
     businessObjectListingTypes: accepted.businessObjectListingTypes,
     issuesEnabled: accepted.issues,
   });

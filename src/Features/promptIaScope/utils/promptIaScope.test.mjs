@@ -451,3 +451,221 @@ test("import option: base maps without annotations are left out", () => {
   );
   assert.equal(data.baseMaps.length, 4);
 });
+
+const EXISTING_LISTINGS = [
+  {
+    id: "listing_real",
+    name: "Repérage ITE",
+    templates: [
+      { id: "tpl_real_facade", label: "Façade", type: "POLYLINE", height: 3 },
+      {
+        id: "tpl_real_window",
+        label: "Fenêtre A",
+        type: "POLYGON",
+        subtractOnContact: true,
+      },
+    ],
+    annotations: [
+      {
+        annotationTemplateId: "tpl_real_facade",
+        baseMapId: "bm_real_1",
+        type: "POLYLINE",
+        points: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.6, y: 0.1 },
+        ],
+      },
+    ],
+    annotationsTotal: 1,
+  },
+];
+
+const continuedAnswer = () => ({
+  version: "1.0",
+  coordinateSpace: "image",
+  scopes: [
+    {
+      name: "Repérage",
+      listings: [
+        {
+          existingListingId: "listing_real",
+          annotationTemplates: [
+            // an existing template copied back, and a new one
+            { id: "tpl_real_window", label: "Fenêtre A", type: "POLYGON" },
+            { id: "tpl_door", label: "Porte", type: "POLYGON" },
+          ],
+          annotations: [
+            {
+              id: "a1",
+              type: "POLYGON",
+              baseMapId: "bm_real_1",
+              annotationTemplateId: "tpl_real_window",
+              closeLine: true,
+              points: [
+                { x: 0.2, y: 0.2 },
+                { x: 0.3, y: 0.2 },
+                { x: 0.3, y: 0.3 },
+              ],
+            },
+            {
+              id: "a2",
+              type: "POLYGON",
+              baseMapId: "bm_real_1",
+              annotationTemplateId: "tpl_door",
+              closeLine: true,
+              points: [
+                { x: 0.5, y: 0.2 },
+                { x: 0.6, y: 0.2 },
+                { x: 0.6, y: 0.3 },
+              ],
+            },
+          ],
+        },
+      ],
+      businessObjectListings: [
+        {
+          name: "DPGF",
+          type: "QUANTITY",
+          businessObjects: [
+            {
+              id: "o1",
+              parentId: null,
+              label: "Façades",
+              unit: "ML",
+              annotationTemplateIds: ["tpl_real_facade"],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+test("contexte.json carries what is drawn already and the base map geometry", () => {
+  const kinds = getAvailablePromptIaScopeKinds(MODULES);
+  const context = buildPromptIaScopeContext({
+    project: { name: "ITE Danton" },
+    scopeName: "Métré ITE",
+    requested: getPromptIaScopeRequest(kinds, ["ANNOTATIONS"]),
+    baseMaps: [
+      {
+        id: "bm_real_1",
+        name: "Etage 1",
+        image: { file: "plan-01.png", width: 100, height: 100 },
+        refSize: { width: 100, height: 100 },
+        meterByPx: 0.1,
+        source: null,
+        geometry: { orientation: "HORIZONTAL", altitude: 3 },
+      },
+      {
+        id: "bm_real_2",
+        name: "Façade 1",
+        image: { file: "plan-02.png", width: 100, height: 100 },
+        refSize: { width: 100, height: 100 },
+        meterByPx: 0.1,
+        source: null,
+        geometry: {
+          orientation: "VERTICAL",
+          altitudeTop: 26,
+          altitudeBottom: -1,
+          traces: [
+            {
+              baseMapId: "bm_real_1",
+              a: { x: 0.1, y: 0.2 },
+              b: { x: 0.9, y: 0.2 },
+              offsetPerMeter: { x: 0, y: -0.01 },
+            },
+          ],
+          offsetZones: [
+            {
+              label: "Z-01",
+              offset: -0.4,
+              polygon: [
+                [0, 0],
+                [0.5, 0],
+                [0.5, 1],
+                [0, 1],
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    existingListings: EXISTING_LISTINGS,
+  });
+
+  const [plan, facade] = context.baseMaps;
+  assert.equal(plan.orientation, "HORIZONTAL");
+  assert.equal(plan.altitude, 3);
+  assert.equal(plan.traces, undefined);
+  assert.equal(facade.orientation, "VERTICAL");
+  assert.equal(facade.altitudeTop, 26);
+  assert.equal(facade.traces[0].baseMapId, "bm_real_1");
+  assert.equal(facade.offsetZones[0].offset, -0.4);
+
+  const [listing] = context.existingListings;
+  assert.equal(listing.id, "listing_real");
+  assert.equal(listing.templates[1].subtractOnContact, true);
+  assert.equal(listing.annotations.length, 1);
+  assert.equal(listing.annotationsTotal, 1);
+  assert.equal(context.output.existingListingKey, "existingListingId");
+
+  const markdown = buildPromptIaScopeInstructions({
+    context,
+    scopeBody,
+    projectBody,
+  });
+  assert.match(markdown, /## Poursuivre un repérage existant/);
+  assert.match(markdown, /## Géométrie des fonds de plan/);
+  assert.match(markdown, /## Modèles « au contact »/);
+  assert.match(markdown, /« Repérage ITE », `id` `listing_real`/);
+  assert.match(markdown, /chaque `existingListingId` est un `id`/);
+});
+
+test("a listing of the answer continues an existing one", () => {
+  const prepared = preparePromptIaScopeOutput(continuedAnswer(), {
+    ...OPTIONS,
+    existingListings: EXISTING_LISTINGS,
+  });
+  assert.equal(prepared.ok, true, prepared.error);
+  const [listing] = prepared.scope.listings;
+  assert.equal(listing.isExisting, true);
+  // the real ids are kept: listing, existing template
+  assert.equal(listing.id, "listing_real");
+  assert.equal(listing.name, "Repérage ITE");
+  assert.equal(listing.annotations[0].annotationTemplateId, "tpl_real_window");
+  // only the NEW template is created, with a fresh id
+  assert.equal(listing.annotationTemplates.length, 1);
+  assert.notEqual(listing.annotationTemplates[0].id, "tpl_door");
+  assert.equal(
+    listing.annotations[1].annotationTemplateId,
+    listing.annotationTemplates[0].id
+  );
+  // the existing templates its annotations use, for the import
+  assert.deepEqual(
+    listing.existingAnnotationTemplates.map((t) => t.id),
+    ["tpl_real_window"]
+  );
+  // an article linked to an existing template by its real id
+  const [quantities] = prepared.scope.businessObjectListings;
+  assert.deepEqual(quantities.items[0].linkedTemplateIds, ["tpl_real_facade"]);
+  assert.ok(prepared.chips.includes("1 liste complétée"));
+  assert.ok(!prepared.chips.some((chip) => /^1 liste$/.test(chip)));
+});
+
+test("an unknown existingListingId falls back to a new listing", () => {
+  const json = continuedAnswer();
+  json.scopes[0].listings[0].existingListingId = "listing_gone";
+  json.scopes[0].listings[0].name = "Ouvertures";
+  json.scopes[0].businessObjectListings = [];
+  const prepared = preparePromptIaScopeOutput(json, {
+    ...OPTIONS,
+    existingListings: EXISTING_LISTINGS,
+  });
+  assert.equal(prepared.ok, true, prepared.error);
+  const [listing] = prepared.scope.listings;
+  assert.equal(listing.isExisting, undefined);
+  assert.notEqual(listing.id, "listing_gone");
+  assert.equal(listing.annotationTemplates.length, 2);
+  assert.ok(prepared.warnings.some((w) => /existingListingId inconnu/.test(w)));
+});

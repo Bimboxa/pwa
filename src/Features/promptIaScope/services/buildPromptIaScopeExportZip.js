@@ -18,6 +18,10 @@ import projectBody from "Features/promptIaProject/docs/PROMPT_IA_PROJECT_INSTRUC
 import scopeBody from "../docs/PROMPT_IA_EXISTING_SCOPE_INSTRUCTIONS.md?raw";
 
 import buildBaseMapZoomTiles from "./buildBaseMapZoomTiles";
+import getPromptIaBaseMapGeometriesService from "./getPromptIaBaseMapGeometriesService";
+import getPromptIaExistingAnnotationsService, {
+  MAX_EXISTING_ANNOTATIONS,
+} from "./getPromptIaExistingAnnotationsService";
 
 import buildPromptIaScopeContext from "../utils/buildPromptIaScopeContext";
 import buildPromptIaScopeInstructions from "../utils/buildPromptIaScopeInstructions";
@@ -193,7 +197,9 @@ export async function addAttachment({ zip, entry, taken, warnings }) {
  * @param {Array<{path: string, file: File}>} [params.entries] - attachments
  * @param {Array<Object>} params.baseMaps - BaseMap instances, in order
  * @param {Object} [params.folderNameByListingId] - base map folder names
- * @param {Array<{name: string, templates: Object[]}>} [params.existingListings]
+ * @param {Array<{id: string, name: string, templates: Object[]}>} [params.existingListings]
+ *   annotation listings of the Krto; their annotations on the sent base maps
+ *   are read here and joined (what is drawn already, to continue)
  * @param {{annotations: boolean, businessObjectListingTypes: string[], issues: boolean}} params.requested
  * @param {"zip"|"json"} [params.format] - how the model must answer
  * @param {boolean} [params.zooms] - add the zoom tiles of each base map
@@ -255,14 +261,54 @@ export default async function buildPromptIaScopeExportZip({
   for (const entry of entries)
     attachments.push(await addAttachment({ zip, entry, taken, warnings }));
 
+  // where the base maps sit in space (plans / elevations, offset zones)
+  let geometryByBaseMapId = {};
+  try {
+    geometryByBaseMapId = await getPromptIaBaseMapGeometriesService({
+      baseMaps,
+    });
+  } catch (e) {
+    warnings.push(
+      `Géométrie des fonds de plan non jointe : ${errorMessage(e)}`
+    );
+  }
+  const placedBaseMaps = describedBaseMaps.map((described) => ({
+    ...described,
+    geometry: geometryByBaseMapId[described.id] ?? null,
+  }));
+
+  // what is drawn already in the listings, on the base maps sent
+  let existing = {
+    annotationsByListingId: {},
+    totalByListingId: {},
+    truncated: false,
+  };
+  try {
+    existing = await getPromptIaExistingAnnotationsService({
+      listings: existingListings,
+      baseMapIds: describedBaseMaps.map((described) => described.id),
+    });
+  } catch (e) {
+    warnings.push(`Annotations existantes non jointes : ${errorMessage(e)}`);
+  }
+  if (existing.truncated)
+    warnings.push(
+      `Annotations existantes limitées aux ${MAX_EXISTING_ANNOTATIONS} premières.`
+    );
+  const listingsWithAnnotations = existingListings.map((listing) => ({
+    ...listing,
+    annotations: existing.annotationsByListingId[listing.id] ?? [],
+    annotationsTotal: existing.totalByListingId[listing.id] ?? 0,
+  }));
+
   const context = buildPromptIaScopeContext({
     project,
     scopeName,
     description,
     requested,
     format,
-    baseMaps: describedBaseMaps,
-    existingListings,
+    baseMaps: placedBaseMaps,
+    existingListings: listingsWithAnnotations,
     attachments,
   });
   zip.file(

@@ -53,6 +53,13 @@ function describeBaseMap(baseMap) {
   return `- ${files} — « ${baseMap.name ?? "Fond de plan"} »${folder}, \`id\` \`${baseMap.id}\`${scale}${zooms}`;
 }
 
+function describeExistingListing(listing) {
+  const templates = listing.templates?.length ?? 0;
+  const total = listing.annotationsTotal ?? listing.annotations?.length ?? 0;
+  const id = listing.id ? `, \`id\` \`${listing.id}\`` : "";
+  return `- « ${listing.name ?? "Liste"} »${id} — ${templates} modèle(s), ${total} annotation(s) déjà dessinée(s)`;
+}
+
 function buildZoomsSection(context) {
   const zoomed = context.baseMaps.find((baseMap) => baseMap.zooms?.length);
   if (!zoomed) return null;
@@ -247,6 +254,12 @@ function buildChecks(context) {
       ? [
           "- chaque `baseMapId` est un `id` de `contexte.json` → `baseMaps` ;",
           "- chaque `annotationTemplateId` existe dans la liste de l'annotation et les types concordent ;",
+          ...(context.output.existingListingKey
+            ? [
+                "- chaque `existingListingId` est un `id` de `contexte.json` → `existingListings`, et ses annotations n'utilisent que les modèles de cette liste (existants ou déclarés) ;",
+                "- aucune annotation ne redessine un élément déjà présent dans `existingListings[].annotations` ;",
+              ]
+            : []),
           "- en espace `image`, toutes les coordonnées sont dans `[0, 1]` ;",
           ...(context.baseMaps.some((baseMap) => baseMap.zooms?.length)
             ? [
@@ -362,6 +375,14 @@ export default function buildPromptIaScopeInstructions({
       ...(context.baseMaps.length
         ? context.baseMaps.map(describeBaseMap)
         : ["- (aucun fond de plan dans ce Krto)"]),
+      ...(requested.annotations && context.existingListings?.length
+        ? [
+            "",
+            "**Listes déjà dans le Krto** (à poursuivre plutôt qu'à refaire)",
+            "",
+            ...context.existingListings.map(describeExistingListing),
+          ]
+        : []),
       ...(context.attachments.length
         ? [
             "",
