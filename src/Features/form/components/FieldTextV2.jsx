@@ -39,8 +39,13 @@ export default function FieldTextV2({ value, onChange, options, label }) {
 
   const [tempValue, setTempValue] = useState(value ?? "");
 
+  // Sync from the outside value, except when it is just the trimmed echo of
+  // what is being typed (live onChange sends the trimmed text): keeping the
+  // local text preserves the trailing space while typing.
   useEffect(() => {
-    setTempValue(value ?? "");
+    setTempValue((current) =>
+      String(current ?? "").trim() === String(value ?? "") ? current : value ?? ""
+    );
   }, [value]);
 
   const { recognitionRef, recordingRef } = useRecognition(
@@ -74,6 +79,9 @@ export default function FieldTextV2({ value, onChange, options, label }) {
 
   function handleOnBlur() {
     let newValue = tempValue.toString().trim();
+
+    // Whitespace is trimmed in the field at commit only, never while typing.
+    if (newValue !== tempValue) setTempValue(newValue);
 
     // Unchanged value: no commit (avoids a write on every focus loss).
     if (newValue === String(value ?? "").trim()) return;
