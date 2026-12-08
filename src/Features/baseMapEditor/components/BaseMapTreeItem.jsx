@@ -63,6 +63,7 @@ import {
   noShiftStrategy,
 } from "Features/baseMaps/utils/baseMapDropPosition";
 import DialogCreateBaseMapVersion from "./DialogCreateBaseMapVersion";
+import DialogDuplicateBaseMap from "Features/baseMaps/components/DialogDuplicateBaseMap";
 import IconButtonMoreActionsBaseMap from "./IconButtonMoreActionsBaseMap";
 import IconButtonMoreActionsBaseMapListing from "./IconButtonMoreActionsBaseMapListing";
 import IconButtonMoreActionsBaseMapVersion from "./IconButtonMoreActionsBaseMapVersion";
@@ -191,6 +192,7 @@ function SortableBaseMapRow({
   isVersionsExpanded,
   onToggleVersions,
   onAddVersion,
+  onDuplicate,
   onOpenProperties,
   dropIndicator = null, // null | "BEFORE" | "INSIDE" | "AFTER" (dnd target)
 }) {
@@ -370,6 +372,7 @@ function SortableBaseMapRow({
             onOpenProperties={onOpenProperties}
             onRename={onStartEdit}
             onAddVersion={onAddVersion}
+            onDuplicate={onDuplicate}
           />
         </Box>
       )}
@@ -408,6 +411,7 @@ export default function BaseMapTreeItem({
   const [editingItemId, setEditingItemId] = useState(null);
   const [tempTitle, setTempTitle] = useState("");
   const [createVersionForBaseMap, setCreateVersionForBaseMap] = useState(null);
+  const [duplicateForBaseMap, setDuplicateForBaseMap] = useState(null);
 
   // helpers
 
@@ -730,6 +734,7 @@ export default function BaseMapTreeItem({
                         dispatch(toggleBaseMapVersionsExpanded(baseMap.id))
                       }
                       onAddVersion={() => setCreateVersionForBaseMap(baseMap)}
+                      onDuplicate={() => setDuplicateForBaseMap(baseMap)}
                       onOpenProperties={() =>
                         handleOpenBaseMapProperties(baseMap)
                       }
@@ -776,6 +781,12 @@ export default function BaseMapTreeItem({
           open={!!createVersionForBaseMap}
           onClose={() => setCreateVersionForBaseMap(null)}
           onConfirm={handleCreateVersionFromDialog}
+        />
+      )}
+      {duplicateForBaseMap && (
+        <DialogDuplicateBaseMap
+          baseMap={duplicateForBaseMap}
+          onClose={() => setDuplicateForBaseMap(null)}
         />
       )}
     </Box>

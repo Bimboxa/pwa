@@ -17,6 +17,7 @@ import useDeleteBaseMap, {
 import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
 import useRegenerateBaseMapEligibility from "Features/baseMaps/hooks/useRegenerateBaseMapEligibility";
 import useOpenRegenerateBaseMap from "Features/baseMaps/hooks/useOpenRegenerateBaseMap";
+import { canDuplicateBaseMap } from "Features/baseMaps/services/duplicateBaseMapService";
 import db from "App/db/db";
 
 export default function IconButtonMoreActionsBaseMap({
@@ -25,6 +26,7 @@ export default function IconButtonMoreActionsBaseMap({
   onRename,
   onEditRef,
   onAddVersion,
+  onDuplicate,
   ...iconButtonProps
 }) {
   const dispatch = useDispatch();
@@ -35,6 +37,7 @@ export default function IconButtonMoreActionsBaseMap({
   const renameS = "Renommer";
   const editRefS = "Modifier la référence";
   const addVersionS = "Nouvelle version";
+  const duplicateS = "Dupliquer";
   const regenerateS = "Régénérer depuis le PDF";
   const deleteS = "Supprimer le fond de plan";
 
@@ -100,6 +103,11 @@ export default function IconButtonMoreActionsBaseMap({
     onAddVersion?.();
   }
 
+  function handleDuplicate() {
+    setAnchorEl(null);
+    onDuplicate?.();
+  }
+
   async function handleRegenerate() {
     setAnchorEl(null);
     await openRegenerateBaseMap(baseMap);
@@ -148,6 +156,9 @@ export default function IconButtonMoreActionsBaseMap({
         {onEditRef && <MenuItem onClick={handleEditRef}>{editRefS}</MenuItem>}
         {!isDetail && (
           <MenuItem onClick={handleAddVersion}>{addVersionS}</MenuItem>
+        )}
+        {onDuplicate && canDuplicateBaseMap(baseMap) && (
+          <MenuItem onClick={handleDuplicate}>{duplicateS}</MenuItem>
         )}
         {regenerateEligibility.show && (
           <Tooltip title={regenerateEligibility.reason ?? ""} placement="left">
