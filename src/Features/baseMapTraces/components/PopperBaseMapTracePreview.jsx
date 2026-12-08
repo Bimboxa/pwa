@@ -18,6 +18,8 @@ import {
   Box,
   Checkbox,
   IconButton,
+  Menu,
+  MenuItem,
   Paper,
   Switch,
   ToggleButton,
@@ -26,6 +28,7 @@ import {
 } from "@mui/material";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import CloseIcon from "@mui/icons-material/Close";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import FlipIcon from "@mui/icons-material/Flip";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
@@ -51,9 +54,15 @@ import getPlanPolylineFromElevationRect from "../utils/getPlanPolylineFromElevat
 import createPlanPolylineFromElevationRectService, {
   PLAN_POLYLINE_DRAFT_KEY,
 } from "../services/createPlanPolylineFromElevationRectService";
-import { setSelectedItem } from "Features/selection/selectionSlice";
+import {
+  setSelectedItem,
+  removeSelectedItem,
+  toggleItemSelection,
+} from "Features/selection/selectionSlice";
+import buildAnnotationSelectionItem from "Features/annotations/utils/buildAnnotationSelectionItem";
 import { setToaster } from "Features/layout/layoutSlice";
 import baseMapNormalizedToWorld from "Features/baseMaps/js/baseMapNormalizedToWorld";
+import { applyBaseMapMatrix } from "Features/baseMaps/js/getBaseMapToBaseMapPxMatrix";
 import { OFFSET_ZONE_COLOR } from "Features/offsetZones/utils/offsetZonePredicates";
 import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
@@ -127,6 +136,8 @@ function CountChip({ count, on, title, onToggle }) {
 const MOVE_SNAP_PX = 12;
 const MOVE_COMMIT_FALLBACK_MS = 1500;
 const MOVE_COLOR = "#ff3d00";
+// screen px around a footprint still selecting it on a click
+const SELECT_REACH_PX = 4;
 
 // Shift: the destination is kept on the horizontal / vertical of the
 // grabbed corner (the dominant direction of the move).
@@ -150,6 +161,27 @@ function findNearestCorner(footprints, point, reach) {
         }
       });
     });
+  });
+  return best;
+}
+
+// Footprint under `point` (image px), `reach` widening the flat / thin ones.
+// Several stacked: the smallest one, the one the others would hide.
+function findFootprintAt(footprints, point, reach) {
+  let best = null;
+  let bestArea = Infinity;
+  footprints.forEach((f) => {
+    const inside =
+      point.x >= f.x - reach &&
+      point.x <= f.x + f.width + reach &&
+      point.y >= f.y - reach &&
+      point.y <= f.y + f.height + reach;
+    if (!inside) return;
+    const area = f.width * f.height;
+    if (area < bestArea) {
+      bestArea = area;
+      best = f;
+    }
   });
   return best;
 }
@@ -191,12 +223,21 @@ function isTypingTarget(target) {
 // l'élévation » command (pinned, with a close button): the annotations
 // selected in the editor are then highlighted on the image, even with the
 // host badge off.
+// `traces`: the VERTICAL base maps crossing a plan displayed in the editor
+// (useBaseMapTracePreviewEntries) — whatever the eyes of the base maps list.
+// The name in the header is a selector among them: picking one pins the
+// view on it.
+// `overlays` (useBaseMapOverlays): the annotations of the plans overlaid on
+// the host with their annotations on (badge of the base maps list) are
+// projected too, from the altitude of their own plan — shown only, neither
+// selected nor moved from here.
 // Over the image the pointer is a crosshair and the bottom band reads its
 // altitude live (« Z = … m »).
 // One instance per editor (`viewerKey`), only the displayed one renders.
 export default function PopperBaseMapTracePreview({
   traces,
   annotations,
+  overlays,
   hostBaseMap,
   viewerKey = null,
   readOnly = false,
@@ -218,6 +259,7 @@ export default function PopperBaseMapTracePreview({
   const moveDropS = "Cliquez la destination (Maj : horizontal / vertical)";
   const closeS = "Fermer la vue de l'élévation";
   const showAnnotationsS = "Projeter les annotations du plan";
+  const pickBaseMapS = "Choisir l'élévation affichée";
   const hideAnnotationsS = "Masquer les annotations du plan";
   const showOwnAnnotationsS = "Afficher les annotations de l'élévation";
   const hideOwnAnnotationsS = "Masquer les annotations de l'élévation";
@@ -254,7 +296,7 @@ export default function PopperBaseMapTracePreview({
     ? (traces?.find((t) => t.baseMap.id === selectedId) ?? null)
     : null;
   // Pinned (« Vue de l'élévation »): the last previewed base map stays,
-  // else the first trace of the editor.
+  // else the first one crossing a displayed plan.
   const pinnedEntry = pinned
     ? (traces?.find((t) => t.baseMap.id === lastPreviewBaseMapId) ??
       traces?.[0] ??
@@ -277,6 +319,7 @@ export default function PopperBaseMapTracePreview({
   const altitudeRef = useRef(null);
   const [stored, setStored] = useState(readStored);
   const [measuring, setMeasuring] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState(null);
   // « Déplacer »: `moveHover` is the corner under the pointer ({ id, x, y },
   // image px), `grab` the footprint in hand: { id, corner, cursor, origin
   // (x / y of the footprint when grabbed), committing }.
@@ -326,7 +369,30 @@ export default function PopperBaseMapTracePreview({
       ),
     [annotations]
   );
-  const annotationsCount = hostAnnotations.length;
+  // Annotations of the overlaid plans, brought to the px of the host.
+  const overlayAnnotations = useMemo(() => {
+    const result = [];
+    (overlays ?? []).forEach((overlay) => {
+      if (!overlay.showAnnotations || !overlay.annotations?.length) return;
+      const foreignAltitude = baseMapNormalizedToWorld(
+        { x: 0.5, y: 0.5 },
+        overlay.baseMap
+      )?.y;
+      if (!Number.isFinite(foreignAltitude)) return;
+      overlay.annotations.forEach((a) => {
+        if (a.isBaseMapAnnotation || a.isOffsetZone || !a.points?.length) {
+          return;
+        }
+        result.push({
+          ...a,
+          points: a.points.map((p) => applyBaseMapMatrix(overlay.matrix, p)),
+          foreignAltitude,
+        });
+      });
+    });
+    return result;
+  }, [overlays]);
+  const annotationsCount = hostAnnotations.length + overlayAnnotations.length;
   const ownAnnotationsCount = annotationsCountByBaseMapId[baseMapId] ?? 0;
   const hoverX = hover && hover.baseMapId === baseMapId ? hover.x : null;
 
@@ -347,10 +413,11 @@ export default function PopperBaseMapTracePreview({
   const footprints = useMemo(() => {
     if (!entry || !hostBaseMap) return [];
     // chip off: only the annotations selected in the editor
+    const all = overlayAnnotations.length
+      ? [...hostAnnotations, ...overlayAnnotations]
+      : hostAnnotations;
     const shown =
-      annotationsOn || moving
-        ? hostAnnotations
-        : hostAnnotations.filter((a) => selectedIds.has(a.id));
+      annotationsOn || moving ? all : all.filter((a) => selectedIds.has(a.id));
     if (!shown.length) return [];
     const top = baseMapNormalizedToWorld({ x: 0.5, y: 0 }, baseMap);
     const bottom = baseMapNormalizedToWorld({ x: 0.5, y: 1 }, baseMap);
@@ -376,6 +443,7 @@ export default function PopperBaseMapTracePreview({
     hostBaseMap,
     baseMap,
     hostAnnotations,
+    overlayAnnotations,
     selectedIds,
     footprintDistance,
     width,
@@ -454,6 +522,16 @@ export default function PopperBaseMapTracePreview({
 
   // handlers
 
+  // Selector of the header: the view is pinned on the picked base map (a
+  // selected trace would keep the view on its own base map: it is dropped).
+  const pickBaseMap = (id) => {
+    setMenuAnchor(null);
+    if (id === baseMapId) return;
+    dispatch(setLastPreviewBaseMapId(id));
+    dispatch(setElevationViewPinned(true));
+    if (selectedId) dispatch(setSelectedItem(null));
+  };
+
   const updateStored = (patch) => {
     writeStored(patch);
     setStored((prev) => ({ ...prev, ...patch }));
@@ -489,6 +567,7 @@ export default function PopperBaseMapTracePreview({
   const moveRef = useRef(null);
   moveRef.current = {
     moving,
+    measuring,
     grab,
     footprints,
     hostAnnotations,
@@ -657,13 +736,39 @@ export default function PopperBaseMapTracePreview({
     );
   };
 
+  // No tool on: a click on a footprint toggles the selection of its
+  // annotation in the editor (Shift: within a multiple selection).
+  const toggleFootprintSelection = (point, event) => {
+    const { footprints: list, hostAnnotations: hosts } = moveRef.current;
+    const k = viewportRef.current?.getCameraMatrix?.()?.k;
+    // (only the annotations of the host plan: not the overlaid ones)
+    const hostIds = new Set(hosts.map((a) => a.id));
+    const footprint = findFootprintAt(
+      list.filter((f) => hostIds.has(f.id) && !isForeignFootprintId(f.id)),
+      point,
+      SELECT_REACH_PX / (k > 0 ? k : 1)
+    );
+    if (!footprint) return;
+    const item = buildAnnotationSelectionItem(
+      hosts.find((a) => a.id === footprint.id)
+    );
+    if (!item) return;
+    if (event?.shiftKey) dispatch(toggleItemSelection(item));
+    else if (footprint.selected) dispatch(removeSelectedItem(item.id));
+    else dispatch(setSelectedItem(item));
+  };
+
   const handleImageClick = ({ point, event }) => {
     if (rectToolRef.current && point) {
       handleRectClick({ point });
       return;
     }
     const { moving: on, grab: current } = moveRef.current;
-    if (!on || !point) return;
+    if (!point) return;
+    if (!on) {
+      if (!moveRef.current.measuring) toggleFootprintSelection(point, event);
+      return;
+    }
     if (!current) {
       const corner = findMovableCorner(point);
       if (!corner) return;
@@ -792,13 +897,51 @@ export default function PopperBaseMapTracePreview({
         }}
       >
         <DragIndicatorIcon fontSize="small" sx={{ color: "panel.textLight" }} />
-        <Typography
-          variant="body2"
-          noWrap
-          sx={{ fontWeight: 600, color: "panel.textPrimary", minWidth: 0 }}
+        <Tooltip title={pickBaseMapS} arrow enterDelay={600}>
+          <Box
+            role="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => setMenuAnchor(e.currentTarget)}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              minWidth: 0,
+              pl: 0.5,
+              borderRadius: 1,
+              cursor: "pointer",
+              "&:hover": { bgcolor: "action.hover" },
+            }}
+          >
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{ fontWeight: 600, color: "panel.textPrimary", minWidth: 0 }}
+            >
+              {baseMap.name}
+            </Typography>
+            <ArrowDropDownIcon
+              fontSize="small"
+              sx={{ color: "panel.textLight" }}
+            />
+          </Box>
+        </Tooltip>
+        <Menu
+          anchorEl={menuAnchor}
+          open={Boolean(menuAnchor)}
+          onClose={() => setMenuAnchor(null)}
+          onMouseDown={(e) => e.stopPropagation()}
         >
-          {baseMap.name}
-        </Typography>
+          {(traces ?? []).map((t) => (
+            <MenuItem
+              key={t.baseMap.id}
+              dense
+              selected={t.baseMap.id === baseMapId}
+              onClick={() => pickBaseMap(t.baseMap.id)}
+            >
+              {t.baseMap.name}
+            </MenuItem>
+          ))}
+        </Menu>
         <CountChip
           count={ownAnnotationsCount}
           on={ownAnnotationsOn}
@@ -1077,10 +1220,19 @@ export default function PopperBaseMapTracePreview({
                 ]),
           ].map(({ key, on, title, Icon }) => (
             <Tooltip key={key} title={title} arrow>
+              {/* armed tool: filled, like a selected toggle button */}
               <IconButton
                 size="small"
-                color={on ? "primary" : "default"}
+                aria-pressed={on}
                 onClick={() => setTool(on ? null : key)}
+                sx={{
+                  borderRadius: 1.5,
+                  ...(on && {
+                    bgcolor: "primary.main",
+                    color: "primary.contrastText",
+                    "&:hover": { bgcolor: "primary.dark" },
+                  }),
+                }}
               >
                 <Icon sx={{ fontSize: 18 }} />
               </IconButton>

@@ -9,6 +9,9 @@ import { createSlice } from "@reduxjs/toolkit";
 //     PopperBaseMapTraceSegment — { baseMapId, key, kind, zoneId, x0, x1 };
 //   - `tracedBaseMapIds`: the base maps currently drawn as a trace by the
 //     displayed 2D editor (mirror of useBaseMapTraces, read by the commands);
+//   - `previewBaseMapIds`: the VERTICAL base maps the elevation view popper
+//     can show in the displayed 2D editor — the ones crossing its main base
+//     map (mirror of useBaseMapTracePreviewEntries, read by the commands);
 //   - `flippedByBaseMapId`: base maps looked at from behind in the trace
 //     preview popper (image mirrored) — a view option, the pose is untouched.
 //   - `elevationViewPinned`: « Vue de l'élévation » command — the preview
@@ -20,6 +23,7 @@ const initialState = {
   breakpointsByBaseMapId: {},
   selectedSegment: null,
   tracedBaseMapIds: [],
+  previewBaseMapIds: [],
   flippedByBaseMapId: {},
 };
 
@@ -71,6 +75,9 @@ const baseMapTracesSlice = createSlice({
     setTracedBaseMapIds: (state, action) => {
       state.tracedBaseMapIds = action.payload ?? [];
     },
+    setPreviewBaseMapIds: (state, action) => {
+      state.previewBaseMapIds = action.payload ?? [];
+    },
   },
 });
 
@@ -80,6 +87,7 @@ export const {
   removeTraceBreakpoints,
   setSelectedTraceSegment,
   setTracedBaseMapIds,
+  setPreviewBaseMapIds,
   toggleTraceFlipped,
   setElevationViewPinned,
   setLastPreviewBaseMapId,

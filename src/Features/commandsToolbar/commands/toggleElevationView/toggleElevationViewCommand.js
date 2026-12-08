@@ -8,8 +8,8 @@ import { EDITOR_2D } from "../../constants/commandEditors";
 // (Features/baseMapTraces/PopperBaseMapTracePreview) on screen in the 2D
 // editor, on the last VERTICAL base map whose trace was selected — instead
 // of only while that trace is selected. The annotations selected in the
-// editor are then highlighted on the elevation. Enabled while the editor
-// draws at least one trace. `usesSelection`: the view reads the selected
+// editor are then highlighted on the elevation. Enabled while a
+// VERTICAL base map crosses the main one, whatever the eyes of the list. `usesSelection`: the view reads the selected
 // annotations, so the command stays in the toolbar while one is selected.
 export default {
   key: "TOGGLE_ELEVATION_VIEW",
@@ -22,7 +22,7 @@ export default {
     if (!ctx.hasBaseMapTraces) {
       return {
         enabled: false,
-        reason: "Affichez d'abord un fond de plan vertical (élévation)",
+        reason: "Aucune élévation ne coupe les fonds de plan affichés",
       };
     }
     return { enabled: true };
