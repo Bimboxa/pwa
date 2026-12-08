@@ -3715,6 +3715,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               annotations={annotations}
               hostBaseMap={baseMap}
               viewerKey={forViewerKey}
+              readOnly={isReadOnlyScope}
             />
             {/* MAP instance only, like the avatar (LayerScaleFigure2d) */}
             {forViewerKey === "MAP" && (
