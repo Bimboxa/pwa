@@ -4,10 +4,15 @@ import { useState, useRef, useCallback, useEffect } from "react";
  * Hook that provides drag behavior for floating panels.
  * Extracted from PopperBox drag logic.
  *
+ * `initialPosition` (optional): offset to start from, for a panel that
+ * restores where it was left. `reset` returns to the CSS default place.
+ *
  * @returns {{ position: { x: number, y: number }, isDragging: React.MutableRefObject<boolean>, handleMouseDown: (e: MouseEvent) => void }}
  */
-export default function usePanelDrag() {
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+export default function usePanelDrag({ initialPosition } = {}) {
+  const [position, setPosition] = useState(
+    () => initialPosition ?? { x: 0, y: 0 }
+  );
   const isDragging = useRef(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
   const startOffset = useRef({ x: 0, y: 0 });
@@ -48,5 +53,7 @@ export default function usePanelDrag() {
     };
   }, [handleMouseMove, handleMouseUp]);
 
-  return { position, isDragging, handleMouseDown };
+  const reset = useCallback(() => setPosition({ x: 0, y: 0 }), []);
+
+  return { position, isDragging, handleMouseDown, reset };
 }

@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   setScaleFigureEnabled,
   setScaleFigureKey,
+  setScaleFigureSectionViewVisible,
 } from "Features/scaleFigure/scaleFigureSlice";
 
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
@@ -14,6 +15,7 @@ import {
   ButtonBase,
   IconButton,
   Popover,
+  Switch,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -33,7 +35,8 @@ import { getActiveThreedEditor } from "Features/threedEditor/services/threedEdit
 // small arrow opening the outfits of the character (one name for all, set in
 // the configuration), laid out side by side. Picking an outfit also shows the
 // character; in the 3D editor the header carries a focus button zooming the
-// camera on it. In a menu (right-click shortcuts) only the toggle is offered.
+// camera on it. Below the outfits, a switch shows / hides the section view of
+// the 2D editor (PopperScaleFigureSectionView). In a menu (right-click shortcuts) only the toggle is offered.
 export default function ButtonToggleScaleFigure({
   command,
   state,
@@ -47,6 +50,7 @@ export default function ButtonToggleScaleFigure({
 
   const pickS = "Choisir le personnage";
   const focusS = "Zoomer sur le personnage";
+  const sectionViewS = "Vue en coupe (2D)";
 
   // data
 
@@ -55,6 +59,9 @@ export default function ButtonToggleScaleFigure({
   const isThreed = useSelector(selectEffectiveViewerKey) === "THREED";
   const figureEnabled = useSelector((s) => s.scaleFigure.enabled);
   const figureKey = useSelector((s) => s.scaleFigure.figureKey);
+  const sectionViewVisible = useSelector(
+    (s) => s.scaleFigure.sectionViewVisible
+  );
 
   // state
 
@@ -76,6 +83,10 @@ export default function ButtonToggleScaleFigure({
 
   function handleToggle() {
     dispatch(setScaleFigureEnabled(!figureEnabled));
+  }
+
+  function handleSectionViewChange(event) {
+    dispatch(setScaleFigureSectionViewVisible(event.target.checked));
   }
 
   function handlePick(key) {
@@ -193,6 +204,26 @@ export default function ButtonToggleScaleFigure({
               </ButtonBase>
             );
           })}
+        </Box>
+        <Box
+          component="label"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+            pl: 2,
+            pr: 1,
+            pb: 1,
+            cursor: "pointer",
+          }}
+        >
+          <Typography variant="body2">{sectionViewS}</Typography>
+          <Switch
+            size="small"
+            checked={sectionViewVisible}
+            onChange={handleSectionViewChange}
+          />
         </Box>
       </Popover>
     </Box>

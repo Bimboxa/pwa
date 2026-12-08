@@ -163,8 +163,10 @@ export default function useRightPanelTools() {
     ELEVATION: {
       label: "Élévation",
       icon: <Height />,
-      // Plain "E" — the hollow-out ("Évider") shortcut keeps priority while a
-      // POLYGON is selected on the 2D map (guard in useRightPanelToolHotkeys).
+      // Plain "E" — yields to the commands claiming the letter (guard in
+      // useRightPanelToolHotkeys): « Extruder » in 3D, « Évider » /
+      // « Personnage » in 2D. With a scale figure offered, the 2D editor
+      // never gets this hotkey.
       hotkey: "E",
       // In BASE_MAPS the panel has a dedicated role: browse the vertical
       // baseMaps and locate them against a plan view.

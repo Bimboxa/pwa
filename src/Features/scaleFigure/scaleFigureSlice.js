@@ -15,6 +15,10 @@ import {
 //   appConfig.features.scaleFigures.items (null = the first one).
 // - positionByScopeId: world position [x, y, z] of the feet, per scope
 //   (missing = origin of the user frame).
+// - sectionViewVisible: in the 2D editor, the popper showing the nearest
+//   VERTICAL base map as the figure sees it (PopperScaleFigureSectionView)
+//   is shown — on by default, switched from the menu of the command or
+//   closed from the popper itself.
 // Rendered by threedEditor/js/ScaleFigureManager (3D) and
 // LayerScaleFigure2d (2D), moved with the 3D « Déplacer » tool
 // (threedAnnotationMove).
@@ -26,6 +30,7 @@ const initialState = {
   enabled: persisted.enabled,
   figureKey: persisted.figureKey,
   positionByScopeId: persisted.positionByScopeId,
+  sectionViewVisible: persisted.sectionViewVisible,
 };
 
 const scaleFigureSlice = createSlice({
@@ -39,6 +44,12 @@ const scaleFigureSlice = createSlice({
     setScaleFigureKey: (state, action) => {
       state.figureKey = action.payload ?? null;
       saveScaleFigureSettings({ figureKey: state.figureKey });
+    },
+    setScaleFigureSectionViewVisible: (state, action) => {
+      state.sectionViewVisible = Boolean(action.payload);
+      saveScaleFigureSettings({
+        sectionViewVisible: state.sectionViewVisible,
+      });
     },
     // payload: { scopeId, position: [x, y, z] } (world metres).
     setScaleFigurePosition: (state, action) => {
@@ -55,6 +66,7 @@ export const {
   setScaleFigureEnabled,
   setScaleFigureKey,
   setScaleFigurePosition,
+  setScaleFigureSectionViewVisible,
 } = scaleFigureSlice.actions;
 
 // World position of the figure for a scope, null when never moved.

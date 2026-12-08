@@ -140,6 +140,7 @@ import getBaseMapTraceAnnotations from "Features/baseMapTraces/utils/getBaseMapT
 import LayerBaseMapTraces2d from "Features/baseMapTraces/components/LayerBaseMapTraces2d";
 import PopperBaseMapTraceSegment from "Features/baseMapTraces/components/PopperBaseMapTraceSegment";
 import PopperBaseMapTracePreview from "Features/baseMapTraces/components/PopperBaseMapTracePreview";
+import PopperScaleFigureSectionView from "Features/scaleFigure/components/PopperScaleFigureSectionView";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import LayerBaseMapsGrid from "Features/baseMapsGrid/components/LayerBaseMapsGrid";
 import BaseMapsGridPinnedController from "Features/baseMapsGrid/components/BaseMapsGridPinnedController";
@@ -3719,6 +3720,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               traces={baseMapTraces}
               viewerKey={forViewerKey}
             />
+            {/* MAP instance only, like the avatar (LayerScaleFigure2d) */}
+            {forViewerKey === "MAP" && (
+              <PopperScaleFigureSectionView
+                baseMap={baseMap}
+                viewerKey={forViewerKey}
+              />
+            )}
           <PopperEditScale viewerKey={forViewerKey} />
           <PopperImageScale viewerKey={forViewerKey} />
           <DialogChangeAnnotationImage />
