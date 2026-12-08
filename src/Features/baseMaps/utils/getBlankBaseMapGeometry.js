@@ -9,7 +9,7 @@ export const PX_PER_MM = 150 / 25.4;
 
 export const FORMATS = ["paysage", "carre", "portrait"];
 export const SIZES = ["A4", "A3"];
-export const SCALES = [10, 25, 50, 100];
+export const SCALES = [10, 25, 50, 100, 150, 200];
 
 // Returns the paper dimensions in mm for a given format + size.
 function getPaperSizeMm({ format, size }) {
