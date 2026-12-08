@@ -24,7 +24,15 @@ import { OFFSET_ZONE_COLOR } from "../utils/offsetZonePredicates";
 // template-less mask of the base map, so the template-centric
 // ToolbarEditAnnotation does not apply. Rows: identity · name · shift along
 // the normal of the base map (meters) · delete.
-export default function ToolbarEditOffsetZone({ onDragStart }) {
+// `zone` / `onDelete` / `helper`: the toolbar of a zone that is not the
+// selected annotation (a segment of a base map trace, see
+// PopperBaseMapTraceSegment).
+export default function ToolbarEditOffsetZone({
+  onDragStart,
+  zone = null,
+  onDelete = null,
+  helper = null,
+}) {
   // strings
 
   const titleS = "Zone décalée";
@@ -35,7 +43,8 @@ export default function ToolbarEditOffsetZone({ onDragStart }) {
 
   // data
 
-  const selectedAnnotation = useSelectedAnnotation();
+  const selectedZone = useSelectedAnnotation();
+  const selectedAnnotation = zone ?? selectedZone;
   const actions = useOffsetZoneActions(selectedAnnotation);
 
   // state
@@ -95,7 +104,7 @@ export default function ToolbarEditOffsetZone({ onDragStart }) {
             <IconButton
               size="small"
               onMouseDown={(e) => e.stopPropagation()}
-              onClick={actions.deleteZone}
+              onClick={onDelete ?? actions.deleteZone}
             >
               <DeleteIcon sx={{ fontSize: 18 }} />
             </IconButton>
@@ -139,7 +148,7 @@ export default function ToolbarEditOffsetZone({ onDragStart }) {
         {/* Row 4 - hints */}
         <Box sx={rowSx}>
           <Typography variant="caption" color="text.secondary">
-            {helperS}
+            {helper ?? helperS}
           </Typography>
         </Box>
       </Paper>

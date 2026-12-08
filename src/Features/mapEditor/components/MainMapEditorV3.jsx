@@ -135,6 +135,9 @@ import PrintZoneLayer from "./PrintZoneLayer";
 import OverlayBaseMapsTransformLayer from "Features/baseMapOverlays/components/OverlayBaseMapsTransformLayer";
 import OverlayAnnotationsTooltip from "Features/baseMapOverlays/components/OverlayAnnotationsTooltip";
 import useBaseMapOverlays from "Features/baseMapOverlays/hooks/useBaseMapOverlays";
+import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
+import LayerBaseMapTraces2d from "Features/baseMapTraces/components/LayerBaseMapTraces2d";
+import PopperBaseMapTraceSegment from "Features/baseMapTraces/components/PopperBaseMapTraceSegment";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import LayerBaseMapsGrid from "Features/baseMapsGrid/components/LayerBaseMapsGrid";
 import BaseMapsGridPinnedController from "Features/baseMapsGrid/components/BaseMapsGridPinnedController";
@@ -960,6 +963,18 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       !showBgImage &&
       !versionCompareEnabled,
     forViewerKey,
+  });
+  // VERTICAL base maps switched on in the list, on a HORIZONTAL main one:
+  // drawn as their trace (red line), from which the base map is placed and
+  // its offset zones are edited (LayerBaseMapTraces2d).
+  const baseMapTraces = useBaseMapTraces({
+    baseMap,
+    baseMaps: overlayBaseMaps,
+    enabled:
+      isActiveViewer &&
+      overlaysEnabled &&
+      !showBgImage &&
+      !versionCompareEnabled,
   });
   // Consultation modules (Viewer, Infos) display the other base maps as
   // content: original colors instead of the greyed drawing context.
@@ -3515,6 +3530,18 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   readOnly={isReadOnlyScope}
                 />
 
+                {/* Traces of the VERTICAL base maps switched on in the
+                        list: red line, offset bands, pose handles. */}
+                <LayerBaseMapTraces2d
+                  traces={baseMapTraces}
+                  basePose={basePose}
+                  baseMap={baseMap}
+                  annotations={annotations}
+                  onPoseCommit={handleOverlayBaseMapCommit}
+                  interactive={!enabledDrawingMode}
+                  readOnly={isReadOnlyScope}
+                />
+
                 {/* Local frames ("repère local") of the annotations showing
                         theirs: moved / turned by drag. */}
                 <LayerAnnotationLocalFrames2d
@@ -3652,6 +3679,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           <PortalEditorFloatingPanels>
             <PopperEditAnnotation viewerKey={forViewerKey} />
             <PopperReferencePoint viewerKey={forViewerKey} />
+            <PopperBaseMapTraceSegment
+              traces={baseMapTraces}
+              viewerKey={forViewerKey}
+            />
             <PopperEditAnnotations
               viewerKey={forViewerKey}
               allAnnotations={annotations}
