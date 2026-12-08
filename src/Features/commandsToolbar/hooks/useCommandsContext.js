@@ -117,7 +117,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
     (s) => s.baseMapTraces.elevationViewPinned
   );
   const hasBaseMapTraces = useSelector(
-    (s) => s.baseMapTraces.tracedBaseMapIds.length > 0
+    (s) => s.baseMapTraces.previewBaseMapIds.length > 0
   );
   // Tool of the meshing mode (Maillage module), null while the mode is off.
   const meshingTool = useSelector((s) =>

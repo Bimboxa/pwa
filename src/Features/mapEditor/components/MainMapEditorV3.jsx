@@ -136,6 +136,7 @@ import OverlayBaseMapsTransformLayer from "Features/baseMapOverlays/components/O
 import OverlayAnnotationsTooltip from "Features/baseMapOverlays/components/OverlayAnnotationsTooltip";
 import useBaseMapOverlays from "Features/baseMapOverlays/hooks/useBaseMapOverlays";
 import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
+import useBaseMapTracePreviewEntries from "Features/baseMapTraces/hooks/useBaseMapTracePreviewEntries";
 import getBaseMapTraceAnnotations from "Features/baseMapTraces/utils/getBaseMapTraceAnnotations";
 import LayerBaseMapTraces2d from "Features/baseMapTraces/components/LayerBaseMapTraces2d";
 import PopperBaseMapTraceSegment from "Features/baseMapTraces/components/PopperBaseMapTraceSegment";
@@ -973,6 +974,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const baseMapTraces = useBaseMapTraces({
     baseMap,
     baseMaps: overlayBaseMaps,
+    enabled:
+      isActiveViewer &&
+      overlaysEnabled &&
+      !showBgImage &&
+      !versionCompareEnabled,
+  });
+  // VERTICAL base maps crossing a displayed plan (the main one, the ones
+  // overlaid with their image): what the elevation view popper can show,
+  // whatever their own eyes in the base maps list.
+  const baseMapTracePreviewEntries = useBaseMapTracePreviewEntries({
+    baseMap,
+    baseMaps: overlayBaseMaps,
+    overlays: baseMapOverlays,
     enabled:
       isActiveViewer &&
       overlaysEnabled &&
@@ -3711,8 +3725,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               viewerKey={forViewerKey}
             />
             <PopperBaseMapTracePreview
-              traces={baseMapTraces}
+              traces={baseMapTracePreviewEntries}
               annotations={annotations}
+              overlays={baseMapOverlays}
               hostBaseMap={baseMap}
               viewerKey={forViewerKey}
               readOnly={isReadOnlyScope}
