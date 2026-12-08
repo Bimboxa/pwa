@@ -73,24 +73,30 @@ const hasBaseMaps = (json) =>
  * of the AI chat (JSON pasted, `.json` file or zip holding `projet.json`),
  * then imports it into the SELECTED Krto — new annotation listings with their
  * templates and annotations on the existing base maps, business-object
- * listings (quantities…) linked to the templates, issues.
+ * listings (quantities…) linked to the templates, issues. A listing of the
+ * answer may CONTINUE one of `existingListings` (`existingListingId`): its
+ * annotations are added to that listing, on its templates or on new ones.
  *
  * A zip that also brings its plans (`projet.json` with `baseMaps` + the PDFs:
  * the answer for an EMPTY Krto) first creates those base maps, in a folder
  * shown in the Krto.
  *
- * Nothing is written before `run`. Existing listings, annotations and base
+ * Nothing is written before `run`. Existing annotations, templates and base
  * maps are never modified.
  *
  * @param {Object} params
  * @param {Array<Object>} params.baseMaps - BaseMap instances the annotations
  *   may target (the ones sent in the zip)
+ * @param {Array<{id: string, name: string, templates: Object[]}>} [params.existingListings]
+ *   annotation listings of the Krto the answer may continue (the ones sent
+ *   in the zip)
  * @param {string[]} params.businessObjectListingTypes - types whose module is
  *   active in the scope
  * @param {boolean} params.issuesEnabled - « Points » module active
  */
 export default function useImportPromptIaScopeOutput({
   baseMaps,
+  existingListings,
   businessObjectListingTypes,
   issuesEnabled,
 }) {
@@ -272,6 +278,7 @@ export default function useImportPromptIaScopeOutput({
       const next = preparePromptIaScopeOutput(extracted.json, {
         existingBaseMapIds: (baseMaps ?? []).map((b) => b.id),
         scope: { id: scope.id, name: scope.name },
+        existingListings: existingListings ?? [],
         businessObjectListingTypes,
         issuesEnabled,
         newId: nanoid,
@@ -317,17 +324,20 @@ export default function useImportPromptIaScopeOutput({
     try {
       await withoutUndo(async () => {
         const entityModel = getDefaultLocatedEntityModel(appConfig);
-        const newListings = parsedScope.listings.map((listing) => ({
-          id: listing.id,
-          name: listing.name,
-          projectId,
-          canCreateItem: true,
-          table: entityModel?.defaultTable ?? "entities",
-          ...(entityModel && {
-            entityModel,
-            entityModelKey: entityModel.key,
-          }),
-        }));
+        // (a continued listing exists already)
+        const newListings = parsedScope.listings
+          .filter((listing) => !listing.isExisting)
+          .map((listing) => ({
+            id: listing.id,
+            name: listing.name,
+            projectId,
+            canCreateItem: true,
+            table: entityModel?.defaultTable ?? "entities",
+            ...(entityModel && {
+              entityModel,
+              entityModelKey: entityModel.key,
+            }),
+          }));
         if (newListings.length)
           await createListings({ listings: newListings, scope });
         counts.listings = newListings.length;

@@ -15,6 +15,10 @@ const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
  * @param {Iterable<string>} options.existingBaseMapIds - base maps the
  *   annotations may target
  * @param {{id: string, name: string}} options.scope - the Krto completed
+ * @param {Array<{id: string, name: string, templates: Object[]}>} [options.existingListings]
+ *   annotation listings of the Krto: a listing of the answer continues one
+ *   of them with `existingListingId` (annotations on its templates, new
+ *   templates added to it)
  * @param {string[]} options.businessObjectListingTypes - types whose module
  *   is active in the scope; the listings of another type are dropped
  * @param {boolean} options.issuesEnabled - false: the issues are dropped
@@ -27,6 +31,7 @@ export default function preparePromptIaScopeOutput(
   {
     existingBaseMapIds,
     scope,
+    existingListings = [],
     businessObjectListingTypes = [],
     issuesEnabled = false,
     newId,
@@ -59,6 +64,9 @@ export default function preparePromptIaScopeOutput(
     pdfPaths: [],
     newId,
     existingBaseMapIds,
+    existingListings: new Map(
+      existingListings.filter((l) => l?.id).map((l) => [l.id, l])
+    ),
   });
   if (!parsed.ok) return parsed;
 
@@ -136,9 +144,12 @@ function finalize({
   )
     return { ok: false, error: "Le JSON ne contient rien à importer." };
 
+  const continued = listings.filter((l) => l.isExisting).length;
+  const created = listings.length - continued;
   const chips = [
     baseMapsCount > 0 && plural(baseMapsCount, "fond de plan", "fonds de plan"),
-    listings.length > 0 && plural(listings.length, "liste", "listes"),
+    created > 0 && plural(created, "liste", "listes"),
+    continued > 0 && plural(continued, "liste complétée", "listes complétées"),
     templates > 0 && plural(templates, "modèle", "modèles"),
     annotations > 0 && plural(annotations, "annotation", "annotations"),
     objects > 0 && plural(objects, "article", "articles"),

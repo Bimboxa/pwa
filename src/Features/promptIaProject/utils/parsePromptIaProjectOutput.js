@@ -447,10 +447,19 @@ export function parseListing(
     // scope-wide author template id → new id, for the template links of the
     // business objects (first listing wins on a duplicate id)
     templateIdMapOut = null,
+    // listings already in the database the answer may CONTINUE
+    // (`existingListingId`): Map(id → { name, templates: [{ id, type… }] })
+    existingListings = null,
   }
 ) {
   if (!isObject(listing)) return fail(`${where} doit être un objet.`);
-  const name = cleanString(listing.name);
+  const existingId = cleanString(listing.existingListingId);
+  const existing = existingId ? (existingListings?.get(existingId) ?? null) : null;
+  if (existingId && !existing)
+    warnings.push(
+      `${where}.existingListingId inconnu (${existingId}) : une nouvelle liste est créée.`
+    );
+  const name = cleanString(listing.name) || cleanString(existing?.name);
   if (!name) return fail(`${where} n'a pas de \`name\`.`);
   const types = allowImages ? PROJECT_ANNOTATION_TYPES : VECTOR_ANNOTATION_TYPES;
 
@@ -460,12 +469,19 @@ export function parseListing(
   // Template ids are local to their listing: two listings may both use
   // "tpl_mur". Every one is reminted so no author id reaches the database.
   const templateIdMap = new Map();
+  // A continued listing: its templates are pointed at by their real id.
+  const existingTemplateById = new Map(
+    (existing?.templates ?? []).map((tpl) => [tpl.id, tpl])
+  );
+  for (const id of existingTemplateById.keys()) templateIdMap.set(id, id);
   const annotationTemplates = [];
   for (const [index, tpl] of rawTemplates.entries()) {
     const tplWhere = `${where}.annotationTemplates[${index}]`;
     if (!isObject(tpl)) return fail(`${tplWhere} doit être un objet.`);
     const authorId = cleanString(tpl.id);
     if (!authorId) return fail(`${tplWhere} n'a pas d'\`id\`.`);
+    // an existing template copied back: it stays as it is in the database
+    if (existingTemplateById.has(authorId)) continue;
     if (templateIdMap.has(authorId))
       return fail(
         `Identifiant de modèle en double dans ${where} : ${authorId}.`
@@ -542,6 +558,25 @@ export function parseListing(
       return fail(
         `${where} : les annotations IMAGE doivent utiliser un modèle IMAGE.`
       );
+  }
+  if (existing) {
+    const usedIds = new Set(annotations.map((ann) => ann.annotationTemplateId));
+    return {
+      ok: true,
+      listing: {
+        id: existingId,
+        name: cleanString(existing.name) || name,
+        // nothing to create for the listing itself; `annotationTemplates`
+        // holds the NEW templates only
+        isExisting: true,
+        annotationTemplates,
+        existingAnnotationTemplates: [...existingTemplateById.values()].filter(
+          (tpl) => usedIds.has(tpl.id)
+        ),
+        annotations,
+        ...(allowImages && imageAssets && { imageAssets }),
+      },
+    };
   }
   return {
     ok: true,
@@ -744,7 +779,12 @@ function parseScopes(rawScopes, options) {
       ...options,
       annotationIdMap: new Map(),
       businessObjectIdMap: new Map(),
-      templateIdMapOut: new Map(),
+      // the templates of the existing listings can be linked by their id
+      templateIdMapOut: new Map(
+        [...(options.existingListings?.values() ?? [])].flatMap((l) =>
+          (l.templates ?? []).map((tpl) => [tpl.id, tpl.id])
+        )
+      ),
       missing: {
         annotations: 0,
         documents: 0,
@@ -830,6 +870,10 @@ export default function parsePromptIaProjectOutput(
     // `annotations[].baseMapId`, without a `baseMaps` entry (Prompt IA of an
     // existing Krto)
     existingBaseMapIds = [],
+    // listings already in the database a listing of the answer may continue
+    // with `existingListingId` (Prompt IA of an existing Krto):
+    // Map(id → { name, templates: [{ id, type… }] })
+    existingListings = null,
   }
 ) {
   if (!isObject(json)) return fail("Le JSON doit être un objet.");
@@ -867,6 +911,7 @@ export default function parsePromptIaProjectOutput(
     allowImages: coordinateSpace === "image",
     newId,
     warnings,
+    existingListings,
   });
   if (!parsedScopes.ok) return parsedScopes;
 

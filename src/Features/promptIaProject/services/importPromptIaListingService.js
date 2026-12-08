@@ -63,7 +63,9 @@ export async function createPromptIaListingTemplatesService({
  * The templates must exist (createPromptIaListingTemplatesService).
  *
  * @param {Object} params
- * @param {{id: string, annotationTemplates: Object[]}} params.listing
+ * @param {{id: string, annotationTemplates: Object[], existingAnnotationTemplates?: Object[]}} params.listing
+ *   `existingAnnotationTemplates`: templates of a CONTINUED listing its
+ *   annotations use — rows already in the database, reused by their id
  * @param {Object[]} params.annotations - parsed annotations of that base map
  * @param {Object} params.record - base map record (image size + scale)
  * @param {(payload: Object) => {data: Object, dropped: string[]}} [params.convertPayload]
@@ -98,7 +100,9 @@ export async function importPromptIaListingAnnotationsService({
   let payload = {
     version: "1.0",
     image: { width: imageSize.width, height: imageSize.height },
-    annotationTemplates: listing.annotationTemplates,
+    annotationTemplates: listing.existingAnnotationTemplates?.length
+      ? [...listing.annotationTemplates, ...listing.existingAnnotationTemplates]
+      : listing.annotationTemplates,
     ...(imageAssetIds.size && {
       imageAssets: listing.imageAssets?.filter((asset) =>
         imageAssetIds.has(asset.id)
