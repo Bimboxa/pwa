@@ -14,7 +14,8 @@ function getFootprintColor(annotation) {
 // Footprints, on the image of a VERTICAL base map, of the annotations drawn
 // on the host (horizontal) base map: each annotation is projected on the
 // trace (abscissas) and spans its own heights — from its `offsetZ` above the
-// host plane up to `offsetZ + height`.
+// host plane up to `offsetZ + height` (above the plane of its own base map,
+// `foreignAltitude`, for the footprint of an annotation hosted elsewhere).
 // - annotations: resolved annotations of the host (points in host px).
 // - trace: { a, b } ends of the trace in host px (getBaseMapTrace).
 // - hostAltitude: world altitude (m) of the host plane.
@@ -99,7 +100,12 @@ export default function getTraceAnnotationFootprints({
     if (t1 < 0 || t0 > 1) return;
     if (filterByDistance && !isWithinReach(points)) return;
 
-    const base = hostAltitude + (Number(annotation.offsetZ) || 0);
+    // A foreign footprint (subtraction target hosted by another base map)
+    // keeps the `offsetZ` of the original, measured from its own plane.
+    const planeAltitude = Number.isFinite(annotation.foreignAltitude)
+      ? annotation.foreignAltitude
+      : hostAltitude;
+    const base = planeAltitude + (Number(annotation.offsetZ) || 0);
     const top = base + (Number(annotation.height) || 0);
     const y0 = toY(Math.max(base, top));
     const y1 = toY(Math.min(base, top));
