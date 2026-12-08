@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { Typography, InputBase, Box } from "@mui/material";
 
 import usePendingFieldCommit from "../hooks/usePendingFieldCommit";
+import parseNumericFieldInput, {
+  isNumericFieldFormula,
+} from "../utils/parseNumericFieldInput";
 
 import FieldShortcutBadge from "./FieldShortcutBadge";
 
@@ -123,7 +126,20 @@ export default function FieldAnnotationHeight({
   }
 
   function handleBlur() {
-    if (!commitOnBlur) return;
+    if (!commitOnBlur) {
+      // A formula ("=-0.73-3.6") never commits while typing: compute it when
+      // the field is left.
+      if (!annotation || disabled || !isNumericFieldFormula(localValue)) return;
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      const computed = parseNumericFieldInput(localValue);
+      if (Number.isFinite(computed)) {
+        setLocalValue(toDisplay(computed));
+        onChange({ ...annotation, [field]: computed });
+      } else {
+        setLocalValue(toDisplay(annotation?.[field]));
+      }
+      return;
+    }
     // Nothing written (unchanged, invalid or discarded input): echo the
     // stored value back.
     if (!pendingCommit.flush()) setLocalValue(toDisplay(annotation?.[field]));
@@ -133,7 +149,11 @@ export default function FieldAnnotationHeight({
     if (e.key === "Backspace" || e.key === "Delete") {
       e.stopPropagation();
     }
-    if (!commitOnBlur) return;
+    if (!commitOnBlur) {
+      if (e.key === "Enter" && isNumericFieldFormula(localValue))
+        e.currentTarget.blur();
+      return;
+    }
     if (e.key === "Enter") {
       e.currentTarget.blur();
     } else if (e.key === "Escape") {

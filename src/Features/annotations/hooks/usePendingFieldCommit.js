@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import parseNumericFieldInput from "../utils/parseNumericFieldInput";
+
 // Commits the pending entry, if any. Returns true when a write was sent.
 function commitPending(pendingRef) {
   const pending = pendingRef.current;
@@ -16,7 +18,8 @@ function commitPending(pendingRef) {
     if (!allowNull) return false;
     next = null;
   } else {
-    next = parseFloat(text);
+    // "=..." is a formula, computed here.
+    next = parseNumericFieldInput(text);
     if (!Number.isFinite(next)) return false;
   }
 
