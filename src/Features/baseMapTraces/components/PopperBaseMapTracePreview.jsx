@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 
 import { selectSelectedItems } from "Features/selection/selectionSlice";
 import {
@@ -29,6 +29,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import FlipIcon from "@mui/icons-material/Flip";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import CropSquareIcon from "@mui/icons-material/CropSquare";
 
 import FieldAnnotationHeight from "Features/annotations/components/FieldAnnotationHeight";
 import ScaleFigureSectionViewer from "Features/scaleFigure/components/ScaleFigureSectionViewer";
@@ -38,6 +39,7 @@ import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import usePanelResize from "Features/layout/hooks/usePanelResize";
 
 import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnotationsCountByBaseMapId";
+import useCreateAnnotation from "Features/annotations/hooks/useCreateAnnotation";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
 import commitAnnotationsTransform2d from "Features/annotationTransform/services/commitAnnotationsTransform2d";
 import { isTransformable2dType } from "Features/annotationTransform/utils/transform2dTypes";
@@ -45,6 +47,12 @@ import { isForeignFootprintId } from "Features/annotations/constants/foreignFoot
 import { useTraceHover } from "../services/traceHoverStore";
 import getVisibleTraceRange from "../utils/getVisibleTraceRange";
 import getTraceAnnotationFootprints from "../utils/getTraceAnnotationFootprints";
+import getPlanPolylineFromElevationRect from "../utils/getPlanPolylineFromElevationRect";
+import createPlanPolylineFromElevationRectService, {
+  PLAN_POLYLINE_DRAFT_KEY,
+} from "../services/createPlanPolylineFromElevationRectService";
+import { setSelectedItem } from "Features/selection/selectionSlice";
+import { setToaster } from "Features/layout/layoutSlice";
 import baseMapNormalizedToWorld from "Features/baseMaps/js/baseMapNormalizedToWorld";
 import { OFFSET_ZONE_COLOR } from "Features/offsetZones/utils/offsetZonePredicates";
 import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
@@ -191,13 +199,18 @@ export default function PopperBaseMapTracePreview({
   annotations,
   hostBaseMap,
   viewerKey = null,
+  readOnly = false,
 }) {
   const dispatch = useDispatch();
+  const store = useStore();
 
   // strings
 
   const flipS = "Retourner la vue (S)";
   const measureS = "Prendre une cote";
+  const rectS =
+    "Dessiner un rectangle : crée une ligne sur le plan, avec son offset et sa hauteur";
+  const noScopeS = "Sélectionnez un scope pour dessiner";
   const footprintDistanceS =
     "Distance maximale à la ligne du plan (zones décalées comprises) des annotations projetées";
   const moveS = "Déplacer l'empreinte d'une annotation";
@@ -269,6 +282,11 @@ export default function PopperBaseMapTracePreview({
   // (x / y of the footprint when grabbed), committing }.
   const [moving, setMoving] = useState(false);
   const [moveHover, setMoveHover] = useState(null);
+  // « Rectangle »: two clicks on the image → a two-point line on the plan.
+  // `rect` = { start, cursor, committing } in image px once started.
+  const [drawingRect, setDrawingRect] = useState(false);
+  const [rect, setRect] = useState(null);
+  const createAnnotation = useCreateAnnotation();
   const [grab, setGrab] = useState(null);
   const { canEditAnnotation } = useAnnotationPermissions({ annotations });
   const annotationsOn = Boolean(stored.annotationsOn);
@@ -478,6 +496,11 @@ export default function PopperBaseMapTracePreview({
     trace: entry?.trace,
   };
 
+  const rectRef = useRef(null);
+  rectRef.current = rect;
+  const rectToolRef = useRef(false);
+  rectToolRef.current = drawingRect && !readOnly;
+
   const findMovableCorner = (point) => {
     const { footprints: list, hostAnnotations: hosts } = moveRef.current;
     const k = viewportRef.current?.getCameraMatrix?.()?.k;
@@ -527,7 +550,95 @@ export default function PopperBaseMapTracePreview({
     }
   };
 
+  // One tool at a time (bottom toolbar).
+  const setTool = (tool) => {
+    setMeasuring(tool === "MEASURE");
+    setMoving(tool === "MOVE");
+    setDrawingRect(tool === "RECT");
+    setGrab(null);
+    setMoveHover(null);
+    setRect(null);
+  };
+
+  const commitRect = async ({ start, cursor }) => {
+    const state = store.getState();
+    const scopeId = state.scopes.selectedScopeId;
+    const { trace } = moveRef.current;
+    const top = baseMapNormalizedToWorld({ x: 0.5, y: 0 }, baseMap);
+    const bottom = baseMapNormalizedToWorld({ x: 0.5, y: 1 }, baseMap);
+    const host = baseMapNormalizedToWorld({ x: 0.5, y: 0.5 }, hostBaseMap);
+    const polyline = getPlanPolylineFromElevationRect({
+      corners: [start, cursor],
+      imageSize: { width, height },
+      trace,
+      segments: entry?.segments,
+      hostAltitude: host?.y,
+      topAltitude: top?.y,
+      bottomAltitude: bottom?.y,
+    });
+    if (!polyline || !scopeId) {
+      if (!scopeId) {
+        dispatch(setToaster({ message: noScopeS, severity: "warning" }));
+      }
+      setRect(null);
+      return;
+    }
+    try {
+      const annotation = await createPlanPolylineFromElevationRectService({
+        polyline,
+        hostBaseMap,
+        projectId: hostBaseMap.projectId ?? state.projects.selectedProjectId,
+        scopeId,
+        draftProps:
+          state.mapEditor.draftPropsByTemplateId?.[PLAN_POLYLINE_DRAFT_KEY],
+        createAnnotation,
+      });
+      // selected: highlighted on the elevation, toolbar at hand on the plan
+      if (annotation) {
+        dispatch(
+          setSelectedItem({
+            id: annotation.id,
+            nodeId: annotation.id,
+            type: "NODE",
+            nodeType: "ANNOTATION",
+            annotationType: "POLYLINE",
+            listingId: null,
+            annotationTemplateId: undefined,
+            pointId: null,
+            partId: null,
+            partType: null,
+          })
+        );
+      }
+    } catch (err) {
+      console.error("[baseMapTraces] rectangle commit failed", err);
+    }
+    setRect(null);
+  };
+
+  const handleRectMouseMove = ({ point }) => {
+    setRect((r) => (r && !r.committing ? { ...r, cursor: point } : r));
+  };
+  const handleRectClick = ({ point }) => {
+    const current = rectRef.current;
+    if (!current) {
+      setRect({ start: point, cursor: point, committing: false });
+      return;
+    }
+    if (current.committing) return;
+    if (point.x === current.start.x || point.y === current.start.y) {
+      setRect(null);
+      return;
+    }
+    setRect({ ...current, cursor: point, committing: true });
+    commitRect({ start: current.start, cursor: point });
+  };
+
   const handleImageMouseMove = ({ point, event }) => {
+    if (rectToolRef.current && point) {
+      handleRectMouseMove({ point });
+      return;
+    }
     const { moving: on, grab: current } = moveRef.current;
     if (!on || !point) return;
     if (current) {
@@ -547,6 +658,10 @@ export default function PopperBaseMapTracePreview({
   };
 
   const handleImageClick = ({ point, event }) => {
+    if (rectToolRef.current && point) {
+      handleRectClick({ point });
+      return;
+    }
     const { moving: on, grab: current } = moveRef.current;
     if (!on || !point) return;
     if (!current) {
@@ -591,6 +706,21 @@ export default function PopperBaseMapTracePreview({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [moving, hasGrab]);
+
+  // Escape: drops the rectangle being drawn, then leaves the tool.
+  const hasRect = Boolean(rect);
+  useEffect(() => {
+    if (!drawingRect) return undefined;
+    function onKeyDown(e) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (hasRect) setRect(null);
+      else setDrawingRect(false);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [drawingRect, hasRect]);
 
   const flipRef = useRef(null);
   flipRef.current = () => {
@@ -747,32 +877,6 @@ export default function PopperBaseMapTracePreview({
           title={annotationsOn ? hideAnnotationsS : showAnnotationsS}
           onToggle={() => updateStored({ annotationsOn: !annotationsOn })}
         />
-        <Tooltip title={measureS} arrow>
-          <IconButton
-            size="small"
-            color={measuring ? "primary" : "default"}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={() => {
-              setMoving(false);
-              setMeasuring((m) => !m);
-            }}
-          >
-            <StraightenIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={moveS} arrow>
-          <IconButton
-            size="small"
-            color={moving ? "primary" : "default"}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={() => {
-              setMeasuring(false);
-              setMoving((m) => !m);
-            }}
-          >
-            <OpenWithIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
         <Tooltip title={flipS} arrow>
           <IconButton
             size="small"
@@ -820,6 +924,22 @@ export default function PopperBaseMapTracePreview({
           onImageClick={handleImageClick}
           onImageMouseMove={handleImageMouseMove}
         >
+          {/* « Rectangle » being drawn */}
+          {rect && (
+            <rect
+              x={Math.min(rect.start.x, rect.cursor.x)}
+              y={Math.min(rect.start.y, rect.cursor.y)}
+              width={Math.abs(rect.cursor.x - rect.start.x)}
+              height={Math.abs(rect.cursor.y - rect.start.y)}
+              fill={OFFSET_ZONE_COLOR}
+              fillOpacity={0.15}
+              stroke={OFFSET_ZONE_COLOR}
+              strokeWidth={1.5}
+              strokeDasharray={rect.committing ? undefined : "5 4"}
+              vectorEffect="non-scaling-stroke"
+              style={{ pointerEvents: "none" }}
+            />
+          )}
           {/* annotations of the host plan, projected on the elevation.
             The stroke keeps a flat one (no height) visible. */}
           {footprints.map((f) => (
@@ -917,6 +1037,56 @@ export default function PopperBaseMapTracePreview({
             />
           )}
         </ScaleFigureSectionViewer>
+        {/* tools of the image, centred at the bottom: one at a time */}
+        <Paper
+          elevation={2}
+          onMouseDown={(e) => e.stopPropagation()}
+          onMouseMove={(e) => e.stopPropagation()}
+          sx={{
+            position: "absolute",
+            bottom: 8,
+            left: "50%",
+            transform: "translateX(-50%)",
+            display: "flex",
+            alignItems: "center",
+            gap: 0.25,
+            px: 0.5,
+            py: 0.25,
+            borderRadius: 2,
+            "&, & *": { cursor: "default !important" },
+            "& button, & button *": { cursor: "pointer !important" },
+          }}
+        >
+          {[
+            {
+              key: "MEASURE",
+              on: measuring,
+              title: measureS,
+              Icon: StraightenIcon,
+            },
+            ...(readOnly
+              ? []
+              : [
+                  {
+                    key: "RECT",
+                    on: drawingRect,
+                    title: rectS,
+                    Icon: CropSquareIcon,
+                  },
+                  { key: "MOVE", on: moving, title: moveS, Icon: OpenWithIcon },
+                ]),
+          ].map(({ key, on, title, Icon }) => (
+            <Tooltip key={key} title={title} arrow>
+              <IconButton
+                size="small"
+                color={on ? "primary" : "default"}
+                onClick={() => setTool(on ? null : key)}
+              >
+                <Icon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
+          ))}
+        </Paper>
         {moving && (
           <Box
             sx={{
