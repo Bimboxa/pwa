@@ -9,10 +9,11 @@ import { EDITOR_2D } from "../../constants/commandEditors";
 // editor, on the last VERTICAL base map whose trace was selected — instead
 // of only while that trace is selected. The annotations selected in the
 // editor are then highlighted on the elevation. Enabled while the editor
-// draws at least one trace.
+// draws at least one trace. `usesSelection`: the view reads the selected
+// annotations, so the command stays in the toolbar while one is selected.
 export default {
   key: "TOGGLE_ELEVATION_VIEW",
-  usesSelection: false,
+  usesSelection: true,
   label: "Vue de l'élévation",
   Icon: PictureInPictureAltIcon,
   editors: [EDITOR_2D],
