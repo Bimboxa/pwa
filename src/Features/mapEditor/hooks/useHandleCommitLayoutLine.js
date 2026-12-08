@@ -60,6 +60,7 @@ export default function useHandleCommitLayoutLine() {
       label: LAYOUT_LINE_DEFAULTS.label,
       renderMode: prev?.renderMode ?? LAYOUT_LINE_DEFAULTS.renderMode,
       color: prev?.color ?? LAYOUT_LINE_DEFAULTS.color,
+      fontSize: prev?.fontSize ?? LAYOUT_LINE_DEFAULTS.fontSize,
       showDensityInLabel:
         prev?.showDensityInLabel ?? LAYOUT_LINE_DEFAULTS.showDensityInLabel,
       coverWholeSurface:

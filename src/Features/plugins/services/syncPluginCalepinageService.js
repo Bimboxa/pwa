@@ -60,7 +60,6 @@ export default async function syncPluginCalepinageService({ items }) {
       densityMode: "SPACING",
       // centimeters
       densityValue: line.spacingCm,
-      renderMode: "ALL_BARS",
       showDensityInLabel: true,
       label: line.label ?? "",
       ...(line.color && { color: line.color }),

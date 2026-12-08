@@ -88,6 +88,11 @@ import reflowOpeningsForHost from "Features/mapEditor/services/reflowOpeningsFor
 import moveOpeningAlongHostService from "Features/annotations/services/moveOpeningAlongHostService";
 import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation";
 import applyPointsMovesService from "Features/annotations/services/applyPointsMovesService";
+import refitLayoutLinesService from "Features/annotations/services/refitLayoutLinesService";
+import {
+  fitLayoutLineToAnnotation,
+  fitLayoutLinePointMove,
+} from "Features/annotations/utils/fitLayoutLineToContour";
 import shadeMeshCellColor from "Features/mesh/utils/meshCellColor";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import useLegendItems from "Features/legend/hooks/useLegendItems";
@@ -2040,9 +2045,28 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     }
   };
 
-  const handlePointMoveCommit = async (pointId, newPos) => {
+  // POLYGONs carrying layout lines whose outer contour holds one of the
+  // given points: their lines are re-connected to the contour after the edit.
+  const getLayoutLineHostIds = (pointIds) =>
+    (annotations ?? [])
+      .filter(
+        (ann) =>
+          ann.type === "POLYGON" &&
+          ann.layoutLines?.length > 0 &&
+          ann.points?.some((pt) => pointIds.includes(pt.id))
+      )
+      .map((ann) => ann.id);
+
+  const handlePointMoveCommit = async (pointId, rawNewPos) => {
     const imageSize = baseMap?.getImageSize?.();
     if (!imageSize) return;
+    // A dragged END of a layout line (ligne de calepinage) lands on the
+    // polygon outer contour.
+    const newPos = fitLayoutLinePointMove({
+      annotations,
+      pointId,
+      newPos: rawNewPos,
+    });
 
     // Find annotations that reference this point and have rotation metadata.
     // Moving a vertex "bakes in" the rotation for that point, so rotation
@@ -2057,22 +2081,29 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         return inMain || inCuts;
       }) ?? [];
 
-    await db.transaction("rw", db.points, db.annotations, async () => {
-      const ops = [
-        db.points.update(pointId, {
-          x: newPos.x / imageSize.width,
-          y: newPos.y / imageSize.height,
-        }),
-      ];
-      for (const ann of rotatedAnns) {
-        ops.push(
-          db.annotations.update(ann.id, {
-            rotation: 0,
-            rotationCenter: null,
-          })
-        );
-      }
-      await Promise.all(ops);
+    // One undo step: the vertex move + the re-fit of the layout lines
+    // (lignes de calepinage) of the polygons whose contour it reshapes.
+    await withUndoGroup(async () => {
+      await db.transaction("rw", db.points, db.annotations, async () => {
+        const ops = [
+          db.points.update(pointId, {
+            x: newPos.x / imageSize.width,
+            y: newPos.y / imageSize.height,
+          }),
+        ];
+        for (const ann of rotatedAnns) {
+          ops.push(
+            db.annotations.update(ann.id, {
+              rotation: 0,
+              rotationCenter: null,
+            })
+          );
+        }
+        await Promise.all(ops);
+      });
+      await refitLayoutLinesService({
+        annotationIds: getLayoutLineHostIds([pointId]),
+      });
     });
 
     // « Soustraire au contact »: the annotations reshaped by the vertex are
@@ -2171,12 +2202,15 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   }) => {
     const imageSize = baseMap?.getImageSize?.();
     if (!imageSize) return;
-    await commitWrapperTransform({
-      selectedAnnotationIds: annotationIds, // matched subset, NOT the full selection
-      allAnnotations: annotations,
-      pointUpdates: new Map(pointIds.map((pid) => [pid, newPos])),
-      imageSize,
-      clearRotation: true, // vertex move bakes in rotation — same rule as handlePointMoveCommit
+    await withUndoGroup(async () => {
+      await commitWrapperTransform({
+        selectedAnnotationIds: annotationIds, // matched subset, NOT the full selection
+        allAnnotations: annotations,
+        pointUpdates: new Map(pointIds.map((pid) => [pid, newPos])),
+        imageSize,
+        clearRotation: true, // vertex move bakes in rotation — same rule as handlePointMoveCommit
+      });
+      await refitLayoutLinesService({ annotationIds });
     });
     await reflowOpenings({ movedPointIds: pointIds, hostIds: annotationIds });
     dispatch(triggerAnnotationsUpdate());
@@ -2985,13 +3019,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   const handleDeletePoint = async ({ annotationId, pointId }) => {
     console.log("handleDeletePoint", annotationId, pointId, annotations);
-    await deletePointAsync({ pointId, annotationId, annotations });
+    await withUndoGroup(async () => {
+      await deletePointAsync({ pointId, annotationId, annotations });
+      await refitLayoutLinesService({ annotationIds: [annotationId] });
+    });
   };
 
   const deletePoints = useDeletePoints();
   const handleDeletePoints = async ({ annotationId, pointIds }) => {
     console.log("handleDeletePoints", annotationId, pointIds, annotations);
-    await deletePoints({ pointIds, annotationId, annotations });
+    await withUndoGroup(async () => {
+      await deletePoints({ pointIds, annotationId, annotations });
+      await refitLayoutLinesService({ annotationIds: [annotationId] });
+    });
   };
 
   // handlers - hide segments
@@ -3077,6 +3117,16 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // Same for profileLines (shell cross-sections).
   const handleDeleteProfileLine = deleteProfileLine;
+
+  // A drawn layout line is connected to the outer contour of the selected
+  // polygon (both ends extended / shortened) before it is stored.
+  const handleCommitFittedLayoutLine = (pixelPts) =>
+    handleCommitLayoutLine(
+      fitLayoutLineToAnnotation(
+        pixelPts,
+        annotations?.find((a) => a.id === selectedNode?.nodeId)
+      )
+    );
 
   // Same for layoutLines (lignes de calepinage).
   const handleDeleteLayoutLine = deleteLayoutLine;
@@ -3282,7 +3332,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitIsoHeightLine={handleCommitIsoHeightLine}
               onCommitInnerLine={handleCommitInnerLine}
               onCommitProfileLine={handleCommitProfileLine}
-              onCommitLayoutLine={handleCommitLayoutLine}
+              onCommitLayoutLine={handleCommitFittedLayoutLine}
               onCommitRamp={handleCommitRamp}
               onProjectionSnapInsert={handleProjectionSnapInsert}
               snappingEnabled={isSnappingEnabled}
