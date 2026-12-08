@@ -18,6 +18,8 @@ import { getUserAxesInPlane } from "../../threedDrawing/utils/buildUserAxesPlane
 // the frame rotation rather than the image edges.
 // options.excludeSubtree: skip planes inside this group (e.g. the carried
 // base map).
+// options.excludeSubtrees: same, for several groups (e.g. the revolution
+// followers of the carried base map) — combinable with excludeSubtree.
 // options.onlyBaseMapId: keep only the planes of that base map (e.g. the 3D
 // rectangle draw, whose second corner must stay on the anchor's plan).
 // options.preferredBaseMapId: among (nearly) coplanar hits — several base
@@ -89,7 +91,8 @@ export default function intersectBaseMapPlane(
 ) {
   const scene = editor?.sceneManager?.scene;
   if (!scene || !camera) return null;
-  const excludeSubtree = options.excludeSubtree ?? null;
+  const excluded = new Set(options.excludeSubtrees ?? []);
+  if (options.excludeSubtree) excluded.add(options.excludeSubtree);
   const onlyBaseMapId = options.onlyBaseMapId ?? null;
   const preferredBaseMapId = options.preferredBaseMapId ?? null;
   const axes = options.axes ?? null;
@@ -101,7 +104,7 @@ export default function intersectBaseMapPlane(
     let parent = obj;
     while (parent) {
       if (parent.visible === false) return;
-      if (excludeSubtree && parent === excludeSubtree) return;
+      if (excluded.has(parent)) return;
       parent = parent.parent;
     }
     if (onlyBaseMapId) {
