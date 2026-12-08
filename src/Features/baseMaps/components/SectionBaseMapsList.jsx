@@ -97,6 +97,7 @@ import useMoveBaseMapToListing from "../hooks/useMoveBaseMapToListing";
 import reorderBaseMapInListing from "../utils/reorderBaseMapInListing";
 import ensureBaseMapSortIndexes from "../utils/ensureBaseMapSortIndexes";
 import areBaseMapsParallel from "../js/areBaseMapsParallel";
+import canTraceBaseMapIn2d from "Features/baseMapTraces/utils/canTraceBaseMapIn2d";
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
@@ -328,7 +329,9 @@ export default function SectionBaseMapsList({
   // 2D editors: the other base maps can be overlaid on the main one — only
   // the ones parallel to it. The BaseMaps module lists EVERY base map (its
   // editing surface) and offers the overlay eye on the parallel ones only;
-  // the other 2D editors list the parallel ones alone.
+  // the other 2D editors list the parallel ones alone — plus, on a
+  // HORIZONTAL main base map, the VERTICAL ones: their eye shows their trace
+  // (red line, LayerBaseMapTraces2d) instead of their image.
   const overlaysIn2d = !isThreedDisplayed;
   const listParallelOnly = overlaysIn2d && !isBaseMapsModule;
   const mainMeterByPx = mainBaseMap?.getMeterByPx?.();
@@ -346,7 +349,8 @@ export default function SectionBaseMapsList({
         : (!listParallelOnly ||
             !mainBaseMap ||
             bm.id === mainBaseMap.id ||
-            areBaseMapsParallel(bm, mainBaseMap)) &&
+            areBaseMapsParallel(bm, mainBaseMap) ||
+            canTraceBaseMapIn2d(bm, mainBaseMap)) &&
           (!hideEmpty ||
             bm.id === mainBaseMap?.id ||
             getCount(bm.id) > 0 ||
@@ -429,8 +433,11 @@ export default function SectionBaseMapsList({
       overlaysIn2d &&
       mainMeterByPx > 0 &&
       map.getMeterByPx?.() > 0 &&
-      (listParallelOnly ||
-        (Boolean(mainBaseMap) && areBaseMapsParallel(map, mainBaseMap)));
+      Boolean(mainBaseMap) &&
+      areBaseMapsParallel(map, mainBaseMap);
+    // VERTICAL base map on a HORIZONTAL main one: the eye shows its trace.
+    const canTraceIn2d =
+      overlaysIn2d && !isMain && canTraceBaseMapIn2d(map, mainBaseMap);
 
     const imageEye = isMain
       ? showMainImageEye
@@ -441,7 +448,7 @@ export default function SectionBaseMapsList({
             on: visibleIds.includes(map.id),
             onToggle: () => dispatch(toggleBaseMapVisibleIn3d(map.id)),
           }
-        : canOverlayIn2d
+        : canOverlayIn2d || canTraceIn2d
           ? {
               on: visibleIdsIn2d.includes(map.id),
               onToggle: () => dispatch(toggleBaseMapVisibleIn2d(map.id)),
