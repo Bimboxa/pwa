@@ -7,7 +7,10 @@ import { getActiveThreedEditor } from "Features/threedEditor/services/threedEdit
 import { AXIS_COLORS } from "Features/threedEditor/constants/axesDisplay";
 import getUserAxesWorldDirections from "Features/threedEditor/utils/getUserAxesWorldDirections";
 import useVertexSnap from "Features/threedDrawing/hooks/useVertexSnap";
-import { poseRevolutionFollowers } from "Features/threedEditor/js/utilsAnnotationsManager/revolutionFollowers";
+import {
+  getRevolutionFollowerSubtrees,
+  poseRevolutionFollowers,
+} from "Features/threedEditor/js/utilsAnnotationsManager/revolutionFollowers";
 
 import DrawingLengthBadge from "Features/mapEditorGeneric/components/DrawingLengthBadge";
 import findNearestEdgeSnap from "Features/threedDimensions/utils/findNearestEdgeSnap";
@@ -34,6 +37,8 @@ const SNAP_CIRCLE_STROKE_PX = 2;
 // the carried base map), and — while a base map is grabbed — the live move of
 // its group so the image and all its annotations follow the cursor. Mirrors
 // DrawingOverlayThreed.
+// While carrying, the cursor is also intercepted by the image planes of the
+// other displayed base maps (PLANE snap: blue circle + cross on the plane).
 // Shift while carrying: ortho lock — the destination is locked on the user
 // axis (X / Y / Z of the gizmo frame) through the grabbed point closest to
 // the cursor, the snaps are ignored, the axis line is drawn in its colour
@@ -213,7 +218,9 @@ export default function MoveBaseMapOverlayThreed() {
       }
       // Carrying: search the target-only index built at grab time (the
       // carried subtree is excluded, so its geometry never screens the
-      // drop targets) — vertex first, then edge, like the cote tool.
+      // drop targets) — vertex first, then edge, then the image plane of
+      // another displayed base map (point + cross on that plane, like the
+      // 3D drawing cursor).
       let snap =
         findNearestVertexInVerts(
           grab.targetVerts,
@@ -223,6 +230,25 @@ export default function MoveBaseMapOverlayThreed() {
           12
         ) ??
         findNearestEdgeSnap(grab.targetAdjacency, ndc, camera, canvasSize, 12);
+      if (!snap) {
+        // The carried base map and its revolution followers move with the
+        // cursor: they never intercept it.
+        const imagesManager = editor?.sceneManager?.imagesManager;
+        const planeHit = intersectBaseMapPlane(editor, ndc, camera, {
+          axes: getUserAxesWorldDirections(yawDegRef.current),
+          excludeSubtree: imagesManager?.getGroup(grab.baseMapId) ?? undefined,
+          excludeSubtrees: getRevolutionFollowerSubtrees(grab.followers),
+        });
+        if (planeHit) {
+          snap = {
+            position: planeHit.position,
+            kind: "PLANE",
+            baseMapId: planeHit.baseMapId,
+            axisA: planeHit.axisA,
+            axisB: planeHit.axisB,
+          };
+        }
+      }
       // A free (unsnapped) cursor still moves the base map: the drop point
       // slides on the camera-facing plane through the grabbed point.
       if (!snap) {
@@ -247,7 +273,7 @@ export default function MoveBaseMapOverlayThreed() {
 
       setLastMoveSnap(snap);
       updateSnapCircle(snap, rect);
-      updateCross(grab ? null : snap, rect);
+      updateCross(snap, rect);
       updateAxisLock(grab, snap, rect);
       updateBadge(grab, snap, rect);
 
