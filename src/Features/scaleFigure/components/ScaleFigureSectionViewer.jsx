@@ -42,7 +42,9 @@ function constrainToAxis(start, point) {
 // Also the viewer of the base map trace preview
 // (Features/baseMapTraces/PopperBaseMapTracePreview), which drives the camera
 // (`viewportRef`), hides the annotations (`showAnnotations`) and draws its
-// own marks on the image (`children`, in image px, mirrored with it).
+// own marks on the image (`children`, in image px, mirrored with it) and
+// may run its own pointer tool (`onImageClick` / `onImageMouseMove`: the
+// point in IMAGE px, i.e. before the mirror, + the mouse event).
 export default function ScaleFigureSectionViewer({
   baseMapId,
   mirrored,
@@ -50,6 +52,8 @@ export default function ScaleFigureSectionViewer({
   measuring,
   viewportRef: viewportRefProp,
   showAnnotations = true,
+  onImageClick,
+  onImageMouseMove,
   children,
 }) {
   const theme = useTheme();
@@ -191,9 +195,20 @@ export default function ScaleFigureSectionViewer({
 
   // handlers
 
+  // Displayed frame (after the mirror) → image px.
+  const toImagePoint = useCallback(
+    (worldPos) => ({
+      x: mirrored && width ? width - worldPos.x : worldPos.x,
+      y: worldPos.y,
+    }),
+    [mirrored, width]
+  );
+
   const handleWorldClick = useCallback(
     ({ worldPos, event }) => {
-      if (!measuring || !worldPos) return;
+      if (!worldPos) return;
+      onImageClick?.({ point: toImagePoint(worldPos), event });
+      if (!measuring) return;
       const point = { x: worldPos.x, y: worldPos.y };
       setPoints((prev) =>
         prev.length === 1
@@ -201,16 +216,18 @@ export default function ScaleFigureSectionViewer({
           : [point]
       );
     },
-    [measuring]
+    [measuring, onImageClick, toImagePoint]
   );
 
   const handleWorldMouseMove = useCallback(
     ({ worldPos, event }) => {
-      if (!measuring || !worldPos) return;
+      if (!worldPos) return;
+      onImageMouseMove?.({ point: toImagePoint(worldPos), event });
+      if (!measuring) return;
       setCursor({ x: worldPos.x, y: worldPos.y });
       if (event) setShift(Boolean(event.shiftKey));
     },
-    [measuring]
+    [measuring, onImageMouseMove, toImagePoint]
   );
 
   // render

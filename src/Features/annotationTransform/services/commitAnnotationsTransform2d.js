@@ -8,6 +8,8 @@ import { resyncBaseMapLinksForAnnotationIds } from "Features/baseMapLinks/servic
 
 import db from "App/db/db";
 import moveMeshPaintsWithBboxHostService from "Features/meshPaint/services/moveMeshPaintsWithBboxHostService";
+import { touchMeshPaintsSyncedAt } from "Features/meshPaint/services/applyMeshPaintsResyncService";
+import { roundOffsetZ } from "Features/annotationMesh3d/utils/mesh3dFrame";
 
 import getTransformPointUpdates from "../utils/getTransformPointUpdates";
 import getFreeTextMoveUpdates from "../utils/getFreeTextMoveUpdates";
@@ -48,6 +50,10 @@ import {
 // annotations missing from the map are left in place. The caller must not
 // carry, in the same commit, two annotations sharing a point with different
 // translations (see getAlignMoveBatches).
+// A shared MOVE may also carry a vertical shift `deltaZ` (m, move taken on
+// the elevation view — PopperBaseMapTracePreview): the point holders climb
+// by it (offsetZ, isMesh3d snapshot, painted parts), same undo group — same
+// writes as a snapped 3D drop (commitAnnotationsTransformFrom3d).
 export default async function commitAnnotationsTransform2d({
   annotationIds,
   allAnnotations,
@@ -69,6 +75,10 @@ export default async function commitAnnotationsTransform2d({
       (!deltaPxById || deltaPxById.has(a.id))
   );
   if (!carried.length) return;
+  const deltaZ =
+    transform.kind === "MOVE" && !deltaPxById
+      ? Number(transform.deltaZ) || 0
+      : 0;
 
   // Updates of `annotations` (Map), computed in one go for a shared
   // transform, annotation by annotation for a per-annotation MOVE.
@@ -134,7 +144,7 @@ export default async function commitAnnotationsTransform2d({
 
   await withUndoGroup(async () => {
     if (pointUpdates.size) {
-      await commitWrapperTransform({
+      const { refreshedMeshPaintIds } = await commitWrapperTransform({
         selectedAnnotationIds: pointHolderIds,
         allAnnotations,
         pointUpdates,
@@ -148,7 +158,32 @@ export default async function commitAnnotationsTransform2d({
         // rotation / rotationCenter — bake the rotation into the points and
         // reset the metadata (same rule as the 3D tool and vertex edits).
         clearRotation: transform.kind === "ROTATE",
+        paintDeltaZ: deltaZ,
       });
+
+      if (deltaZ) {
+        await Promise.all(
+          pointHolders.map((ann) =>
+            db.annotations.update(ann.id, {
+              offsetZ: roundOffsetZ((Number(ann.offsetZ) || 0) + deltaZ),
+              // isMesh3d: the snapshot of the original geometry climbs with
+              // the mesh.
+              ...(ann.mesh3dSource?.fields
+                ? {
+                    "mesh3dSource.fields.offsetZ": roundOffsetZ(
+                      (Number(ann.mesh3dSource.fields.offsetZ) || 0) + deltaZ
+                    ),
+                  }
+                : {}),
+            })
+          )
+        );
+        // The offsetZ write re-stamped the hosts after their paints were
+        // synced: keep the moved paints out of « à vérifier ».
+        if (refreshedMeshPaintIds?.length) {
+          await touchMeshPaintsSyncedAt({ ids: refreshedMeshPaintIds });
+        }
+      }
     }
 
     if (singlePointDeltas.size) {
