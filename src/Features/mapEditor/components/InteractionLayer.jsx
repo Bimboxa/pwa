@@ -141,6 +141,7 @@ import buildAnnotationSelectionItem from 'Features/annotations/utils/buildAnnota
 import updateAnnotationService from 'Features/annotations/services/updateAnnotationService';
 import AnnotationEditingWrapper from './AnnotationEditingWrapper';
 import applyDeltaPosToAnnotation from 'Features/mapEditorGeneric/utils/applyDeltaPosToAnnotation';
+import { fitLayoutLineToAnnotation } from "Features/annotations/utils/fitLayoutLineToContour";
 
 import ClosingMarker from 'Features/mapEditorGeneric/components/ClosingMarker';
 import HelperScale from 'Features/mapEditorGeneric/components/HelperScale';
@@ -2856,6 +2857,10 @@ const InteractionLayer = forwardRef(({
     const ann = annotations?.find((a) => a.id === f.annotationId);
     const eps = 0.75; // px
     const byId = new Map((ann?.points ?? []).map((p) => [p?.id, p]));
+    // Layout-line drag: the moved points are the line's own refs.
+    (ann?.layoutLines ?? []).forEach((l) =>
+      (l?.points ?? []).forEach((g) => byId.set(g?.pointId ?? g?.id, g))
+    );
     const converged =
       !ann ||
       Object.entries(f.movesById).every(([pointId, pos]) => {
@@ -8573,7 +8578,10 @@ const InteractionLayer = forwardRef(({
         // Hide the static render of every annotation sharing a moved point;
         // the transient layer draws the moved version.
         const ann = annotations?.find((a) => a.id === segDrag.annotationId);
-        if (ann?.points?.length) {
+        if (segDrag.kind === "LAYOUT_LINE") {
+          // The transient layer redraws the host polygon with the moved line.
+          setHiddenAnnotationIds([segDrag.annotationId]);
+        } else if (ann?.points?.length) {
           const n = ann.points.length;
           const movedIds = [
             ann.points[segDrag.segmentIndex]?.id,
@@ -8591,7 +8599,32 @@ const InteractionLayer = forwardRef(({
           setHiddenAnnotationIds(affectedIds);
         }
       }
-      if (segDrag.active) {
+      if (segDrag.active && segDrag.kind === "LAYOUT_LINE") {
+        // Whole layout line (ligne de calepinage) translated by the cursor
+        // delta — every point of the line moves, the polygon stays put.
+        const ann = annotations?.find((a) => a.id === segDrag.annotationId);
+        const linePoints = ann?.layoutLines?.[segDrag.lineIndex]?.points;
+        if (linePoints?.length) {
+          const localPos = toLocalCoords(worldPos);
+          const dx = localPos.x - segDrag.startLocal.x;
+          const dy = localPos.y - segDrag.startLocal.y;
+          // The translated line stays connected to the outer contour (ends
+          // extended / shortened), preview and commit alike.
+          const movedPoints = fitLayoutLineToAnnotation(
+            linePoints.map((g) => ({ ...g, x: g.x + dx, y: g.y + dy })),
+            ann
+          );
+          const movesById = {};
+          for (const g of movedPoints) {
+            const id = g?.pointId ?? g?.id;
+            if (id && Number.isFinite(g.x) && Number.isFinite(g.y)) {
+              movesById[id] = { x: g.x, y: g.y };
+            }
+          }
+          segDrag.movesById = movesById;
+          setSegmentDragState({ ...segDrag });
+        }
+      } else if (segDrag.active) {
         const ann = annotations?.find((a) => a.id === segDrag.annotationId);
         if (ann?.points?.length >= 2) {
           const localPos = toLocalCoords(worldPos);
@@ -9753,7 +9786,12 @@ const InteractionLayer = forwardRef(({
         // handleWorldClick's part selection).
         if (selectedPartIds.length > 0) dispatch(clearSelectedPartIds());
         const nextPartId = selectedPartId === segDrag.partId ? null : segDrag.partId;
-        const nextPartType = selectedPartId === segDrag.partId ? null : "SEG";
+        const nextPartType =
+          selectedPartId === segDrag.partId
+            ? null
+            : segDrag.kind === "LAYOUT_LINE"
+              ? "LAYOUT_LINE"
+              : "SEG";
         dispatch(setSubSelection({ partId: nextPartId, partType: nextPartType }));
       }
       return;
@@ -10173,6 +10211,47 @@ const InteractionLayer = forwardRef(({
           segmentIndex: segIdx,
           partId,
           startLocal,
+          startMouseScreen: { x: e.clientX, y: e.clientY },
+          movesById: null,
+        };
+        return;
+      }
+    }
+
+    // --- LAYOUT LINE DRAG (ligne de calepinage) ---
+    // Grab the SUB-SELECTED layout line of the selected polygon: the whole
+    // line follows the cursor (same pending → active → commit pipeline as the
+    // segment drag). A click without movement falls back to the part toggle
+    // in handleMouseUp; an unselected line is only selected by the click.
+    if (
+      partNode &&
+      partType === "LAYOUT_LINE" &&
+      !enabledDrawingModeRef.current &&
+      !e.shiftKey
+    ) {
+      const partId = partNode.dataset?.partId || "";
+      const [lineAnnId, , lineIdxRaw] = partId.split("::");
+      const lineIndex = Number(lineIdxRaw);
+      if (
+        partId === selectedPartId &&
+        lineAnnId === selectedNode?.nodeId &&
+        Number.isInteger(lineIndex) &&
+        permissions.canEditAnnotation(lineAnnId)
+      ) {
+        e.stopPropagation();
+        if (segmentFreezeRef.current) {
+          clearTimeout(segmentFreezeRef.current.timeoutId);
+          segmentFreezeRef.current = null;
+        }
+        const worldPos = viewportRef.current?.screenToWorld(e.clientX, e.clientY);
+        segmentDragStateRef.current = {
+          kind: "LAYOUT_LINE",
+          pending: true,
+          active: false,
+          annotationId: lineAnnId,
+          lineIndex,
+          partId,
+          startLocal: toLocalCoords(worldPos),
           startMouseScreen: { x: e.clientX, y: e.clientY },
           movesById: null,
         };

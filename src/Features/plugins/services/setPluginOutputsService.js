@@ -4,6 +4,7 @@ import db from "App/db/db";
 import { withoutUndo } from "App/db/undoManager";
 
 import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/utils/getNewAnnotationPropsFromAnnotationTemplate";
+import fitLayoutLineToContour from "Features/annotations/utils/fitLayoutLineToContour";
 import { LAYOUT_LINE_DEFAULTS } from "Features/annotations/utils/computeLayoutLineBars";
 
 import sanitizePluginOutputs from "../utils/sanitizePluginOutputs";
@@ -156,11 +157,15 @@ export default async function setPluginOutputsService({
     if (template.type === "POLYGON" && output.layoutLines.length) {
       row.layoutLines = output.layoutLines.map((line) => ({
         ...LAYOUT_LINE_DEFAULTS,
-        points: line.points.map((p) => ({ pointId: toRef(p), type: "square" })),
+        // both ends connected to the outer contour (same unit as the
+        // contour: meters in the base map frame)
+        points: fitLayoutLineToContour({
+          points: line.points,
+          outerRing: output.points,
+        }).map((p) => ({ pointId: toRef(p), type: "square" })),
         densityMode: "SPACING",
         // centimeters
         densityValue: Math.round(line.spacing * 1000) / 10,
-        renderMode: "ALL_BARS",
         showDensityInLabel: true,
         label: line.label ?? "",
         ...(line.color && { color: line.color }),

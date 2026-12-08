@@ -359,11 +359,25 @@ const MapTooltip = forwardRef(
           {isBlockInstance ? (
             <BlockIcon sx={{ fontSize: 16, color: "#90caf9" }} />
           ) : (
-            <AnnotationTemplateIcon
-              template={annotation}
-              size={16}
-              spriteImage={spriteImage}
-            />
+            // White chip behind the icon: dark template colors are
+            // unreadable on the tooltip's dark background.
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                p: "2px",
+                borderRadius: "4px",
+                bgcolor: "common.white",
+              }}
+            >
+              <AnnotationTemplateIcon
+                template={annotation}
+                size={16}
+                spriteImage={spriteImage}
+              />
+            </Box>
           )}
           {templateLabel && (
             <Typography

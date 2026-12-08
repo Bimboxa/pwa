@@ -48,6 +48,11 @@ export default function useUpdateLayoutLine() {
           ? sanitized.color
           : LAYOUT_LINE_DEFAULTS.color;
     }
+    if ("fontSize" in sanitized) {
+      const v = Number(sanitized.fontSize);
+      sanitized.fontSize =
+        Number.isFinite(v) && v > 0 ? v : LAYOUT_LINE_DEFAULTS.fontSize;
+    }
     if ("showDensityInLabel" in sanitized) {
       sanitized.showDensityInLabel = Boolean(sanitized.showDensityInLabel);
     }

@@ -26,6 +26,9 @@ export const LAYOUT_LINE_DEFAULTS = {
   label: "",
   renderMode: "TICKS",
   color: "#000000",
+  // Label font size, in page pt of the base map's print zone (fixed vs the
+  // plan, like the COTE / RULER texts).
+  fontSize: 12,
   // Append the spacing (or bars / m) and the bar count under the label.
   showDensityInLabel: false,
   // Extend the bar distribution beyond the two ends of the line (along the
@@ -141,7 +144,7 @@ function cross(ax, ay, bx, by) {
 // ones (within eps), whose two endpoints are pushed as candidates: the
 // half-open rule would otherwise lose the vertex shared with the collinear
 // edge, and the chord along a contour edge would vanish.
-function lineRingIntersections(P, dir, ring, out, eps) {
+export function lineRingIntersections(P, dir, ring, out, eps) {
   const n = ring.length;
   for (let i = 0; i < n; i++) {
     const a = ring[i];

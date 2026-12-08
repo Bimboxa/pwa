@@ -8,6 +8,8 @@ import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 
+import { fitLayoutLineToAnnotation } from "Features/annotations/utils/fitLayoutLineToContour";
+
 import syncPluginCalepinageService from "../services/syncPluginCalepinageService";
 import { getLocalFrame } from "../utils/annotationLocalFrame";
 import computePluginCalepinageLines from "../utils/computePluginCalepinageLines";
@@ -71,7 +73,11 @@ export default function usePluginCalepinageSync({ enabled = true } = {}) {
         props: annotation.pluginProps?.[template.pluginKey],
         angle: getLocalFrame(host ?? annotation).angle,
         points: annotation.points,
-      });
+      }).map((line) => ({
+        ...line,
+        // both ends connected to the outer contour
+        points: fitLayoutLineToAnnotation(line.points, annotation),
+      }));
       // relative to the image: a rescaled base map does not redraw them
       const signature = JSON.stringify(
         lines.map((line) => [

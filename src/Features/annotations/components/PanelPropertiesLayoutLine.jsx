@@ -8,6 +8,7 @@ import {
   Box,
   Typography,
   IconButton,
+  InputBase,
   TextField,
   Menu,
   MenuItem,
@@ -31,7 +32,7 @@ import FormLayoutLineDensity from "./FormLayoutLineDensity";
 import SvgLayoutLineBars from "./SvgLayoutLineBars";
 
 const RENDER_MODE_OPTIONS = [
-  { value: "TICKS", label: "Graduation" },
+  { value: "TICKS", label: "2 barres" },
   { value: "ALL_BARS", label: "Toutes les barres" },
 ];
 
@@ -94,6 +95,11 @@ export default function PanelPropertiesLayoutLine() {
 
   function handleRenderModeChange(e, value) {
     if (value !== null) updateLayoutLine(index, { renderMode: value });
+  }
+
+  function handleFontSizeChange(e) {
+    const v = Number(e.target.value);
+    if (Number.isFinite(v) && v > 0) updateLayoutLine(index, { fontSize: v });
   }
 
   function handleColorChange(color) {
@@ -194,6 +200,32 @@ export default function PanelPropertiesLayoutLine() {
           onChange={handleColorChange}
           options={{ showAsSection: true }}
         />
+
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography variant="body2" sx={{ flex: 1 }}>
+            Taille du texte
+          </Typography>
+          <InputBase
+            type="number"
+            value={layoutLine.fontSize ?? ""}
+            onChange={handleFontSizeChange}
+            endAdornment={
+              <Typography variant="caption" color="text.secondary">
+                pt
+              </Typography>
+            }
+            sx={{
+              width: 64,
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: 1,
+              px: 1,
+              height: 28,
+              fontSize: "0.8rem",
+              "& input": { textAlign: "center", p: 0 },
+            }}
+          />
+        </Box>
 
         <FormLayoutLineDensity
           line={layoutLine}

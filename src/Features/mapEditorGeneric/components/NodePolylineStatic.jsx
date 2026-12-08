@@ -132,6 +132,12 @@ const POLYGON_HIT_STROKE_WIDTH_PX = 10;
 // layoutLines (lignes de calepinage): half-length of a tick in screen px
 // (counter-scaled like the vertices). The color is per line (`color`).
 const LAYOUT_TICK_HALF_SCREEN_PX = 7;
+// Arrowheads at the axis ends ("2 barres" render mode), in page pt of the
+// print zone (fixed vs the plan).
+const LAYOUT_ARROW_LENGTH_PT = 8;
+const LAYOUT_ARROW_HALF_WIDTH_PT = 3;
+// Screen width of the layout-line axis hit band (click / drag).
+const LAYOUT_HIT_STROKE_WIDTH_PX = 16;
 // Screen width of the line standing for a mesh sheet with no plan area.
 const MESH3D_SEGMENT_STROKE_PX = 3;
 
@@ -1674,10 +1680,13 @@ function NodePolylineStatic({
         });
         if (!layout?.polyline || layout.polyline.length < 2) return null;
         const bars = layout.bars;
-        const sampleBar =
-          bars.length > 0
-            ? bars[Math.min(Math.floor(bars.length / 5), bars.length - 1)]
-            : null;
+        // TICKS mode: two ADJACENT sample bars (the pair shows the real
+        // spacing), taken around the first fifth of the distribution.
+        const sampleStart = Math.max(
+          0,
+          Math.min(Math.floor(bars.length / 5), bars.length - 2)
+        );
+        const sampleBars = bars.slice(sampleStart, sampleStart + 2);
         // Label lines: the user label, then (option) the density + bar
         // count — same wording as the standalone LINEAR_LAYOUT label.
         const densityValueNum = parseFloat(l.densityValue);
@@ -1698,12 +1707,16 @@ function NodePolylineStatic({
           mid: layout.mid,
           bars,
           extensions: layout.extensions,
-          sampleBar,
+          sampleBars,
           barCount: layout.barCount,
           totalLengthM: layout.totalLengthM,
           labelLines: labelLines.filter(Boolean),
           renderMode: l.renderMode,
           color: l.color || LAYOUT_LINE_DEFAULTS.color,
+          fontSize:
+            Number(l.fontSize) > 0
+              ? Number(l.fontSize)
+              : LAYOUT_LINE_DEFAULTS.fontSize,
         };
       })
       .filter(Boolean);
@@ -2568,7 +2581,8 @@ function NodePolylineStatic({
                 selected (properties panel: isoHeight, heights, deletion). */}
       {innerLinesData.map((line) => {
         const isSelectedLine = selected && selectedPartId === line.partId;
-        const isHoveredLine = selected && effectiveHoveredPartId === line.partId;
+        const isHoveredLine =
+          selected && effectiveHoveredPartId === line.partId;
         const isInteractive = selected && !disableVertexEditing;
         return (
           <g
@@ -2651,11 +2665,12 @@ function NodePolylineStatic({
       ))}
 
       {/* layoutLines (lignes de calepinage): ALWAYS visible — they are part
-                of the plan drawing. Blue axis, screen-sized ticks at each bar
-                position (oriented along the bar), the bars themselves (one
-                sample bar in TICKS mode, every bar in ALL_BARS mode) clipped
-                to the contour with the holes left blank, and the line label
-                kept upright at the midpoint. */}
+                of the plan drawing. Axis, the bars themselves clipped to the
+                contour with the holes left blank (two adjacent sample bars in
+                TICKS mode — no graduation; every bar + a screen-sized tick at
+                each bar position in ALL_BARS mode), and the line label kept
+                upright at the midpoint, sized in page pt of the print zone
+                (fixed vs the plan, like the COTE / RULER texts). */}
       {layoutLinesData.map((line) => {
         const isSelectedLayout =
           selected && !disableVertexEditing && selectedPartId === line.partId;
@@ -2667,12 +2682,8 @@ function NodePolylineStatic({
         // width and opacity change.
         const layoutStroke = line.color;
         const isLayoutHighlighted = isSelectedLayout || isHoveredLayout;
-        const barsToDraw =
-          line.renderMode === "ALL_BARS"
-            ? line.bars
-            : line.sampleBar
-              ? [line.sampleBar]
-              : [];
+        const isAllBars = line.renderMode === "ALL_BARS";
+        const barsToDraw = isAllBars ? line.bars : line.sampleBars;
         // Upright label (NodeCoteStatic pattern): flip past ±90°.
         let labelAngleDeg = line.mid?.angleDeg ?? 0;
         if (labelAngleDeg > 90) labelAngleDeg -= 180;
@@ -2722,9 +2733,51 @@ function NodePolylineStatic({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+            {/* arrowheads at both ends of the axis (TICKS / "2 barres" mode
+                only), pointing outwards, sized in page pt of the print zone
+                (fixed vs the plan, like the label). An end
+                carrying a dashed extension gets its arrow at the tip of the
+                extension. */}
+            {!isAllBars &&
+              (() => {
+                const pl = line.polyline;
+                const first = pl[0];
+                const last = pl[pl.length - 1];
+                const tipFor = (end, inner) => {
+                  const ext = line.extensions.find(
+                    (x) => x.a.x === end.x && x.a.y === end.y
+                  );
+                  const tip = ext ? ext.b : end;
+                  const from = ext ? end : inner;
+                  return {
+                    tip,
+                    angle:
+                      (Math.atan2(tip.y - from.y, tip.x - from.x) * 180) /
+                      Math.PI,
+                  };
+                };
+                return [
+                  tipFor(first, pl[1]),
+                  tipFor(last, pl[pl.length - 2]),
+                ].map((arrow, ai) => (
+                  <g
+                    key={`layout-arrow-${line.partId}-${ai}`}
+                    transform={`translate(${arrow.tip.x}, ${arrow.tip.y}) rotate(${arrow.angle})`}
+                  >
+                    <g
+                      transform={`scale(${getCotePageScale(mergedAnnotation)})`}
+                    >
+                      <polygon
+                        points={`0,0 ${-LAYOUT_ARROW_LENGTH_PT},${-LAYOUT_ARROW_HALF_WIDTH_PT} ${-LAYOUT_ARROW_LENGTH_PT},${LAYOUT_ARROW_HALF_WIDTH_PT}`}
+                        fill={layoutStroke}
+                      />
+                    </g>
+                  </g>
+                ));
+              })()}
             {/* ticks (real-world positions, constant screen length, along
                 the bar direction) */}
-            {line.bars.map((bar) => {
+            {(isAllBars ? line.bars : []).map((bar) => {
               const tickAngle =
                 (Math.atan2(bar.dir.y, bar.dir.x) * 180) / Math.PI;
               return (
@@ -2745,21 +2798,25 @@ function NodePolylineStatic({
                 </g>
               );
             })}
-            {/* label lines above the midpoint, upright, constant screen
-                size: user label (bold) then the optional density line */}
+            {/* label lines above the midpoint, upright, sized in page pt
+                (fixed vs the plan): user label (bold) then the optional
+                density line */}
             {line.labelLines.length > 0 && line.mid && (
               <g
                 transform={`translate(${line.mid.point.x}, ${line.mid.point.y}) rotate(${labelAngleDeg})`}
               >
-                <g style={{ transform: vertexScaleTransform }}>
+                <g transform={`scale(${getCotePageScale(mergedAnnotation)})`}>
                   {line.labelLines.map((text, li) => (
                     <text
                       key={li}
                       x={0}
-                      y={-10 - (line.labelLines.length - 1 - li) * 14}
+                      y={
+                        -line.fontSize * 0.8 -
+                        (line.labelLines.length - 1 - li) * line.fontSize * 1.2
+                      }
                       textAnchor="middle"
                       dominantBaseline="alphabetic"
-                      fontSize={li === 0 ? 12 : 11}
+                      fontSize={li === 0 ? line.fontSize : line.fontSize * 0.9}
                       fontWeight={li === 0 ? "bold" : "normal"}
                       fontStyle={li === 0 ? "normal" : "italic"}
                       fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
@@ -2768,7 +2825,7 @@ function NodePolylineStatic({
                         userSelect: "none",
                         paintOrder: "stroke",
                         stroke: "white",
-                        strokeWidth: 3,
+                        strokeWidth: line.fontSize / 4,
                         strokeLinejoin: "round",
                       }}
                     >
@@ -2783,8 +2840,10 @@ function NodePolylineStatic({
       })}
 
       {/* layoutLines hit areas while the annotation is selected: a wide
-                transparent stroke along the axis carrying the partId so the
-                line can be sub-selected (properties panel) / hovered. */}
+                transparent stroke along the axis (+ the two sample bars in
+                TICKS mode) carrying the partId so the line can be
+                sub-selected (toolbar / properties panel), hovered, and —
+                once sub-selected — dragged (InteractionLayer). */}
       {selected &&
         !disableVertexEditing &&
         layoutLinesData.map((line) => (
@@ -2798,15 +2857,35 @@ function NodePolylineStatic({
             data-part-id={line.partId}
             data-part-type="LAYOUT_LINE"
             data-node-id={annotationId}
-            style={{ cursor: getPartCursor(line.partId) }}
+            style={{
+              cursor:
+                !isShiftDown && !isTransient && selectedPartId === line.partId
+                  ? "move"
+                  : getPartCursor(line.partId),
+            }}
           >
             <polyline
               points={line.polyline.map((p) => `${p.x},${p.y}`).join(" ")}
               fill="none"
               stroke="transparent"
-              strokeWidth={POLYGON_HIT_STROKE_WIDTH_PX}
+              strokeWidth={LAYOUT_HIT_STROKE_WIDTH_PX}
               vectorEffect="non-scaling-stroke"
             />
+            {line.renderMode !== "ALL_BARS" &&
+              line.sampleBars.map((bar) =>
+                bar.pieces.map((piece, pi) => (
+                  <line
+                    key={`layout-hit-bar-${bar.index}-${pi}`}
+                    x1={piece.a.x}
+                    y1={piece.a.y}
+                    x2={piece.b.x}
+                    y2={piece.b.y}
+                    stroke="transparent"
+                    strokeWidth={POLYGON_HIT_STROKE_WIDTH_PX}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))
+              )}
           </g>
         ))}
 

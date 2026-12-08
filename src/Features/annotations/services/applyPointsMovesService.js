@@ -3,8 +3,10 @@ import getBaseMapImageSizeFromRecord from "Features/baseMaps/utils/getBaseMapIma
 import reflowOpeningsForHost from "Features/mapEditor/services/reflowOpeningsForHostService";
 import { resyncBaseMapLinksForAnnotationIds } from "Features/baseMapLinks/services/resyncBaseMapLinkPlacementsService";
 import requestSubtractOnContactSync from "./requestSubtractOnContactSync";
+import refitLayoutLinesService from "./refitLayoutLinesService";
 
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
 
 // Commit a batch of pixel-space point moves on an annotation's contour with
 // the same semantics as a vertex drag (handlePointMoveCommit):
@@ -71,14 +73,28 @@ export default async function applyPointsMovesService({
     return inMain || inCuts;
   });
 
-  await db.transaction("rw", db.points, db.annotations, async () => {
-    const ops = [db.points.bulkUpdate(updates)];
-    for (const ann of rotatedAnns) {
-      ops.push(
-        db.annotations.update(ann.id, { rotation: 0, rotationCenter: null })
-      );
-    }
-    await Promise.all(ops);
+  // One undo step: the moves + the re-fit of the layout lines (lignes de
+  // calepinage) of the polygons whose outer contour was reshaped.
+  await withUndoGroup(async () => {
+    await db.transaction("rw", db.points, db.annotations, async () => {
+      const ops = [db.points.bulkUpdate(updates)];
+      for (const ann of rotatedAnns) {
+        ops.push(
+          db.annotations.update(ann.id, { rotation: 0, rotationCenter: null })
+        );
+      }
+      await Promise.all(ops);
+    });
+    await refitLayoutLinesService({
+      annotationIds: baseMapAnns
+        .filter(
+          (ann) =>
+            ann.type === "POLYGON" &&
+            ann.layoutLines?.length > 0 &&
+            ann.points?.some((pt) => movedIdsSet.has(pt?.id))
+        )
+        .map((ann) => ann.id),
+    });
   });
 
   dispatch?.(triggerAnnotationsUpdate());
