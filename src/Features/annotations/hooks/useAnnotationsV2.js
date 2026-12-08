@@ -3142,6 +3142,16 @@ export default function useAnnotationsV2(options) {
             if (!target || !rings?.length) continue;
             // Outer ring only: the silhouette of a solid seen flat.
             const ring = rings[0];
+            // `offsetZ` / `height` stay those of the original, measured from
+            // ITS plane: the world altitude of that plane goes along, for
+            // the readers placing the footprint in height (elevation view).
+            const foreignTransform = getBaseMapTransform(
+              baseMapById[target.baseMapId]
+            );
+            const foreignAltitude =
+              foreignTransform?.orientation === "HORIZONTAL"
+                ? Number(foreignTransform.position?.y)
+                : NaN;
             footprintAnnotations.push({
               // Style fields (colour, template) come from the original, which
               // is what makes the footprint read as "that annotation".
@@ -3154,6 +3164,7 @@ export default function useAnnotationsV2(options) {
               isForeignFootprint: true,
               foreignAnnotationId: targetId,
               foreignBaseMapId: target.baseMapId,
+              ...(Number.isFinite(foreignAltitude) && { foreignAltitude }),
               foreignHostAnnotationId: a.id,
               // Never draw a footprint as a 3D solid, and never let it carry
               // quantities: it is a projection of something counted elsewhere.
