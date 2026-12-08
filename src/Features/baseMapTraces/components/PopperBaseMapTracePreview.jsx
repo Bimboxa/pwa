@@ -28,6 +28,7 @@ import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import CloseIcon from "@mui/icons-material/Close";
 import FlipIcon from "@mui/icons-material/Flip";
 import StraightenIcon from "@mui/icons-material/Straighten";
+import OpenWithIcon from "@mui/icons-material/OpenWith";
 
 import FieldAnnotationHeight from "Features/annotations/components/FieldAnnotationHeight";
 import ScaleFigureSectionViewer from "Features/scaleFigure/components/ScaleFigureSectionViewer";
@@ -37,6 +38,10 @@ import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import usePanelResize from "Features/layout/hooks/usePanelResize";
 
 import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnotationsCountByBaseMapId";
+import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
+import commitAnnotationsTransform2d from "Features/annotationTransform/services/commitAnnotationsTransform2d";
+import { isTransformable2dType } from "Features/annotationTransform/utils/transform2dTypes";
+import { isForeignFootprintId } from "Features/annotations/constants/foreignFootprint";
 import { useTraceHover } from "../services/traceHoverStore";
 import getVisibleTraceRange from "../utils/getVisibleTraceRange";
 import getTraceAnnotationFootprints from "../utils/getTraceAnnotationFootprints";
@@ -108,6 +113,38 @@ function CountChip({ count, on, title, onToggle }) {
   );
 }
 
+// « Déplacer »: reach (screen px) of the corners of a footprint, and how
+// long the moved footprint is held while the write comes back.
+const MOVE_SNAP_PX = 12;
+const MOVE_COMMIT_FALLBACK_MS = 1500;
+const MOVE_COLOR = "#ff3d00";
+
+// Shift: the destination is kept on the horizontal / vertical of the
+// grabbed corner (the dominant direction of the move).
+function constrainToAxis(start, point) {
+  const dx = Math.abs(point.x - start.x);
+  const dy = Math.abs(point.y - start.y);
+  return dx >= dy ? { x: point.x, y: start.y } : { x: start.x, y: point.y };
+}
+
+// Corner of a footprint the nearest to `point`, within `reach` (image px).
+function findNearestCorner(footprints, point, reach) {
+  let best = null;
+  let bestDist = reach;
+  footprints.forEach((f) => {
+    [f.x, f.x + f.width].forEach((x) => {
+      [f.y, f.y + f.height].forEach((y) => {
+        const dist = Math.hypot(x - point.x, y - point.y);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = { id: f.id, x, y };
+        }
+      });
+    });
+  });
+  return best;
+}
+
 function isTypingTarget(target) {
   const tag = target?.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable;
@@ -128,7 +165,14 @@ function isTypingTarget(target) {
 // shown on screen spans the width of the preview. « Z » field + checkbox:
 // the view stays centred on that altitude (m), drawn as a dashed red line.
 // « Cote »: temporary two-click dimension (same viewer and tool as the
-// section view of the scale figure). Two count badges, toggled apart:
+// section view of the scale figure). « Déplacer »: two clicks move the
+// footprint of an annotation of the host plan — the first one grabs it by
+// one of its corners (snapped), the footprint then follows the pointer
+// (Shift: horizontal / vertical only), the second one drops it. The move
+// along the image is a translation of the annotation along the trace, the
+// vertical one its `offsetZ` (commitAnnotationsTransform2d, one undo step).
+// The host footprints are all shown while the tool is on. Escape drops the
+// grab, then the tool. Two count badges, toggled apart:
 // - next to the name, the annotations of the previewed base map itself,
 //   drawn on its image;
 // - on the right, the annotations of the HOST base map (the plan the trace
@@ -153,6 +197,9 @@ export default function PopperBaseMapTracePreview({
 
   const flipS = "Retourner la vue (S)";
   const measureS = "Prendre une cote";
+  const moveS = "Déplacer l'empreinte d'une annotation";
+  const moveGrabS = "Cliquez un sommet de l'empreinte à déplacer";
+  const moveDropS = "Cliquez la destination (Maj : horizontal / vertical)";
   const closeS = "Fermer la vue de l'élévation";
   const showAnnotationsS = "Projeter les annotations du plan";
   const hideAnnotationsS = "Masquer les annotations du plan";
@@ -214,6 +261,13 @@ export default function PopperBaseMapTracePreview({
   const altitudeRef = useRef(null);
   const [stored, setStored] = useState(readStored);
   const [measuring, setMeasuring] = useState(false);
+  // « Déplacer »: `moveHover` is the corner under the pointer ({ id, x, y },
+  // image px), `grab` the footprint in hand: { id, corner, cursor, origin
+  // (x / y of the footprint when grabbed), committing }.
+  const [moving, setMoving] = useState(false);
+  const [moveHover, setMoveHover] = useState(null);
+  const [grab, setGrab] = useState(null);
+  const { canEditAnnotation } = useAnnotationPermissions({ annotations });
   const annotationsOn = Boolean(stored.annotationsOn);
   const ownAnnotationsOn = Boolean(stored.ownAnnotationsOn);
   const zoomLocked = Boolean(stored.zoomLocked);
@@ -266,9 +320,10 @@ export default function PopperBaseMapTracePreview({
   const footprints = useMemo(() => {
     if (!entry || !hostBaseMap) return [];
     // chip off: only the annotations selected in the editor
-    const shown = annotationsOn
-      ? hostAnnotations
-      : hostAnnotations.filter((a) => selectedIds.has(a.id));
+    const shown =
+      annotationsOn || moving
+        ? hostAnnotations
+        : hostAnnotations.filter((a) => selectedIds.has(a.id));
     if (!shown.length) return [];
     const top = baseMapNormalizedToWorld({ x: 0.5, y: 0 }, baseMap);
     const bottom = baseMapNormalizedToWorld({ x: 0.5, y: 1 }, baseMap);
@@ -287,6 +342,7 @@ export default function PopperBaseMapTracePreview({
       .sort((p, q) => Number(p.selected) - Number(q.selected));
   }, [
     annotationsOn,
+    moving,
     entry,
     hostBaseMap,
     baseMap,
@@ -296,6 +352,33 @@ export default function PopperBaseMapTracePreview({
     height,
   ]);
   const lockedZY = zLocked && Number.isFinite(zY) ? zY : null;
+
+  // « Déplacer »: the footprint in hand is drawn shifted until the moved
+  // annotation comes back from the db (its footprint then leaves `origin`).
+  const grabbedFootprint = grab
+    ? (footprints.find((f) => f.id === grab.id) ?? null)
+    : null;
+  const grabHolds =
+    Boolean(grabbedFootprint) &&
+    grabbedFootprint.x === grab.origin.x &&
+    grabbedFootprint.y === grab.origin.y;
+  const grabOffset = grabHolds
+    ? { x: grab.cursor.x - grab.corner.x, y: grab.cursor.y - grab.corner.y }
+    : null;
+  const grabCommitDone = Boolean(grab?.committing) && !grabHolds;
+  useEffect(() => {
+    if (grabCommitDone) setGrab(null);
+  }, [grabCommitDone]);
+  useEffect(() => {
+    if (!grab?.committing) return undefined;
+    const timer = setTimeout(() => setGrab(null), MOVE_COMMIT_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [grab?.committing]);
+  // Another base map, or the tool left: nothing stays in hand.
+  useEffect(() => {
+    setGrab(null);
+    setMoveHover(null);
+  }, [baseMapId, moving]);
 
   // Locks: the camera of the 2D editor moves without React, so the camera
   // of the preview is re-derived on every animation frame.
@@ -370,6 +453,132 @@ export default function PopperBaseMapTracePreview({
   const handleViewerMouseLeave = () => {
     if (altitudeRef.current) altitudeRef.current.textContent = "";
   };
+
+  // « Déplacer ». The viewport may call a handler of an older render: the
+  // live values are read from a ref.
+  const moveRef = useRef(null);
+  moveRef.current = {
+    moving,
+    grab,
+    footprints,
+    hostAnnotations,
+    annotations,
+    trace: entry?.trace,
+  };
+
+  const findMovableCorner = (point) => {
+    const { footprints: list, hostAnnotations: hosts } = moveRef.current;
+    const k = viewportRef.current?.getCameraMatrix?.()?.k;
+    if (!(k > 0)) return null;
+    const movable = list.filter((f) => {
+      const annotation = hosts.find((a) => a.id === f.id);
+      return (
+        annotation &&
+        !isForeignFootprintId(f.id) &&
+        isTransformable2dType("MOVE", annotation.type) &&
+        canEditAnnotation(f.id, { silent: true })
+      );
+    });
+    return findNearestCorner(movable, point, MOVE_SNAP_PX / k);
+  };
+
+  const commitMove = async ({ id, corner, cursor }) => {
+    const { trace, annotations: all } = moveRef.current;
+    const annotation = all?.find((a) => a.id === id);
+    const hostImageSize = hostBaseMap?.getImageSize?.();
+    const top = baseMapNormalizedToWorld({ x: 0.5, y: 0 }, baseMap);
+    const bottom = baseMapNormalizedToWorld({ x: 0.5, y: 1 }, baseMap);
+    if (!annotation || !trace?.a || !hostImageSize || !top || !bottom) {
+      setGrab(null);
+      return;
+    }
+    // along the image = along the trace (host px); down the image = levels
+    const dt = (cursor.x - corner.x) / width;
+    const deltaPx = {
+      x: dt * (trace.b.x - trace.a.x),
+      y: dt * (trace.b.y - trace.a.y),
+    };
+    const deltaZ = ((cursor.y - corner.y) / height) * (bottom.y - top.y);
+    try {
+      await commitAnnotationsTransform2d({
+        annotationIds: [id],
+        allAnnotations: all,
+        transform: { kind: "MOVE", deltaPx, deltaZ },
+        imageSize: hostImageSize,
+        meterByPx: hostBaseMap.getMeterByPx?.(),
+        projectId: annotation.projectId ?? hostBaseMap.projectId,
+        dispatch,
+      });
+    } catch (err) {
+      console.error("[baseMapTraces] footprint move failed", err);
+      setGrab(null);
+    }
+  };
+
+  const handleImageMouseMove = ({ point, event }) => {
+    const { moving: on, grab: current } = moveRef.current;
+    if (!on || !point) return;
+    if (current) {
+      if (current.committing) return;
+      const cursor = event?.shiftKey
+        ? constrainToAxis(current.corner, point)
+        : point;
+      setGrab((g) => (g && !g.committing ? { ...g, cursor } : g));
+      return;
+    }
+    const corner = findMovableCorner(point);
+    setMoveHover((prev) =>
+      prev?.id === corner?.id && prev?.x === corner?.x && prev?.y === corner?.y
+        ? prev
+        : corner
+    );
+  };
+
+  const handleImageClick = ({ point, event }) => {
+    const { moving: on, grab: current } = moveRef.current;
+    if (!on || !point) return;
+    if (!current) {
+      const corner = findMovableCorner(point);
+      if (!corner) return;
+      const footprint = moveRef.current.footprints.find(
+        (f) => f.id === corner.id
+      );
+      setMoveHover(null);
+      setGrab({
+        id: corner.id,
+        corner: { x: corner.x, y: corner.y },
+        cursor: { x: corner.x, y: corner.y },
+        origin: { x: footprint.x, y: footprint.y },
+        committing: false,
+      });
+      return;
+    }
+    if (current.committing) return;
+    const cursor = event?.shiftKey
+      ? constrainToAxis(current.corner, point)
+      : point;
+    if (cursor.x === current.corner.x && cursor.y === current.corner.y) {
+      setGrab(null);
+      return;
+    }
+    setGrab({ ...current, cursor, committing: true });
+    commitMove({ ...current, cursor });
+  };
+
+  // Escape: drops the footprint in hand, then leaves the tool.
+  const hasGrab = Boolean(grab);
+  useEffect(() => {
+    if (!moving) return undefined;
+    function onKeyDown(e) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (hasGrab) setGrab(null);
+      else setMoving(false);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [moving, hasGrab]);
 
   const flipRef = useRef(null);
   flipRef.current = () => {
@@ -511,9 +720,25 @@ export default function PopperBaseMapTracePreview({
             size="small"
             color={measuring ? "primary" : "default"}
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={() => setMeasuring((m) => !m)}
+            onClick={() => {
+              setMoving(false);
+              setMeasuring((m) => !m);
+            }}
           >
             <StraightenIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={moveS} arrow>
+          <IconButton
+            size="small"
+            color={moving ? "primary" : "default"}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              setMeasuring(false);
+              setMoving((m) => !m);
+            }}
+          >
+            <OpenWithIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
         <Tooltip title={flipS} arrow>
@@ -546,6 +771,7 @@ export default function PopperBaseMapTracePreview({
         sx={{
           flex: 1,
           minHeight: 0,
+          position: "relative",
           display: "flex",
           flexDirection: "column",
           // the viewport sets its own cursors: force the crosshair on it
@@ -559,14 +785,17 @@ export default function PopperBaseMapTracePreview({
           measuring={measuring}
           viewportRef={viewportRef}
           showAnnotations={ownAnnotationsOn}
+          onImageClick={handleImageClick}
+          onImageMouseMove={handleImageMouseMove}
         >
           {/* annotations of the host plan, projected on the elevation.
             The stroke keeps a flat one (no height) visible. */}
           {footprints.map((f) => (
             <rect
               key={f.id}
-              x={f.x}
-              y={f.y}
+              // in hand (« Déplacer »): follows the pointer
+              x={f.x + (grabOffset && f.id === grab.id ? grabOffset.x : 0)}
+              y={f.y + (grabOffset && f.id === grab.id ? grabOffset.y : 0)}
               width={f.width}
               height={f.height}
               fill={f.color ?? OFFSET_ZONE_COLOR}
@@ -577,6 +806,57 @@ export default function PopperBaseMapTracePreview({
               style={{ pointerEvents: "none" }}
             />
           ))}
+          {/* « Déplacer »: where the footprint in hand comes from, and the
+            corner grabbed / about to be (zero-length lines with round caps
+            = dots of a fixed screen size) */}
+          {grabOffset && (
+            <g style={{ pointerEvents: "none" }}>
+              <rect
+                x={grabbedFootprint.x}
+                y={grabbedFootprint.y}
+                width={grabbedFootprint.width}
+                height={grabbedFootprint.height}
+                fill="none"
+                stroke={MOVE_COLOR}
+                strokeWidth={1}
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1={grab.corner.x}
+                y1={grab.corner.y}
+                x2={grab.cursor.x}
+                y2={grab.cursor.y}
+                stroke={MOVE_COLOR}
+                strokeWidth={1}
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1={grab.cursor.x}
+                y1={grab.cursor.y}
+                x2={grab.cursor.x}
+                y2={grab.cursor.y}
+                stroke={MOVE_COLOR}
+                strokeWidth={8}
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
+          )}
+          {moving && !grab && moveHover && (
+            <line
+              x1={moveHover.x}
+              y1={moveHover.y}
+              x2={moveHover.x}
+              y2={moveHover.y}
+              stroke={MOVE_COLOR}
+              strokeWidth={10}
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ pointerEvents: "none" }}
+            />
+          )}
           {/* locked altitude: the level the view is centred on */}
           {lockedZY != null && width && (
             <line
@@ -605,6 +885,25 @@ export default function PopperBaseMapTracePreview({
             />
           )}
         </ScaleFigureSectionViewer>
+        {moving && (
+          <Box
+            sx={{
+              position: "absolute",
+              left: 8,
+              bottom: 8,
+              px: 1,
+              py: 0.25,
+              borderRadius: 1,
+              bgcolor: "rgba(0,0,0,0.6)",
+              color: "common.white",
+              pointerEvents: "none",
+            }}
+          >
+            <Typography variant="caption">
+              {grab ? moveDropS : moveGrabS}
+            </Typography>
+          </Box>
+        )}
       </Box>
 
       {/* bottom band: resize handle (the panel is anchored to the right) */}
