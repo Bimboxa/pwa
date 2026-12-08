@@ -10,6 +10,9 @@ import { useState, useRef, useCallback, useEffect } from "react";
 // the panel follows its content (capped by the panel's maxHeight) until the
 // next drag. `reset` (double-click on the handle) returns to the defaults.
 //
+// `initialSize` (optional): size to start from, for a panel that restores
+// how it was left.
+//
 // `anchor`: side the panel is anchored to. "left" (default) → bottom-right
 // handle, the width grows with +dx. "right" (a panel positioned with CSS
 // `right:`, e.g. PopperImages) → bottom-left handle, the width grows with
@@ -26,8 +29,9 @@ export default function usePanelResize({
   minHeight = 120,
   anchor = "left",
   widthFactor = 1,
+  initialSize = null,
 } = {}) {
-  const [size, setSize] = useState(null);
+  const [size, setSize] = useState(initialSize);
   const isResizing = useRef(false);
   const startPos = useRef({ x: 0, y: 0 });
   const startSize = useRef({ width: 0, height: 0 });

@@ -8,6 +8,7 @@ import { setScaleFigurePosition } from "../scaleFigureSlice";
 import { Tooltip, useTheme } from "@mui/material";
 
 import useScaleFigure from "../hooks/useScaleFigure";
+import { setScaleFigureDraftPosition } from "../services/scaleFigureDraftStore";
 import { useScaleFigureName } from "../hooks/useScaleFigures";
 import getScaleFigurePxOnBaseMap, {
   getScaleFigureWorldFromBaseMapPx,
@@ -124,7 +125,12 @@ export default function LayerScaleFigure2d({ baseMap, basePose }) {
     }
     const point = toLocal(e);
     if (!point) return;
-    setDraftPx({ x: point.x + drag.offset.x, y: point.y + drag.offset.y });
+    const nextPx = { x: point.x + drag.offset.x, y: point.y + drag.offset.y };
+    setDraftPx(nextPx);
+    // live mark of the section view popper
+    setScaleFigureDraftPosition(
+      getScaleFigureWorldFromBaseMapPx(nextPx, baseMap, worldPosition)
+    );
   };
 
   const handlePointerUp = (e) => {
@@ -142,6 +148,7 @@ export default function LayerScaleFigure2d({ baseMap, basePose }) {
       if (next) dispatch(setScaleFigurePosition({ scopeId, position: next }));
     }
     setDraftPx(null);
+    setScaleFigureDraftPosition(null);
   };
 
   const stop = (e) => e.stopPropagation();
