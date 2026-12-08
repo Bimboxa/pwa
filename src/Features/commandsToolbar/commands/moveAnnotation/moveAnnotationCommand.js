@@ -21,7 +21,8 @@ import {
 // move, Features/threedAnnotationMove / threedVertexOffset); in the Maillage
 // module it carries a cut line (Features/threedCutLines); in the 2D editor of
 // the Fonds de plan module it moves the selected section mark
-// (Features/baseMapLinks). Shift+M stays the
+// (Features/baseMapLinks) or the trace of a vertical base map
+// (Features/baseMapTraces, a pseudo POLYLINE of the same tool). Shift+M stays the
 // quick point editing toggle (plainOnly).
 export default {
   key: "MOVE_ANNOTATION",
@@ -61,7 +62,8 @@ export default {
       }
       if (
         ctx.selectedAnnotation?.type !== "BASE_MAP_LINK" &&
-        !ctx.selectedAnnotation?.isOffsetZone
+        !ctx.selectedAnnotation?.isOffsetZone &&
+        !ctx.selectedTraceBaseMapId
       ) {
         return {
           enabled: false,

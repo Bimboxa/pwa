@@ -6,9 +6,12 @@ import {
   selectSelectedItems,
   setSelectedItem,
 } from "Features/selection/selectionSlice";
+import { setToaster } from "Features/layout/layoutSlice";
+import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
 import {
   addTraceBreakpoint,
   moveTraceBreakpoint,
+  removeTraceBreakpoints,
   setSelectedTraceSegment,
 } from "../baseMapTracesSlice";
 
@@ -18,11 +21,14 @@ import updateOffsetZoneBandEdgesService from "../services/updateOffsetZoneBandEd
 import updateOffsetZoneOffsetService from "Features/offsetZones/services/updateOffsetZoneOffsetService";
 
 import { OFFSET_ZONE_COLOR } from "Features/offsetZones/utils/offsetZonePredicates";
+import useDeleteAnnotation from "Features/annotations/hooks/useDeleteAnnotation";
+import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 import getBestSnap from "Features/mapEditor/utils/getBestSnap";
 
 import { MIN_SEGMENT } from "../utils/buildTraceSegments";
 import getBaseMapPoseFromTraceGesture from "../utils/getBaseMapPoseFromTraceGesture";
 import { getTracePoint } from "../utils/getBaseMapTrace";
+import { setTraceHover } from "../services/traceHoverStore";
 
 const HALO = "rgba(255, 255, 255, 0.85)";
 const LOCKED_COLOR = "#9e9e9e";
@@ -78,19 +84,29 @@ function applyDraft(entry, draft) {
 // World-space layer of the 2D editor: the VERTICAL base maps switched on in
 // the base maps list, each drawn as the red line where its plane meets the
 // displayed HORIZONTAL base map (`traces` of useBaseMapTraces).
-// - click: selects the base map (BASE_MAP item) and the clicked segment; the
+// - click on the trace / its name: selects the base map (BASE_MAP item); the
 //   selected trace shows its two end vertices and its breakpoints;
-// - double-click on a segment: adds a breakpoint (splits an offset band, or
-//   adds a session point on the base line);
-// - drag of a segment: shifts it along the normal of the base map — on
-//   release an offset zone (full-height band) is created or its `zoneOffset`
-//   updated. The whole, uncut trace moves the base map instead;
+// Same gestures as a selected polyline:
+// - hovering the selected trace shows the add-point helper under the cursor
+//   and a click adds the breakpoint there (splits an offset band, or adds a
+//   session point on the base line);
+// - with Shift held there is no helper: the click selects the segment;
+// - a segment selected: no point is added. A drag shifts the selected
+//   segment along the normal of the base map — on release an offset zone
+//   (full-height band) is created or its `zoneOffset` updated; a plain click
+//   on it unselects it, a click on another segment selects that one;
+// - click on a breakpoint: selects it; Delete / Backspace removes it (the
+//   two segments merge: a band takes over the base line next to it, the
+//   left band takes over the right one);
 // - drag of a breakpoint: slides it along the trace (edges of the bands);
 // - drag of an end vertex: turns the base map about the other end (Shift:
-//   45° steps); drag of the name: moves it. Not when the pose is driven by a
-//   section mark (`poseLocked`).
-// Self-contained gestures (pointer capture + getScreenCTM), as in
-// LayerReferencePoints2d: the editor's pan / draw / selection never see them.
+//   45° steps);
+// - « Déplacer » command (M): the standard move tool of the annotations
+//   (Features/annotationTransform) carries the trace, exposed to it as a
+//   pseudo POLYLINE by getBaseMapTraceAnnotations — nothing of it lives here.
+// The pose is not editable when driven by a section mark (`poseLocked`).
+// Self-contained gestures (window listeners + getScreenCTM): the editor's
+// pan / draw / selection never see them.
 // Hidden in the captures.
 export default function LayerBaseMapTraces2d({
   traces,
@@ -106,6 +122,8 @@ export default function LayerBaseMapTraces2d({
   // strings
 
   const lockedS = "Position pilotée par un trait de coupe";
+  const pointAddedS = "Point ajouté";
+  const openS = "Ouvrir le fond de plan";
 
   // data
 
@@ -122,6 +140,30 @@ export default function LayerBaseMapTraces2d({
   const draftRef = useRef(null);
   const dragRef = useRef(null);
   const worldRef = useRef(null);
+  // Add-point helper: { baseMapId, segKey, x } under the cursor.
+  const [hover, setHover] = useState(null);
+  const handlersRef = useRef({});
+  const flippedByBaseMapId = useSelector(
+    (s) => s.baseMapTraces.flippedByBaseMapId
+  );
+
+  // The helper position is mirrored for the preview popper (red line on the
+  // image of the base map).
+  // A hovered or dragged breakpoint shows the line too: { baseMapId, x }.
+  const [breakpointHover, setBreakpointHover] = useState(null);
+  useEffect(() => {
+    const source =
+      draft?.type === "BREAKPOINT" ? draft : (hover ?? breakpointHover);
+    setTraceHover(source ? { baseMapId: source.baseMapId, x: source.x } : null);
+  }, [hover, breakpointHover, draft]);
+  useEffect(() => () => setTraceHover(null), []);
+  // Selected breakpoint (vertex) of the selected trace: { baseMapId, key }.
+  const [selectedBreakpoint, setSelectedBreakpoint] = useState(null);
+  const deleteAnnotation = useDeleteAnnotation();
+  const selectMainBaseMap = useSelectMainBaseMap();
+  // Measured width of each name (screen px), to stand the « open » button
+  // right after it.
+  const [labelWidths, setLabelWidths] = useState({});
 
   const updateDraft = (next) => {
     draftRef.current = next;
@@ -148,13 +190,51 @@ export default function LayerBaseMapTraces2d({
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key !== "Escape" || !dragRef.current) return;
-      dragRef.current = null;
+      dragRef.current.cancelled = true;
+      setBreakpointHover(null);
       draftRef.current = null;
       setDraft(null);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // The selected breakpoint, while its trace is the selected base map.
+  const selectedBreakpointEntry =
+    selectedBreakpoint && selectedBreakpoint.baseMapId === selectedBaseMapId
+      ? (traces?.find((t) => t.baseMap.id === selectedBaseMapId) ?? null)
+      : null;
+  const selectedBreakpointKey = selectedBreakpointEntry?.breakpoints.some(
+    (bp) => bp.key === selectedBreakpoint.key
+  )
+    ? selectedBreakpoint.key
+    : null;
+
+  // Delete / Backspace removes the selected breakpoint (not while typing);
+  // Shift hides the add-point helper (the click then selects the segment).
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === "Shift") {
+        setHover(null);
+        return;
+      }
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      if (!selectedBreakpointKey || readOnly) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable)
+        return;
+      const bp = selectedBreakpointEntry.breakpoints.find(
+        (b) => b.key === selectedBreakpointKey
+      );
+      if (!bp) return;
+      e.preventDefault();
+      e.stopPropagation();
+      handlersRef.current.deleteBreakpoint?.(selectedBreakpointEntry, bp);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [selectedBreakpointKey, selectedBreakpointEntry, readOnly]);
 
   // helpers
 
@@ -189,6 +269,7 @@ export default function LayerBaseMapTraces2d({
   };
 
   const selectSegment = (entry, seg) => {
+    setSelectedBreakpoint(null);
     dispatch(
       setSelectedTraceSegment(
         seg
@@ -210,8 +291,15 @@ export default function LayerBaseMapTraces2d({
     entry.segments.filter((s) => s.kind !== "ZONE").length === 1 &&
     entry.segments.every((s) => s.kind !== "BAND");
 
-  const snapPoint = (p, sources, scale) =>
-    getBestSnap(p, sources, SNAP_THRESHOLD / scale, SNAP_MODES);
+  // getBestSnap may return a far PROJECTION (the nearest segment, whatever
+  // the distance): only a snap within reach of the cursor is kept, so the
+  // gesture stays free everywhere else.
+  const snapPoint = (p, sources, scale) => {
+    const snap = getBestSnap(p, sources, SNAP_THRESHOLD / scale, SNAP_MODES);
+    if (!snap) return null;
+    const distance = Math.hypot(snap.x - p.x, snap.y - p.y) * scale;
+    return distance <= SNAP_THRESHOLD ? snap : null;
+  };
 
   // handlers
 
@@ -226,25 +314,43 @@ export default function LayerBaseMapTraces2d({
       sources: annotations ?? [],
       moved: false,
     };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setHover(null);
+    // Window listeners: the gesture survives the re-renders of the trace
+    // and whatever else captures the pointer.
+    const onMove = (ev) => handlersRef.current.move?.(ev);
+    const onUp = (ev) => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+      // The click closing a drag must not reach the editor (it would clear
+      // the selection when released off the trace).
+      if (dragRef.current?.moved) {
+        const swallow = (clickEvent) => clickEvent.stopPropagation();
+        window.addEventListener("click", swallow, true);
+        setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+      }
+      handlersRef.current.up?.(ev);
+    };
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // no capture: the window listeners carry the gesture anyway
+    }
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
   };
+
+  // Segment of the trace selected in the toolbar, if any. Without one the
+  // selected trace is in "line" state: its segments take new points.
+  const getSelectedSegmentKey = (entry) =>
+    entry.baseMap.id === selectedBaseMapId &&
+    selectedSegment?.baseMapId === entry.baseMap.id &&
+    entry.segments.some((s) => s.key === selectedSegment.key)
+      ? selectedSegment.key
+      : null;
 
   const handleSegmentPointerDown = (e, entry, seg) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    if (entry.baseMap.id !== selectedBaseMapId) {
-      selectTrace(entry);
-      selectSegment(entry, seg);
-      return;
-    }
-    if (draftRef.current) return;
-    let type = "OFFSET";
-    if (seg.kind === "BASE" && isWholeTrace(entry)) type = "TRANSLATE";
-    if (readOnly || (type === "TRANSLATE" && entry.poseLocked)) type = "CLICK";
-    startDrag(e, { type, entry, seg });
-  };
-
-  const handleLabelPointerDown = (e, entry) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     if (entry.baseMap.id !== selectedBaseMapId) {
@@ -252,8 +358,57 @@ export default function LayerBaseMapTraces2d({
       selectSegment(entry, null);
       return;
     }
-    if (draftRef.current || readOnly || entry.poseLocked) return;
-    startDrag(e, { type: "TRANSLATE", entry, seg: null });
+    if (draftRef.current) return;
+    const selectedKey = getSelectedSegmentKey(entry);
+    // Line state: a click adds a breakpoint under the cursor (an offset
+    // zone drawn on the elevation takes none: the click selects it).
+    if (!selectedKey) {
+      const clickAction = seg.kind === "ZONE" || e.shiftKey ? "SELECT" : "ADD";
+      startDrag(e, { type: "CLICK", entry, seg, clickAction });
+      return;
+    }
+    // Segment state: the selected segment is shifted by a drag (a plain
+    // click goes back to the line state); a click on another one selects it.
+    if (seg.key !== selectedKey) {
+      startDrag(e, { type: "CLICK", entry, seg, clickAction: "SELECT" });
+      return;
+    }
+    // The only segment of an uncut trace is the line itself: its shift
+    // moves the base map (no offset zone), so it needs a free pose.
+    const isLine = seg.kind === "BASE" && isWholeTrace(entry);
+    if (isLine && entry.poseLocked && !readOnly) {
+      dispatch(setToaster({ message: lockedS }));
+    }
+    startDrag(e, {
+      type: readOnly || (isLine && entry.poseLocked) ? "CLICK" : "OFFSET",
+      entry,
+      seg,
+      isLine,
+      clickAction: "DESELECT",
+    });
+  };
+
+  const handleSegmentHover = (e, entry, seg) => {
+    if (dragRef.current || readOnly || seg.kind === "ZONE" || e.shiftKey) {
+      if (hover) setHover(null);
+      return;
+    }
+    if (entry.baseMap.id !== selectedBaseMapId) return;
+    if (getSelectedSegmentKey(entry)) return;
+    const local = toLocal(e);
+    if (!local) return;
+    const x = getAbscissa(entry.trace, local);
+    const valid = x - seg.x0 >= MIN_SEGMENT && seg.x1 - x >= MIN_SEGMENT;
+    setHover(
+      valid ? { baseMapId: entry.baseMap.id, segKey: seg.key, x } : null
+    );
+  };
+
+  const handleLabelPointerDown = (e, entry) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    selectTrace(entry);
+    selectSegment(entry, null);
   };
 
   const handleEndPointerDown = (e, entry, end) => {
@@ -266,14 +421,18 @@ export default function LayerBaseMapTraces2d({
   const handleBreakpointPointerDown = (e, entry, breakpoint) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    if (draftRef.current || readOnly) return;
-    startDrag(e, { type: "BREAKPOINT", entry, breakpoint });
+    if (draftRef.current || !breakpoint) return;
+    startDrag(e, {
+      type: readOnly ? "CLICK" : "BREAKPOINT",
+      entry,
+      breakpoint,
+      clickAction: "SELECT_BREAKPOINT",
+    });
   };
 
   const handlePointerMove = (e) => {
     const drag = dragRef.current;
-    if (!drag) return;
-    e.stopPropagation();
+    if (!drag || drag.cancelled) return;
     if (!drag.moved) {
       const dx = e.clientX - drag.startClient.x;
       const dy = e.clientY - drag.startClient.y;
@@ -303,24 +462,8 @@ export default function LayerBaseMapTraces2d({
       const bp = drag.breakpoint;
       const x = Math.min(bp.max, Math.max(bp.min, getAbscissa(trace, local)));
       updateDraft({ type: "BREAKPOINT", baseMapId, fromX: bp.x, x });
-      return;
-    }
-
-    if (drag.type === "TRANSLATE") {
-      let a = { x: trace.a.x + delta.x, y: trace.a.y + delta.y };
-      let b = { x: trace.b.x + delta.x, y: trace.b.y + delta.y };
-      // One end of the trace snaps on the plan, the other follows.
-      let snap = snapPoint(a, drag.sources, local.scale);
-      let fix = snap ? { x: snap.x - a.x, y: snap.y - a.y } : null;
-      if (!snap) {
-        snap = snapPoint(b, drag.sources, local.scale);
-        fix = snap ? { x: snap.x - b.x, y: snap.y - b.y } : null;
-      }
-      if (fix) {
-        a = { x: a.x + fix.x, y: a.y + fix.y };
-        b = { x: b.x + fix.x, y: b.y + fix.y };
-      }
-      updateDraft({ type: "POSE", baseMapId, a, b, snap });
+      // still under the cursor once dropped
+      setBreakpointHover({ baseMapId, x });
       return;
     }
 
@@ -354,6 +497,22 @@ export default function LayerBaseMapTraces2d({
     if (dropped.type === "OFFSET") {
       const { seg } = drag;
       if (dropped.offset === seg.offset) return false;
+      // The uncut trace: the whole base map moves along its normal.
+      if (drag.isLine) {
+        const n = entry.trace.normalPxPerM;
+        const shift = { x: n.x * dropped.offset, y: n.y * dropped.offset };
+        const { a, b } = entry.trace;
+        const patch = getBaseMapPoseFromTraceGesture({
+          source: entry.baseMap,
+          host: baseMap,
+          a0: a,
+          b0: b,
+          a1: { x: a.x + shift.x, y: a.y + shift.y },
+          b1: { x: b.x + shift.x, y: b.y + shift.y },
+        });
+        if (!patch) return false;
+        return Boolean(await onPoseCommit?.(baseMapId, patch));
+      }
       if (seg.zoneId) {
         const result = await updateOffsetZoneOffsetService({
           zoneId: seg.zoneId,
@@ -421,21 +580,49 @@ export default function LayerBaseMapTraces2d({
     return false;
   };
 
+  const addBreakpoint = async (entry, seg, x) => {
+    if (readOnly || seg.kind === "ZONE") return;
+    if (x - seg.x0 < MIN_SEGMENT || seg.x1 - x < MIN_SEGMENT) return;
+    // The split segment is no longer the one selected.
+    dispatch(setSelectedTraceSegment(null));
+    setHover(null);
+    if (seg.kind === "BAND") {
+      await splitOffsetZoneBandService({ zoneId: seg.zoneId, x, dispatch });
+    } else {
+      dispatch(addTraceBreakpoint({ baseMapId: entry.baseMap.id, x }));
+    }
+    dispatch(setToaster({ message: pointAddedS }));
+  };
+
   const handlePointerUp = async (e) => {
     const drag = dragRef.current;
     if (!drag) return;
-    e.stopPropagation();
     dragRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
     const dropped = draftRef.current;
-    if (e.type === "pointercancel") {
+    if (e.type === "pointercancel" || drag.cancelled) {
       updateDraft(null);
       return;
     }
     if (!drag.moved || !dropped) {
       updateDraft(null);
-      // A click on a segment selects it.
-      if (!drag.moved && drag.seg) selectSegment(drag.entry, drag.seg);
+      if (drag.moved) return;
+      if (drag.clickAction === "SELECT_BREAKPOINT") {
+        dispatch(setSelectedTraceSegment(null));
+        setSelectedBreakpoint({
+          baseMapId: drag.entry.baseMap.id,
+          key: drag.breakpoint.key,
+        });
+        return;
+      }
+      if (!drag.seg) return;
+      if (drag.clickAction === "ADD") {
+        const x = getAbscissa(drag.entry.trace, drag.startLocal);
+        await addBreakpoint(drag.entry, drag.seg, x);
+      } else if (drag.clickAction === "SELECT") {
+        selectSegment(drag.entry, drag.seg);
+      } else if (drag.clickAction === "DESELECT") {
+        selectSegment(drag.entry, null);
+      }
       return;
     }
     updateDraft({
@@ -449,24 +636,57 @@ export default function LayerBaseMapTraces2d({
     if (!written && draftRef.current?.settling) updateDraft(null);
   };
 
-  const handleSegmentDoubleClick = async (e, entry, seg) => {
-    e.stopPropagation();
-    if (readOnly || seg.kind === "ZONE") return;
-    if (entry.baseMap.id !== selectedBaseMapId) return;
-    const local = toLocal(e);
-    if (!local) return;
-    const x = getAbscissa(entry.trace, local);
-    if (x - seg.x0 < MIN_SEGMENT || seg.x1 - x < MIN_SEGMENT) return;
-    // The split segment is no longer the one selected.
+  // Removes a breakpoint: its two segments merge. A session point simply
+  // goes; a band takes over the base line next to it; between two bands the
+  // left one takes over the right one, whose zone is deleted.
+  const deleteBreakpoint = async (entry, bp) => {
+    setBreakpointHover(null);
+    const baseMapId = entry.baseMap.id;
+    setSelectedBreakpoint(null);
     dispatch(setSelectedTraceSegment(null));
-    if (seg.kind === "BAND") {
-      await splitOffsetZoneBandService({ zoneId: seg.zoneId, x, dispatch });
-    } else {
-      dispatch(addTraceBreakpoint({ baseMapId: entry.baseMap.id, x }));
+    if (bp.kind === "SESSION") {
+      dispatch(removeTraceBreakpoints({ baseMapId, xs: [bp.x] }));
+      return;
     }
+    const chain = entry.segments.filter((s) => s.kind !== "ZONE");
+    const left = chain.find((s) => Math.abs(s.x1 - bp.x) < 1e-4);
+    const right = chain.find((s) => Math.abs(s.x0 - bp.x) < 1e-4);
+    if (!left || !right) return;
+    let edge = null;
+    if (left.kind === "BAND") {
+      edge = { zoneId: left.zoneId, fromX: left.x1, toX: right.x1 };
+      if (right.kind === "BAND") await deleteAnnotation(right.zoneId);
+    } else if (right.kind === "BAND") {
+      edge = { zoneId: right.zoneId, fromX: right.x0, toX: left.x0 };
+    }
+    if (edge)
+      await updateOffsetZoneBandEdgesService({ edges: [edge], dispatch });
+  };
+
+  handlersRef.current = {
+    move: handlePointerMove,
+    up: handlePointerUp,
+    deleteBreakpoint,
   };
 
   const stop = (e) => e.stopPropagation();
+
+  const handleOpenBaseMap = (e, entry) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    selectMainBaseMap(entry.baseMap.id);
+    // Same sync as a row of the base maps list.
+    if (entry.baseMap.listingId) {
+      dispatch(setSelectedBaseMapsListingId(entry.baseMap.listingId));
+    }
+  };
+
+  const measureLabel = (id) => (el) => {
+    const width = el?.getComputedTextLength?.();
+    if (!(width > 0) || Math.abs((labelWidths[id] ?? 0) - width) < 0.5) return;
+    setLabelWidths((prev) => ({ ...prev, [id]: width }));
+  };
 
   // render
 
@@ -474,13 +694,12 @@ export default function LayerBaseMapTraces2d({
 
   const fixedScale = `scale(calc(1 / (var(--map-zoom, 1) * ${basePose.k})))`;
   const isDragging = Boolean(draft) && !draft.settling;
+  const snapMarker = isDragging ? draft.snap : null;
   const pointerEvents = interactive ? "auto" : "none";
   const gestureProps = {
-    onPointerMove: handlePointerMove,
-    onPointerUp: handlePointerUp,
-    onPointerCancel: handlePointerUp,
     onMouseDown: stop,
     onClick: stop,
+    onDoubleClick: stop,
   };
 
   const line = (p, q, props) => (
@@ -509,14 +728,13 @@ export default function LayerBaseMapTraces2d({
         const chain = drawn.segments.filter((s) => s.kind !== "ZONE");
         const whole = isWholeTrace(entry);
         const canMove = isSelected && !readOnly && !entry.poseLocked;
-        const selectedKey =
-          isSelected && selectedSegment?.baseMapId === id
-            ? selectedSegment.key
-            : null;
+        const selectedKey = getSelectedSegmentKey(entry);
+        const isLineState = isSelected && !selectedKey;
 
         // Steps between two consecutive segments, and at both ends.
         const connectors = [];
-        chain.forEach((seg, index) => {
+        // (none for the uncut trace: its shift moves the whole base map)
+        (whole ? [] : chain).forEach((seg, index) => {
           const prevOffset = index > 0 ? chain[index - 1].offset : 0;
           if (prevOffset !== seg.offset) {
             connectors.push([
@@ -582,42 +800,77 @@ export default function LayerBaseMapTraces2d({
                     strokeWidth: HIT_WIDTH,
                     style: {
                       pointerEvents: interactive ? "stroke" : "none",
-                      cursor: isSelected && !readOnly ? "move" : "pointer",
+                      // crosshair while the add-point helper is shown
+                      cursor:
+                        hover?.baseMapId === id && hover.segKey === seg.key
+                          ? "crosshair"
+                          : isSegSelected && !readOnly
+                            ? "move"
+                            : "pointer",
                     },
                     onPointerDown: (e) =>
                       handleSegmentPointerDown(e, entry, seg),
-                    onDoubleClick: (e) =>
-                      handleSegmentDoubleClick(e, entry, seg),
+                    onPointerMove: (e) => handleSegmentHover(e, entry, seg),
+                    onPointerLeave: () => setHover(null),
                     ...gestureProps,
                   })}
                 </g>
               );
             })}
 
-            {/* name of the base map: selects, and moves once selected */}
+            {/* name of the base map: selects it; once selected, a button
+                after the name opens the base map */}
             <g transform={`translate(${labelAnchor.x}, ${labelAnchor.y})`}>
-              <text
-                x={10}
-                y={-10}
-                fontSize={12}
-                fontWeight={600}
-                fontFamily="Roboto, Helvetica, Arial, sans-serif"
-                fill={OFFSET_ZONE_COLOR}
-                stroke={HALO}
-                strokeWidth={3}
-                paintOrder="stroke"
-                onPointerDown={(e) => handleLabelPointerDown(e, entry)}
-                onDoubleClick={stop}
-                {...gestureProps}
-                style={{
-                  transform: fixedScale,
-                  userSelect: "none",
-                  pointerEvents,
-                  cursor: canMove ? "move" : "pointer",
-                }}
-              >
-                {entry.baseMap.name}
-              </text>
+              <g style={{ transform: fixedScale }}>
+                <text
+                  ref={measureLabel(id)}
+                  x={10}
+                  y={-10}
+                  fontSize={12}
+                  fontWeight={600}
+                  fontFamily="Roboto, Helvetica, Arial, sans-serif"
+                  fill={OFFSET_ZONE_COLOR}
+                  stroke={HALO}
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                  onPointerDown={(e) => handleLabelPointerDown(e, entry)}
+                  {...gestureProps}
+                  style={{
+                    userSelect: "none",
+                    pointerEvents,
+                    cursor: "pointer",
+                  }}
+                >
+                  {entry.baseMap.name}
+                </text>
+                {isSelected && (
+                  <g
+                    transform={`translate(${10 + (labelWidths[id] ?? 0) + 14}, -14)`}
+                    onPointerDown={(e) => handleOpenBaseMap(e, entry)}
+                    {...gestureProps}
+                    style={{ pointerEvents, cursor: "pointer" }}
+                  >
+                    <title>{openS}</title>
+                    <circle
+                      cx={0}
+                      cy={0}
+                      r={9}
+                      fill="#fff"
+                      stroke={OFFSET_ZONE_COLOR}
+                      strokeWidth={1.25}
+                    />
+                    {/* arrow leaving a frame: « go to » */}
+                    <path
+                      d="M -3.5 3.5 L 3.5 -3.5 M -1 -3.5 L 3.5 -3.5 L 3.5 1"
+                      fill="none"
+                      stroke={OFFSET_ZONE_COLOR}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                )}
+              </g>
             </g>
 
             {/* vertices of the selected trace: breakpoints, then both ends */}
@@ -631,7 +884,11 @@ export default function LayerBaseMapTraces2d({
                       y={-VERTEX_SIZE}
                       width={VERTEX_SIZE * 2}
                       height={VERTEX_SIZE * 2}
-                      fill="#fff"
+                      fill={
+                        bp.key === selectedBreakpointKey
+                          ? OFFSET_ZONE_COLOR
+                          : "#fff"
+                      }
                       stroke={OFFSET_ZONE_COLOR}
                       strokeWidth={1.5}
                       onPointerDown={(e) =>
@@ -641,12 +898,15 @@ export default function LayerBaseMapTraces2d({
                           entry.breakpoints.find((b) => b.key === bp.key)
                         )
                       }
-                      onDoubleClick={stop}
+                      onPointerEnter={() =>
+                        setBreakpointHover({ baseMapId: id, x: bp.x })
+                      }
+                      onPointerLeave={() => setBreakpointHover(null)}
                       {...gestureProps}
                       style={{
                         transform: fixedScale,
                         pointerEvents,
-                        cursor: readOnly ? "default" : "ew-resize",
+                        cursor: readOnly ? "pointer" : "move",
                       }}
                     />
                   </g>
@@ -669,7 +929,6 @@ export default function LayerBaseMapTraces2d({
                       stroke={color}
                       strokeWidth={2}
                       onPointerDown={(e) => handleEndPointerDown(e, entry, end)}
-                      onDoubleClick={stop}
                       {...gestureProps}
                       style={{
                         transform: fixedScale,
@@ -682,6 +941,41 @@ export default function LayerBaseMapTraces2d({
                   </g>
                 );
               })}
+
+            {/* add-point helper of the line state */}
+            {isLineState &&
+              !isDragging &&
+              hover?.baseMapId === id &&
+              (() => {
+                const seg = drawn.segments.find((s) => s.key === hover.segKey);
+                if (!seg) return null;
+                const p = point(hover.x, seg.offset);
+                return (
+                  <g transform={`translate(${p.x}, ${p.y})`}>
+                    {/* triangle standing on the side the base map is
+                        looked at from, tip on the trace: its +normal, or
+                        the other side when the preview is flipped */}
+                    <polygon
+                      points="0,0 13,-6.5 13,6.5"
+                      fill={OFFSET_ZONE_COLOR}
+                      stroke="#fff"
+                      strokeWidth={1.25}
+                      strokeLinejoin="round"
+                      style={{
+                        transform: `${fixedScale} rotate(${
+                          (Math.atan2(
+                            drawn.normalPxPerM.y,
+                            drawn.normalPxPerM.x
+                          ) *
+                            180) /
+                            Math.PI +
+                          (flippedByBaseMapId[id] ? 180 : 0)
+                        }deg)`,
+                      }}
+                    />
+                  </g>
+                );
+              })()}
 
             {/* live shift of the dragged segment */}
             {offsetDraft &&
@@ -714,16 +1008,16 @@ export default function LayerBaseMapTraces2d({
         );
       })}
 
-      {/* snap marker of a pose drag: square on a vertex, circle on a segment */}
-      {isDragging && draft.snap && (
-        <g transform={`translate(${draft.snap.x}, ${draft.snap.y})`}>
+      {/* snap marker of a pose gesture: square on a vertex, circle on a segment */}
+      {snapMarker && (
+        <g transform={`translate(${snapMarker.x}, ${snapMarker.y})`}>
           <g
             fill="none"
             stroke={OFFSET_ZONE_COLOR}
             strokeWidth={1.5}
             style={{ transform: fixedScale }}
           >
-            {draft.snap.type === "VERTEX" ? (
+            {snapMarker.type === "VERTEX" ? (
               <rect
                 x={-SNAP_MARKER_SIZE}
                 y={-SNAP_MARKER_SIZE}

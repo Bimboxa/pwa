@@ -482,6 +482,9 @@ const InteractionLayer = forwardRef(({
   rectanglePlacementRotationRef,
   onTransformToolClick,
   onTransformToolMove,
+  // Pseudo annotations offered to « Déplacer » / « Tourner » only (base map
+  // traces, Features/baseMapTraces): snap targets and carried preview.
+  transformToolExtraAnnotations,
   onChatRepairRect,
   onProjectionSnapInsert,
   snappingEnabled = true,
@@ -2044,6 +2047,13 @@ const InteractionLayer = forwardRef(({
   // Snap under the cursor as seen by the tool (currentSnapRef keeps a stale
   // snap when the cursor leaves every target).
   const transformToolSnapRef = useRef(null);
+  const transformToolPreviewAnnotations = useMemo(
+    () =>
+      transformToolExtraAnnotations?.length
+        ? [...(annotations ?? []), ...transformToolExtraAnnotations]
+        : annotations,
+    [annotations, transformToolExtraAnnotations]
+  );
   // Last unsnapped cursor position (pixel frame) — the Shift ortho lock
   // constrains it, not the axis-locked click position.
   const transformToolRawPosRef = useRef(null);
@@ -2071,7 +2081,10 @@ const InteractionLayer = forwardRef(({
     // itself is also grabbable by a plain click (handleWorldClick).
     // An OBJECT_3D (imported GLB, bbox + rotation) offers its centre and
     // its four corners, turned about the centre like the node is drawn.
-    annotationsForSnap = (annotations ?? [])
+    annotationsForSnap = [
+      ...(annotations ?? []),
+      ...(transformToolExtraAnnotations ?? []),
+    ]
       .filter(
         (a) =>
           !transformSnapExcludedIds.length ||
@@ -10988,7 +11001,7 @@ const InteractionLayer = forwardRef(({
 
         {/* « Déplacer » / « Tourner »: carried annotations at their live pose + guides */}
         <TransformToolPreviewLayer
-          annotations={annotations}
+          annotations={transformToolPreviewAnnotations}
           basePose={targetPose}
           baseMapMeterByPx={baseMapMeterByPx}
         />

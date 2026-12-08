@@ -1,6 +1,8 @@
-import { useMemo } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
+
+import { setTracedBaseMapIds } from "../baseMapTracesSlice";
 
 import useDisabledBaseMapIds from "Features/baseMaps/hooks/useDisabledBaseMapIds";
 
@@ -28,6 +30,8 @@ const NO_ROWS = {};
 //   clone of a BASE_MAP_LINK) — its pose is derived, not editable here;
 // - `signature`: changes whenever the drawn geometry does.
 export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
+  const dispatch = useDispatch();
+
   // data
 
   const visibleIds = useSelector((s) => s.viewers.visibleBaseMapIdsIn2d);
@@ -52,6 +56,12 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
   }, [enabled, baseMap, baseMaps, visibleIds, disabledIds]);
 
   const idsKey = tracedBaseMaps.map((bm) => bm.id).join("|");
+
+  // Mirror for the commands (« Déplacer »): the displayed editor only.
+  useEffect(() => {
+    if (!enabled) return;
+    dispatch(setTracedBaseMapIds(idsKey ? idsKey.split("|") : []));
+  }, [enabled, idsKey, dispatch]);
 
   // Offset zones (with their normalized points) + section mark clones of the
   // traced base maps.
