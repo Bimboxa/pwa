@@ -873,6 +873,13 @@ export default function LayerBaseMapTraces2d({
               </g>
             </g>
 
+            {/* invisible axis of the trace, read by the preview popper
+                (getVisibleTraceRange) to follow the camera */}
+            {line(point(0), point(1), {
+              "data-trace-axis": id,
+              stroke: "none",
+              style: { pointerEvents: "none" },
+            })}
             {/* vertices of the selected trace: breakpoints, then both ends */}
             {isSelected &&
               drawn.breakpoints.map((bp) => {

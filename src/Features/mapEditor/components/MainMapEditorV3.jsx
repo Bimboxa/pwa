@@ -1200,16 +1200,6 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const { handleJoinAnnotationsRect } = useHandleJoinAnnotationsRect({
     annotations,
   });
-  const { onTransformToolClick, onTransformToolMove } =
-    useAnnotationTransformTool({
-      annotations: transformToolAnnotations,
-      baseMap,
-      projectId,
-    });
-  const handleCommitGuideLine = useHandleCommitGuideLine();
-  const handleCommitIsoHeightLine = useHandleCommitIsoHeightLine();
-  const handleCommitInnerLine = useHandleCommitInnerLine();
-  // « Crayon »: the commit decides between inner lines of the surface
   // « Déplacer »: the base map traces join the annotations of the tool as
   // pseudo POLYLINEs (grab, snap, preview — the drop moves the base map).
   const baseMapTraceAnnotations = useMemo(
@@ -1229,6 +1219,16 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         : annotations,
     [annotations, baseMapTraceAnnotations]
   );
+  const { onTransformToolClick, onTransformToolMove } =
+    useAnnotationTransformTool({
+      annotations: transformToolAnnotations,
+      baseMap,
+      projectId,
+    });
+  const handleCommitGuideLine = useHandleCommitGuideLine();
+  const handleCommitIsoHeightLine = useHandleCommitIsoHeightLine();
+  const handleCommitInnerLine = useHandleCommitInnerLine();
+  // « Crayon »: the commit decides between inner lines of the surface
   // underneath and a templateless line / surface.
   const handlePencilCommit = useHandlePencilCommit({
     annotations,
@@ -3368,13 +3368,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onJoinAnnotationsRect={handleJoinAnnotationsRect}
               onTransformToolClick={onTransformToolClick}
               onTransformToolMove={onTransformToolMove}
+              transformToolExtraAnnotations={baseMapTraceAnnotations}
               onChatRepairRect={(rect) => dispatch(setChatRepairZone(rect))}
               onCommitGuideLine={handleCommitGuideLine}
               onCommitIsoHeightLine={handleCommitIsoHeightLine}
               onCommitInnerLine={handleCommitInnerLine}
               onCommitProfileLine={handleCommitProfileLine}
               onCommitLayoutLine={handleCommitFittedLayoutLine}
-              transformToolExtraAnnotations={baseMapTraceAnnotations}
               onCommitRamp={handleCommitRamp}
               onProjectionSnapInsert={handleProjectionSnapInsert}
               snappingEnabled={isSnappingEnabled}
@@ -3710,14 +3710,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               traces={baseMapTraces}
               viewerKey={forViewerKey}
             />
-            <PopperEditAnnotations
-              viewerKey={forViewerKey}
-              allAnnotations={annotations}
-              enableAlign
-            />
-          </PortalEditorFloatingPanels>
             <PopperBaseMapTracePreview
               traces={baseMapTraces}
+              annotations={annotations}
+              hostBaseMap={baseMap}
               viewerKey={forViewerKey}
             />
             {/* MAP instance only, like the avatar (LayerScaleFigure2d) */}
@@ -3727,6 +3723,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 viewerKey={forViewerKey}
               />
             )}
+            <PopperEditAnnotations
+              viewerKey={forViewerKey}
+              allAnnotations={annotations}
+              enableAlign
+            />
+          </PortalEditorFloatingPanels>
           <PopperEditScale viewerKey={forViewerKey} />
           <PopperImageScale viewerKey={forViewerKey} />
           <DialogChangeAnnotationImage />

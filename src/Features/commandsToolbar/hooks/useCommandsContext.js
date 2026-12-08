@@ -112,6 +112,13 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   // Base map trace selected in the 2D editor (Features/baseMapTraces).
   const selectedTraceBaseMapId = useSelector(selectSelectedTraceBaseMapId);
+  // « Vue de l'élévation »: preview popper pinned / traces to preview.
+  const elevationViewPinned = useSelector(
+    (s) => s.baseMapTraces.elevationViewPinned
+  );
+  const hasBaseMapTraces = useSelector(
+    (s) => s.baseMapTraces.tracedBaseMapIds.length > 0
+  );
   // Tool of the meshing mode (Maillage module), null while the mode is off.
   const meshingTool = useSelector((s) =>
     s.threedEditor.meshingMode.active ? s.threedEditor.meshingMode.tool : null
@@ -339,6 +346,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       activeThreedTool,
       offsetZoneMoveActive,
       selectedTraceBaseMapId,
+      elevationViewPinned,
+      hasBaseMapTraces,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
@@ -415,6 +424,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       activeThreedTool,
       offsetZoneMoveActive,
       selectedTraceBaseMapId,
+      elevationViewPinned,
+      hasBaseMapTraces,
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
