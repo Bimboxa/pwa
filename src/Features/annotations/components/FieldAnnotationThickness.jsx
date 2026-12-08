@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from "react";
 import { Typography, InputBase, Box, Menu, MenuItem } from "@mui/material";
 
 import usePendingFieldCommit from "../hooks/usePendingFieldCommit";
+import parseNumericFieldInput, {
+  isNumericFieldFormula,
+} from "../utils/parseNumericFieldInput";
 
 import FieldShortcutBadge from "./FieldShortcutBadge";
 
@@ -74,6 +77,9 @@ export default function FieldAnnotationThickness({
 
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
 
+    // A formula ("=0.2+0.05") is computed when the field is left.
+    if (isNumericFieldFormula(newValue)) return;
+
     debounceTimer.current = setTimeout(() => {
       const finalValue = processValue(newValue);
       onChange({ ...annotation, [FIELD]: finalValue });
@@ -81,7 +87,17 @@ export default function FieldAnnotationThickness({
   }
 
   function handleBlur() {
-    if (!commitOnBlur) return;
+    if (!commitOnBlur) {
+      if (!annotation || disabled || !isNumericFieldFormula(localValue)) return;
+      const computed = parseNumericFieldInput(localValue);
+      if (Number.isFinite(computed)) {
+        setLocalValue(computed);
+        onChange({ ...annotation, [FIELD]: computed });
+      } else {
+        setLocalValue(annotation?.[FIELD] ?? "");
+      }
+      return;
+    }
     // Nothing written (unchanged, invalid or discarded input): echo the
     // stored value back.
     if (!pendingCommit.flush()) setLocalValue(annotation?.[FIELD] ?? "");
@@ -91,7 +107,11 @@ export default function FieldAnnotationThickness({
     if (e.key === "Backspace" || e.key === "Delete") {
       e.stopPropagation();
     }
-    if (!commitOnBlur) return;
+    if (!commitOnBlur) {
+      if (e.key === "Enter" && isNumericFieldFormula(localValue))
+        e.currentTarget.blur();
+      return;
+    }
     if (e.key === "Enter") {
       e.currentTarget.blur();
     } else if (e.key === "Escape") {
