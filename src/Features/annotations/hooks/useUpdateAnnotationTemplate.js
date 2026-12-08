@@ -13,6 +13,16 @@ import db from "App/db/db";
 
 import requestSubtractOnContactSync from "../services/requestSubtractOnContactSync";
 
+// Template fields that drive the solid of its annotations: a change moves
+// what they touch (« soustraire au contact »).
+const TEMPLATE_SOLID_FIELDS = [
+  "height",
+  "offsetZ",
+  "strokeWidth",
+  "strokeWidthUnit",
+  "shape3D",
+];
+
 export default function useUpdateAnnotationTemplate() {
   const dispatch = useDispatch();
 
@@ -40,14 +50,26 @@ export default function useUpdateAnnotationTemplate() {
         projectId: updates.projectId,
       },
     };
+    const previous = updates.id
+      ? await db.annotationTemplates.get(updates.id)
+      : null;
     await updateEntity(updates.id, updates, options);
 
     dispatch(triggerAnnotationTemplatesUpdate());
     if (blockId) dispatch(triggerAnnotationsUpdate());
 
-    // « Soustraire au contact » template: its annotations follow the option
-    // (and the template-driven height / offsetZ) — debounced, in background.
-    if (updates.subtractOnContact === true && updates.id) {
+    // « Soustraire au contact »: the annotations of a template carrying the
+    // option follow it, and those of any template whose solid fields changed
+    // (cutters or hosts) are re-tested — debounced, in background.
+    const solidChanged =
+      Boolean(previous) &&
+      TEMPLATE_SOLID_FIELDS.some(
+        (field) =>
+          field in updates &&
+          JSON.stringify(updates[field] ?? null) !==
+            JSON.stringify(previous[field] ?? null)
+      );
+    if (updates.id && (updates.subtractOnContact === true || solidChanged)) {
       const annotationIds = await db.annotations
         .where("annotationTemplateId")
         .equals(updates.id)

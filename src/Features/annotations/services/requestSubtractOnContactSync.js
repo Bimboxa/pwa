@@ -78,8 +78,10 @@ function registerUndoListener() {
 /**
  * Asks for a « soustraire au contact » sync of the given annotations (just
  * created, pasted, moved or reshaped). Fire-and-forget, debounced and
- * serialized; a no-op for annotations that do not carry the option (one
- * indexed read). See syncSubtractOnContactService.
+ * serialized. An annotation that carries the option is re-tested against
+ * every host; one that does not is an edited host, re-tested against the
+ * cutters of its project (a no-op when the project holds none). See
+ * syncSubtractOnContactService.
  *
  * @param {Array<string>|Set<string>} annotationIds
  */
@@ -123,6 +125,16 @@ const MEMBER_SOLID_KEYS = [
   "annotationTemplateId",
 ];
 
+// The fields of an annotation row that change its solid (its points live in
+// db.points: their moves are synced by the edit tools).
+const ANNOTATION_SOLID_KEYS = [
+  ...MEMBER_SOLID_KEYS,
+  "type",
+  "closeLine",
+  "strokeOffset",
+  "baseMapId",
+];
+
 const touches = (modifications, keys) =>
   Object.keys(modifications ?? {}).some((path) =>
     keys.some((key) => path === key || path.startsWith(`${key}.`))
@@ -146,7 +158,13 @@ db.annotations.hook("updating", (modifications, primKey, obj) => {
       requestSubtractOnContactSync([primKey]);
     return;
   }
-  if (!obj?.blockId) return;
+  if (!obj?.blockId) {
+    // A solid edited from its own fields (height, offsetZ, thickness…),
+    // cutter or host: its contacts are re-tested.
+    if (touches(modifications, ANNOTATION_SOLID_KEYS))
+      requestSubtractOnContactSync([primKey]);
+    return;
+  }
   // A member deleted or taken out of its block...
   if (touches(modifications, ["blockId", "deletedAt"]))
     requestBlockInstancesSync(obj.blockId);

@@ -26,6 +26,11 @@ const EMPTY_RESULT = { addedCount: 0, removedCount: 0, cutterIds: [] };
 
 const isLive = (row) => Boolean(row) && !row.deletedAt;
 
+const isHostCandidate = (row) =>
+  (HOST_TYPES.includes(row.type) || row.isMesh3d) &&
+  !row.isOpening &&
+  !row.isMeshCell;
+
 /**
  * « Soustraire au contact »: keeps the subtraction relations of the given
  * annotations in sync with what they really touch in 3D.
@@ -38,6 +43,12 @@ const isLive = (row) => Boolean(row) && !row.deletedAt;
  *    host → annotation, tagged `origin: "CONTACT"`;
  *  - the "CONTACT" relations whose host is no longer cut are soft-deleted.
  * Relations created by hand are never removed.
+ *
+ * The other way round, an annotation of `annotationIds` that does NOT carry
+ * the option but can be carved is an EDITED HOST (created, moved, reshaped,
+ * new height / offsetZ): every flagged annotation (and carving instance) of
+ * its project is re-tested against it — and against it only, the relations
+ * with the other hosts are left as they are.
  *
  * Blocks (Features/blocks): a member carrying the option carves wherever its
  * block is instantiated. The cutter is then the INSTANCE (relation host →
@@ -125,15 +136,53 @@ export default async function syncSubtractOnContactService({
     row.subtractOnContact === true ||
     templateById.get(row.annotationTemplateId)?.subtractOnContact === true;
 
-  const cutterRows = rows.filter(
-    (r) =>
-      isFlagged(r) &&
-      r.baseMapId &&
-      r.projectId &&
-      CUTTER_TYPES.includes(r.type) &&
-      !r.isOpening &&
-      !r.isMeshCell
+  const isCutterRow = (r) =>
+    isFlagged(r) &&
+    r.baseMapId &&
+    r.projectId &&
+    CUTTER_TYPES.includes(r.type) &&
+    !r.isOpening &&
+    !r.isMeshCell;
+
+  const cutterRows = rows.filter(isCutterRow);
+
+  // The edited hosts: what was given, does not carve, and can be carved.
+  // The cutters of their projects are re-tested against them only.
+  const editedHostRows = givenRows.filter(
+    (r) => !isFlagged(r) && r.baseMapId && r.projectId && isHostCandidate(r)
   );
+  const editedHostIds = new Set(editedHostRows.map((r) => r.id));
+  const hostOnlyCutterIds = new Set();
+  let preloadedProjectIds = null;
+  let preloadedProjectRows = null;
+  if (editedHostRows.length > 0) {
+    preloadedProjectIds = [...new Set(editedHostRows.map((r) => r.projectId))];
+    preloadedProjectRows = await db.annotations
+      .where("projectId")
+      .anyOf(preloadedProjectIds)
+      .toArray();
+    if (isCancelled?.()) return EMPTY_RESULT;
+    const liveProjectRows = preloadedProjectRows.filter(isLive);
+    await loadTemplates(liveProjectRows.map((r) => r.annotationTemplateId));
+
+    const knownCutterIds = new Set(cutterRows.map((r) => r.id));
+    const knownInstanceIds = new Set(instanceRows.map((r) => r.id));
+    for (const r of liveProjectRows) {
+      if (isCutterRow(r)) {
+        if (knownCutterIds.has(r.id)) continue;
+        cutterRows.push(r);
+        hostOnlyCutterIds.add(r.id);
+      } else if (
+        r.type === "BLOCK_INSTANCE" &&
+        r.instanceOfBlockId &&
+        r.baseMapId &&
+        !knownInstanceIds.has(r.id)
+      ) {
+        instanceRows.push(r);
+        hostOnlyCutterIds.add(r.id);
+      }
+    }
+  }
   if (cutterRows.length === 0 && instanceRows.length === 0) return EMPTY_RESULT;
 
   // -- 2. project context --
@@ -194,19 +243,15 @@ export default async function syncSubtractOnContactService({
   if (cutterRows.length === 0 && instanceJobRows.length === 0)
     return EMPTY_RESULT;
 
-  const projectRows = await db.annotations
-    .where("projectId")
-    .anyOf(projectIds)
-    .toArray();
+  const projectRows =
+    preloadedProjectRows &&
+    projectIds.every((id) => preloadedProjectIds.includes(id))
+      ? preloadedProjectRows
+      : await db.annotations.where("projectId").anyOf(projectIds).toArray();
   if (isCancelled?.()) return EMPTY_RESULT;
 
   const hostRows = projectRows.filter(
-    (r) =>
-      isLive(r) &&
-      baseMapById[r.baseMapId] &&
-      (HOST_TYPES.includes(r.type) || r.isMesh3d) &&
-      !r.isOpening &&
-      !r.isMeshCell
+    (r) => isLive(r) && baseMapById[r.baseMapId] && isHostCandidate(r)
   );
   await loadTemplates(hostRows.map((r) => r.annotationTemplateId));
 
@@ -292,10 +337,15 @@ export default async function syncSubtractOnContactService({
     const cutterScopeId = getScopeId(cutterRow);
     const carvedByCutter = targetIdsBySource.get(cutterRow.id);
 
+    // A cutter that is only there for the edited hosts is tested against
+    // them alone (the diff below never touches an untested host).
+    const isHostOnly = hostOnlyCutterIds.has(cutterRow.id);
+
     const hosts = hostRows
       .filter((r) => {
         if (r.id === cutterRow.id || r.projectId !== cutterRow.projectId)
           return false;
+        if (isHostOnly && !editedHostIds.has(r.id)) return false;
         // Block definitions and real plans never carve each other.
         if (isOnBlocksBaseMap(r) !== cutterOnBlocksBaseMap) return false;
         // Two « soustraire au contact » annotations never carve each other.
