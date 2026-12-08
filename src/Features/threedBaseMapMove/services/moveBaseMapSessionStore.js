@@ -5,7 +5,9 @@
 
 // { position: Vector3, kind: "VERTEX" | "EDGE" | "PLANE" | "AXIS" | "FREE",
 //   meshKey?, baseMapId?, axisA?, axisB?, axis? ("X" | "Y" | "Z" of an AXIS
-//   snap — Shift ortho lock) } | null
+//   snap — Shift ortho lock), target?: Vector3 (normal variant: the snapped
+//   point of the final plane, `position` being its projection on the normal
+//   through the grabbed point) } | null
 let lastSnap = null;
 
 // The in-progress grab:
@@ -13,6 +15,8 @@ let lastSnap = null;
 //   baseMapId,
 //   startWorld: Vector3,         // grabbed point, world space
 //   groupStartPosition: Vector3, // base map group position at grab time
+//   normal: Vector3 | null,      // normal variant: world normal of the
+//                                // base map plane the move is locked on
 //   followers,                   // revolution family following live (plan
 //                                // axis root / sibling elevations —
 //                                // revolutionFollowers)

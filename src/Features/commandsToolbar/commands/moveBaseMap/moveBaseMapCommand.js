@@ -10,6 +10,6 @@ export default createBaseMapPlacementCommand({
   usesSelection: false,
   label: "Déplacer le fond de plan",
   Icon: IconMoveBaseMap,
-  getActive: (ctx) => ctx.moveBaseMapModeActive,
+  getActive: (ctx) => ctx.moveBaseMapModeActive && !ctx.moveBaseMapNormalOnly,
   setActive: setMoveBaseMapModeActive,
 });

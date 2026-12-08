@@ -145,6 +145,9 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const moveBaseMapModeActive = useSelector(
     (s) => s.threedEditor.moveBaseMapMode.active
   );
+  const moveBaseMapNormalOnly = useSelector(
+    (s) => s.threedEditor.moveBaseMapMode.normalOnly
+  );
   const rotateBaseMapModeActive = useSelector(
     (s) => s.threedEditor.rotateBaseMapMode.active
   );
@@ -335,6 +338,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
+      moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       blankBaseMapPlacementActive,
       rotateBaseMapModeActive,
@@ -409,6 +413,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       meshingTool,
       moveAnnotationModeActive,
       moveBaseMapModeActive,
+      moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       blankBaseMapPlacementActive,
       rotateBaseMapModeActive,
