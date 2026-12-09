@@ -12,6 +12,7 @@ import applyAnnotationMaterialState, {
   STATE_SOLO_WIREFRAME,
 } from "Features/threedEditor/js/utilsAnnotationsManager/applyAnnotationMaterialState";
 import { SOLO_DIM_STYLE } from "Features/annotations/constants/soloDimStyle";
+import { selectOtherBaseMapsGreyed } from "Features/viewers/utils/selectOtherBaseMapsGreyed";
 
 // Owns the selection-driven dim state for the 3D viewer. Lives as a child of
 // MainThreedEditor so that re-renders triggered by selection changes do NOT
@@ -29,6 +30,8 @@ import { SOLO_DIM_STYLE } from "Features/annotations/constants/soloDimStyle";
 //                                              → STATE_DIM   (greyed on the
 //     table instead of absent — the display filters are ignored there,
 //     only the selection dims the rest)
+//   - Dessin module, bottom bar « other base maps greyed » on, annotation of
+//     a base map other than the main one       → STATE_DIM
 //   - dimmed by solo (not in the soloed set)   → STATE_SOLO_TRANSPARENT (light
 //     grey, translucent) or STATE_SOLO_WIREFRAME (light grey edges only) per
 //     the solo style of the bottom bar (viewers.soloDimStyle — HIDDEN ones
@@ -77,6 +80,11 @@ export default function ThreedSelectionDimmer({
   const soloDimStyle = useSelector((s) => s.viewers.soloDimStyle);
   const soloDimStyleRef = useRef(soloDimStyle);
   soloDimStyleRef.current = soloDimStyle;
+  // Dessin module, bottom bar toggle: the annotations of the OTHER base maps
+  // are greyed (ButtonToggleOtherBaseMapsGreyed).
+  const greyOtherBaseMaps = useSelector(selectOtherBaseMapsGreyed);
+  const greyOtherBaseMapsRef = useRef(greyOtherBaseMaps);
+  greyOtherBaseMapsRef.current = greyOtherBaseMaps;
 
   const selectedIdsRef = useRef([]);
   selectedIdsRef.current = getSelectedAnnotationIds(selectedItems);
@@ -143,6 +151,13 @@ export default function ThreedSelectionDimmer({
           state = STATE_DIM;
         else state = STATE_NONE;
       } else if (!isMain && mode === "DIMMED") state = STATE_DIM;
+      else if (
+        !isMain &&
+        bmId &&
+        mainBaseMapIdRef.current &&
+        greyOtherBaseMapsRef.current
+      )
+        state = STATE_DIM;
       else if (isSoloDimmed)
         state =
           soloDimStyleRef.current === SOLO_DIM_STYLE.WIREFRAME
@@ -178,6 +193,7 @@ export default function ThreedSelectionDimmer({
     dessinGridOpen,
     hideMainAnnotations,
     soloDimStyle,
+    greyOtherBaseMaps,
     computeAndApply,
     threedEditorRef,
   ]);

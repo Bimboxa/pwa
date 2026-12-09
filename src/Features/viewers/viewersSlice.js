@@ -66,6 +66,11 @@ const viewersInitialState = {
   // wireframe / translucent), same in the 2D editors and the 3D scene. Same
   // per-scope lifecycle as baseMapsImageMode (bottom bar ButtonSoloDimStyle).
   soloDimStyle: DEFAULT_SOLO_DIM_STYLE,
+  // Dessin module (2D and 3D editors): the content of the OTHER displayed
+  // base maps (image + annotations) is greyed, so the active base map
+  // stands out — or left as is. Same per-scope lifecycle as
+  // baseMapsImageMode (bottom bar ButtonToggleOtherBaseMapsGreyed).
+  otherBaseMapsGreyed: true,
   // bottom bar « Zmap »: height map meshes of the scan base maps (3D)
   baseMapsZMapVisible: false,
   // bottom bar « Filaire »: GLB scenes of the scan base maps drawn as
@@ -152,6 +157,9 @@ export const viewersSlice = createSlice({
         ? action.payload
         : DEFAULT_SOLO_DIM_STYLE;
     },
+    setOtherBaseMapsGreyed: (state, action) => {
+      state.otherBaseMapsGreyed = Boolean(action.payload);
+    },
     setBaseMapsZMapVisible: (state, action) => {
       state.baseMapsZMapVisible = Boolean(action.payload);
     },
@@ -179,6 +187,7 @@ export const viewersSlice = createSlice({
         visibility?.baseMapsImageMode ?? BASE_MAPS_IMAGE_MODE.FULL;
       state.baseMapsScanMode = visibility?.baseMapsScanMode ?? null;
       state.soloDimStyle = visibility?.soloDimStyle ?? DEFAULT_SOLO_DIM_STYLE;
+      state.otherBaseMapsGreyed = visibility?.otherBaseMapsGreyed ?? true;
       state.baseMapsZMapVisible = Boolean(visibility?.baseMapsZMapVisible);
       state.baseMapsSceneWireframe = Boolean(
         visibility?.baseMapsSceneWireframe
@@ -208,6 +217,7 @@ export const {
   setBaseMapsImageMode,
   setBaseMapsScanMode,
   setSoloDimStyle,
+  setOtherBaseMapsGreyed,
   setBaseMapsZMapVisible,
   setBaseMapsSceneWireframe,
   setInitialFitDoneForScopeId,

@@ -77,6 +77,11 @@ export default function getInitScopeVisibility(scopeId) {
       soloDimStyle: isSoloDimStyle(parsed.soloDimStyle)
         ? parsed.soloDimStyle
         : null,
+      // other base maps greyed in the Dessin module (null = default applies)
+      otherBaseMapsGreyed:
+        typeof parsed.otherBaseMapsGreyed === "boolean"
+          ? parsed.otherBaseMapsGreyed
+          : null,
       baseMapsZMapVisible: Boolean(parsed.baseMapsZMapVisible),
       baseMapsSceneWireframe: Boolean(parsed.baseMapsSceneWireframe),
     };

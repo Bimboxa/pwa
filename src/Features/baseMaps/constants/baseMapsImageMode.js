@@ -15,6 +15,11 @@ export const BASE_MAPS_IMAGE_MODE = {
 
 export const FADED_IMAGE_OPACITY = 0.35;
 
+// Dessin module, « other base maps greyed » (viewers.otherBaseMapsGreyed):
+// opacity cap of the greyed base map images in 3D — same value as the 2D
+// overlays (OVERLAY_CONTENT_STYLE).
+export const GREYED_OTHER_BASE_MAP_OPACITY = 0.55;
+
 // Shared by the module panel section and the selector of the base maps grid.
 export const BASE_MAPS_IMAGE_MODE_OPTIONS = [
   {

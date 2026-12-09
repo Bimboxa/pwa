@@ -152,6 +152,7 @@ import { selectBaseMapsGridDessinOpen } from "Features/baseMapsGrid/utils/select
 import useUpdateBaseMapPrintZone from "Features/baseMaps/hooks/useUpdateBaseMapPrintZone";
 import { getPrintZonePxPerPt } from "Features/baseMaps/utils/printZone";
 import resolveBaseMapImageDisplay from "Features/baseMaps/utils/resolveBaseMapImageDisplay";
+import { selectIsDessinModule } from "Features/viewers/utils/selectOtherBaseMapsGreyed";
 import EditedVersionLayer from "./EditedVersionLayer";
 import EditedLegendLayer from "./EditedLegendLayer";
 
@@ -1041,6 +1042,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         ? resolveBaseMapImageDisplay({ imageMode: baseMapsImageMode })
         : null,
     [keepOverlayColors, baseMapsImageMode]
+  );
+  // Dessin module: the bottom bar toggle leaves the overlaid base maps as
+  // is instead of greyed (colors only — they stay a read-only context).
+  const overlaysNotGreyed = useSelector(
+    (s) => selectIsDessinModule(s) && !s.viewers.otherBaseMapsGreyed
   );
   const { isReadOnly: isReadOnlyScope } = useReadOnlyScope();
   const selectedOverlayBaseMapId =
@@ -3489,7 +3495,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                     versionCompareEnabled={versionCompareEnabled}
                     versionCompareId={versionCompareId}
                     baseMapOverlays={baseMapOverlays}
-                    keepOverlayColors={keepOverlayColors}
+                    keepOverlayColors={keepOverlayColors || overlaysNotGreyed}
                     overlayImageDisplay={overlayImageDisplay}
                   />
                 </g>
