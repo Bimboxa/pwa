@@ -8,6 +8,7 @@ import {
 } from "Features/selection/selectionSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
+import { toggleBaseMapVisibleIn2d } from "Features/viewers/viewersSlice";
 import {
   addTraceBreakpoint,
   moveTraceBreakpoint,
@@ -32,6 +33,10 @@ import { setTraceHover } from "../services/traceHoverStore";
 
 const HALO = "rgba(255, 255, 255, 0.85)";
 const LOCKED_COLOR = "#9e9e9e";
+// Trace of a base map switched off in the list (`ghost` entry).
+const GHOST_OPACITY = 0.35;
+// Abscissas (normalized) closer than this are the same breakpoint.
+const SAME_X = 1e-4;
 
 // Screen px.
 const DRAG_THRESHOLD = 3;
@@ -105,6 +110,8 @@ function applyDraft(entry, draft) {
 //   (Features/annotationTransform) carries the trace, exposed to it as a
 //   pseudo POLYLINE by getBaseMapTraceAnnotations — nothing of it lives here.
 // The pose is not editable when driven by a section mark (`poseLocked`).
+// A `ghost` entry (base map switched off in the list) is only its bare line
+// and its name, drawn lighter: a click switches the base map on.
 // Self-contained gestures (window listeners + getScreenCTM): the editor's
 // pan / draw / selection never see them.
 // Hidden in the captures.
@@ -124,6 +131,8 @@ export default function LayerBaseMapTraces2d({
   const lockedS = "Position pilotée par un trait de coupe";
   const pointAddedS = "Point ajouté";
   const openS = "Ouvrir le fond de plan";
+  const showS = "Afficher le plan vertical";
+  const dimS = "Rendre le plan vertical discret";
 
   // data
 
@@ -671,6 +680,61 @@ export default function LayerBaseMapTraces2d({
 
   const stop = (e) => e.stopPropagation();
 
+  const handleGhostClick = (e, entry) => {
+    e.stopPropagation();
+    dispatch(toggleBaseMapVisibleIn2d(entry.baseMap.id));
+  };
+
+  // Eye after the name: switches the base map on / off (same toggle as its
+  // image eye in the base maps list). Switched off, its trace is a ghost —
+  // no longer selectable: a selection on it is dropped.
+  const handleEyePointerDown = (e, entry) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (!entry.ghost && entry.baseMap.id === selectedBaseMapId) {
+      dispatch(setSelectedItem(null));
+    }
+    dispatch(toggleBaseMapVisibleIn2d(entry.baseMap.id));
+  };
+
+  // (in the fixed-scale group of the name, right after it)
+  const renderEye = (entry) => {
+    const id = entry.baseMap.id;
+    const opacity = entry.ghost ? GHOST_OPACITY + 0.15 : 1;
+    return (
+      <g
+        transform={`translate(${10 + (labelWidths[id] ?? 0) + 12}, -14)`}
+        onPointerDown={(e) => handleEyePointerDown(e, entry)}
+        {...gestureProps}
+        style={{ pointerEvents, cursor: "pointer" }}
+      >
+        <title>{entry.ghost ? showS : dimS}</title>
+        {/* hit area */}
+        <rect x={-9} y={-8} width={18} height={16} fill="transparent" />
+        <path
+          d="M -6.5 0 Q 0 -6 6.5 0 Q 0 6 -6.5 0 Z"
+          fill="#fff"
+          stroke={OFFSET_ZONE_COLOR}
+          strokeOpacity={opacity}
+          strokeWidth={1.3}
+          strokeLinejoin="round"
+        />
+        <circle r={1.9} fill={OFFSET_ZONE_COLOR} fillOpacity={opacity} />
+        {/* switched off: struck through */}
+        {entry.ghost && (
+          <path
+            d="M -5.5 5 L 5.5 -5"
+            stroke={OFFSET_ZONE_COLOR}
+            strokeOpacity={opacity}
+            strokeWidth={1.3}
+            strokeLinecap="round"
+          />
+        )}
+      </g>
+    );
+  };
+
   const handleOpenBaseMap = (e, entry) => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -722,6 +786,62 @@ export default function LayerBaseMapTraces2d({
     >
       {traces.map((entry) => {
         const id = entry.baseMap.id;
+        if (entry.ghost) {
+          const { a, b } = entry.trace;
+          const ghostProps = {
+            ...gestureProps,
+            onClick: (e) => handleGhostClick(e, entry),
+          };
+          return (
+            <g key={id}>
+              {line(a, b, { stroke: HALO, strokeWidth: 3.5 })}
+              {line(a, b, {
+                stroke: OFFSET_ZONE_COLOR,
+                strokeWidth: 1.5,
+                strokeOpacity: GHOST_OPACITY,
+              })}
+              <g>
+                <title>{showS}</title>
+                {/* hit band */}
+                {line(a, b, {
+                  stroke: "transparent",
+                  strokeWidth: HIT_WIDTH,
+                  style: {
+                    pointerEvents: interactive ? "stroke" : "none",
+                    cursor: "pointer",
+                  },
+                  ...ghostProps,
+                })}
+                <g transform={`translate(${a.x}, ${a.y})`}>
+                  <g style={{ transform: fixedScale }}>
+                    <text
+                      ref={measureLabel(id)}
+                      x={10}
+                      y={-10}
+                      fontSize={12}
+                      fontWeight={600}
+                      fontFamily="Roboto, Helvetica, Arial, sans-serif"
+                      fill={OFFSET_ZONE_COLOR}
+                      fillOpacity={GHOST_OPACITY + 0.15}
+                      stroke={HALO}
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                      {...ghostProps}
+                      style={{
+                        userSelect: "none",
+                        pointerEvents,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {entry.baseMap.name}
+                    </text>
+                    {renderEye(entry)}
+                  </g>
+                </g>
+              </g>
+            </g>
+          );
+        }
         const isSelected = id === selectedBaseMapId;
         const drawn = applyDraft(entry, draft);
         const point = (t, offset = 0) => getTracePoint(drawn, t, offset);
@@ -818,8 +938,9 @@ export default function LayerBaseMapTraces2d({
               );
             })}
 
-            {/* name of the base map: selects it; once selected, a button
-                after the name opens the base map */}
+            {/* name of the base map: selects it; after the name, an eye
+                switches it off (ghost line) and, once selected, a button
+                opens the base map */}
             <g transform={`translate(${labelAnchor.x}, ${labelAnchor.y})`}>
               <g style={{ transform: fixedScale }}>
                 <text
@@ -843,9 +964,10 @@ export default function LayerBaseMapTraces2d({
                 >
                   {entry.baseMap.name}
                 </text>
+                {renderEye(entry)}
                 {isSelected && (
                   <g
-                    transform={`translate(${10 + (labelWidths[id] ?? 0) + 14}, -14)`}
+                    transform={`translate(${10 + (labelWidths[id] ?? 0) + 36}, -14)`}
                     onPointerDown={(e) => handleOpenBaseMap(e, entry)}
                     {...gestureProps}
                     style={{ pointerEvents, cursor: "pointer" }}
@@ -880,45 +1002,67 @@ export default function LayerBaseMapTraces2d({
               stroke: "none",
               style: { pointerEvents: "none" },
             })}
-            {/* vertices of the selected trace: breakpoints, then both ends */}
+            {/* vertices of the selected trace: breakpoints, then both ends.
+                A breakpoint is drawn at the end of each segment it cuts —
+                on the shifted line of an offset segment, not on the main
+                line (one vertex when both sides share their offset) */}
             {isSelected &&
-              drawn.breakpoints.map((bp) => {
-                const p = point(bp.x);
-                return (
-                  <g key={bp.key} transform={`translate(${p.x}, ${p.y})`}>
-                    <rect
-                      x={-VERTEX_SIZE}
-                      y={-VERTEX_SIZE}
-                      width={VERTEX_SIZE * 2}
-                      height={VERTEX_SIZE * 2}
-                      fill={
-                        bp.key === selectedBreakpointKey
-                          ? OFFSET_ZONE_COLOR
-                          : "#fff"
-                      }
-                      stroke={OFFSET_ZONE_COLOR}
-                      strokeWidth={1.5}
-                      onPointerDown={(e) =>
-                        handleBreakpointPointerDown(
-                          e,
-                          entry,
-                          entry.breakpoints.find((b) => b.key === bp.key)
+              drawn.breakpoints
+                .flatMap((bp) => {
+                  const offsets = [
+                    ...new Set(
+                      chain
+                        .filter(
+                          (seg) =>
+                            Math.abs(seg.x0 - bp.x) < SAME_X ||
+                            Math.abs(seg.x1 - bp.x) < SAME_X
                         )
-                      }
-                      onPointerEnter={() =>
-                        setBreakpointHover({ baseMapId: id, x: bp.x })
-                      }
-                      onPointerLeave={() => setBreakpointHover(null)}
-                      {...gestureProps}
-                      style={{
-                        transform: fixedScale,
-                        pointerEvents,
-                        cursor: readOnly ? "pointer" : "move",
-                      }}
-                    />
-                  </g>
-                );
-              })}
+                        .map((seg) => Number(seg.offset) || 0)
+                    ),
+                  ];
+                  if (offsets.length === 0) offsets.push(0);
+                  return offsets.map((offset) => ({ bp, offset }));
+                })
+                .map(({ bp, offset }) => {
+                  const p = point(bp.x, offset);
+                  return (
+                    <g
+                      key={`${bp.key}:${offset}`}
+                      transform={`translate(${p.x}, ${p.y})`}
+                    >
+                      <rect
+                        x={-VERTEX_SIZE}
+                        y={-VERTEX_SIZE}
+                        width={VERTEX_SIZE * 2}
+                        height={VERTEX_SIZE * 2}
+                        fill={
+                          bp.key === selectedBreakpointKey
+                            ? OFFSET_ZONE_COLOR
+                            : "#fff"
+                        }
+                        stroke={OFFSET_ZONE_COLOR}
+                        strokeWidth={1.5}
+                        onPointerDown={(e) =>
+                          handleBreakpointPointerDown(
+                            e,
+                            entry,
+                            entry.breakpoints.find((b) => b.key === bp.key)
+                          )
+                        }
+                        onPointerEnter={() =>
+                          setBreakpointHover({ baseMapId: id, x: bp.x })
+                        }
+                        onPointerLeave={() => setBreakpointHover(null)}
+                        {...gestureProps}
+                        style={{
+                          transform: fixedScale,
+                          pointerEvents,
+                          cursor: readOnly ? "pointer" : "move",
+                        }}
+                      />
+                    </g>
+                  );
+                })}
             {isSelected &&
               ["a", "b"].map((end) => {
                 const p = point(end === "a" ? 0 : 1);

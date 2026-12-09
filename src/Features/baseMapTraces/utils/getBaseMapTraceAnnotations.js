@@ -15,8 +15,10 @@ export const BASE_MAP_TRACE_ANNOTATION_PREFIX = "baseMapTrace::";
 const EMPTY = [];
 
 export default function getBaseMapTraceAnnotations({ traces, hostBaseMapId }) {
-  if (!traces?.length) return EMPTY;
-  return traces.map((entry) => {
+  // (the `ghost` entries — base maps switched off in the list — are no trace)
+  const shown = (traces ?? EMPTY).filter((entry) => !entry.ghost);
+  if (shown.length === 0) return EMPTY;
+  return shown.map((entry) => {
     const id = `${BASE_MAP_TRACE_ANNOTATION_PREFIX}${entry.baseMap.id}`;
     const stops = [0, ...entry.breakpoints.map((bp) => bp.x), 1];
     return {

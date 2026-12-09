@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { setTracedBaseMapIds } from "../baseMapTracesSlice";
+import { selectShowSectionLines } from "Features/popperMapListings/popperMapListingsSlice";
 
 import useDisabledBaseMapIds from "Features/baseMaps/hooks/useDisabledBaseMapIds";
 
@@ -19,11 +20,14 @@ const NO_ROWS = {};
 
 // Traces of the VERTICAL base maps switched on in the base maps list (image
 // eye, `viewers.visibleBaseMapIdsIn2d`) on the displayed HORIZONTAL base map:
-// the red line of LayerBaseMapTraces2d.
+// the red line of LayerBaseMapTraces2d. All hidden while the « Traits de
+// coupe » eye of the base maps list is off. While it is on, the VERTICAL
+// base maps switched off in the list are returned too, as `ghost` entries:
+// their bare line, drawn lighter, a click on it switches the base map on.
 //
 // Returns a memoized array of
 //   { baseMap, trace: {a, b, normalPxPerM}, segments, breakpoints,
-//     poseLocked, signature }
+//     poseLocked, signature, ghost }
 // - `segments` / `breakpoints`: see buildTraceSegments (offset zones of the
 //   base map + the session breakpoints);
 // - `poseLocked`: the base map is placed by a section mark (it holds the
@@ -39,23 +43,29 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
     (s) => s.baseMapTraces.breakpointsByBaseMapId
   );
   const { disabledIds } = useDisabledBaseMapIds();
+  const showSectionLines = useSelector(selectShowSectionLines);
 
   // helpers
 
-  const tracedBaseMaps = useMemo(() => {
+  // Every base map that can be drawn as a trace: the ones switched on in
+  // the list, and the others (ghosts).
+  const traceableBaseMaps = useMemo(() => {
     if (!enabled || !baseMap || baseMap.isPhoto) return EMPTY;
-    if (visibleIds.length === 0) return EMPTY;
+    if (!showSectionLines) return EMPTY;
     const result = (baseMaps ?? []).filter(
       (bm) =>
         !bm.isPhoto &&
-        visibleIds.includes(bm.id) &&
         !disabledIds.has(bm.id) &&
         canTraceBaseMapIn2d(bm, baseMap)
     );
     return result.length > 0 ? result : EMPTY;
-  }, [enabled, baseMap, baseMaps, visibleIds, disabledIds]);
+  }, [enabled, baseMap, baseMaps, disabledIds, showSectionLines]);
 
-  const idsKey = tracedBaseMaps.map((bm) => bm.id).join("|");
+  // The traces themselves (switched on): the only ones the commands see.
+  const idsKey = traceableBaseMaps
+    .filter((bm) => visibleIds.includes(bm.id))
+    .map((bm) => bm.id)
+    .join("|");
 
   // Mirror for the commands (« Déplacer »): the displayed editor only.
   useEffect(() => {
@@ -100,11 +110,23 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
   // main
 
   return useMemo(() => {
-    if (tracedBaseMaps === EMPTY) return EMPTY;
+    if (traceableBaseMaps === EMPTY) return EMPTY;
     const result = [];
-    for (const bm of tracedBaseMaps) {
+    for (const bm of traceableBaseMaps) {
       const trace = getBaseMapTrace({ source: bm, host: baseMap });
       if (!trace) continue;
+      if (!visibleIds.includes(bm.id)) {
+        result.push({
+          baseMap: bm,
+          trace,
+          segments: EMPTY,
+          breakpoints: EMPTY,
+          poseLocked: false,
+          signature: JSON.stringify([trace.a, trace.b]),
+          ghost: true,
+        });
+        continue;
+      }
       const rows = rowsByBaseMapId?.[bm.id];
       const { segments, breakpoints } = buildTraceSegments({
         zones: rows?.zones ?? EMPTY,
@@ -116,6 +138,7 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
         segments,
         breakpoints,
         poseLocked: Boolean(rows?.poseLocked),
+        ghost: false,
         signature: JSON.stringify([
           trace.a,
           trace.b,
@@ -124,5 +147,11 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
       });
     }
     return result.length > 0 ? result : EMPTY;
-  }, [tracedBaseMaps, baseMap, rowsByBaseMapId, breakpointsByBaseMapId]);
+  }, [
+    traceableBaseMaps,
+    visibleIds,
+    baseMap,
+    rowsByBaseMapId,
+    breakpointsByBaseMapId,
+  ]);
 }
