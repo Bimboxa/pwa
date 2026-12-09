@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useSubtractedSurfaceM2 from "../hooks/useSubtractedSurfaceM2";
+import useAnnotationMeterByPx from "../hooks/useAnnotationMeterByPx";
 
 import { Box, Typography } from "@mui/material";
 
@@ -17,13 +18,15 @@ export default function SectionAnnotationQties({ annotation, layout }) {
   const { type } = annotation ?? {};
 
   const baseMap = useMainBaseMap();
+  // Scale of the annotation's own base map (fallback: the main one).
+  const meterByPx = useAnnotationMeterByPx(annotation);
 
   // 0 unless the annotation is an open-surface host with subtractions.
   const subtractedSurfaceM2 = useSubtractedSurfaceM2(annotation);
 
   const qties = getAnnotationQties({
     annotation,
-    meterByPx: baseMap?.meterByPx,
+    meterByPx,
     imageSize: baseMap?.getImageSize?.(),
   });
 
@@ -40,7 +43,7 @@ export default function SectionAnnotationQties({ annotation, layout }) {
     const subQ = getAnnotationSubtractionQties({
       annotation,
       targets: annotation.subtractionTargets,
-      meterByPx: baseMap?.meterByPx,
+      meterByPx,
     });
     if (subQ) {
       qties.surface = subQ.surface;

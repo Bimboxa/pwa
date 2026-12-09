@@ -15,16 +15,19 @@ import useChangeAnnotationsTemplate, {
   getTemplateChangeTargets,
   useAnnotationTemplatesById,
 } from "../hooks/useChangeAnnotationsTemplate";
+import useSubtractedSurfacesM2 from "../hooks/useSubtractedSurfacesM2";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 
 import stringifyAnnotationData from "../utils/stringifyAnnotationData";
 import getAnnotationQties from "../utils/getAnnotationQties";
 import getQtiesSurface from "../utils/getQtiesSurface";
+import annotationHasSurfaceQty from "../utils/annotationHasSurfaceQty";
 import getAnnotationAnglesCount, {
   getAnnotationEndsCount,
 } from "../utils/getAnnotationAnglesCount";
 import getMergePreviewCounts from "../utils/getMergePreviewCounts";
+import DRAWING_SHAPE_CONFIG from "../constants/drawingShapeConfig";
 
 import {
   Box,
@@ -68,6 +71,16 @@ import DatagridAnnotations from "./DatagridAnnotations";
 import DialogApplyComponentTemplate from "Features/annotationComponents/components/DialogApplyComponentTemplate";
 import isComponentTemplate from "Features/annotationComponents/utils/isComponentTemplate";
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
+
+// Row label of the template-less annotations, grouped by annotation type.
+// STRIP has no drawing shape of its own (drawn with the « Ligne » shape).
+const TYPE_LABEL_OVERRIDES = { STRIP: "Bande" };
+
+function getAnnotationTypeLabel(type) {
+  return (
+    TYPE_LABEL_OVERRIDES[type] ?? DRAWING_SHAPE_CONFIG[type]?.label ?? type
+  );
+}
 
 // Properties toolbar of SEVERAL selected annotations (template groups,
 // batch height / offset / isExt / 3D shape, layer, delete). The annotation
@@ -201,20 +214,36 @@ export default function ToolbarEditAnnotations({
     return map;
   }, [baseMaps]);
 
+  // Developed surface removed by the 3D subtractions (POLYLINE sheet hosts),
+  // per annotation — deducted like the single toolbar does.
+  const removedM2ById = useSubtractedSurfacesM2(annotations);
+
+  // The totals MUST equal the sum of the quantities each annotation shows
+  // when selected alone (AnnotationMeasurements): same qties inputs, same
+  // developed values, same deductions.
   const templateGroups = useMemo(() => {
     const groups = new Map();
 
     for (const annotation of annotations) {
-      // Block instances have no template: one row per block.
+      // Block instances have no template: one row per block. Template-less
+      // annotations: one row per annotation type (POLYLINE, STRIP, POLYGON…).
       const isBlockInstance = isBlockInstanceAnnotation(annotation);
+      const isTemplateless =
+        !isBlockInstance && !annotation.annotationTemplateId;
       const key = isBlockInstance
         ? `BLOCK:${annotation.instanceOfBlockId}`
-        : annotation.annotationTemplateId || annotation.id;
+        : isTemplateless
+          ? `TYPE:${annotation.type}`
+          : annotation.annotationTemplateId;
       const existing = groups.get(key);
 
       const meterByPx =
         meterByPxByBaseMapId[annotation.baseMapId] ?? baseMap?.meterByPx;
-      const qties = getAnnotationQties({ annotation, meterByPx });
+      const qties = getAnnotationQties({
+        annotation,
+        meterByPx,
+        imageSize: baseMap?.getImageSize?.(),
+      });
 
       // Intrinsic unit count (LINEAR_LAYOUT: number of bars) — other types
       // don't carry one, their ×N suffix already shows the annotation count.
@@ -226,15 +255,30 @@ export default function ToolbarEditAnnotations({
       // End count — summed per annotation, touching ends are not paired.
       const endsCount = getAnnotationEndsCount(annotation);
 
+      // Surface — only the annotations that carry one (surface types, mesh
+      // 3D, POLYLINE with a height…), same rule as the single toolbar.
+      const hasSurface = annotationHasSurfaceQty(annotation);
+      const surface =
+        hasSurface && qties?.enabled
+          ? Math.max(
+              0,
+              (getQtiesSurface(qties) || 0) -
+                (removedM2ById[annotation.id] || 0)
+            )
+          : 0;
+      // Developed length preferred (sloped / stairs), like the surface.
+      const length = qties?.enabled
+        ? (qties.lengthDeveloped ?? qties.length) || 0
+        : 0;
+
       if (existing) {
         existing.annotationIds.push(annotation.id);
         existing.annotations.push(annotation);
         existing.count += 1;
-        // A mesh 3D annotation always carries a surface (its faces).
-        if (annotation.isMesh3d) existing.hasSurface = true;
+        if (hasSurface) existing.hasSurface = true;
+        existing.totalSurface += surface;
         if (qties?.enabled) {
-          existing.totalSurface += getQtiesSurface(qties) || 0;
-          existing.totalLength += qties.length || 0;
+          existing.totalLength += length;
           existing.totalLayoutLength += qties.layoutLength || 0;
           existing.totalUnits += unitCount;
         }
@@ -251,20 +295,21 @@ export default function ToolbarEditAnnotations({
           templateId: key,
           annotation,
           blockId: isBlockInstance ? annotation.instanceOfBlockId : null,
+          typeLabel: isTemplateless
+            ? getAnnotationTypeLabel(annotation.type)
+            : null,
           annotationIds: [annotation.id],
           annotations: [annotation],
           count: 1,
-          totalSurface: qties?.enabled ? getQtiesSurface(qties) || 0 : 0,
-          totalLength: qties?.enabled ? qties.length || 0 : 0,
+          totalSurface: surface,
+          totalLength: length,
           totalLayoutLength: qties?.enabled ? qties.layoutLength || 0 : 0,
           totalUnits: unitCount,
           hasAngles: anglesCount != null,
           totalAngles: anglesCount ?? 0,
           hasEnds: endsCount != null,
           totalEnds: endsCount ?? 0,
-          hasSurface:
-            Boolean(annotation.isMesh3d) ||
-            ["RECTANGLE", "POLYGON", "STRIP"].includes(annotation.type),
+          hasSurface,
         });
       }
     }
@@ -274,7 +319,7 @@ export default function ToolbarEditAnnotations({
       ...group,
       mergePreview: getMergePreviewCounts(group.annotations),
     }));
-  }, [annotations, meterByPxByBaseMapId, baseMap?.meterByPx]);
+  }, [annotations, meterByPxByBaseMapId, baseMap, removedM2ById]);
 
   // handlers
 
@@ -753,9 +798,13 @@ function TemplateGroupRow({ group, blockLabel, onRemove }) {
   } = group;
   // Block instances: the label of their block.
   const isBlock = Boolean(group.blockId);
+  // Template-less annotations: the label of their type.
   const label = isBlock
     ? blockLabel
-    : annotation?.annotationTemplateProps?.label || annotation?.label || "-";
+    : group.typeLabel ||
+      annotation?.annotationTemplateProps?.label ||
+      annotation?.label ||
+      "-";
   const countSuffix = count > 1 ? ` (×${count})` : "";
 
   return (
