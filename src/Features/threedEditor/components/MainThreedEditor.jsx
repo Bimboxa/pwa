@@ -115,6 +115,7 @@ import getFaceRegionQties, {
 import ThreedHoverTooltip from "./ThreedHoverTooltip";
 import CursorAltitudeThreed from "./CursorAltitudeThreed";
 import ButtonToggleCursorAltitude from "Features/mapEditor/components/ButtonToggleCursorAltitude";
+import ButtonQuickCoteThreed from "./ButtonQuickCoteThreed";
 import BaseMapsGrid3dController from "Features/baseMapsGrid3d/components/BaseMapsGrid3dController";
 import { selectBaseMapsGridDessinOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridDessin";
 import ThreedLassoOverlay from "./ThreedLassoOverlay";
@@ -4040,7 +4041,8 @@ export default function MainThreedEditor() {
           <AxesPlacementToolbarThreed />
         ) : null)}
       {/* Bottom-left stack, mirror of the 2D editors' (UILayerDesktop):
-          altimetry under the cursor — the same device preference as in 2D.
+          altimetry under the cursor — the same device preference as in 2D —
+          and the quick « Cote » (template-less two-click cote).
           Hidden in walk mode (its HUD owns the screen, pointer locked), in
           the POV viewer and under a capture framing. */}
       {isThreedViewer &&
@@ -4061,6 +4063,7 @@ export default function MainThreedEditor() {
             }}
           >
             <ButtonToggleCursorAltitude />
+            <ButtonQuickCoteThreed />
           </Box>
         )}
       {/* Bottom-right group (walk toggle stacked above the 3D side of the
