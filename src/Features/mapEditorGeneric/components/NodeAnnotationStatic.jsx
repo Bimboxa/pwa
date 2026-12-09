@@ -88,6 +88,10 @@ function NodeAnnotationStatic({
     [annotation, annotationOverride]
   );
 
+  const isHostPart = isHostPartAnnotation(resolvedAnnotation);
+  const isVertexEditingDisabled =
+    Boolean(disableVertexEditing) || Boolean(resolvedAnnotation?.isMesh3d);
+
   const props = {
     hovered,
     selected,
@@ -106,7 +110,7 @@ function NodeAnnotationStatic({
     imageSize,
     showBgImage,
     context,
-      printMode,
+    printMode,
     forceHideLabel,
     highlightConnectedSegments,
     selectMode,
@@ -119,10 +123,14 @@ function NodeAnnotationStatic({
     // movable as a whole, never vertex-edited (that would break the link).
     // Painted on a part of a host (Features/hostParts): the points are those
     // of the host, edited through it only.
-    disableVertexEditing:
-      disableVertexEditing ||
-      Boolean(resolvedAnnotation?.isMesh3d) ||
-      isHostPartAnnotation(resolvedAnnotation),
+    disableVertexEditing: isVertexEditingDisabled || isHostPart,
+  };
+  // POLYGON / POLYLINE painted on a part of a host: only the contour is
+  // locked, the content of the annotation (guide / iso-height / layout
+  // lines, with points of their own) stays editable.
+  const polylineLockProps = {
+    disableVertexEditing: isVertexEditingDisabled,
+    disableContourEditing: isHostPart,
   };
 
   // Note: point-based types (POLYGON, POLYLINE, STRIP) store their points
@@ -149,7 +157,10 @@ function NodeAnnotationStatic({
 
   // Offset zone (Features/offsetZones): a POLYGON drawn as its frontiers
   // only, unless selected.
-  if (resolvedAnnotation.isOffsetZone && resolvedAnnotation.type === "POLYGON") {
+  if (
+    resolvedAnnotation.isOffsetZone &&
+    resolvedAnnotation.type === "POLYGON"
+  ) {
     return <NodeOffsetZoneStatic {...props} annotation={resolvedAnnotation} />;
   }
 
@@ -164,7 +175,11 @@ function NodeAnnotationStatic({
       return (
         <>
           {!hideMainLine && (
-            <NodePolylineStatic {...props} annotation={resolvedAnnotation} />
+            <NodePolylineStatic
+              {...props}
+              {...polylineLockProps}
+              annotation={resolvedAnnotation}
+            />
           )}
           {offsetLineNode}
         </>
@@ -179,7 +194,11 @@ function NodeAnnotationStatic({
       return (
         <>
           {!hideMainLine && (
-            <NodePolylineStatic {...props} annotation={resolvedAnnotation} />
+            <NodePolylineStatic
+              {...props}
+              {...polylineLockProps}
+              annotation={resolvedAnnotation}
+            />
           )}
           {offsetLineNode}
         </>

@@ -43,8 +43,12 @@ export default async function syncPluginCalepinageService({ items }) {
       }
     }
     const { width, height } = item.imageSize;
-    const layoutLines = item.lines.map((line) => ({
+    const layoutLines = item.lines.map((line, lineIndex) => ({
       ...LAYOUT_LINE_DEFAULTS,
+      // user placement of the sample bars: kept across the rewrites
+      ...(row.layoutLines?.[lineIndex]?.samplePosition != null && {
+        samplePosition: row.layoutLines[lineIndex].samplePosition,
+      }),
       points: line.points.map((p) => {
         const id = nanoid();
         newPoints.push({

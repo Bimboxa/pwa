@@ -28,6 +28,11 @@ import useSelectedLayoutLineData from "Features/annotations/hooks/useSelectedLay
 import useDeleteLayoutLine from "Features/annotations/hooks/useDeleteLayoutLine";
 import useUpdateLayoutLine from "Features/annotations/hooks/useUpdateLayoutLine";
 
+import {
+  getLayoutLineSamplePosition,
+  getLayoutLineSampleStart,
+} from "Features/annotations/utils/computeLayoutLineBars";
+
 import FormLayoutLineDensity from "./FormLayoutLineDensity";
 import SvgLayoutLineBars from "./SvgLayoutLineBars";
 
@@ -110,6 +115,10 @@ export default function PanelPropertiesLayoutLine() {
     updateLayoutLine(index, { showDensityInLabel: Boolean(checked) });
   }
 
+  function handleSamplePositionChange(e) {
+    updateLayoutLine(index, { samplePosition: e.target.value });
+  }
+
   function handleCoverWholeSurfaceChange(checked) {
     updateLayoutLine(index, { coverWholeSurface: Boolean(checked) });
   }
@@ -137,6 +146,15 @@ export default function PanelPropertiesLayoutLine() {
 
   const barCount = layout?.barCount ?? 0;
   const totalLengthM = layout?.totalLengthM ?? 0;
+  // Position of the two sample bars (%): the stored one, else the % the
+  // default position amounts to.
+  const samplePositionValue =
+    Math.round(
+      getLayoutLineSamplePosition(
+        getLayoutLineSampleStart(barCount, layoutLine?.samplePosition),
+        barCount
+      ) * 10
+    ) / 10;
 
   return (
     <BoxFlexVStretch>
@@ -257,6 +275,39 @@ export default function PanelPropertiesLayoutLine() {
             ))}
           </ToggleButtonGroup>
         </Box>
+
+        {(layoutLine.renderMode ?? "TICKS") === "TICKS" && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="body2">Position des 2 barres</Typography>
+              <Typography variant="caption" color="text.secondary">
+                Le long de la ligne — ou en les faisant glisser sur le plan
+              </Typography>
+            </Box>
+            <InputBase
+              type="number"
+              value={samplePositionValue}
+              onChange={handleSamplePositionChange}
+              inputProps={{ min: 0, max: 100, step: 1 }}
+              endAdornment={
+                <Typography variant="caption" color="text.secondary">
+                  %
+                </Typography>
+              }
+              sx={{
+                width: 64,
+                flexShrink: 0,
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 1,
+                px: 1,
+                height: 28,
+                fontSize: "0.8rem",
+                "& input": { textAlign: "center", p: 0 },
+              }}
+            />
+          </Box>
+        )}
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
           <Typography

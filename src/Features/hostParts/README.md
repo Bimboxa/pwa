@@ -70,11 +70,14 @@ hostPart: { kind: "ZONE", vertexIds, seed: [x, y], ring: [[x, y]] }
   recalculer. Ses refs ne portent ni `offsetTop` ni `offsetBottom`.
 - Les coordonnées de `hostPart` (normalisées comme `db.points`) sont un
   **instantané** de la partie, lu uniquement par la synchro.
-- Elle est **verrouillée** : pas d'édition de sommets
-  (`NodeAnnotationStatic` → `disableVertexEditing`), pas de déplacement seule
+- Sa **géométrie est verrouillée** : pas d'édition du contour
+  (`NodeAnnotationStatic` → `disableContourEditing` : ni sommets, ni segments,
+  ni lignes intérieures), pas de déplacement seule
   (`MainMapEditorV3` wrapper, `commitAnnotationsTransform2d`). Quand l'hôte est
   transformé, `commitWrapperTransform` ne duplique pas les points partagés
-  avec ses parties (elles suivent).
+  avec ses parties (elles suivent). Son **contenu reste éditable** : lignes de
+  calepinage, lignes guides et lignes iso-hauteur (sélection, déplacement,
+  sommets, propriétés) — leurs points lui sont propres.
 - Supprimée avec son hôte (`useDeleteAnnotations`, même groupe d'undo).
 
 ## Synchro avec l'hôte

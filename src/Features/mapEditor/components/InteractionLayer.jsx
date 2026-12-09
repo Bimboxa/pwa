@@ -142,6 +142,15 @@ import updateAnnotationService from 'Features/annotations/services/updateAnnotat
 import AnnotationEditingWrapper from './AnnotationEditingWrapper';
 import applyDeltaPosToAnnotation from 'Features/mapEditorGeneric/utils/applyDeltaPosToAnnotation';
 import { fitLayoutLineToAnnotation } from "Features/annotations/utils/fitLayoutLineToContour";
+import computeLayoutLineBars, {
+  getClosestLayoutLineBarIndex,
+  getLayoutLineRingsPx,
+  getLayoutLineSamplePosition,
+  getLayoutLineSampleStart,
+  LAYOUT_LINE_DEFAULTS,
+} from "Features/annotations/utils/computeLayoutLineBars";
+import { setLayoutLineSampleDrag } from "Features/annotations/utils/layoutLineSampleDragStore";
+import updateLayoutLineSamplePositionService from "Features/annotations/services/updateLayoutLineSamplePositionService";
 
 import ClosingMarker from 'Features/mapEditorGeneric/components/ClosingMarker';
 import HelperScale from 'Features/mapEditorGeneric/components/HelperScale';
@@ -2886,6 +2895,59 @@ const InteractionLayer = forwardRef(({
       });
     if (converged) releaseSegmentFreeze();
   }, [annotations]);
+
+  // Sample bars of a layout line dragged along it: the live position stays
+  // in layoutLineSampleDragStore after the commit, until the resolved
+  // annotation carries it (same no-flash rule as the segment drag).
+  // { annotationId, lineIndex, samplePosition, timeoutId }
+  const layoutSampleFreezeRef = useRef(null);
+  const releaseLayoutSampleFreeze = () => {
+    const f = layoutSampleFreezeRef.current;
+    if (!f) return;
+    clearTimeout(f.timeoutId);
+    layoutSampleFreezeRef.current = null;
+    setLayoutLineSampleDrag(null);
+  };
+  useEffect(() => {
+    const f = layoutSampleFreezeRef.current;
+    if (!f) return;
+    const ann = annotations?.find((a) => a.id === f.annotationId);
+    const stored = ann?.layoutLines?.[f.lineIndex]?.samplePosition;
+    if (!ann || stored === f.samplePosition) releaseLayoutSampleFreeze();
+  }, [annotations]);
+  useEffect(() => () => releaseLayoutSampleFreeze(), []);
+
+  // Start data of a sample bars drag: the bars of the line (px, annotation
+  // space), the bar under the cursor and the current first sample bar.
+  // null when the line has fewer than 3 bars (nowhere to slide).
+  const getLayoutSampleDragStart = (annotationId, lineIndex, localPos) => {
+    const ann = annotations?.find((a) => a.id === annotationId);
+    const rawLine = ann?.layoutLines?.[lineIndex];
+    if (!rawLine) return null;
+    const line = { ...LAYOUT_LINE_DEFAULTS, ...rawLine };
+    const { outerRing, cutRings } = getLayoutLineRingsPx(ann);
+    const { bars } = computeLayoutLineBars({
+      linePoints: line.points,
+      outerRing,
+      cutRings,
+      meterByPx: baseMapMeterByPx,
+      densityMode: line.densityMode,
+      densityValue: line.densityValue,
+      layoutAlign: line.layoutAlign,
+      coverWholeSurface: line.coverWholeSurface,
+    });
+    if (!bars || bars.length < 3) return null;
+    const startBarIndex = getClosestLayoutLineBarIndex(bars, localPos);
+    if (startBarIndex < 0) return null;
+    return {
+      bars,
+      startBarIndex,
+      startSampleStart: getLayoutLineSampleStart(
+        bars.length,
+        line.samplePosition
+      ),
+    };
+  };
 
   // Angle-locked vertex drag: the two neighbours of the dragged vertex slide
   // along their other edge so every joint angle is preserved. Returns null
@@ -8623,7 +8685,11 @@ const InteractionLayer = forwardRef(({
         // Hide the static render of every annotation sharing a moved point;
         // the transient layer draws the moved version.
         const ann = annotations?.find((a) => a.id === segDrag.annotationId);
-        if (segDrag.kind === "LAYOUT_LINE") {
+        if (segDrag.kind === "LAYOUT_LINE_SAMPLE") {
+          // Nothing to hide: the static node follows the live position
+          // (layoutLineSampleDragStore).
+          setDragCursor("grabbing");
+        } else if (segDrag.kind === "LAYOUT_LINE") {
           // The transient layer redraws the host polygon with the moved line.
           setHiddenAnnotationIds([segDrag.annotationId]);
         } else if (ann?.points?.length) {
@@ -8644,7 +8710,28 @@ const InteractionLayer = forwardRef(({
           setHiddenAnnotationIds(affectedIds);
         }
       }
-      if (segDrag.active && segDrag.kind === "LAYOUT_LINE") {
+      if (segDrag.active && segDrag.kind === "LAYOUT_LINE_SAMPLE") {
+        // The pair of sample bars slides along the line, bar by bar: it
+        // moves by as many bars as the cursor crossed since the grab.
+        const barIndex = getClosestLayoutLineBarIndex(
+          segDrag.bars,
+          toLocalCoords(worldPos)
+        );
+        if (barIndex >= 0) {
+          const samplePosition = getLayoutLineSamplePosition(
+            segDrag.startSampleStart + barIndex - segDrag.startBarIndex,
+            segDrag.bars.length
+          );
+          if (samplePosition !== segDrag.samplePosition) {
+            segDrag.samplePosition = samplePosition;
+            setLayoutLineSampleDrag({
+              annotationId: segDrag.annotationId,
+              lineIndex: segDrag.lineIndex,
+              samplePosition,
+            });
+          }
+        }
+      } else if (segDrag.active && segDrag.kind === "LAYOUT_LINE") {
         // Whole layout line (ligne de calepinage) translated by the cursor
         // delta — every point of the line moves, the polygon stays put.
         const ann = annotations?.find((a) => a.id === segDrag.annotationId);
@@ -9798,7 +9885,24 @@ const InteractionLayer = forwardRef(({
     if (segDrag) {
       segmentDragStateRef.current = null;
       clearDragCursor();
-      if (segDrag.active) {
+      if (segDrag.active && segDrag.kind === "LAYOUT_LINE_SAMPLE") {
+        const { annotationId, lineIndex, samplePosition } = segDrag;
+        if (samplePosition === null || samplePosition === undefined) {
+          setLayoutLineSampleDrag(null);
+        } else {
+          updateLayoutLineSamplePositionService({
+            annotationId,
+            index: lineIndex,
+            samplePosition,
+          });
+          layoutSampleFreezeRef.current = {
+            annotationId,
+            lineIndex,
+            samplePosition,
+            timeoutId: setTimeout(releaseLayoutSampleFreeze, 1500),
+          };
+        }
+      } else if (segDrag.active) {
         const ann = annotations?.find((a) => a.id === segDrag.annotationId);
         const movesById = segDrag.movesById;
         const committed = Boolean(
@@ -9834,7 +9938,8 @@ const InteractionLayer = forwardRef(({
         const nextPartType =
           selectedPartId === segDrag.partId
             ? null
-            : segDrag.kind === "LAYOUT_LINE"
+            : segDrag.kind === "LAYOUT_LINE" ||
+                segDrag.kind === "LAYOUT_LINE_SAMPLE"
               ? "LAYOUT_LINE"
               : "SEG";
         dispatch(setSubSelection({ partId: nextPartId, partType: nextPartType }));
@@ -10306,6 +10411,26 @@ const InteractionLayer = forwardRef(({
           segmentFreezeRef.current = null;
         }
         const worldPos = viewportRef.current?.screenToWorld(e.clientX, e.clientY);
+        // Grabbed by its sample bars (TICKS render mode): the pair slides
+        // along the line instead of the line being moved.
+        const sampleDrag = e.target?.closest?.("[data-layout-sample]")
+          ? getLayoutSampleDragStart(lineAnnId, lineIndex, toLocalCoords(worldPos))
+          : null;
+        if (sampleDrag) {
+          releaseLayoutSampleFreeze();
+          segmentDragStateRef.current = {
+            kind: "LAYOUT_LINE_SAMPLE",
+            pending: true,
+            active: false,
+            annotationId: lineAnnId,
+            lineIndex,
+            partId,
+            startMouseScreen: { x: e.clientX, y: e.clientY },
+            samplePosition: null,
+            ...sampleDrag,
+          };
+          return;
+        }
         segmentDragStateRef.current = {
           kind: "LAYOUT_LINE",
           pending: true,

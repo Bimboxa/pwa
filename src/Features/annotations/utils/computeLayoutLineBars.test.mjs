@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import computeLayoutLineBars, {
+  getClosestLayoutLineBarIndex,
   getLayoutLineRingsPx,
+  getLayoutLineSamplePosition,
+  getLayoutLineSampleStart,
+  sanitizeLayoutLineSamplePosition,
 } from "./computeLayoutLineBars.js";
 
 // 100 px = 1 m
@@ -275,4 +279,55 @@ test("coverWholeSurface extends the distribution beyond both ends", () => {
   // extension strokes start on the line ends
   near(cover.extensions[0].a.x, 150);
   near(cover.extensions[1].a.x, 250);
+});
+
+test("sample bars: default position, % placement and round trip", () => {
+  // default: around the first fifth, clamped to the last pair
+  assert.equal(getLayoutLineSampleStart(10, undefined), 2);
+  assert.equal(getLayoutLineSampleStart(2, null), 0);
+  assert.equal(getLayoutLineSampleStart(0, null), 0);
+  // % of the distribution
+  assert.equal(getLayoutLineSampleStart(10, 0), 0);
+  assert.equal(getLayoutLineSampleStart(10, 50), 4);
+  assert.equal(getLayoutLineSampleStart(10, 100), 8);
+  assert.equal(getLayoutLineSampleStart(10, 250), 8);
+  assert.equal(getLayoutLineSampleStart(10, "abc"), 2);
+  // every start index survives the % round trip, even on a long line
+  for (const count of [3, 10, 250, 1999]) {
+    for (let start = 0; start <= count - 2; start++) {
+      assert.equal(
+        getLayoutLineSampleStart(
+          count,
+          getLayoutLineSamplePosition(start, count)
+        ),
+        start
+      );
+    }
+  }
+  assert.equal(getLayoutLineSamplePosition(-3, 10), 0);
+  assert.equal(getLayoutLineSamplePosition(99, 10), 100);
+  assert.equal(sanitizeLayoutLineSamplePosition(""), null);
+  assert.equal(sanitizeLayoutLineSamplePosition(120), 100);
+});
+
+test("closest bar to a point is measured along the line", () => {
+  const { bars } = computeLayoutLineBars({
+    linePoints: [
+      { x: 0, y: 100 },
+      { x: 400, y: 100 },
+    ],
+    outerRing: RECT,
+    meterByPx,
+    densityMode: "SPACING",
+    densityValue: 50,
+    layoutAlign: "CENTER",
+  });
+  assert.ok(bars.length > 3);
+  // far from the line across it, but right on the 3rd bar along it
+  const target = bars[2].point;
+  assert.equal(
+    getClosestLayoutLineBarIndex(bars, { x: target.x + 3, y: target.y + 80 }),
+    2
+  );
+  assert.equal(getClosestLayoutLineBarIndex([], { x: 0, y: 0 }), -1);
 });
