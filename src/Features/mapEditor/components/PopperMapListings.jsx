@@ -2117,10 +2117,11 @@ export default function PopperMapListings() {
     moduleTypeKey ?? undefined
   );
   const showObjectsToggle = isBusinessObjectsModule && Boolean(moduleTypeKey);
-  // "Quantités" side (SCOPE module, only when the scope holds quantities
-  // lists with objects): their read-only recap, every list expanded.
+  // "Quantités" side (SCOPE and Viewer modules, only when the scope holds
+  // quantities lists with objects): their read-only recap, every list
+  // expanded.
   const scopeQuantityListings = useScopeQuantityListings({
-    enabled: isScopeModule,
+    enabled: isScopeModule || isViewerModule,
   });
   const quantitiesLabel = useBusinessObjectsModuleLabel("QUANTITY");
   const showQuantitiesToggle = scopeQuantityListings.length > 0;
@@ -2139,6 +2140,7 @@ export default function PopperMapListings() {
       showPhotosToggle ||
       showObjectsToggle ||
       showMeshesToggle ||
+      showQuantitiesToggle ||
       isScopeModule);
   const showMeshesBody =
     showMeshesToggle && showContentToggle && popperContentMode === "MESHES";
@@ -2825,7 +2827,7 @@ export default function PopperMapListings() {
         </Box>
       )}
 
-      {/* "Quantités" side (SCOPE module): the quantities lists of the scope,
+      {/* "Quantités" side (SCOPE / Viewer modules): the quantities lists of the scope,
           read-only, one under the other. */}
       {!collapsed && showScopeQuantitiesBody && (
         <SectionPopperScopeQuantities listings={scopeQuantityListings} />

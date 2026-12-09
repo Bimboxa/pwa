@@ -146,7 +146,9 @@ const popperMapListingsSlice = createSlice({
       if (action.payload === "SCOPE") state.viewerContentMode = "ANNOTATIONS";
       else if (
         state.viewerContentMode === "CONTENT" ||
-        state.viewerContentMode === "QUANTITIES"
+        // The "Quantités" side also exists in the Viewer module (THREED).
+        (state.viewerContentMode === "QUANTITIES" &&
+          action.payload !== "THREED")
       )
         state.viewerContentMode = "ANNOTATIONS";
       // Business-objects modules: the popper / docked panel lands on the
