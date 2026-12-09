@@ -77,6 +77,7 @@ import { SOLO_DIM_STYLE } from "Features/annotations/constants/soloDimStyle";
 import useMeshCellRelations from "Features/annotations/hooks/useMeshCellRelations";
 import useUserHiddenAnnotations from "Features/hiddenAnnotations/hooks/useUserHiddenAnnotations";
 import filterUserHiddenAnnotations from "Features/hiddenAnnotations/utils/filterUserHiddenAnnotations";
+import filterForeignFootprintsByBaseMapDisplay from "Features/annotations/utils/filterForeignFootprintsByBaseMapDisplay";
 import usePhaseHiddenAnnotationIdSet from "Features/phasing/hooks/usePhaseHiddenAnnotationIdSet";
 import filterPhaseHiddenAnnotations from "Features/phasing/utils/filterPhaseHiddenAnnotations";
 import usePhaseNewAnnotationIdSet from "Features/phasing/hooks/usePhaseNewAnnotationIdSet";
@@ -135,6 +136,7 @@ import PrintZoneLayer from "./PrintZoneLayer";
 import OverlayBaseMapsTransformLayer from "Features/baseMapOverlays/components/OverlayBaseMapsTransformLayer";
 import OverlayAnnotationsTooltip from "Features/baseMapOverlays/components/OverlayAnnotationsTooltip";
 import useBaseMapOverlays from "Features/baseMapOverlays/hooks/useBaseMapOverlays";
+import useHiddenForeignFootprintBaseMapIdSet from "Features/baseMapOverlays/hooks/useHiddenForeignFootprintBaseMapIdSet";
 import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
 import useBaseMapTracePreviewEntries from "Features/baseMapTraces/hooks/useBaseMapTracePreviewEntries";
 import getBaseMapTraceAnnotations from "Features/baseMapTraces/utils/getBaseMapTraceAnnotations";
@@ -757,13 +759,34 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     .map((item) => item?.nodeId ?? item?.id)
     .filter(Boolean)
     .join("|");
+  // Footprints of the subtraction targets hosted by another base map
+  // ("foreign::"): drawn only while the annotations badge of that base map is
+  // on in the base maps list. Display only — the holes and the quantities of
+  // the hosts do not read these rows. The dropped ones are kept for the
+  // elevation view popper, which projects them whatever the badge says.
+  const hiddenFootprintBaseMapIdSet = useHiddenForeignFootprintBaseMapIdSet({
+    baseMap,
+    baseMaps: overlayBaseMaps,
+  });
+  const { kept: footprintFilteredAnnotations, dropped: hiddenFootprints } =
+    useMemo(
+      () =>
+        filterForeignFootprintsByBaseMapDisplay(
+          loadedAnnotations,
+          hiddenFootprintBaseMapIdSet
+        ),
+      [loadedAnnotations, hiddenFootprintBaseMapIdSet]
+    );
   const rawAnnotations = useMemo(
     () =>
       applyComponentDisplay(
         applySystemDisplay(
           dimPhaseOldAnnotations(
             filterPhaseHiddenAnnotations(
-              filterUserHiddenAnnotations(loadedAnnotations, userHiddenIdSet),
+              filterUserHiddenAnnotations(
+                footprintFilteredAnnotations,
+                userHiddenIdSet
+              ),
               phaseHiddenIdSet
             ),
             phaseNewIdSet
@@ -776,7 +799,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         }
       ),
     [
-      loadedAnnotations,
+      footprintFilteredAnnotations,
       userHiddenIdSet,
       phaseHiddenIdSet,
       phaseNewIdSet,
@@ -817,6 +840,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           : rawAnnotations
       ),
     [rawAnnotations, keepSoloDimmed, applyMeshCellsDisplay]
+  );
+  // Elevation view popper: the footprints hidden above stay projected.
+  const tracePreviewAnnotations = useMemo(
+    () =>
+      hideAnnotations || hiddenFootprints.length === 0 || !annotations
+        ? annotations
+        : [...annotations, ...hiddenFootprints],
+    [annotations, hiddenFootprints, hideAnnotations]
   );
   // Ghosts of the solo (StaticMapContent + PrintableMap only).
   const soloDimmedAnnotations = useMemo(
@@ -3729,7 +3760,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             />
             <PopperBaseMapTracePreview
               traces={baseMapTracePreviewEntries}
-              annotations={annotations}
+              annotations={tracePreviewAnnotations}
               overlays={baseMapOverlays}
               hostBaseMap={baseMap}
               viewerKey={forViewerKey}
