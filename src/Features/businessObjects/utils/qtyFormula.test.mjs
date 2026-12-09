@@ -113,32 +113,34 @@ test("annotation variables", () => {
     getAnnotationFormulaVariables({
       qties: { enabled: true, length: 3, surface: 8, surfaceDeveloped: 9 },
     }),
-    { S: 9, L: 3, U: 1, C: 0 }
+    { S: 9, S_VPP: 9, L: 3, U: 1, C: 0, H: 0 }
   );
   assert.deepEqual(
     getAnnotationFormulaVariables({
       qties: { enabled: false, length: 3, surface: 8 },
     }),
-    { S: 0, L: 0, U: 1, C: 0 }
+    { S: 0, S_VPP: 0, L: 0, U: 1, C: 0, H: 0 }
   );
   assert.deepEqual(
     getAnnotationFormulaVariables({
       qties: { enabled: true, length: 3, surface: 0, count: 6 },
     }),
-    { S: 0, L: 3, U: 6, C: 0 }
+    { S: 0, S_VPP: 0, L: 3, U: 6, C: 0, H: 0 }
   );
   assert.deepEqual(getAnnotationFormulaVariables({}), {
     S: 0,
+    S_VPP: 0,
     L: 0,
     U: 1,
     C: 0,
+    H: 0,
   });
   // C = longueur de calepinage (layout lines of a POLYGON)
   assert.deepEqual(
     getAnnotationFormulaVariables({
       qties: { enabled: true, length: 3, surface: 8, layoutLength: 12.5 },
     }),
-    { S: 8, L: 3, U: 1, C: 12.5 }
+    { S: 8, S_VPP: 8, L: 3, U: 1, C: 12.5, H: 0 }
   );
 });
 
@@ -248,4 +250,49 @@ test("rollup with formulas", () => {
       [null, 1, 1, null, 3],
     ]
   );
+});
+
+test("S_VPP: gross surface (holes / openings not deducted)", () => {
+  const parsed = parseQtyFormula("s_vpp * 2 - S");
+  assert.equal(parsed.isValid, true, parsed.error);
+  assert.equal(parsed.isConstant, false);
+  assert.equal(parsed.evaluate({ S: 8, S_VPP: 10 }), 12);
+  assert.equal(parseQtyFormula("S_XYZ").isValid, false);
+
+  // surfaceVpp when the annotation carries one, else S
+  assert.equal(
+    getAnnotationFormulaVariables({
+      qties: { enabled: true, surface: 8, surfaceVpp: 10 },
+    }).S_VPP,
+    10
+  );
+  assert.equal(
+    getAnnotationFormulaVariables({
+      qties: { enabled: true, surface: 8, surfaceDeveloped: 9 },
+    }).S_VPP,
+    9
+  );
+  assert.equal(
+    getAnnotationFormulaVariables({
+      qties: { enabled: false, surface: 8, surfaceVpp: 10 },
+    }).S_VPP,
+    0
+  );
+
+  // per annotation, then summed
+  const stats = createEmptyQties();
+  const formulas = getQtyFormulasByTemplateId({
+    qtyFormulas: [{ annotationTemplateId: "t1", formula: "S_VPP" }],
+  });
+  [
+    { enabled: true, surface: 8, surfaceVpp: 10 },
+    { enabled: true, surface: 5 },
+  ].forEach((qties) =>
+    accumulateAnnotationQties(
+      stats,
+      { annotationTemplateId: "t1", qties },
+      formulas
+    )
+  );
+  assert.equal(getBusinessObjectQtyValue("m²", stats), 15);
 });

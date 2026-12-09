@@ -67,7 +67,7 @@ VIEW3D_OPTIONS_BY_TYPE.RECTANGLE = VIEW3D_OPTIONS_BY_TYPE.POLYGON;
 // "Lien par gabarit" (whole-template link, every annotation of the template
 // in the scope) —, the annotations line (count, resulting quantity, button
 // to the annotations list) and the editable quantity formula — evaluated
-// per annotation with S = surface, L = length, U = unit count, H = height,
+// per annotation with S = surface, S_VPP = gross surface, L = length, U = unit count, H = height,
 // then summed;
 // a plain number is the quantity of the whole template.
 // row: one item of getBusinessObjectQtiesByTemplate; unit: the unit the
@@ -98,7 +98,7 @@ export default function CardBusinessObjectTemplateQty({
   const noTemplateS = "Sans gabarit";
   const formulaS = "Formule";
   const helperS =
-    "S = surface, L = longueur, U = unité, H = hauteur (par annotation). Un nombre seul = quantité saisie pour le gabarit.";
+    "S = surface, S_VPP = surface vide pour plein (ouvertures, trous, soustractions et morceaux supprimés non déduits), L = longueur, U = unité, H = hauteur (par annotation). Un nombre seul = quantité saisie pour le gabarit.";
   const byAnnotationS = "Lien par annotation";
   const byTemplateS = "Lien par gabarit";
   const isByTemplate = Boolean(row.isLinkedByTemplate);

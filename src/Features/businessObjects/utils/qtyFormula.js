@@ -7,16 +7,25 @@ import getBusinessObjectQtyKind from "./getBusinessObjectQtyKind.js";
 // whole template, counted once whatever the number of linked annotations.
 //
 // Syntax: numbers (decimal "." or ","), the variables S (surface, m²),
-// L (length, ml), U (unit count), C (longueur de calepinage, ml) and
-// H (height of the annotation, m) — case-insensitive —, + - * /, parentheses
-// and the unary minus. E.g. "S * 1.1", "L * 2,5 + U", "U * H".
+// S_VPP (surface « vide pour plein », m²: holes / openings / subtractions
+// not deducted), L (length, ml), U (unit count), C (longueur de calepinage,
+// ml) and H (height of the annotation, m) — case-insensitive —, + - * /,
+// parentheses and the unary minus. E.g. "S * 1.1", "L * 2,5 + U", "U * H".
 //
 // Only the custom formulas are stored (businessObject.qtyFormulas =
 // [{annotationTemplateId, formula}], annotationTemplateId null = annotations
 // without template); the default one is deduced from the object's unit
 // (getDefaultQtyFormula), which is the former implicit rule.
 
-const VARIABLES = ["S", "L", "U", "C", "H"];
+// S_VPP — « vide pour plein »: the surface measured as if the voids were
+// full, i.e. BEFORE any deduction, where S is the net surface. Not deducted
+// from S_VPP: the holes drawn in the surface (cuts), the subtractions
+// (subtractionTargets, same or other base map), the openings glued on a wall
+// and the pieces deleted after a surface cut. S_VPP - S = surface of the
+// voids. Equals S for a mesh 3D, a photo plan annotation and a block
+// instance. Full description: docs/businessObjects/QTY_FORMULAS.md.
+
+const VARIABLES = ["S", "S_VPP", "L", "U", "C", "H"];
 
 const DEFAULT_FORMULA_BY_KIND = { SURFACE: "S", LENGTH: "L", COUNT: "U" };
 
@@ -40,7 +49,7 @@ function tokenize(text) {
       i = j;
     } else if (/[a-zA-Z]/.test(char)) {
       let j = i;
-      while (j < text.length && /[a-zA-Z]/.test(text[j])) j += 1;
+      while (j < text.length && /[a-zA-Z_]/.test(text[j])) j += 1;
       const name = text.slice(i, j).toUpperCase();
       if (!VARIABLES.includes(name))
         throw new Error(`Variable inconnue : ${text.slice(i, j)}`);
@@ -122,7 +131,7 @@ function evaluateNode(node, variables) {
   return left / right;
 }
 
-// => {isValid, isConstant, error, evaluate({S, L, U, C, H})}. evaluate returns 0
+// => {isValid, isConstant, error, evaluate({S, S_VPP, L, U, C, H})}. evaluate returns 0
 // for a non-finite result (division by zero) and for an invalid formula.
 // isConstant: the formula uses no variable.
 export function parseQtyFormula(text) {
@@ -162,6 +171,8 @@ export function getDefaultQtyFormula(unit) {
 // Variables of one annotation — same rule as accumulateAnnotationQties:
 // U = 1 unless the annotation carries its own count, S / L only when the
 // quantities are enabled, preferring the developed (sloped) values.
+// S_VPP = qties.surfaceVpp (gross surface, see getAnnotationQties), S when
+// the annotation carries none.
 // H = annotation.height (meters, the extrusion height of a POLYLINE /
 // POLYGON), 0 when the annotation has none.
 export function getAnnotationFormulaVariables(annotation) {
@@ -169,6 +180,7 @@ export function getAnnotationFormulaVariables(annotation) {
   const height = parseFloat(annotation?.height);
   const variables = {
     S: 0,
+    S_VPP: 0,
     L: 0,
     U: Number.isFinite(qty?.count) ? qty.count : 1,
     C: 0,
@@ -181,6 +193,9 @@ export function getAnnotationFormulaVariables(annotation) {
       qty.surfaceDeveloped != null ? qty.surfaceDeveloped : qty.surface;
     if (Number.isFinite(length)) variables.L = length;
     if (Number.isFinite(surface)) variables.S = surface;
+    variables.S_VPP = Number.isFinite(qty.surfaceVpp)
+      ? qty.surfaceVpp
+      : variables.S;
     if (Number.isFinite(qty.layoutLength)) variables.C = qty.layoutLength;
   }
   return variables;

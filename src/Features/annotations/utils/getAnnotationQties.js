@@ -553,7 +553,7 @@ export default function getAnnotationQties(rawArgs) {
           },
         }
       : rawArgs;
-  const qties = computeAnnotationQties(args);
+  const qties = withSurfaceVpp(computeAnnotationQties(args), args);
   // A mesh no longer holds the faces removed from it: nothing to deduct.
   if (args?.annotation?.isMesh3d) return qties;
   const removedM2 = getSurfaceCutsRemovedM2(args?.annotation?.surfaceCuts);
@@ -561,6 +561,33 @@ export default function getAnnotationQties(rawArgs) {
     return qties;
   }
   return { ...qties, surface: Math.max(0, qties.surface - removedM2) };
+}
+
+// qties.surfaceVpp = « vide pour plein » surface (m²): the surface of the
+// annotation as if nothing was cut through it — its holes (`cuts`, incl. the
+// subtraction holes of a flat polygon) are ignored, and the pieces deleted
+// after a cut (surfaceCuts REMOVE) are NOT deducted: it is set before that
+// deduction (two coplanar surfaces drawn side by side with a piece removed
+// in between still count in full). The later read-time
+// deductions of useAnnotationsV2 (subtraction targets, glued openings) only
+// touch surface / surfaceDeveloped, so surfaceVpp stays the gross value.
+// Developed (sloped) value preferred, like the S variable of the quantity
+// formulas. A mesh 3D no longer knows its holes: surfaceVpp = its surface.
+function withSurfaceVpp(qties, args) {
+  if (!qties?.enabled) return qties;
+  let gross = qties;
+  const annotation = args?.annotation;
+  if (!annotation?.isMesh3d && annotation?.cuts?.length > 0) {
+    const grossQties = computeAnnotationQties({
+      ...args,
+      annotation: { ...annotation, cuts: [] },
+    });
+    if (grossQties?.enabled) gross = grossQties;
+  }
+  const surfaceVpp =
+    gross.surfaceDeveloped != null ? gross.surfaceDeveloped : gross.surface;
+  if (!Number.isFinite(surfaceVpp)) return qties;
+  return { ...qties, surfaceVpp };
 }
 
 // « U inversé » (shape3DConfig.isInvertedUWall): developed width of the
