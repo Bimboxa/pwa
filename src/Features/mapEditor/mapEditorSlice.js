@@ -18,6 +18,8 @@ function resetDrawingSessionState(state) {
   state.smartDetectionPresent = false;
   state.globalDetectionRunning = false;
   state.stripDetectionMultiple = false;
+  // « Copier le style » brush: the copied values only live while it is armed.
+  state.copiedAnnotationStyle = null;
 }
 
 const mapEditorInitialState = {
@@ -105,6 +107,20 @@ const mapEditorInitialState = {
   // others). A click with a template already on the part removes it in both
   // modes. Drawing helper toggle « Ajouter / Remplacer ».
   templateBrushPartMode: "ADD",
+  // « Copier le style » brush of ToolbarEditAnnotation (enabledDrawingMode
+  // COPY_ANNOTATION_STYLE): values captured from the selected annotation when
+  // the brush is armed — { sourceAnnotationId, annotationTemplateId, offsetZ,
+  // height, strokeWidth, strokeWidthUnit } — applied to each clicked
+  // annotation (useApplyCopiedAnnotationStyle). Null when not armed.
+  copiedAnnotationStyle: null,
+  // Which of the copied params a click applies (dropdown of the brush
+  // button), persistent across arms.
+  copyAnnotationStyleFields: {
+    annotationTemplate: true,
+    offsetZ: true,
+    height: true,
+    width: true,
+  },
   // RAMP tool — transient params shown in the bottom drawing toolbar while the
   // "Rampe" tool is active. Not persisted on the annotation/template.
   rampWidthM: 1, // band width in meters, centered on the drawn median line
@@ -535,6 +551,15 @@ export const mapEditorSlice = createSlice({
     setTemplateBrushPartMode: (state, action) => {
       state.templateBrushPartMode =
         action.payload === "REPLACE" ? "REPLACE" : "ADD";
+    },
+    setCopiedAnnotationStyle: (state, action) => {
+      state.copiedAnnotationStyle = action.payload ?? null;
+    },
+    toggleCopyAnnotationStyleField: (state, action) => {
+      const key = action.payload;
+      if (!(key in state.copyAnnotationStyleFields)) return;
+      state.copyAnnotationStyleFields[key] =
+        !state.copyAnnotationStyleFields[key];
     },
     setRampWidthM: (state, action) => {
       state.rampWidthM = action.payload;
@@ -1172,6 +1197,8 @@ export const {
   setTemplateBrushDuplicateTarget,
   setTemplateBrushTargetMode,
   setTemplateBrushPartMode,
+  setCopiedAnnotationStyle,
+  toggleCopyAnnotationStyleField,
   setAutoOffsetsOnCommit,
   setAvoidVisibleAnnotationsOnCommit,
   setRevolutionOnCommit,

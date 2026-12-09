@@ -3,6 +3,7 @@ import { selectBaseMapPointHeightPickingActive } from "Features/baseMapPointHeig
 import selectTransformToolTitle from "Features/annotationTransform/utils/selectTransformToolTitle";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import {
@@ -42,6 +43,9 @@ export default function selectDrawingHelperTitle(s) {
   }
   if (s.mapEditor.enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return "Masquer l'annotation";
+  }
+  if (s.mapEditor.enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
+    return "Copier le style";
   }
   const meshHelperTool = selectActiveMeshHelperTool(s);
   if (meshHelperTool === "CREATE") return "Ajouter une maille";

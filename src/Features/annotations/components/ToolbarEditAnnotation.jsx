@@ -14,11 +14,9 @@ import {
   clearSelection,
   clearSelectedPartIds,
   clearSelectedPointIds,
-  setSelectedItem,
   setSelectedPartIds,
   setSubSelection,
 } from "Features/selection/selectionSlice";
-import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 import stringifyAnnotationData from "../utils/stringifyAnnotationData";
 import useSelectedAnnotation from "../hooks/useSelectedAnnotation";
@@ -48,13 +46,13 @@ import {
   DragIndicator as GripIcon,
   ArrowDropDown as ArrowDropDownIcon,
   ThreeDRotation as ThreeDRotationIcon,
-  SettingsOutlined as SettingsIcon,
   BugReport as BugReportIcon,
   RestartAlt as ResetIcon,
   Close as CloseIcon,
 } from "@mui/icons-material";
 
 import AnnotationTemplateIcon from "./AnnotationTemplateIcon";
+import ButtonCopyAnnotationStyle from "./ButtonCopyAnnotationStyle";
 import AnnotationMeasurements from "./AnnotationMeasurements";
 import ToolbarEditRevolutionAxis from "./ToolbarEditRevolutionAxis";
 import ToolbarEditBaseMapLink from "./ToolbarEditBaseMapLink";
@@ -282,17 +280,6 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
     if (!selectedAnnotation?.id) return;
     await deleteAnnotation(selectedAnnotation.id);
     dispatch(clearSelection());
-  }
-
-  function handleOpenTemplateProperties() {
-    if (!selectedAnnotation?.annotationTemplateId) return;
-    dispatch(
-      setSelectedItem({
-        id: selectedAnnotation.annotationTemplateId,
-        type: "ANNOTATION_TEMPLATE",
-      })
-    );
-    dispatch(setSelectedMenuItemKey("SELECTION_PROPERTIES"));
   }
 
   async function handleHeightChange(updatedAnnotation) {
@@ -660,23 +647,7 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                 </Tooltip>
               )}
 
-              <Tooltip title="Propriétés du gabarit">
-                <IconButton
-                  size="small"
-                  onClick={handleOpenTemplateProperties}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  sx={{
-                    flexShrink: 0,
-                    color: "text.disabled",
-                    "&:hover": {
-                      bgcolor: "action.hover",
-                      color: "text.primary",
-                    },
-                  }}
-                >
-                  <SettingsIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
+              <ButtonCopyAnnotationStyle annotation={selectedAnnotation} />
             </>
           )}
         </Box>

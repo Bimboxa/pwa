@@ -236,6 +236,7 @@ import getAnnotationLabelPropsFromAnnotation from 'Features/annotations/utils/ge
 import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotationLabelSelectionItem } from 'Features/annotations/utils/annotationLabelSelection';
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
+import { COPY_ANNOTATION_STYLE_MODE } from 'Features/annotations/constants/copyAnnotationStyleMode';
 import toggleSelectedNodeFunction from '../utils/toggleSelectedNode';
 
 import { setToaster } from "Features/layout/layoutSlice";
@@ -432,6 +433,7 @@ const InteractionLayer = forwardRef(({
   onCommitLocalizedRepair,
   onTemplateBrushClick,
   onHostPartBrushClick,
+  onCopyStyleClick,
   onCommitImageDrop,
   onCommitImageFileDrop,
   onImageFileDropError,
@@ -2573,8 +2575,8 @@ const InteractionLayer = forwardRef(({
   // the template.
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
-  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", HIDE_ANNOTATION_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", "ROOM_CLICK", BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, ...TRANSFORM_TOOL_MODES];
+  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", "ROOM_CLICK", BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -3822,6 +3824,13 @@ const InteractionLayer = forwardRef(({
   useEffect(() => {
     onTemplateBrushClickRef.current = onTemplateBrushClick;
   }, [onTemplateBrushClick]);
+  // « Copier le style » brush (COPY_ANNOTATION_STYLE): apply the copied
+  // params to the clicked annotation (useApplyCopiedAnnotationStyle, wired
+  // by MainMapEditorV3).
+  const onCopyStyleClickRef = useRef(onCopyStyleClick);
+  useEffect(() => {
+    onCopyStyleClickRef.current = onCopyStyleClick;
+  }, [onCopyStyleClick]);
 
   const onCommitPointsFromSurfaceDropRef = useRef(onCommitPointsFromSurfaceDrop);
   useEffect(() => {
@@ -5717,6 +5726,14 @@ const InteractionLayer = forwardRef(({
             return;
           }
 
+          // COPY_ANNOTATION_STYLE: Escape only leaves the brush, the
+          // selection (its source annotation) is kept.
+          if (enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
+            dispatch(setEnabledDrawingMode(null));
+            e.stopPropagation();
+            return;
+          }
+
           // Reset split polyline state if active
           onSplitPolylineResetRef.current?.();
 
@@ -7032,6 +7049,21 @@ const InteractionLayer = forwardRef(({
       const nodeId = getAnnotationIdFromLabelNodeId(hit?.dataset?.nodeId);
       if (!nodeId || isForeignFootprintId(nodeId)) return;
       dispatch(hideAnnotations([nodeId]));
+      return;
+    }
+
+    // --- COPY_ANNOTATION_STYLE (« Copier le style » brush armed from
+    // ToolbarEditAnnotation): a click applies the copied params to the
+    // annotation under the cursor (its label chip too), a click on empty
+    // does nothing; the mode stays armed. Draggable nodes never reach here:
+    // handleMouseUp's pending-click path handles them (clickOnly).
+    if (enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
+      const nativeTarget = event.nativeEvent?.target || event.target;
+      const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
+      const nodeId = getAnnotationIdFromLabelNodeId(hit?.dataset?.nodeId);
+      if (!nodeId || isForeignFootprintId(nodeId)) return;
+      if (!permissions.canEditAnnotation(nodeId)) return;
+      onCopyStyleClickRef.current?.(nodeId);
       return;
     }
 
@@ -9885,6 +9917,22 @@ const InteractionLayer = forwardRef(({
         return;
       }
 
+      // « Copier le style » brush armed: the click applies the copied
+      // params to the annotation instead of selecting it.
+      if (enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
+        const targetId = getAnnotationIdFromLabelNodeId(annotationId);
+        if (
+          targetId &&
+          !isForeignFootprintId(targetId) &&
+          permissions.canEditAnnotation(targetId)
+        ) {
+          onCopyStyleClickRef.current?.(targetId);
+        }
+        if (tooltipData) setTooltipData(null);
+        handleAnnotationDragEnd();
+        return;
+      }
+
       // Click on an annotation LABEL chip ("label::<id>"): select the label
       // itself (ANNOTATION_LABEL item → Etiquette panel). Always a single
       // replace (shift included): a label never joins a multi-selection.
@@ -10141,7 +10189,8 @@ const InteractionLayer = forwardRef(({
     // see clickOnly below).
     if (
       enabledDrawingModeRef.current === "CHANGE_STYLE" ||
-      enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE
+      enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+      enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE
     ) {
       resizeHandle = null;
       rotateHandle = null;
@@ -10427,7 +10476,9 @@ const InteractionLayer = forwardRef(({
         isNodeOwnedDrag ||
         enabledDrawingModeRef.current === "CHANGE_STYLE" ||
         // « Masquer l'annotation »: the click hides, never moves
-        enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE;
+        enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+        // « Copier le style »: the click applies the style, never moves
+        enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE;
 
       // Marker-like whole-moves can snap; the snap lands the annotation's own
       // reference point (not the cursor) on the target, so capture it now.
