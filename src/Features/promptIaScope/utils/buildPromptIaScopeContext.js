@@ -19,6 +19,9 @@ export const SCOPE_ANNOTATION_TYPES = [
   "FREE_TEXT",
 ];
 
+// Fields of an existing annotation the answer may correct.
+export const ANNOTATION_UPDATE_KEYS = ["height", "offsetZ", "label"];
+
 const round4 = (v) => Math.round(v * 10000) / 10000;
 
 // PDF points per centimetre of the real plan: width of the crop in points
@@ -180,7 +183,13 @@ export default function buildPromptIaScopeContext({
       scopesCount: 1,
       // a listing of the answer continues an existing one with this key
       ...(requested.annotations && existingListings.some((l) => l.id)
-        ? { existingListingKey: "existingListingId" }
+        ? {
+            existingListingKey: "existingListingId",
+            // corrections of existing annotations: key of a continued
+            // listing, and the fields it may change
+            annotationUpdatesKey: "annotationUpdates",
+            annotationUpdateKeys: [...ANNOTATION_UPDATE_KEYS],
+          }
         : {}),
       coordinateSpaces: allHavePdf ? ["image", "pdf_user_space"] : ["image"],
       annotationTypes: requested.annotations ? SCOPE_ANNOTATION_TYPES : [],

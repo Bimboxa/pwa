@@ -5,6 +5,7 @@ import { nanoid } from "@reduxjs/toolkit";
 import JSZip from "jszip";
 import { generateKeyBetween } from "fractional-indexing";
 
+import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import {
   setSelectedBaseMapsListingId,
@@ -24,6 +25,7 @@ import useSelectedScope from "Features/scopes/hooks/useSelectedScope";
 import loadSourcePdf from "Features/promptIa/services/loadSourcePdf";
 import readPdfPageFrame from "Features/promptIa/services/readPdfPageFrame";
 import readPromptIaProjectOutputZip from "Features/promptIaProject/services/readPromptIaProjectOutputZip";
+import applyPromptIaAnnotationUpdatesService from "../services/applyPromptIaAnnotationUpdatesService";
 
 import getDefaultLocatedEntityModel from "Features/listings/utils/getDefaultLocatedEntityModel";
 import { extractJsonText } from "Features/promptIa/utils/parsePromptIaOutput";
@@ -75,14 +77,16 @@ const hasBaseMaps = (json) =>
  * templates and annotations on the existing base maps, business-object
  * listings (quantities…) linked to the templates, issues. A listing of the
  * answer may CONTINUE one of `existingListings` (`existingListingId`): its
- * annotations are added to that listing, on its templates or on new ones.
+ * annotations are added to that listing, on its templates or on new ones,
+ * and its `annotationUpdates` CORRECT annotations of that listing (height,
+ * offsetZ, label — nothing re-created, one undo step).
  *
  * A zip that also brings its plans (`projet.json` with `baseMaps` + the PDFs:
  * the answer for an EMPTY Krto) first creates those base maps, in a folder
  * shown in the Krto.
  *
- * Nothing is written before `run`. Existing annotations, templates and base
- * maps are never modified.
+ * Nothing is written before `run`. Existing templates and base maps are
+ * never modified; existing annotations only through `annotationUpdates`.
  *
  * @param {Object} params
  * @param {Array<Object>} params.baseMaps - BaseMap instances the annotations
@@ -408,6 +412,14 @@ export default function useImportPromptIaScopeOutput({
         if (firstBaseMapId) dispatch(setSelectedMainBaseMapId(firstBaseMapId));
       });
 
+      // corrections of existing annotations: out of `withoutUndo`, so that
+      // one Ctrl+Z gives the previous values back
+      counts.updatedAnnotations = await applyPromptIaAnnotationUpdatesService({
+        listings: parsedScope.listings,
+        errors,
+      });
+      if (counts.updatedAnnotations > 0) dispatch(triggerAnnotationsUpdate());
+
       if (errors.length > 0)
         console.warn("[promptIaScope] import warnings", errors);
       const summary = { counts, errors };
@@ -424,7 +436,11 @@ export default function useImportPromptIaScopeOutput({
                   counts.baseMaps > 0
                     ? `${counts.baseMaps} fond(s) de plan, `
                     : ""
-                }${counts.listings} liste(s), ${counts.annotations} annotation(s), ${counts.businessObjects} article(s)`,
+                }${counts.listings} liste(s), ${counts.annotations} annotation(s)${
+                  counts.updatedAnnotations > 0
+                    ? `, ${counts.updatedAnnotations} annotation(s) corrigée(s)`
+                    : ""
+                }, ${counts.businessObjects} article(s)`,
           severity: errors.length > 0 ? "warning" : "success",
         })
       );

@@ -71,6 +71,8 @@ export default async function getPromptIaExistingAnnotationsService({
       .map((p) => ({ x: round5(p.x), y: round5(p.y) }));
     if (points.length === 0) return;
     (annotationsByListingId[row.listingId] ??= []).push({
+      // real id: the answer points at it to correct the annotation
+      id: row.id,
       annotationTemplateId: row.annotationTemplateId,
       baseMapId: row.baseMapId,
       type: row.type,

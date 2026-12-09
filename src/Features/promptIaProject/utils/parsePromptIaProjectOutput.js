@@ -433,6 +433,42 @@ function parseBaseMaps(
   return { ok: true, baseMaps, idMap };
 }
 
+// Corrections of annotations ALREADY in the database (`annotationUpdates` of
+// a continued listing): { id: real annotation id, height?, offsetZ?, label? }.
+// Never fatal: an unusable entry is dropped with a warning. The ids are
+// checked against the database at import time.
+function parseAnnotationUpdates(raw, where, warnings) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) {
+    warnings.push(`${where}.annotationUpdates ignoré : tableau attendu.`);
+    return [];
+  }
+  const byId = new Map();
+  let dropped = 0;
+  for (const entry of raw) {
+    const id = isObject(entry) ? cleanString(entry.id) : "";
+    const changes = {};
+    if (id) {
+      if (Number.isFinite(entry.height) && entry.height >= 0)
+        changes.height = entry.height;
+      if (Number.isFinite(entry.offsetZ)) changes.offsetZ = entry.offsetZ;
+      if (typeof entry.label === "string" && entry.label.trim())
+        changes.label = entry.label.trim();
+    }
+    if (!id || Object.keys(changes).length === 0) {
+      dropped += 1;
+      continue;
+    }
+    // the same annotation twice: the changes add up, the last value wins
+    byId.set(id, { ...(byId.get(id) ?? {}), ...changes });
+  }
+  if (dropped > 0)
+    warnings.push(
+      `${where}.annotationUpdates : ${dropped} correction(s) ignorée(s) (\`id\` manquant, ou aucune valeur \`height\` / \`offsetZ\` / \`label\` valide).`
+    );
+  return [...byId].map(([id, changes]) => ({ id, changes }));
+}
+
 // Also used by the chat Prompt IA (promptIa/utils/parsePromptIaResult), whose
 // result zip adds listings to the current scope.
 export function parseListing(
@@ -561,6 +597,11 @@ export function parseListing(
   }
   if (existing) {
     const usedIds = new Set(annotations.map((ann) => ann.annotationTemplateId));
+    const annotationUpdates = parseAnnotationUpdates(
+      listing.annotationUpdates,
+      where,
+      warnings
+    );
     return {
       ok: true,
       listing: {
@@ -574,10 +615,15 @@ export function parseListing(
           (tpl) => usedIds.has(tpl.id)
         ),
         annotations,
+        ...(annotationUpdates.length && { annotationUpdates }),
         ...(allowImages && imageAssets && { imageAssets }),
       },
     };
   }
+  if (listing.annotationUpdates != null)
+    warnings.push(
+      `${where}.annotationUpdates ignoré : réservé à une liste existante (\`existingListingId\`).`
+    );
   return {
     ok: true,
     listing: {

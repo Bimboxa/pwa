@@ -72,7 +72,7 @@ chacune :
 - `templates` : ses modèles, avec leur `id` réel, leur type, leur style et
   leurs valeurs 3D (`height`, `offsetZ` en mètres, `subtractOnContact`) ;
 - `annotations` : ce qui est **déjà dessiné** sur les fonds joints, chaque
-  annotation avec son modèle (`annotationTemplateId`), son fond (`baseMapId`)
+  annotation avec son `id` réel, son modèle (`annotationTemplateId`), son fond (`baseMapId`)
   et ses `points`. Ces points sont **toujours** en espace `image` (normalisés
   `[0, 1]` dans l'image du fond), quel que soit le `coordinateSpace` de ta
   réponse. `height` / `offsetZ` n'y figurent que si l'annotation s'écarte de
@@ -97,8 +97,33 @@ Les annotations existantes sont à la fois des **exemples à imiter** (finesse
 du tracé, façon de découper, niveau de détail, usage de chaque modèle) et des
 éléments à **ne jamais redessiner** : avant d'ajouter une annotation, vérifie
 qu'aucune annotation existante du même modèle ne couvre déjà cet élément sur
-ce fond. Tu ne peux ni modifier ni supprimer une annotation existante ; si
-l'une d'elles te semble fausse, dis-le dans `note`.
+ce fond.
+
+### Corriger une annotation existante
+
+Quand la demande est de **corriger** ce qui existe (hauteurs ou décalages
+manquants ou faux, libellés), ne redessine rien : ajoute à la liste
+poursuivie la clé `annotationUpdates`, un tableau d'objets
+
+```json
+{ "id": "<id réel de l'annotation>", "height": 24.6, "offsetZ": 1.2 }
+```
+
+- `id` : l'`id` de l'annotation dans `existingListings[].annotations`, de
+  **cette** liste. N'en invente aucun.
+- Champs modifiables, ceux de `output.annotationUpdateKeys` : `height` et
+  `offsetZ` (mètres, mêmes conventions que la section « Géométrie des fonds de
+  plan »), `label`. Ne donne que les champs à changer ; les autres restent
+  tels quels.
+- L'application met l'annotation à jour sans la recréer : son tracé, son
+  modèle et ses liens sont conservés. Une liste poursuivie peut ne contenir
+  que des `annotationUpdates`, sans `annotations`.
+- Ne corrige que ce que la demande vise. Calcule chaque valeur à partir des
+  plans et de la géométrie des fonds, et résume dans `note` ce que tu as
+  changé et pourquoi.
+
+Tu ne peux ni déplacer, ni redessiner, ni supprimer une annotation existante,
+ni changer son modèle ; si un tracé te semble faux, dis-le dans `note`.
 
 Une liste sans `existingListingId` est une **nouvelle** liste : réserve-la à
 ce qui ne relève d'aucune liste existante.

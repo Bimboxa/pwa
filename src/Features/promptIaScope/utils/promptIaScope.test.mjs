@@ -669,3 +669,53 @@ test("an unknown existingListingId falls back to a new listing", () => {
   assert.equal(listing.annotationTemplates.length, 2);
   assert.ok(prepared.warnings.some((w) => /existingListingId inconnu/.test(w)));
 });
+
+test("a continued listing may only correct existing annotations", () => {
+  const prepared = preparePromptIaScopeOutput(
+    {
+      version: "1.0",
+      scopes: [
+        {
+          name: "Repérage",
+          listings: [
+            {
+              existingListingId: "listing_real",
+              annotationUpdates: [
+                { id: "ann_real_1", height: 24.6, offsetZ: 1.2 },
+                // same annotation again: the changes add up
+                { id: "ann_real_1", label: "Façade nord" },
+                // unusable: no id, no valid value
+                { height: 3 },
+                { id: "ann_real_2", height: "haut" },
+              ],
+            },
+            // a new listing cannot correct anything
+            {
+              name: "Nouvelle",
+              annotationTemplates: [
+                { id: "tpl_x", label: "X", type: "POLYLINE" },
+              ],
+              annotationUpdates: [{ id: "ann_real_3", height: 1 }],
+            },
+          ],
+        },
+      ],
+    },
+    { ...OPTIONS, existingListings: EXISTING_LISTINGS }
+  );
+  assert.equal(prepared.ok, true, prepared.error);
+  const [continued, created] = prepared.scope.listings;
+  assert.deepEqual(continued.annotationUpdates, [
+    {
+      id: "ann_real_1",
+      changes: { height: 24.6, offsetZ: 1.2, label: "Façade nord" },
+    },
+  ]);
+  assert.equal(continued.annotations.length, 0);
+  assert.equal(created.annotationUpdates, undefined);
+  assert.ok(prepared.chips.includes("1 annotation corrigée"));
+  assert.ok(prepared.warnings.some((w) => /2 correction\(s\) ignorée/.test(w)));
+  assert.ok(
+    prepared.warnings.some((w) => /réservé à une liste existante/.test(w))
+  );
+});

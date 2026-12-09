@@ -258,6 +258,7 @@ function buildChecks(context) {
             ? [
                 "- chaque `existingListingId` est un `id` de `contexte.json` → `existingListings`, et ses annotations n'utilisent que les modèles de cette liste (existants ou déclarés) ;",
                 "- aucune annotation ne redessine un élément déjà présent dans `existingListings[].annotations` ;",
+                "- chaque `annotationUpdates[].id` est l'`id` d'une annotation existante de la liste poursuivie ;",
               ]
             : []),
           "- en espace `image`, toutes les coordonnées sont dans `[0, 1]` ;",
