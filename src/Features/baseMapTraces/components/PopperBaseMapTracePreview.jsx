@@ -50,12 +50,13 @@ import { isForeignFootprintId } from "Features/annotations/constants/foreignFoot
 import { useTraceHover } from "../services/traceHoverStore";
 import getVisibleTraceRange from "../utils/getVisibleTraceRange";
 import getTraceAnnotationFootprints from "../utils/getTraceAnnotationFootprints";
-import getPlanPolylineFromElevationRect from "../utils/getPlanPolylineFromElevationRect";
-import createPlanPolylineFromElevationRectService, {
+import getPlanPolylinesFromElevationRect from "../utils/getPlanPolylinesFromElevationRect";
+import createPlanPolylinesFromElevationRectService, {
   PLAN_POLYLINE_DRAFT_KEY,
-} from "../services/createPlanPolylineFromElevationRectService";
+} from "../services/createPlanPolylinesFromElevationRectService";
 import {
   setSelectedItem,
+  setSelectedItems,
   removeSelectedItem,
   toggleItemSelection,
 } from "Features/selection/selectionSlice";
@@ -646,7 +647,8 @@ export default function PopperBaseMapTracePreview({
     const top = baseMapNormalizedToWorld({ x: 0.5, y: 0 }, baseMap);
     const bottom = baseMapNormalizedToWorld({ x: 0.5, y: 1 }, baseMap);
     const host = baseMapNormalizedToWorld({ x: 0.5, y: 0.5 }, hostBaseMap);
-    const polyline = getPlanPolylineFromElevationRect({
+    // one line per offset segment of the trace the rectangle spans
+    const polylines = getPlanPolylinesFromElevationRect({
       corners: [start, cursor],
       imageSize: { width, height },
       trace,
@@ -655,7 +657,7 @@ export default function PopperBaseMapTracePreview({
       topAltitude: top?.y,
       bottomAltitude: bottom?.y,
     });
-    if (!polyline || !scopeId) {
+    if (!polylines.length || !scopeId) {
       if (!scopeId) {
         dispatch(setToaster({ message: noScopeS, severity: "warning" }));
       }
@@ -663,8 +665,8 @@ export default function PopperBaseMapTracePreview({
       return;
     }
     try {
-      const annotation = await createPlanPolylineFromElevationRectService({
-        polyline,
+      const created = await createPlanPolylinesFromElevationRectService({
+        polylines,
         hostBaseMap,
         projectId: hostBaseMap.projectId ?? state.projects.selectedProjectId,
         scopeId,
@@ -673,21 +675,8 @@ export default function PopperBaseMapTracePreview({
         createAnnotation,
       });
       // selected: highlighted on the elevation, toolbar at hand on the plan
-      if (annotation) {
-        dispatch(
-          setSelectedItem({
-            id: annotation.id,
-            nodeId: annotation.id,
-            type: "NODE",
-            nodeType: "ANNOTATION",
-            annotationType: "POLYLINE",
-            listingId: null,
-            annotationTemplateId: undefined,
-            pointId: null,
-            partId: null,
-            partType: null,
-          })
-        );
+      if (created.length > 0) {
+        dispatch(setSelectedItems(created.map(buildAnnotationSelectionItem)));
       }
     } catch (err) {
       console.error("[baseMapTraces] rectangle commit failed", err);
