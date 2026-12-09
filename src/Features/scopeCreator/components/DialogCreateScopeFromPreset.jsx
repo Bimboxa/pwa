@@ -261,7 +261,11 @@ export default function DialogCreateScopeFromPreset({
   // a name (same rule as the configuration prefill)
   function handlePromptIaOutputChange(output) {
     setPromptIaOutput(output);
-    const suggested = output?.data?.scopes?.[0]?.name?.trim();
+    const suggested = (
+      output?.kind === "KRTO"
+        ? output.summary?.scope?.name
+        : output?.data?.scopes?.[0]?.name
+    )?.trim();
     if (suggested && !nameEdited) setName(suggested);
   }
 
@@ -275,6 +279,7 @@ export default function DialogCreateScopeFromPreset({
   async function handleCreate() {
     if (isCreating || !name.trim() || !projectId) return;
     if (isPromptIa && !promptIaOutput) return;
+    const isKrtoZip = isPromptIa && promptIaOutput?.kind === "KRTO";
     if (sourceRequired && !sourceReady) return;
     const key = selectedKey === GENERIC_KEY ? null : selectedKey;
     try {
@@ -295,7 +300,10 @@ export default function DialogCreateScopeFromPreset({
         // a source not installed locally (or with no listing ticked) brings
         // nothing in
         sourceScope: sourceReady ? sourceScope : null,
-        promptIa: isPromptIa ? { output: promptIaOutput } : null,
+        // « Depuis un zip »: the dropped zip is either the AI chat's answer
+        // or the zip of an existing Krto (see useScopeZipOutput)
+        promptIa: isPromptIa && !isKrtoZip ? { output: promptIaOutput } : null,
+        krtoZip: isKrtoZip ? { file: promptIaOutput.file } : null,
       });
     } catch (error) {
       console.error("[DialogCreateScopeFromPreset] creation failed", error);

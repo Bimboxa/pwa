@@ -132,8 +132,9 @@ export default function DialogKrtoRecap({
   const noProjectS = "Sélectionnez d'abord un projet dans le tableau de bord.";
   const promptIaHelperS =
     "Listes et gabarits renvoyés par l'IA — ajustables après création.";
-  const promptIaEmptyS =
-    "Déposez le zip renvoyé par l'IA pour prévisualiser les gabarits.";
+  const krtoZipHelperS =
+    "Listes et gabarits du Krto contenu dans le zip — repris tels quels.";
+  const promptIaEmptyS = "Déposez un zip pour prévisualiser les gabarits.";
 
   // data
 
@@ -193,6 +194,10 @@ export default function DialogKrtoRecap({
   // description, attachments, zip for the chat), the templates panel
   // previews the AI's answer.
   const isPromptIa = configuration?.kind === "PROMPT_IA";
+  // …and the dropped zip may be the zip of an existing Krto instead of the
+  // AI chat's answer: it is loaded as is, with its own configuration — the
+  // module options of the card do not apply.
+  const isKrtoZip = isPromptIa && promptIaOutput?.kind === "KRTO";
 
   // helpers — annotation libraries (+ the Carnet de détail option's library,
   // DIVERS, unless the configuration already provides a DETAIL template)
@@ -218,13 +223,15 @@ export default function DialogKrtoRecap({
     });
   // Prompt IA: the listings / templates returned by the AI (raw parsed
   // templates: AnnotationTemplateIcon falls back on their `type`)
-  const promptIaLibraries = (promptIaOutput?.data?.scopes ?? [])
-    .flatMap((s) => s.listings ?? [])
-    .map((l) => ({
-      key: l.id,
-      name: l.name,
-      templates: l.annotationTemplates ?? [],
-    }));
+  const promptIaLibraries = isKrtoZip
+    ? (promptIaOutput.summary?.libraries ?? [])
+    : (promptIaOutput?.data?.scopes ?? [])
+        .flatMap((s) => s.listings ?? [])
+        .map((l) => ({
+          key: l.id,
+          name: l.name,
+          templates: l.annotationTemplates ?? [],
+        }));
   const previewLibraries = isPromptIa ? promptIaLibraries : libraries;
   // Listings brought by the plugins the configuration enables
   // (Features/plugins): created by the plugin itself at first opening.
@@ -660,7 +667,7 @@ export default function DialogKrtoRecap({
 
   // "Modules" card
   const modulesSectionNode =
-    optionalModules.length > 0 ? (
+    optionalModules.length > 0 && !isKrtoZip ? (
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         <Typography variant="body1" sx={{ fontWeight: 700 }}>
           {modulesS}
@@ -921,7 +928,13 @@ export default function DialogKrtoRecap({
           pluginLibraries={pluginLibraries}
           pluginLabel="Plugin"
           readOnly={isPromptIa}
-          helper={isPromptIa ? promptIaHelperS : undefined}
+          helper={
+            isKrtoZip
+              ? krtoZipHelperS
+              : isPromptIa
+                ? promptIaHelperS
+                : undefined
+          }
           emptyLabel={isPromptIa ? promptIaEmptyS : undefined}
           sideNode={
             isPromptIa ? (

@@ -13,6 +13,7 @@ import {
   setSelectedListingId,
   triggerListingsUpdate,
 } from "Features/listings/listingsSlice";
+import { triggerLayersUpdate } from "Features/layers/layersSlice";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import {
   setSelectedBaseMapsListingId,
@@ -62,6 +63,7 @@ import setDisabledBaseMapListingIds from "Features/baseMapEditor/services/setDis
 import getConfigurationCategories from "../utils/getConfigurationCategories";
 import resolveBaseMapPages from "../utils/resolveBaseMapPages";
 import getDefaultLocatedEntityModel from "Features/listings/utils/getDefaultLocatedEntityModel";
+import loadKrtoZip from "Features/krtoFile/services/loadKrtoZip";
 import normalizePromptIaScopeOutput from "Features/promptIaProject/utils/normalizePromptIaScopeOutput";
 import {
   countPromptIaImportTasks,
@@ -151,7 +153,13 @@ export default function useCreateScopeFromPreset({ projectId }) {
     // referenceImageFile, documentFilesByPath }). The listings, base maps,
     // templates, annotations, ouvrages and issues come from it.
     promptIa,
+    // « Depuis un zip » with the zip of an existing Krto (« Télécharger le
+    // zip » of the SCOPE module): { file }. The whole Krto is loaded as a new
+    // one — see createScopeFromKrtoZip.
+    krtoZip,
   }) {
+    if (krtoZip?.file) return createScopeFromKrtoZip({ name, krtoZip });
+
     // Krto creation configuration (card selector) — when absent, the legacy
     // preset path below runs unchanged.
     const configuration = empty
@@ -162,7 +170,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
 
     const isPromptIa = configuration?.kind === "PROMPT_IA";
     if (isPromptIa && !promptIa?.output?.data) {
-      throw new Error("Déposez le zip renvoyé par l'IA.");
+      throw new Error("Déposez un zip.");
     }
 
     // scope id generated upfront so the scopeConfig row can precede the scope
@@ -802,6 +810,71 @@ export default function useCreateScopeFromPreset({ projectId }) {
     navigate("/");
 
     return scope;
+  }
+
+  // Krto zip (createKrtoZip) loaded as a NEW Krto of the current project —
+  // the project it comes from, or another one.
+  // - ids: duplicate mode regenerates every id / file name and re-owns the
+  //   rows to the current user (remapDexieExportIds), so the copy never
+  //   collides with its source; base maps already live in this project are
+  //   reused instead of copied (pickReusableBaseMaps).
+  // - configuration: the scope row (configurationKey, metaData,
+  //   baseMapsSettings) and its scopeConfig row (modules / tools) come from
+  //   the zip as they were — the selected card's own configuration and the
+  //   recap options are NOT applied.
+  async function createScopeFromKrtoZip({ name, krtoZip }) {
+    if (!projectId) throw new Error("Aucun projet sélectionné.");
+
+    const { scope } = await loadKrtoZip(krtoZip.file, {
+      duplicate: true,
+      duplicateIntoProjectId: projectId,
+      scopeName: name,
+      reuseExistingBaseMaps: true,
+    });
+    if (!scope) throw new Error("Krto introuvable après le chargement du zip.");
+
+    // identity of the copy: a private Krto of the current user (same rule as
+    // duplicateScopeService), not linked to the source's notes app.
+    const identity = {
+      createdBy: userEmail,
+      createdByTrigram: store.getState().auth.userProfile?.trigram ?? null,
+      isPublic: false,
+      notesApp: null,
+    };
+    await withoutUndo(() => db.scopes.update(scope.id, identity));
+
+    const firstListing = (
+      await db.listings.where("scopeId").equals(scope.id).toArray()
+    )
+      .filter((l) => !l.deletedAt && l.entityModel?.type === "LOCATED_ENTITY")
+      .sort((a, b) => (a.rank ?? "").localeCompare(b.rank ?? ""))[0];
+
+    dispatch(setLandOnDrawScopeId(scope.id));
+    dispatch(setSelectedScopeId(scope.id));
+    dispatch(setSelectedProjectId(projectId));
+    dispatch(setSelectedListingId(firstListing?.id ?? null));
+    dispatch(triggerListingsUpdate());
+    dispatch(triggerLayersUpdate());
+    dispatch(triggerAnnotationsUpdate());
+
+    dispatch(restoreScopeSyncStateFromStorage(scope.id));
+    dispatch(setLastRemoteConfiguration(null));
+    dispatch(setLastSyncedRemoteConfigurationVersion(null));
+    // the copy has content from the start: save its initial snapshot
+    dispatch(setPendingInitialSaveScopeId(scope.id));
+
+    const scopeS = appConfig?.strings?.scope?.nameSingular ?? "Krto";
+    dispatch(
+      setToaster({
+        message: `${scopeS} créé depuis le zip`,
+        severity: "success",
+      })
+    );
+
+    dispatch(setOpenScopeCreator(false));
+    navigate("/");
+
+    return { ...scope, ...identity };
   }
 
   // Prompt IA: one drawing listing per listing of the AI's output (ids
