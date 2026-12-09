@@ -232,7 +232,10 @@ export default async function resolveAppConfig(appConfig) {
   //                                 // Prompt IA flow (description +
   //                                 // attachments → zip for an AI chat →
   //                                 // returned zip → base maps, listings,
-  //                                 // templates, annotations, ouvrages);
+  //                                 // templates, annotations, ouvrages) —
+  //                                 // or the zip of an existing Krto,
+  //                                 // loaded as is with its own
+  //                                 // configuration (« Depuis un zip »);
   //                                 // recap-only, left out of the compact
   //                                 // dialog (getSimpleModeConfigurations).
   //                                 // absent => config-driven creation

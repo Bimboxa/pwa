@@ -6,6 +6,7 @@ import JSZip from "jszip";
 import remapDexieExportIds from "Features/krtoFile/utils/remapDexieExportIds";
 import dedupImportedResourcesBySourceKey from "Features/krtoFile/utils/dedupImportedResourcesBySourceKey";
 import getImportingUserIdMaster from "Features/krtoFile/utils/getImportingUserIdMaster";
+import pickReusableBaseMaps from "Features/krtoFile/utils/pickReusableBaseMaps";
 
 export default async function loadKrtoZip(file, options) {
   if (!file) throw new Error("Fichier invalide");
@@ -34,6 +35,12 @@ export default async function loadKrtoZip(file, options) {
     ? (options?.duplicateIntoProjectId ?? null)
     : null;
   const duplicateScopeName = options?.scopeName;
+  // Duplicate into a project that already holds some of the zip's base maps
+  // (a Krto zip loaded back into its own project): point the copy at the
+  // existing base maps instead of re-creating them (see pickReusableBaseMaps).
+  const reuseExistingBaseMaps = Boolean(
+    duplicateIntoProjectId && options?.reuseExistingBaseMaps
+  );
   let duplicatedScopeId = null;
   // Merge: keep local data — drop the zip's identity rows (projects/scopes)
   // and only import rows that are new locally or more recently modified than
@@ -115,6 +122,32 @@ export default async function loadKrtoZip(file, options) {
           jsonData.data.data = jsonData.data.data.filter(
             (t) => t.tableName !== "syncFiles"
           );
+
+          // Before the remap: a row removed here gets no new id, so every
+          // reference to it keeps pointing at the local record.
+          if (reuseExistingBaseMaps) {
+            const getIds = (tableName) =>
+              (
+                jsonData.data.data.find((t) => t.tableName === tableName)
+                  ?.rows ?? []
+              )
+                .map((row) => row?.id)
+                .filter(Boolean);
+            const baseMapIds = getIds("baseMaps");
+            const listingIds = getIds("listings");
+            const { droppedFileNames } = pickReusableBaseMaps(jsonData, {
+              targetProjectId: duplicateIntoProjectId,
+              localBaseMaps: baseMapIds.length
+                ? await db.baseMaps.bulkGet(baseMapIds)
+                : [],
+              localListings: listingIds.length
+                ? await db.listings.bulkGet(listingIds)
+                : [],
+            });
+            for (const fileName of droppedFileNames) {
+              imageBuffers.delete(fileName);
+            }
+          }
 
           const newProjectId = duplicateIntoProjectId ?? nanoid();
           const newScopeId = nanoid();

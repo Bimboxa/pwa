@@ -4,9 +4,12 @@ import { Alert, Box, Chip, Typography } from "@mui/material";
 
 import DropZonePromptIaProject from "Features/promptIaProject/components/DropZonePromptIaProject";
 
-import usePromptIaProjectOutput from "Features/promptIaProject/hooks/usePromptIaProjectOutput";
+import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+import useScopeZipOutput from "../hooks/useScopeZipOutput";
 
-import getPromptIaSummaryChips from "Features/promptIaProject/utils/getPromptIaSummaryChips";
+import getPromptIaSummaryChips, {
+  plural,
+} from "Features/promptIaProject/utils/getPromptIaSummaryChips";
 import normalizePromptIaScopeOutput from "Features/promptIaProject/utils/normalizePromptIaScopeOutput";
 
 const sectionCardSx = {
@@ -18,8 +21,11 @@ const sectionCardSx = {
 };
 
 /*
- * Left-column card of the Prompt IA recap (configuration kind PROMPT_IA):
- * the zip given back by the AI chat — dropped, read and summarized. The
+ * Left-column card of the « Depuis un zip » recap (configuration kind
+ * PROMPT_IA): the dropped zip, read and summarized. It is either the zip of
+ * an existing Krto (« Télécharger le zip » of the SCOPE module — output.kind
+ * "KRTO", loaded as is with its own configuration) or the zip given back by
+ * the AI chat (output.kind "PROMPT_IA"). The
  * request side (description, attachments, zip for the chat) is
  * SectionPromptIaRequest, in the right column. The read output lives here —
  * mounted with the recap, released when it closes. `onOutputChange(output |
@@ -33,10 +39,18 @@ export default function SectionPromptIaResult({
 }) {
   // strings
 
-  const titleS = "3 · Zip renvoyé par l'IA";
-  const dropS = "Glisser & déposer le zip renvoyé par le chat IA";
+  const titleS = "3 · Zip";
+  const dropS = "Glisser & déposer un zip";
   const dropSubS =
-    "projet.json + PDFs des fonds de plan (+ maillages GLB, orthophotos, image satellite, documents)";
+    "Zip téléchargé depuis un Krto, ou zip renvoyé par le chat IA (projet.json + PDFs des fonds de plan…)";
+  const krtoZipS = "Zip d'un Krto existant";
+  const configurationS = "Configuration";
+  const unknownConfigurationS =
+    "La configuration du Krto d'origine est inconnue ici : le Krto sera créé sans configuration reconnue.";
+  const linkedListingsS =
+    "Les listes liées depuis un autre Krto ne sont pas reprises.";
+  const krtoZipInfoS =
+    "Le Krto est repris tel quel, avec sa configuration d'origine. Les fonds de plan déjà présents dans ce projet sont réutilisés.";
   const referenceLabelByType = {
     SATELLITE: "Référence : image satellite",
     BASE_MAP: "Référence : fond de plan",
@@ -44,7 +58,8 @@ export default function SectionPromptIaResult({
 
   // data
 
-  const output = usePromptIaProjectOutput({});
+  const appConfig = useAppConfig();
+  const output = useScopeZipOutput();
 
   // the parent only keeps the parsed output; the callback may change every
   // render, the output rarely.
@@ -56,7 +71,47 @@ export default function SectionPromptIaResult({
 
   // helpers
 
-  const read = output.output;
+  const isKrtoZip = output.output?.kind === "KRTO";
+  const krtoSummary = isKrtoZip ? output.output.summary : null;
+  const read = isKrtoZip ? null : output.output;
+
+  // Krto zip: its own configuration is the one the new Krto gets
+  const krtoConfigurationKey = krtoSummary?.scope?.configurationKey ?? null;
+  const krtoConfiguration = krtoConfigurationKey
+    ? appConfig?.features?.krtoConfigurations?.items?.find(
+        (c) => c.key === krtoConfigurationKey
+      )
+    : null;
+  const krtoChips = krtoSummary
+    ? [
+        plural(krtoSummary.counts.baseMaps, "fond de plan", "fonds de plan"),
+        plural(krtoSummary.counts.listings, "liste", "listes"),
+        plural(krtoSummary.counts.templates, "modèle", "modèles"),
+        plural(krtoSummary.counts.annotations, "annotation", "annotations"),
+      ]
+    : [];
+  const krtoOriginS = krtoSummary
+    ? [
+        krtoZipS,
+        [krtoSummary.projectName, krtoSummary.scope?.name]
+          .filter(Boolean)
+          .join(" · "),
+        krtoConfiguration
+          ? `${configurationS} : ${krtoConfiguration.name}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" — ")
+    : "";
+  const krtoWarnings = krtoSummary
+    ? [
+        ...(krtoConfigurationKey && !krtoConfiguration
+          ? [unknownConfigurationS]
+          : []),
+        ...(krtoSummary.linkedListingsCount > 0 ? [linkedListingsS] : []),
+      ]
+    : [];
+
   const summaryChips = getPromptIaSummaryChips(read?.summary, {
     withScopes: false,
   });
@@ -94,7 +149,7 @@ export default function SectionPromptIaResult({
 
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         <DropZonePromptIaProject
-          label={output.fileName && read ? output.fileName : dropS}
+          label={output.fileName && output.output ? output.fileName : dropS}
           subLabel={dropSubS}
           onDrop={handleDrop}
           onFiles={handleFiles}
@@ -104,6 +159,32 @@ export default function SectionPromptIaResult({
         />
         {Boolean(output.error) && (
           <Alert severity="error">{output.error}</Alert>
+        )}
+        {krtoSummary && (
+          <>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+              {krtoChips.map((label) => (
+                <Chip key={label} label={label} size="small" />
+              ))}
+            </Box>
+            <Typography variant="caption" color="text.secondary">
+              {krtoOriginS}
+            </Typography>
+            <Alert severity="info">{krtoZipInfoS}</Alert>
+            {krtoWarnings.length > 0 && (
+              <Alert severity="warning">
+                {krtoWarnings.map((message, index) => (
+                  <Typography
+                    key={index}
+                    variant="caption"
+                    sx={{ display: "block" }}
+                  >
+                    {message}
+                  </Typography>
+                ))}
+              </Alert>
+            )}
+          </>
         )}
         {read && (
           <>
