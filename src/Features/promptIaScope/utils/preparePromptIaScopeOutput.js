@@ -124,6 +124,10 @@ function finalize({
     0
   );
   const annotations = listings.reduce((n, l) => n + l.annotations.length, 0);
+  const updates = listings.reduce(
+    (n, l) => n + (l.annotationUpdates?.length ?? 0),
+    0
+  );
   const objects = kept.reduce(
     (n, l) => n + l.items.filter((item) => !item.isTitle).length,
     0
@@ -152,6 +156,8 @@ function finalize({
     continued > 0 && plural(continued, "liste complétée", "listes complétées"),
     templates > 0 && plural(templates, "modèle", "modèles"),
     annotations > 0 && plural(annotations, "annotation", "annotations"),
+    updates > 0 &&
+      plural(updates, "annotation corrigée", "annotations corrigées"),
     objects > 0 && plural(objects, "article", "articles"),
     linked > 0 && plural(linked, "article relié", "articles reliés"),
     issues.length > 0 &&
