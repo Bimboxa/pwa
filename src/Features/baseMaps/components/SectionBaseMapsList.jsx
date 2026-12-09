@@ -97,6 +97,7 @@ import useMoveBaseMapToListing from "../hooks/useMoveBaseMapToListing";
 import reorderBaseMapInListing from "../utils/reorderBaseMapInListing";
 import ensureBaseMapSortIndexes from "../utils/ensureBaseMapSortIndexes";
 import areBaseMapsParallel from "../js/areBaseMapsParallel";
+import canOverlayBaseMapIn2d from "../js/canOverlayBaseMapIn2d";
 import canTraceBaseMapIn2d from "Features/baseMapTraces/utils/canTraceBaseMapIn2d";
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
@@ -334,7 +335,6 @@ export default function SectionBaseMapsList({
   // (red line, LayerBaseMapTraces2d) instead of their image.
   const overlaysIn2d = !isThreedDisplayed;
   const listParallelOnly = overlaysIn2d && !isBaseMapsModule;
-  const mainMeterByPx = mainBaseMap?.getMeterByPx?.();
 
   // The folders hidden in the scope are already out (useBaseMaps). The
   // "hide empty" list option (properties panel) drops the annotation-less
@@ -430,11 +430,7 @@ export default function SectionBaseMapsList({
     // and the base map must be parallel to the main one (already the case in
     // the editors listing the parallel ones alone).
     const canOverlayIn2d =
-      overlaysIn2d &&
-      mainMeterByPx > 0 &&
-      map.getMeterByPx?.() > 0 &&
-      Boolean(mainBaseMap) &&
-      areBaseMapsParallel(map, mainBaseMap);
+      overlaysIn2d && canOverlayBaseMapIn2d(map, mainBaseMap);
     // VERTICAL base map on a HORIZONTAL main one: the eye shows its trace.
     const canTraceIn2d =
       overlaysIn2d && !isMain && canTraceBaseMapIn2d(map, mainBaseMap);
