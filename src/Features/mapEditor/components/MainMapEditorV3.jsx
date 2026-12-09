@@ -169,6 +169,7 @@ import useCreateAnnotationsFromDetectedStrips from "Features/smartDetect/hooks/u
 import useCreateAnnotationsFromDetectedFeatures from "Features/smartDetect/hooks/useCreateAnnotationsFromDetectedFeatures";
 import useCommitLocalizedRepair from "Features/localizedRepair/hooks/useCommitLocalizedRepair";
 import useTemplateBrushClick from "Features/meshPaint/hooks/useTemplateBrushClick";
+import useApplyCopiedAnnotationStyle from "Features/annotations/hooks/useApplyCopiedAnnotationStyle";
 import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClick";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
@@ -1265,6 +1266,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // « Pinceau » armed in 2D: convert / duplicate the clicked annotation.
   const handleTemplateBrushClick = useTemplateBrushClick();
   const handleHostPartBrushClick = useHostPartBrushClick();
+  const handleCopyStyleClick = useApplyCopiedAnnotationStyle();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
   const commitBlockInstance = useCommitBlockInstance();
 
@@ -3343,6 +3345,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitLocalizedRepair={handleCommitLocalizedRepair}
               onTemplateBrushClick={handleTemplateBrushClick}
               onHostPartBrushClick={handleHostPartBrushClick}
+              onCopyStyleClick={handleCopyStyleClick}
               baseMapImageSize={
                 baseMap?.getImageSize?.() || baseMap?.getImageSize?.()
               }

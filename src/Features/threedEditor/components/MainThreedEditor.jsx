@@ -158,6 +158,7 @@ import useSubtractPickHotkeysInThreedEditor from "../hooks/useSubtractPickHotkey
 import PopperSweepAlongLineHelper from "Features/mapEditor/components/PopperSweepAlongLineHelper";
 import useSweepPickHotkeysInThreedEditor from "../hooks/useSweepPickHotkeysInThreedEditor";
 import useHideAnnotationHotkeysInThreedEditor from "../hooks/useHideAnnotationHotkeysInThreedEditor";
+import useCopyAnnotationStyleHotkeysInThreedEditor from "../hooks/useCopyAnnotationStyleHotkeysInThreedEditor";
 import useDrawingPreferredBaseMapId from "Features/threedDrawing/hooks/useDrawingPreferredBaseMapId";
 import { setSweepProfileAnnotationId } from "Features/mapEditor/mapEditorSlice";
 import {
@@ -236,6 +237,8 @@ import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfac
 import { setHighlightedMeshPaintId } from "Features/meshPaint/meshPaintSlice";
 import { hideAnnotations } from "Features/hiddenAnnotations/hiddenAnnotationsSlice";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
+import useApplyCopiedAnnotationStyle from "Features/annotations/hooks/useApplyCopiedAnnotationStyle";
 import pickDisplayedMeshPaint from "Features/meshPaint/services/pickDisplayedMeshPaint";
 import buildMeshPaintHoverHelper from "Features/meshPaint/services/buildMeshPaintHoverHelper";
 import PopperEditMesh3d from "Features/threedMesh/components/PopperEditMesh3d";
@@ -849,6 +852,7 @@ export default function MainThreedEditor() {
   // « Masquer l'annotation » pick mode (commands toolbar): its clicks are
   // handled in handleClick below, reading the mode through the store.
   useHideAnnotationHotkeysInThreedEditor();
+  useCopyAnnotationStyleHotkeysInThreedEditor();
   // Same for the business-object picking mode (LINK / EXCLUDE), armed from
   // the Quantités modules' object rows; its clicks are handled in handleClick
   // below, reading the slice through the store (no re-render).
@@ -1388,6 +1392,16 @@ export default function MainThreedEditor() {
   // their height (inner points and inner lines included). Stands down while
   // any tool mode owns the pointer — the list of handleClick.
   const { canEditAnnotation } = useAnnotationPermissions({ annotations });
+  // « Copier le style » brush (COPY_ANNOTATION_STYLE): the click of
+  // handleClick applies the copied params — through a ref, handleClick is
+  // not rebuilt on it.
+  const applyCopiedAnnotationStyle = useApplyCopiedAnnotationStyle();
+  const copyStyleClickRef = useRef(null);
+  copyStyleClickRef.current = (annotationId) => {
+    if (!annotationId || isForeignFootprintId(annotationId)) return;
+    if (!canEditAnnotation(annotationId)) return;
+    applyCopiedAnnotationStyle(annotationId);
+  };
   useVertexDragPointerHandlers({
     rendererIsReady,
     enabled: isThreedViewer,
@@ -1522,10 +1536,21 @@ export default function MainThreedEditor() {
       const hideMode =
         !isRightClick &&
         store.getState().mapEditor.enabledDrawingMode === HIDE_ANNOTATION_MODE;
+      // « Copier le style » brush armed (ToolbarEditAnnotation): the click
+      // applies the copied params to the annotation under the cursor instead
+      // of selecting it. Same pick as « Masquer l'annotation ».
+      const copyStyleMode =
+        !isRightClick &&
+        store.getState().mapEditor.enabledDrawingMode ===
+          COPY_ANNOTATION_STYLE_MODE;
       const cardSprite = pickDimensionCard(raycasterRef.current, clippingPlane);
       if (cardSprite) {
         if (hideMode) {
           dispatch(hideAnnotations([cardSprite.userData.annotationId]));
+          return;
+        }
+        if (copyStyleMode) {
+          copyStyleClickRef.current?.(cardSprite.userData.annotationId);
           return;
         }
         handleDimensionCardClick({
@@ -1545,6 +1570,8 @@ export default function MainThreedEditor() {
           dispatch(hideAnnotations([cutLineHit.annotationId]));
           return;
         }
+        // A cut line carries none of the copied params.
+        if (copyStyleMode) return;
         handleCutLineClick({
           dispatch,
           selectedItems: selectSelectedItems(store.getState()),
@@ -1555,7 +1582,8 @@ export default function MainThreedEditor() {
       }
 
       // Maille label sprite hit-test — same reason as the cote sprites above.
-      const mesh3dSprites = hideMode ? [] : getMesh3dSprites();
+      const mesh3dSprites =
+        hideMode || copyStyleMode ? [] : getMesh3dSprites();
       if (mesh3dSprites.length > 0) {
         mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         mouseRef.current.y =
@@ -1596,7 +1624,8 @@ export default function MainThreedEditor() {
         isSubtractionPick ||
         Boolean(sweepProfileAnnotationIdRef.current) ||
         Boolean(linkingId) ||
-        hideMode;
+        hideMode ||
+        copyStyleMode;
       const intersects = raycastScene(event, rect, {
         hatchGaps: !isPickMode,
       });
@@ -1605,7 +1634,7 @@ export default function MainThreedEditor() {
       // hidden (base map images and GLB decor are skipped, like the selection
       // below); a click on nothing does nothing. The mode stays armed —
       // Escape exits it (useHideAnnotationHotkeysInThreedEditor).
-      if (hideMode) {
+      if (hideMode || copyStyleMode) {
         for (const intersect of intersects) {
           let object = intersect.object;
           if (object.userData?.isBasemap || object.userData?.isScene3dGlb) {
@@ -1615,6 +1644,10 @@ export default function MainThreedEditor() {
           const { nodeId, nodeType } = object?.userData ?? {};
           if (nodeType !== "ANNOTATION" || isForeignFootprintId(nodeId)) {
             continue;
+          }
+          if (copyStyleMode) {
+            copyStyleClickRef.current?.(nodeId);
+            break;
           }
           clearFaceStipple();
           dispatch(hideAnnotations([nodeId]));

@@ -108,6 +108,8 @@ import SectionProcedureSourceDrawingHelper from "Features/annotationsAuto/compon
 import SectionComponentDrawingHelper from "Features/annotationComponents/components/SectionComponentDrawingHelper";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
+import SectionCopyAnnotationStyleHelper from "Features/annotations/components/SectionCopyAnnotationStyleHelper";
 
 // Modes that select existing geometry — no smart detect needed
 const SEGMENT_SELECT_MODES = [
@@ -683,6 +685,11 @@ export default function SectionDrawingHelperContent() {
   // the hint + the count of hidden items, no loupe / smart detect.
   if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return <SectionHideAnnotationHelper />;
+  }
+
+  // « Copier le style » brush armed from ToolbarEditAnnotation (2D and 3D).
+  if (enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
+    return <SectionCopyAnnotationStyleHelper />;
   }
 
   return (
