@@ -38,6 +38,58 @@ export const LAYOUT_LINE_DEFAULTS = {
 
 export const LAYOUT_LINE_RENDER_MODES = ["TICKS", "ALL_BARS"];
 
+// --- sample bars (TICKS render mode) ---------------------------------------
+//
+// In TICKS mode only two ADJACENT bars are drawn (the pair shows the real
+// spacing). `samplePosition` places that pair along the bar distribution, in
+// % (0 = the first two bars, 100 = the last two). Unset → the default
+// position, around the first fifth of the distribution.
+
+// Stored value: a number in [0, 100], or null (default position).
+export function sanitizeLayoutLineSamplePosition(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const v = Number(value);
+  if (!Number.isFinite(v)) return null;
+  return Math.round(Math.min(100, Math.max(0, v)) * 100) / 100;
+}
+
+// Index of the first of the two sample bars among `barCount` bars.
+export function getLayoutLineSampleStart(barCount, samplePosition) {
+  const maxStart = Math.max(0, (barCount || 0) - 2);
+  const position = sanitizeLayoutLineSamplePosition(samplePosition);
+  if (position === null) {
+    return Math.min(Math.floor((barCount || 0) / 5), maxStart);
+  }
+  return Math.round((position / 100) * maxStart);
+}
+
+// Inverse of getLayoutLineSampleStart: the % matching a first-bar index.
+export function getLayoutLineSamplePosition(sampleStart, barCount) {
+  const maxStart = Math.max(0, (barCount || 0) - 2);
+  if (maxStart === 0) return 0;
+  const start = Math.min(maxStart, Math.max(0, sampleStart));
+  return sanitizeLayoutLineSamplePosition((start / maxStart) * 100);
+}
+
+// Index of the bar closest to `pos` along the line (distance measured
+// across the bars, i.e. along the line direction at each bar).
+export function getClosestLayoutLineBarIndex(bars, pos) {
+  let best = -1;
+  let bestDist = Infinity;
+  (bars || []).forEach((bar, i) => {
+    // bar.dir is the unit direction of the bar: its normal is the line
+    // tangent at the tick.
+    const d = Math.abs(
+      (pos.x - bar.point.x) * -bar.dir.y + (pos.y - bar.point.y) * bar.dir.x
+    );
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
 export const LAYOUT_RING_ARC_SAMPLES = 16;
 
 // Safety cap on the total bar count (on-line ticks are already capped by

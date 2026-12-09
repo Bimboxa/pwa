@@ -5,6 +5,7 @@ import useSelectedAnnotation from "Features/annotations/hooks/useSelectedAnnotat
 import {
   LAYOUT_LINE_DEFAULTS,
   LAYOUT_LINE_RENDER_MODES,
+  sanitizeLayoutLineSamplePosition,
 } from "Features/annotations/utils/computeLayoutLineBars";
 
 const DENSITY_MODES = ["SPACING", "PER_METER"];
@@ -58,6 +59,12 @@ export default function useUpdateLayoutLine() {
     }
     if ("coverWholeSurface" in sanitized) {
       sanitized.coverWholeSurface = Boolean(sanitized.coverWholeSurface);
+    }
+    if ("samplePosition" in sanitized) {
+      // % of the bar distribution, null = default position
+      sanitized.samplePosition = sanitizeLayoutLineSamplePosition(
+        sanitized.samplePosition
+      );
     }
     if ("densityUnitLabel" in sanitized) {
       sanitized.densityUnitLabel = String(sanitized.densityUnitLabel ?? "");

@@ -72,10 +72,16 @@ import getGuideLineStairsLayout, {
   isStairsGuideLine,
 } from "Features/annotations/utils/getGuideLineStairsLayout";
 import coerceAnnotationNumericFields from "Features/annotations/utils/coerceAnnotationNumericFields";
+import measureTextWidth from "Features/annotations/utils/measureTextWidth";
 import computeLayoutLineBars, {
   getLayoutLineRingsPx,
+  getLayoutLineSampleStart,
   LAYOUT_LINE_DEFAULTS,
 } from "Features/annotations/utils/computeLayoutLineBars";
+import {
+  getLayoutLineSampleDrag,
+  subscribeLayoutLineSampleDrag,
+} from "Features/annotations/utils/layoutLineSampleDragStore";
 import { expandArcsInPath } from "Features/geometry/utils/arcSampling";
 import getInlineExtrusionBandMetrics from "Features/annotations/utils/getInlineExtrusionBandShapes";
 import { getProfileAxis } from "Features/elevation/utils/buildProfileSectionGeometry";
@@ -185,7 +191,15 @@ function NodePolylineStatic({
   selectMode,
   printMode,
   disableVertexEditing = false,
+  disableContourEditing = false,
 }) {
+  // Contour lock: the contour (vertices, segments, cuts, inner lines) is not
+  // editable, while the embedded lines of the annotation — its "content":
+  // guide / iso-height / layout lines — still are. Set alone for an
+  // annotation painted on a part of a host (Features/hostParts), whose
+  // contour belongs to the host; implied by disableVertexEditing.
+  const contourLocked = disableVertexEditing || disableContourEditing;
+
   // select temp annotation
 
   if (annotation.id.startsWith("temp")) selected = true;
@@ -734,7 +748,7 @@ function NodePolylineStatic({
   const innerZonePoints = mergedAnnotation.innerPoints;
   const innerZoneFaceEntries = mergedAnnotation.innerLineFaces;
   const showInnerZoneHits =
-    Boolean(selected) && !isTransient && !printMode && !disableVertexEditing;
+    Boolean(selected) && !isTransient && !printMode && !contourLocked;
   const innerZones = useMemo(() => {
     if (type !== "POLYGON" || !innerZoneLines?.length) return [];
     if (!showInnerZoneHits && !innerZoneFaceEntries?.length) return [];
@@ -814,7 +828,7 @@ function NodePolylineStatic({
     // itself is selected — outside selection, clicks pass through to the
     // fill (which selects the whole polygon / whole cut). Same when vertex
     // editing is disabled: a segment part would be draggable on its own.
-    if (type === "POLYGON" && (!selected || disableVertexEditing)) return null;
+    if (type === "POLYGON" && (!selected || contourLocked)) return null;
 
     const isMainPath = segmentsList === segmentMap;
     const hiddenList = isMainPath
@@ -1663,6 +1677,16 @@ function NodePolylineStatic({
   // contour, holes deducted) from the shared util, so the ticks / bars drawn
   // here always match the lengths listed in the properties panel. Each line
   // carries an indexed partId so it can be selected / deleted independently.
+  // Sample bars being dragged along one of this annotation's layout lines
+  // (InteractionLayer): the live position wins over the stored one.
+  const sampleDrag = useSyncExternalStore(
+    subscribeLayoutLineSampleDrag,
+    getLayoutLineSampleDrag
+  );
+  const sampleDragLineIndex =
+    sampleDrag?.annotationId === annotationId ? sampleDrag.lineIndex : -1;
+  const sampleDragPosition =
+    sampleDragLineIndex >= 0 ? sampleDrag.samplePosition : null;
   const layoutLinesData = useMemo(() => {
     if (!hasLayoutLines || !layoutRings) return [];
     return mergedAnnotation.layoutLines
@@ -1681,10 +1705,11 @@ function NodePolylineStatic({
         if (!layout?.polyline || layout.polyline.length < 2) return null;
         const bars = layout.bars;
         // TICKS mode: two ADJACENT sample bars (the pair shows the real
-        // spacing), taken around the first fifth of the distribution.
-        const sampleStart = Math.max(
-          0,
-          Math.min(Math.floor(bars.length / 5), bars.length - 2)
+        // spacing), placed along the distribution by `samplePosition` (%,
+        // default: around the first fifth).
+        const sampleStart = getLayoutLineSampleStart(
+          bars.length,
+          index === sampleDragLineIndex ? sampleDragPosition : l.samplePosition
         );
         const sampleBars = bars.slice(sampleStart, sampleStart + 2);
         // Label lines: the user label, then (option) the density + bar
@@ -1726,6 +1751,8 @@ function NodePolylineStatic({
     mergedAnnotation.layoutLines,
     baseMapMeterByPx,
     annotationId,
+    sampleDragLineIndex,
+    sampleDragPosition,
   ]);
 
   // Inline "Extrusion" band (POLYLINE + profileLines): plan footprint of the
@@ -2324,8 +2351,15 @@ function NodePolylineStatic({
                 they can be selected but not vertex-edited. */}
       {selected &&
         !disableVertexEditing &&
-        uniqueVertexEntries(pointEntriesToRender).map(
-          ({ point, cutIndex, source }) => renderVertex(point, cutIndex, source)
+        uniqueVertexEntries(
+          // contour locked: only the vertices of the embedded lines
+          contourLocked
+            ? pointEntriesToRender.filter(
+                (e) => e.source === "GUIDE" || e.source === "ISO"
+              )
+            : pointEntriesToRender
+        ).map(({ point, cutIndex, source }) =>
+          renderVertex(point, cutIndex, source)
         )}
 
       {/* PROFILE BASE POINT — « Point de référence » of a profile drawing
@@ -2583,7 +2617,7 @@ function NodePolylineStatic({
         const isSelectedLine = selected && selectedPartId === line.partId;
         const isHoveredLine =
           selected && effectiveHoveredPartId === line.partId;
-        const isInteractive = selected && !disableVertexEditing;
+        const isInteractive = selected && !contourLocked;
         return (
           <g
             key={line.partId}
@@ -2806,32 +2840,48 @@ function NodePolylineStatic({
                 transform={`translate(${line.mid.point.x}, ${line.mid.point.y}) rotate(${labelAngleDeg})`}
               >
                 <g transform={`scale(${getCotePageScale(mergedAnnotation)})`}>
-                  {line.labelLines.map((text, li) => (
-                    <text
-                      key={li}
-                      x={0}
-                      y={
-                        -line.fontSize * 0.8 -
-                        (line.labelLines.length - 1 - li) * line.fontSize * 1.2
-                      }
-                      textAnchor="middle"
-                      dominantBaseline="alphabetic"
-                      fontSize={li === 0 ? line.fontSize : line.fontSize * 0.9}
-                      fontWeight={li === 0 ? "bold" : "normal"}
-                      fontStyle={li === 0 ? "normal" : "italic"}
-                      fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
-                      fill={printMode ? "#000000" : layoutStroke}
-                      style={{
-                        userSelect: "none",
-                        paintOrder: "stroke",
-                        stroke: "white",
-                        strokeWidth: line.fontSize / 4,
-                        strokeLinejoin: "round",
-                      }}
-                    >
-                      {text}
-                    </text>
-                  ))}
+                  {line.labelLines.map((text, li) => {
+                    const isPrimary = li === 0;
+                    const fontSize = isPrimary
+                      ? line.fontSize
+                      : line.fontSize * 0.9;
+                    const baselineY =
+                      -line.fontSize * 0.8 -
+                      (line.labelLines.length - 1 - li) * line.fontSize * 1.2;
+                    // White plate under each text line (one for the label,
+                    // one for the density line), sized on the measured text.
+                    const textWidth =
+                      measureTextWidth(text, fontSize, {
+                        fontWeight: isPrimary ? "bold" : "italic",
+                      }) ?? text.length * fontSize * 0.6;
+                    const padX = fontSize * 0.3;
+                    return (
+                      <g key={li}>
+                        <rect
+                          x={-textWidth / 2 - padX}
+                          y={baselineY - fontSize * 0.95}
+                          width={textWidth + 2 * padX}
+                          height={fontSize * 1.25}
+                          rx={fontSize * 0.15}
+                          fill="white"
+                        />
+                        <text
+                          x={0}
+                          y={baselineY}
+                          textAnchor="middle"
+                          dominantBaseline="alphabetic"
+                          fontSize={fontSize}
+                          fontWeight={isPrimary ? "bold" : "normal"}
+                          fontStyle={isPrimary ? "normal" : "italic"}
+                          fontFamily='"Roboto", "Helvetica", "Arial", sans-serif'
+                          fill={printMode ? "#000000" : layoutStroke}
+                          style={{ userSelect: "none" }}
+                        >
+                          {text}
+                        </text>
+                      </g>
+                    );
+                  })}
                 </g>
               </g>
             )}
@@ -2843,7 +2893,9 @@ function NodePolylineStatic({
                 transparent stroke along the axis (+ the two sample bars in
                 TICKS mode) carrying the partId so the line can be
                 sub-selected (toolbar / properties panel), hovered, and —
-                once sub-selected — dragged (InteractionLayer). */}
+                once sub-selected — dragged (InteractionLayer): the axis
+                moves the whole line, the sample bars (data-layout-sample)
+                slide along it. */}
       {selected &&
         !disableVertexEditing &&
         layoutLinesData.map((line) => (
@@ -2883,6 +2935,14 @@ function NodePolylineStatic({
                     stroke="transparent"
                     strokeWidth={POLYGON_HIT_STROKE_WIDTH_PX}
                     vectorEffect="non-scaling-stroke"
+                    data-layout-sample="true"
+                    style={
+                      !isShiftDown &&
+                      !isTransient &&
+                      selectedPartId === line.partId
+                        ? { cursor: "grab" }
+                        : undefined
+                    }
                   />
                 ))
               )}
@@ -3069,7 +3129,7 @@ function NodePolylineStatic({
           in v1 (no cuts / innerPoints / guideLines). Rendered LAST: SVG
           paints in document order, so the action row stays above the label,
           the guide lines and the slope arrows of this annotation. */}
-      {selected && !disableVertexEditing && (
+      {selected && !contourLocked && (
         <NodeSegmentLengthsStatic
           annotation={mergedAnnotation}
           points={points}
