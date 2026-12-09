@@ -131,9 +131,10 @@ function evaluateNode(node, variables) {
   return left / right;
 }
 
-// => {isValid, isConstant, error, evaluate({S, S_VPP, L, U, C, H})}. evaluate returns 0
-// for a non-finite result (division by zero) and for an invalid formula.
-// isConstant: the formula uses no variable.
+// => {isValid, isConstant, variables, error, evaluate({S, S_VPP, L, U, C, H})}.
+// evaluate returns 0 for a non-finite result (division by zero) and for an
+// invalid formula. isConstant: the formula uses no variable. variables: the
+// names of the variables the formula uses, in order of first appearance.
 export function parseQtyFormula(text) {
   const formula = typeof text === "string" ? text.trim() : "";
   if (!formula)
@@ -141,9 +142,17 @@ export function parseQtyFormula(text) {
   try {
     const tokens = tokenize(formula);
     const ast = parseTokens(tokens);
+    const variables = [
+      ...new Set(
+        tokens
+          .filter((token) => token.type === "VARIABLE")
+          .map((token) => token.value)
+      ),
+    ];
     return {
       isValid: true,
-      isConstant: !tokens.some((token) => token.type === "VARIABLE"),
+      isConstant: variables.length === 0,
+      variables,
       error: null,
       evaluate: (variables) => {
         const value = evaluateNode(ast, variables);
@@ -199,6 +208,24 @@ export function getAnnotationFormulaVariables(annotation) {
     if (Number.isFinite(qty.layoutLength)) variables.C = qty.layoutLength;
   }
   return variables;
+}
+
+// Σ of the formula variables over annotations (mesh cells skipped: their
+// parent is already counted) => {[name]: total}. names: the variables to
+// sum (parseQtyFormula(...).variables).
+export function sumAnnotationFormulaVariables(annotations, names) {
+  const totals = {};
+  (names ?? []).forEach((name) => {
+    totals[name] = 0;
+  });
+  (annotations ?? []).forEach((annotation) => {
+    if (annotation?.isMeshCell) return;
+    const variables = getAnnotationFormulaVariables(annotation);
+    (names ?? []).forEach((name) => {
+      totals[name] += variables[name] ?? 0;
+    });
+  });
+  return totals;
 }
 
 export function getQtyFormulaKey(annotationTemplateId) {

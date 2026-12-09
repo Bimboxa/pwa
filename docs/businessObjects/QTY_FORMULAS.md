@@ -13,6 +13,15 @@ card (`CardBusinessObjectTemplateQty`) with an editable **formula**.
 Code: `src/Features/businessObjects/utils/qtyFormula.js` (parser, variables),
 `accumulateAnnotationQties.js` (rollup), `getBusinessObjectQtyValue.js`.
 
+## Where the formulas are shown
+
+- **Quantités module** — « Quantités » tab of the object properties
+  (`PanelBusinessObjectProperties`): editable.
+- **Viewer module** — selecting a row of the popper's « Quantités » side
+  opens a read-only recap (`PanelBusinessObjectQtyRecap`): quantity summary,
+  then per linked template the formula applied (custom or default), and the
+  total of each variable it uses.
+
 ## Syntax
 
 Numbers (decimal `.` or `,`), variables (case-insensitive), `+ - * /`,
