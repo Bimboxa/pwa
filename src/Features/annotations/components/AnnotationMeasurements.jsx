@@ -2,11 +2,11 @@ import { Box, Tooltip, Typography } from "@mui/material";
 
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 
-import getAnnotationQties, {
-  hasPerVertexZOffsets,
-} from "../utils/getAnnotationQties";
+import getAnnotationQties from "../utils/getAnnotationQties";
+import annotationHasSurfaceQty from "../utils/annotationHasSurfaceQty";
 import getAnnotationPartQties from "../utils/getAnnotationPartQties";
 import useSubtractedSurfaceM2 from "../hooks/useSubtractedSurfaceM2";
+import useAnnotationMeterByPx from "../hooks/useAnnotationMeterByPx";
 
 // angles / ends: corner and end counts (POLYLINE / STRIP), opt-in — only shown
 // when passed.
@@ -25,6 +25,8 @@ export default function AnnotationMeasurements({
   // data
 
   const baseMap = useMainBaseMap();
+  // Scale of the annotation's own base map (fallback: the main one).
+  const meterByPx = useAnnotationMeterByPx(annotation);
 
   // Developed surface removed by a 3D subtraction (POLYLINE sheet host).
   const subtractedSurfaceM2 = useSubtractedSurfaceM2(annotation);
@@ -46,11 +48,11 @@ export default function AnnotationMeasurements({
       ? getAnnotationPartQties({
           annotation,
           part,
-          meterByPx: baseMap?.meterByPx,
+          meterByPx,
         })
       : getAnnotationQties({
           annotation,
-          meterByPx: baseMap?.meterByPx,
+          meterByPx,
           imageSize: baseMap?.getImageSize?.(),
         });
     if (!qties?.enabled) enabled = false;
@@ -75,16 +77,7 @@ export default function AnnotationMeasurements({
     ? computedSurface != null && computedSurface > 0
     : computedSurface != null &&
       computedSurface > 0 &&
-      (surface != null ||
-        // Mesh 3D: the surface of its faces, whatever the row type.
-        annotation?.isMesh3d ||
-        ["RECTANGLE", "POLYGON", "STRIP"].includes(annotation?.type) ||
-        (annotation?.type === "POLYLINE" &&
-          (annotation?.height ||
-            annotation?.shape3D?.key === "REVOLUTION" ||
-            // Slope walls (parois): per-vertex offsets define a vertical band,
-            // so the wall has a real lateral surface to display.
-            hasPerVertexZOffsets(annotation))));
+      (surface != null || annotationHasSurfaceQty(annotation));
 
   const showLength = computedLength != null && computedLength > 0;
   const showUnits = computedUnits != null && computedUnits > 0;
