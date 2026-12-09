@@ -42,6 +42,7 @@ import PanelPhotoProperties from "Features/photos/components/PanelPhotoPropertie
 import PanelPovProperties from "Features/pov/components/PanelPovProperties";
 import PanelZoneProperties from "Features/zonings/components/PanelZoneProperties";
 import PanelBusinessObjectProperties from "Features/businessObjects/components/PanelBusinessObjectProperties";
+import PanelBusinessObjectQtyRecap from "Features/businessObjects/components/PanelBusinessObjectQtyRecap";
 import PanelBusinessObjectListingProperties from "Features/businessObjects/components/PanelBusinessObjectListingProperties";
 import PanelWorkPackageProperties from "Features/businessObjects/components/PanelWorkPackageProperties";
 import PanelPovFrameProperties from "Features/pov/components/PanelPovFrameProperties";
@@ -143,6 +144,14 @@ export default function PanelSelectionProperties() {
     // Work package selected in the PLANNING drawer ("Tâches" tab): the
     // package's properties (tasks, hours, annotations).
     type = "WORK_PACKAGE";
+  } else if (
+    selectedViewerKey === "THREED" &&
+    selectedItem?.type === "BUSINESS_OBJECT"
+  ) {
+    // Viewer module (2D or 3D): a row of the popper's "Quantités" side —
+    // read-only recap of the object's quantities, with the formula applied
+    // to each linked annotation template.
+    type = "BUSINESS_OBJECT_QTY_RECAP";
   } else if (
     (isBusinessObjectsModuleKey(selectedViewerKey) || isScopeViewer) &&
     selectedItem?.type === "BUSINESS_OBJECT"
@@ -413,6 +422,7 @@ export default function PanelSelectionProperties() {
       {type === "ZONE" && <PanelZoneProperties />}
 
       {type === "BUSINESS_OBJECT" && <PanelBusinessObjectProperties />}
+      {type === "BUSINESS_OBJECT_QTY_RECAP" && <PanelBusinessObjectQtyRecap />}
 
       {type === "WORK_PACKAGE" && <PanelWorkPackageProperties />}
 

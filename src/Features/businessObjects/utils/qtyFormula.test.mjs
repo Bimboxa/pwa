@@ -7,6 +7,7 @@ import {
   getQtyFormulasByTemplateId,
   normalizeQtyFormula,
   parseQtyFormula,
+  sumAnnotationFormulaVariables,
 } from "./qtyFormula.js";
 import setQtyFormulaForTemplate from "./setQtyFormulaForTemplate.js";
 import accumulateAnnotationQties, {
@@ -295,4 +296,23 @@ test("S_VPP: gross surface (holes / openings not deducted)", () => {
     )
   );
   assert.equal(getBusinessObjectQtyValue("m²", stats), 15);
+});
+
+test("variables used by a formula and their totals", () => {
+  assert.deepEqual(parseQtyFormula("s_vpp * 2 - S + s").variables, [
+    "S_VPP",
+    "S",
+  ]);
+  assert.deepEqual(parseQtyFormula("100").variables, []);
+  assert.deepEqual(
+    sumAnnotationFormulaVariables(
+      [
+        { qties: { enabled: true, surface: 8, surfaceVpp: 10 } },
+        { qties: { enabled: true, surface: 5 } },
+        { isMeshCell: true, qties: { enabled: true, surface: 3 } },
+      ],
+      ["S", "S_VPP", "U"]
+    ),
+    { S: 13, S_VPP: 15, U: 2 }
+  );
 });
