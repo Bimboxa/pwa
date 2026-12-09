@@ -79,6 +79,7 @@ import IconButtonMoreActionsBaseMap from "Features/baseMapEditor/components/Icon
 import IconButtonMoreActionsBaseMapListing from "Features/baseMapEditor/components/IconButtonMoreActionsBaseMapListing";
 import DialogCreateBaseMapVersion from "Features/baseMapEditor/components/DialogCreateBaseMapVersion";
 import RowPanelOptionCheckbox from "Features/layout/components/RowPanelOptionCheckbox";
+import RowPanelOptionVisibility from "Features/layout/components/RowPanelOptionVisibility";
 
 import useHasOffsetZones from "Features/offsetZones/hooks/useHasOffsetZones";
 
@@ -195,11 +196,13 @@ export default function SectionBaseMapsList({
     "Au changement de fond de plan : masque l'image et les annotations des autres fonds de plan.";
 
   const sectionLinesS = "Traits de coupe";
+  const offsetZonesS = "zones décalées";
+  const verticalPlanesS = "plans verticaux";
   const sectionLinesTooltipS =
-    "Affiche les traits de coupe sur les fonds de plan, en 2D et en 3D.";
-  const sectionLinesAndZonesS = "Traits de coupe et zones décalées";
-  const sectionLinesAndZonesTooltipS =
-    "Affiche les traits de coupe et les contours des zones décalées sur les fonds de plan, en 2D et en 3D.";
+    "Affiche / masque sur les fonds de plan : les traits de coupe (2D et 3D)";
+  const offsetZonesTooltipS = "les contours des zones décalées (2D et 3D)";
+  const verticalPlanesTooltipS =
+    "les lignes des plans verticaux vus de dessus (2D)";
 
   // data
 
@@ -335,6 +338,22 @@ export default function SectionBaseMapsList({
   // (red line, LayerBaseMapTraces2d) instead of their image.
   const overlaysIn2d = !isThreedDisplayed;
   const listParallelOnly = overlaysIn2d && !isBaseMapsModule;
+  // The switch also drives the traces of the VERTICAL base maps (red lines
+  // on a HORIZONTAL main one), named only when some can be drawn.
+  const hasVerticalTraces = useMemo(
+    () =>
+      hasSectionLinesOption &&
+      overlaysIn2d &&
+      baseMaps.some((bm) => canTraceBaseMapIn2d(bm, mainBaseMap)),
+    [hasSectionLinesOption, overlaysIn2d, baseMaps, mainBaseMap]
+  );
+  const sectionLinesParts = [
+    [sectionLinesS, sectionLinesTooltipS],
+    hasOffsetZones && [offsetZonesS, offsetZonesTooltipS],
+    hasVerticalTraces && [verticalPlanesS, verticalPlanesTooltipS],
+  ].filter(Boolean);
+  const sectionLinesLabel = sectionLinesParts.map((p) => p[0]).join(", ");
+  const sectionLinesTooltip = `${sectionLinesParts.map((p) => p[1]).join(", ")}.`;
 
   // The folders hidden in the scope are already out (useBaseMaps). The
   // "hide empty" list option (properties panel) drops the annotation-less
@@ -447,7 +466,17 @@ export default function SectionBaseMapsList({
         : canOverlayIn2d || canTraceIn2d
           ? {
               on: visibleIdsIn2d.includes(map.id),
-              onToggle: () => dispatch(toggleBaseMapVisibleIn2d(map.id)),
+              onToggle: () => {
+                // a trace switched on is shown: the global eye follows
+                if (
+                  canTraceIn2d &&
+                  !showSectionLines &&
+                  !visibleIdsIn2d.includes(map.id)
+                ) {
+                  dispatch(setShowSectionLines(true));
+                }
+                dispatch(toggleBaseMapVisibleIn2d(map.id));
+              },
             }
           : null;
 
@@ -1024,20 +1053,17 @@ export default function SectionBaseMapsList({
           />
         </>
       )}
-      {/* "Traits de coupe" — the section marks exist in the Fonds de plan and
+      {/* "Traits de coupe" eye — the section marks, the offset zones and the
+          traces of the vertical base maps exist in the Fonds de plan and
           Dessin modules only. */}
       {hasSectionLinesOption && (
         <>
           <Divider />
-          <RowPanelOptionCheckbox
-            label={hasOffsetZones ? sectionLinesAndZonesS : sectionLinesS}
-            tooltip={
-              hasOffsetZones
-                ? sectionLinesAndZonesTooltipS
-                : sectionLinesTooltipS
-            }
-            checked={showSectionLines}
-            onChange={(checked) => dispatch(setShowSectionLines(checked))}
+          <RowPanelOptionVisibility
+            label={sectionLinesLabel}
+            tooltip={sectionLinesTooltip}
+            visible={showSectionLines}
+            onChange={(visible) => dispatch(setShowSectionLines(visible))}
           />
         </>
       )}
