@@ -4,6 +4,7 @@ import { Box } from "@mui/material";
 
 import ButtonSoloDimStyle from "Features/annotations/components/ButtonSoloDimStyle";
 import SelectorBaseMapsImageMode from "./SelectorBaseMapsImageMode";
+import ButtonToggleOtherBaseMapsGreyed from "./ButtonToggleOtherBaseMapsGreyed";
 import SelectorBaseMapsScanMode from "./SelectorBaseMapsScanMode";
 import ButtonOpenBaseMapsGrid from "Features/baseMapsGrid/components/ButtonOpenBaseMapsGrid";
 import ButtonOpenBaseMapsGrid3d from "Features/baseMapsGrid3d/components/ButtonOpenBaseMapsGrid3d";
@@ -21,7 +22,8 @@ import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloAct
 // Bottom bar controls of the displayed editor: the look of the annotations
 // left out of a solo (while a solo is active: hidden / wireframe /
 // translucent, ButtonSoloDimStyle), the base map image display
-// mode (hidden / faded / as is), the scans display mode (3D editor, project
+// mode (hidden / faded / as is), the « other base maps greyed / as is »
+// toggle (Dessin module only), the scans display mode (3D editor, project
 // with scan base maps: hidden / points / realistic), the « Séparer les surfaces en contact »
 // and « Caméra ortho » toggles (3D editor only) and the base maps grid button (2D grid layer, or
 // the 3D "lay the base maps flat" mode) — formerly the top-right rows of
@@ -47,6 +49,7 @@ export default function SectionBaseMapsBottomBarControls() {
     effectiveViewerKey === "MAP" || effectiveViewerKey === "BASE_MAPS";
   const is3dEditor = isThreedFamilyViewerKey(effectiveViewerKey) && !disable3D;
   const isMeshesViewer = viewerKey === "MESHES";
+  const isDessinModule = viewerKey === "MAP";
 
   // render
 
@@ -69,6 +72,7 @@ export default function SectionBaseMapsBottomBarControls() {
     >
       {isAnySoloActive && <ButtonSoloDimStyle />}
       <SelectorBaseMapsImageMode />
+      {isDessinModule && <ButtonToggleOtherBaseMapsGreyed />}
       {is3dEditor && hasScanBaseMaps && <SelectorBaseMapsScanMode />}
       {is3dEditor && <ButtonToggleAntiAliasingShrink />}
       {is3dEditor && <ButtonToggleCameraOrtho />}

@@ -91,6 +91,11 @@ const scopeVisibilityPersistMiddleware = (store) => (next) => (action) => {
     patch.soloDimStyle = state.viewers?.soloDimStyle ?? null;
   }
   if (
+    prev.viewers?.otherBaseMapsGreyed !== state.viewers?.otherBaseMapsGreyed
+  ) {
+    patch.otherBaseMapsGreyed = Boolean(state.viewers?.otherBaseMapsGreyed);
+  }
+  if (
     prev.viewers?.baseMapsZMapVisible !== state.viewers?.baseMapsZMapVisible
   ) {
     patch.baseMapsZMapVisible = Boolean(state.viewers?.baseMapsZMapVisible);

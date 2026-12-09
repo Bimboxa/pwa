@@ -6,6 +6,7 @@ import {
   BASE_MAPS_IMAGE_MODE,
   FADED_IMAGE_OPACITY,
 } from "Features/baseMaps/constants/baseMapsImageMode";
+import { selectOtherBaseMapsGreyed } from "Features/viewers/utils/selectOtherBaseMapsGreyed";
 
 // Mirrors the 3D basemap opacity to the scene: the global
 // `state.threedEditor.baseMapOpacityIn3d` plus the per-baseMap
@@ -34,11 +35,16 @@ export default function useApplyBaseMapOpacityIn3d({ rendererIsReady } = {}) {
   const isFaded = useSelector(
     (s) => s.viewers.baseMapsImageMode === BASE_MAPS_IMAGE_MODE.FADED
   );
+  // Dessin module, bottom bar « other base maps greyed »: every base map
+  // but the main one is displayed grey (ImagesManager.setGreyOtherBaseMaps).
+  const greyOthers = useSelector(selectOtherBaseMapsGreyed);
+  const mainBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
 
   useEffect(() => {
     const editor = getActiveThreedEditor();
     const imagesManager = editor?.sceneManager?.imagesManager;
     if (!imagesManager) return;
+    imagesManager.setGreyOtherBaseMaps({ enabled: greyOthers, mainBaseMapId });
     imagesManager.setBaseMapOpacities(
       isFaded
         ? {
@@ -51,5 +57,12 @@ export default function useApplyBaseMapOpacityIn3d({ rendererIsReady } = {}) {
           }
     );
     editor.renderScene?.();
-  }, [rendererIsReady, opacity, opacityById, isFaded]);
+  }, [
+    rendererIsReady,
+    opacity,
+    opacityById,
+    isFaded,
+    greyOthers,
+    mainBaseMapId,
+  ]);
 }

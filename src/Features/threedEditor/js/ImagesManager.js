@@ -25,7 +25,10 @@ import syncOffsetZoneImages, {
   clearOffsetZoneImages,
   setOffsetZoneImageOffset,
 } from "./utilsImagesManager/offsetZoneImages";
-import { FADED_IMAGE_OPACITY } from "Features/baseMaps/constants/baseMapsImageMode";
+import {
+  FADED_IMAGE_OPACITY,
+  GREYED_OTHER_BASE_MAP_OPACITY,
+} from "Features/baseMaps/constants/baseMapsImageMode";
 import attachScene3dToBaseMapGroup, {
   getScene3dGroupKey,
 } from "./utilsImagesManager/attachScene3dToBaseMapGroup";
@@ -94,6 +97,11 @@ export default class ImagesManager {
     // off (BaseMapsGridManager). Same record-then-apply contract as the
     // opacity: applied after every async mesh attach.
     this.fadedBaseMapIds = new Set();
+    // Dessin module, bottom bar « other base maps greyed »: every base map
+    // but the main one is displayed grey (desaturated, capped opacity).
+    // Mirrored from redux by useApplyBaseMapOpacityIn3d; same
+    // record-then-apply contract as the opacity.
+    this.greyOtherBaseMaps = { enabled: false, mainBaseMapId: null };
     // Base map selected in the 3D editor (its properties panel is open),
     // mirrored from redux by BaseMapSelectionOutlineThreed: outlined in the
     // secondary colour. Same record-then-apply contract as the opacity.
@@ -138,7 +146,15 @@ export default class ImagesManager {
     if (!group) return;
     const faded = this.fadedBaseMapIds.has(baseMapId);
     const desired = getBaseMapOpacityIn3d(this.opacityState, baseMapId);
-    const opacity = faded ? Math.min(desired, FADED_IMAGE_OPACITY) : desired;
+    const greyed =
+      this.greyOtherBaseMaps.enabled &&
+      Boolean(this.greyOtherBaseMaps.mainBaseMapId) &&
+      baseMapId !== this.greyOtherBaseMaps.mainBaseMapId;
+    const opacity = faded
+      ? Math.min(desired, FADED_IMAGE_OPACITY)
+      : greyed
+        ? Math.min(desired, GREYED_OTHER_BASE_MAP_OPACITY)
+        : desired;
     const isWhitePage = Boolean(group.userData.isWhitePage);
     const tint = isWhitePage ? (group.userData.whitePageTint ?? 1) : 1;
     group.traverse?.((child) => {
@@ -168,7 +184,7 @@ export default class ImagesManager {
         child.material.opacity = opacity;
         child.material.depthWrite = opacity >= 1;
         const desaturate = child.material.userData?.uDesaturate;
-        if (desaturate) desaturate.value = faded ? 1 : 0;
+        if (desaturate) desaturate.value = faded || greyed ? 1 : 0;
         // The tint is a display-space grey multiplied with the texture.
         child.material.color.setRGB(tint, tint, tint, SRGBColorSpace);
         // Border on the full mesh only: a preview is a sheet of the base
@@ -242,6 +258,23 @@ export default class ImagesManager {
   // already in the scene.
   setBaseMapOpacities(opacityState) {
     if (opacityState) this.opacityState = opacityState;
+    Object.keys(this.imagesMap).forEach((id) => this.applyBaseMapOpacity(id));
+  }
+
+  // Grey display of every base map but the main one (Dessin module, bottom
+  // bar toggle): recorded, then applied like the opacity.
+  setGreyOtherBaseMaps({ enabled, mainBaseMapId }) {
+    const next = {
+      enabled: Boolean(enabled),
+      mainBaseMapId: mainBaseMapId ?? null,
+    };
+    const previous = this.greyOtherBaseMaps;
+    if (
+      previous.enabled === next.enabled &&
+      previous.mainBaseMapId === next.mainBaseMapId
+    )
+      return;
+    this.greyOtherBaseMaps = next;
     Object.keys(this.imagesMap).forEach((id) => this.applyBaseMapOpacity(id));
   }
 
