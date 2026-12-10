@@ -9,6 +9,7 @@ import Add from "@mui/icons-material/Add";
 // annotation always needs a host base map, so nothing can be drawn yet. The
 // scene stays usable underneath (orbit, grid, scale figure); the button opens
 // the "create a base map" section, and so does a file dropped on the scene.
+// The « F » line points at the CREATE_BLANK_BASE_MAP command hotkey.
 // Mounted by ThreedBaseMapFileDrop, which owns the "no base map" test (none
 // visible in the scope — the folders hidden for the scope do not count) and
 // the file drop.
@@ -19,6 +20,9 @@ export default function ThreedNoBaseMapHint() {
 
   const messageS = "Ajoutez un fond de plan pour commencer à dessiner";
   const dropS = "Glissez-déposez une image ou un PDF dans la scène";
+  const blankPageBeforeS = "Ou appuyez sur";
+  const blankPageKeyS = "F";
+  const blankPageAfterS = "pour partir d'une page blanche";
   const addS = "Ajouter un fond de plan";
 
   // data
@@ -67,8 +71,43 @@ export default function ThreedNoBaseMapHint() {
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {messageS}
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block" }}
+          >
             {dropS}
+          </Typography>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 0.25 }}
+          >
+            {blankPageBeforeS}
+            <Box
+              component="kbd"
+              sx={{
+                px: "5px",
+                minWidth: 18,
+                height: 18,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px solid",
+                borderColor: "divider",
+                borderBottomWidth: 2,
+                borderRadius: "4px",
+                bgcolor: "action.hover",
+                fontFamily: "inherit",
+                fontSize: 11,
+                fontWeight: 700,
+                lineHeight: 1,
+                color: "text.primary",
+              }}
+            >
+              {blankPageKeyS}
+            </Box>
+            {blankPageAfterS}
           </Typography>
         </Box>
         <Button
