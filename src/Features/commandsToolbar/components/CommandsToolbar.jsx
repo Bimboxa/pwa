@@ -16,9 +16,11 @@ import ButtonToggleTemplatesPopper from "./ButtonToggleTemplatesPopper";
 import CommandGroupButton from "./CommandGroupButton";
 import CommandSlot from "./CommandSlot";
 import DialogCommands from "./DialogCommands";
+import DialogCreateAnnotationTemplateFromCommand from "../commands/createAnnotationTemplate/DialogCreateAnnotationTemplateFromCommand";
 import MenuCommandShortcuts from "./MenuCommandShortcuts";
 import { COMMANDS_BY_KEY } from "../commands";
 import getToolbarLayout, {
+  CREATE_ANNOTATION_TEMPLATE_KEY,
   SMALL_SCREEN_LAYOUT,
 } from "../constants/toolbarLayout";
 import useCommandsContext from "../hooks/useCommandsContext";
@@ -50,7 +52,8 @@ const FLOATING_MAX_WIDTH = 640;
 //   wrapping on several lines; released near an edge it docks there.
 // Groups of constants/toolbarLayout.js and commands with variants render as
 // split buttons (CommandGroupButton). The first button toggles the templates
-// popper (ButtonToggleTemplatesPopper). The last button opens the « Commandes »
+// popper (ButtonToggleTemplatesPopper), « Nouveau gabarit » right next to it.
+// The last button opens the « Commandes »
 // dialog; the toolbar also renders the right-click shortcuts menu of the
 // editors (MenuCommandShortcuts), the only place owning ctx / deps — which it
 // publishes (commandsRuntimeRegistry) for the « Commande » block of an info.
@@ -221,6 +224,10 @@ export default function CommandsToolbar({
   }
 
   const entryNodes = renderEntries();
+  // « Nouveau gabarit » leads the row: it sits right next to the templates
+  // popper toggle, without the divider that otherwise follows the toggle.
+  const startsWithCreateTemplate =
+    entryNodes[0]?.key === CREATE_ANNOTATION_TEMPLATE_KEY;
 
   const grip = (
     <Box
@@ -303,7 +310,9 @@ export default function CommandsToolbar({
       >
         {grip}
         <ButtonToggleTemplatesPopper />
-        {entryNodes.length > 0 && renderDivider("divider-templates-popper")}
+        {entryNodes.length > 0 &&
+          !startsWithCreateTemplate &&
+          renderDivider("divider-templates-popper")}
         {entryNodes}
         {!smallScreen &&
           entryNodes.length > 0 &&
@@ -312,6 +321,7 @@ export default function CommandsToolbar({
       </Paper>
       {!smallScreen && <MenuCommandShortcuts ctx={ctx} deps={deps} />}
       {!smallScreen && <DialogCommands />}
+      {!smallScreen && <DialogCreateAnnotationTemplateFromCommand />}
       {/* Dock preview while dragging near an edge */}
       {isDragging && snapDock && (
         <Box

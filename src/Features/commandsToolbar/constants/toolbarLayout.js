@@ -82,7 +82,17 @@ const OFFSET_ZONES_SECTION = {
   entries: ["DRAW_OFFSET_ZONE"],
 };
 
+// « Nouveau gabarit » — head of the toolbar, glued to the templates popper
+// toggle (no divider in between, see CommandsToolbar)
+export const CREATE_ANNOTATION_TEMPLATE_KEY = "CREATE_ANNOTATION_TEMPLATE";
+const TEMPLATES_SECTION = {
+  key: "TEMPLATES",
+  label: "Gabarits",
+  entries: [CREATE_ANNOTATION_TEMPLATE_KEY],
+};
+
 const DEFAULT_SECTIONS = [
+  TEMPLATES_SECTION,
   GRID_SECTION,
   AXES_SECTION,
   BASE_MAP_SECTION,

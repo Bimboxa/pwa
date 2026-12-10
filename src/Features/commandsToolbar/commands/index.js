@@ -1,4 +1,5 @@
 import { TOOLBAR_LAYOUTS } from "../constants/toolbarLayout";
+import createAnnotationTemplateCommand from "./createAnnotationTemplate/createAnnotationTemplateCommand";
 
 import addCommentCommand from "./addComment/addCommentCommand";
 import addLocatedCommentCommand from "./addLocatedComment/addLocatedCommentCommand";
@@ -126,6 +127,8 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 // - registry order = hotkey resolution order (first enabled match wins).
 // ---------------------------------------------------------------------------
 export const COMMANDS = [
+  // « Nouveau gabarit » — next to the templates popper toggle
+  createAnnotationTemplateCommand,
   // « Crayon » (hotkey D), then « Dessin » — one command per templateless
   // annotation type
   drawPencilCommand,

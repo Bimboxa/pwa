@@ -32,6 +32,9 @@ const initialState = {
     persisted.shortcutCommandKeys ?? DEFAULT_SHORTCUT_COMMAND_KEYS,
   hideDisabledCommands: persisted.hideDisabledCommands ?? true,
   commandsDialogOpen: false,
+  // « Nouveau gabarit » (CREATE_ANNOTATION_TEMPLATE): its dialog is open
+  // (DialogCreateAnnotationTemplateFromCommand, mounted by the toolbar).
+  createAnnotationTemplateDialogOpen: false,
 };
 
 function uniqueKeys(keys) {
@@ -85,6 +88,9 @@ const commandsToolbarSlice = createSlice({
     setCommandsDialogOpen: (state, action) => {
       state.commandsDialogOpen = Boolean(action.payload);
     },
+    setCreateAnnotationTemplateDialogOpen: (state, action) => {
+      state.createAnnotationTemplateDialogOpen = Boolean(action.payload);
+    },
   },
 });
 
@@ -96,6 +102,7 @@ export const {
   toggleShortcutCommand,
   setHideDisabledCommands,
   setCommandsDialogOpen,
+  setCreateAnnotationTemplateDialogOpen,
 } = commandsToolbarSlice.actions;
 
 export const selectCommandsToolbarDock = (s) => s.commandsToolbar.dock;
@@ -108,5 +115,8 @@ export const selectHideDisabledCommands = (s) =>
   s.commandsToolbar.hideDisabledCommands;
 export const selectCommandsDialogOpen = (s) =>
   s.commandsToolbar.commandsDialogOpen;
+
+export const selectCreateAnnotationTemplateDialogOpen = (s) =>
+  s.commandsToolbar.createAnnotationTemplateDialogOpen;
 
 export default commandsToolbarSlice.reducer;
