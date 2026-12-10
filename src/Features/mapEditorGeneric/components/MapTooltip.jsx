@@ -501,7 +501,12 @@ const MapTooltip = forwardRef(
             {linkedObjectRows.map((row) => (
               <Box
                 key={row.id}
-                sx={{ display: "flex", alignItems: "baseline", gap: 1 }}
+                sx={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 1,
+                  pl: (row.depth ?? 0) * 1.5,
+                }}
               >
                 {row.number && (
                   <Typography
