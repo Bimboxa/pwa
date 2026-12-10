@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 
-import { setModuleEditorKey, setSelectedViewerKey } from "../viewersSlice";
+import {
+  setModuleEditorKey,
+  setPendingLandingCamera3d,
+  setSelectedViewerKey,
+} from "../viewersSlice";
 import { setPovViewerMode } from "Features/pov/povSlice";
 import { setPopperHidden } from "Features/popperMapListings/popperMapListingsSlice";
 import { setScaleFigureEnabled } from "Features/scaleFigure/scaleFigureSlice";
@@ -39,7 +43,8 @@ import getUserTrigram from "Features/auth/utils/getUserTrigram";
 // defaults (`landing`, schema in appConfig/utils/resolveAppConfig.js). An
 // editable scope then lands on the Dessin module with the declared editor
 // (e.g. the 3D one), whatever the device's default module, and gets the
-// declared view toggles (templates popper hidden, scale figure, grid).
+// declared view toggles (templates popper hidden, scale figure, grid) and
+// initial 3D camera pose.
 let lastLandedScopeId = getInitScopeId();
 
 // Last scope whose `landing.hideTemplatesPopper` was applied in this page
@@ -153,6 +158,11 @@ export default function useLandingViewerModuleOnScopeOpen() {
       // before this landing: the 3D editor shows its own hint instead.
       if (isThreedFamilyViewerKey(landingEditorKey)) {
         dispatch(setShowCreateBaseMapSection(false));
+        // Initial 3D camera pose: handed to the 3D editor, which applies it
+        // once its renderer is ready (ThreedLandingCamera).
+        if (landing?.camera3d) {
+          dispatch(setPendingLandingCamera3d(landing.camera3d));
+        }
       }
     };
 

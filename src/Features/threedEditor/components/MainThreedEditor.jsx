@@ -327,6 +327,7 @@ import preferLineHits, {
 } from "Features/threedEditor/js/utilsAnnotationsManager/preferLineHits";
 import ThreedAnnotationsVisibility from "./ThreedAnnotationsVisibility";
 import ThreedInitialFitOnLanding from "./ThreedInitialFitOnLanding";
+import ThreedLandingCamera from "./ThreedLandingCamera";
 
 // Maille groups currently in the scene (mesh3dId → parent group). Empty
 // outside the MESHES viewer: ThreedMeshes unpublishes its objects there.
@@ -3990,6 +3991,12 @@ export default function MainThreedEditor() {
       )}
       {isThreedViewer && (
         <ThreedInitialFitOnLanding
+          threedEditorRef={threedEditorRef}
+          rendererIsReady={rendererIsReady}
+        />
+      )}
+      {isThreedViewer && (
+        <ThreedLandingCamera
           threedEditorRef={threedEditorRef}
           rendererIsReady={rendererIsReady}
         />

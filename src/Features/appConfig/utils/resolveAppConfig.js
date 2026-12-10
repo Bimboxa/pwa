@@ -344,7 +344,11 @@ export default async function resolveAppConfig(appConfig) {
   //                                 // popper)
   //       showScaleFigure,          // « Personnage » on
   //                                 // (features.scaleFigures)
-  //       showGrid },               // « Grille » on
+  //       showGrid,                 // « Grille » on
+  //       camera3d },               // initial 3D camera pose
+  //                                 // { position: {x,y,z}, target: {x,y,z} }
+  //                                 // in three world metres (Y up), applied
+  //                                 // when landing on a 3D editor
   //     tutorial }                  // NOT declared in the file: derived here
   //                                 // from configurations/tutorials/<key>.md
   //                                 // when that file exists =>
