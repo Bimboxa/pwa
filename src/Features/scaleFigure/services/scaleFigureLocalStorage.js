@@ -36,8 +36,8 @@ export function loadScaleFigureSettings() {
   return {
     enabled: Boolean(store.enabled),
     figureKey: typeof store.figureKey === "string" ? store.figureKey : null,
-    // Shown by default: only an explicit `false` hides the section view.
-    sectionViewVisible: store.sectionViewVisible !== false,
+    // Hidden by default: only an explicit `true` shows the section view.
+    sectionViewVisible: store.sectionViewVisible === true,
     positionByScopeId,
   };
 }
