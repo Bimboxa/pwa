@@ -37,6 +37,11 @@ export default function FieldQty({
     return true;
   });
 
+  // meaning of the letters, written under the row ("U = Unité · L = …")
+  const legend = valueOptions
+    .map((option) => `${option.short} = ${option.tooltip}`)
+    .join(" · ");
+
   // handlers
 
   function handleChange(e, newKey) {
@@ -73,6 +78,13 @@ export default function FieldQty({
           ))}
         </ToggleButtonGroup>
       </Box>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ display: "block", mt: 0.5, lineHeight: 1.3 }}
+      >
+        {legend}
+      </Typography>
     </WhiteSectionGeneric>
   );
 }

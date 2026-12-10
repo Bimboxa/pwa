@@ -10,12 +10,18 @@ import DRAWING_SHAPES from "Features/annotations/constants/drawingShapes.jsx";
 
 // Design "3a": the two priority shapes (Ligne / Surface) stay visible as a
 // segmented control, the remaining shapes live behind an "Autre" popover.
+// Every button carries its name next to its icon (« Ligne », « Surface »,
+// « Autre ») so the choice reads without hovering.
 const PRIMARY_KEYS = ["POLYLINE", "POLYGON"];
 
 export default function FieldAnnotationTemplateDrawingShape({
   value: valueProp,
   onChange,
 }) {
+  // strings
+
+  const otherS = "Autre";
+
   // data
 
   // « Composant » is one entry, whether drawn as a line (COMPONENT) or as a
@@ -85,8 +91,9 @@ export default function FieldAnnotationTemplateDrawingShape({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 30,
+                    gap: 0.5,
                     height: 28,
+                    px: 0.75,
                     borderRadius: 0.8,
                     color: selected ? "secondary.main" : "text.secondary",
                     bgcolor: selected ? "background.paper" : "transparent",
@@ -94,6 +101,13 @@ export default function FieldAnnotationTemplateDrawingShape({
                   }}
                 >
                   {shape.icon}
+                  <Typography
+                    variant="caption"
+                    noWrap
+                    sx={{ fontWeight: 500, color: "inherit" }}
+                  >
+                    {shape.label}
+                  </Typography>
                 </ButtonBase>
               </Tooltip>
             );
@@ -130,7 +144,16 @@ export default function FieldAnnotationTemplateDrawingShape({
                 </Typography>
               </>
             ) : (
-              <MoreHoriz fontSize="small" />
+              <>
+                <MoreHoriz fontSize="small" />
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{ fontWeight: 500, color: "inherit" }}
+                >
+                  {otherS}
+                </Typography>
+              </>
             )}
             <KeyboardArrowDown sx={{ fontSize: 16, opacity: 0.5 }} />
           </ButtonBase>

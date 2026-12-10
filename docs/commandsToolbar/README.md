@@ -71,6 +71,22 @@ Maillage), so the commands of every module can be searched and ticked for
 the right-click menu. The last button of the
 toolbar (`ButtonOpenCommandsDialog`, not a command) opens that dialog.
 
+« Nouveau gabarit » (`CREATE_ANNOTATION_TEMPLATE`, hotkey N — yields to the
+meshing mode, which owns N — section « Gabarits », head of the default
+layout) sits right next to the templates popper toggle — no divider between
+the two (`CommandsToolbar`). Its pure `run` opens, through the slice
+(`createAnnotationTemplateDialogOpen`), the dialog the toolbar mounts once
+(`DialogCreateAnnotationTemplateFromCommand`):
+`DialogCreateAnnotationTemplate` with `withListingPicker`: a greyed « À grouper dans »
+band on top shows the listing the template is added to — the selected
+listing, with a selector over the scope's own annotation listings
+(`useAnnotationTemplateTargetListings`: no system listing, none linked from
+another scope), or, while none is selected, the editable name (« Repérage »
+by default) of a listing created with the template. The target listing
+becomes the selected one, and the annotations panel is shown again when it
+was hidden (`setPopperHidden(false)`), so the new template is seen. Not a
+`DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
+
 « Dessiner un trait de coupe » (`DRAW_SECTION_LINE`) arms the two-click draw
 of a section mark (`BASE_MAP_LINK`): a template-less helper of the scope,
 labelled « A-A », « B-B »…, drawn in the Fonds de plan and Dessin modules
