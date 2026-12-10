@@ -31,6 +31,10 @@ import FieldAnnotationTemplateLabelSize from "./FieldAnnotationTemplateLabelSize
 import FieldAnnotationTemplateOffsetLine from "./FieldAnnotationTemplateOffsetLine";
 import FieldAnnotationTemplateBorder from "./FieldAnnotationTemplateBorder";
 import { BORDER_DRAWING_SHAPES } from "../utils/getAnnotationBorderConfig";
+import FieldAnnotationTemplateBand from "./FieldAnnotationTemplateBand";
+import { BAND_DRAWING_SHAPES } from "../utils/getAnnotationBandConfig";
+import FieldAnnotationTemplateTermination from "./FieldAnnotationTemplateTermination";
+import { TERMINATION_DRAWING_SHAPES } from "../utils/getAnnotationTerminationConfig";
 import FieldAnnotationTemplateDetailSize from "./FieldAnnotationTemplateDetailSize";
 import FieldAnnotationTemplateDrawingShape from "./FieldAnnotationTemplateDrawingShape";
 import FieldAnnotationTemplateDefaultTool from "./FieldAnnotationTemplateDefaultTool";
@@ -581,6 +585,18 @@ export default function FormAnnotationTemplateVariantBlock({
             />
           )}
 
+          {/* "Bande" (POLYLINE templates, applies to their STRIP rows):
+              support symbol style + outward side. Read-time template
+              default. */}
+          {BAND_DRAWING_SHAPES.includes(drawingShape) && (
+            <FieldAnnotationTemplateBand
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
+              overrideFields={overrideFields}
+              onOverrideFieldsChange={handleOverrideFieldsChange}
+            />
+          )}
+
           {/* Icon selector (MARKER) */}
           {hasIcon && (
             <FieldIcon
@@ -607,6 +623,17 @@ export default function FormAnnotationTemplateVariantBlock({
               overrideFields={overrideFields}
               onOverrideFieldsChange={handleOverrideFieldsChange}
               variantOptions={pointVariants}
+            />
+          )}
+
+          {/* "Terminaison" (POINT): end-support symbol instead of the dot.
+              Read-time template default. */}
+          {TERMINATION_DRAWING_SHAPES.includes(drawingShape) && (
+            <FieldAnnotationTemplateTermination
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
+              overrideFields={overrideFields}
+              onOverrideFieldsChange={handleOverrideFieldsChange}
             />
           )}
 

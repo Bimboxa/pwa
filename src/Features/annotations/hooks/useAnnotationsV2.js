@@ -407,6 +407,7 @@ import {
 import getRevolutionAxisIdOfAnnotation from "Features/revolutionAxes/utils/getRevolutionAxisIdOfAnnotation";
 import getAnnotationTemplateProps from "Features/annotations/utils/getAnnotationTemplateProps";
 import getAnnotationPropsFromAnnotationTemplateProps from "Features/annotations/utils/getAnnotationPropsFromAnnotationTemplateProps";
+import resolveSupportSymbols from "Features/annotations/utils/resolveSupportSymbols";
 import isPolylineSheetHost from "Features/annotations/utils/isPolylineSheetHost";
 import getEntityWithImagesAsync from "Features/entities/services/getEntityWithImagesAsync";
 import testObjectHasProp from "Features/misc/utils/testObjectHasProp";
@@ -3340,6 +3341,11 @@ export default function useAnnotationsV2(options) {
         const bbox = getImageEffectiveBbox(annotation);
         return bbox === annotation.bbox ? annotation : { ...annotation, bbox };
       });
+
+      // Support symbols (derived, never stored): side of the "outward" bands
+      // and angle of the "Terminaison" points. After the template override:
+      // both settings may come from the template.
+      result = resolveSupportSymbols(result);
 
       // Main annotations of located business objects: the object's label
       // wins over the row's own label AND the entity label. Applied after the

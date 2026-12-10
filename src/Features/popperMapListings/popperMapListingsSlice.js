@@ -71,11 +71,10 @@ const popperMapListingsSlice = createSlice({
     // side.
     baseMapsListDetached: false,
     // Compact display mode of the listings (third state of
-    // ToggleListingsDisplayMode, "Listes d'annotations" header): the Dessin
-    // popper becomes a legend of the selected base map — every listing at
-    // once, narrowed to the listings / groups / templates that have a visible
-    // annotation on it, no listing selector. In redux so it survives the
-    // popper remount between the 2D and 3D editors.
+    // ToggleListingsDisplayMode, "Listes d'annotations" header, every
+    // module): no listing selector — every listing at once, each with its
+    // annotation templates under it. In redux so it survives the popper
+    // remount between the 2D and 3D editors.
     compact: false,
     // "Traits de coupe" switch at the bottom of the base maps list: the
     // section marks (BASE_MAP_LINK) are rendered in the Fonds de plan and

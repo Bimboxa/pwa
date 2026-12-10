@@ -23,8 +23,9 @@ export const TEMPLATE_BRUSH_REFUSAL_LABELS = Object.freeze({
 });
 
 // Annotation types the template brush accepts: the `points` family the
-// Surface / Ligne templates restyle without rebuilding the geometry (a
-// STRIP stays a STRIP under a Ligne template, becomes a POLYGON under a
+// Surface / Ligne templates restyle without rebuilding the geometry (under
+// a Ligne template the row is a STRIP or a POLYLINE after the template's
+// default tool — useTemplateBrushClick; a STRIP becomes a POLYGON under a
 // Surface one — getAnnotationTypeOnTemplateChange / the clone hook). COTE,
 // RULER, LINEAR_LAYOUT… share the family but would be re-typed to a 2-point
 // polygon / line: refused. RECTANGLE is a bbox row (BBOX family): refused.

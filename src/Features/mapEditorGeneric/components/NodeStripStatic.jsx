@@ -14,6 +14,8 @@ import getStripePolygons, {
     STRIP_DASH_DEFAULTS,
 } from "Features/geometry/utils/getStripePolygons";
 import { offsetPolyline } from "Features/geometry/utils/offsetPolylineAsPolygon";
+import getStripBandPattern from "Features/geometry/utils/getStripBandPattern";
+import getAnnotationBandConfig, { BAND_STYLE_NONE } from "Features/annotations/utils/getAnnotationBandConfig";
 import { typeOf, circleFromThreePoints, expandArcsInPath } from "Features/geometry/utils/arcSampling";
 
 // Colored dash blocks occupy this fraction of the band width (centered).
@@ -22,6 +24,12 @@ const DASH_BAND_RATIO = 0.6;
 // Default STRIP width when the annotation has none (same default as
 // getAnnotationStrokeWidthPx).
 const STRIP_DEFAULT_WIDTH_PX = 20;
+
+// Band pattern (support symbol), in screen px: director line width per style
+// and width of the hatch strokes.
+const BAND_DIRECTOR_WIDTH_HATCH = 4;
+const BAND_DIRECTOR_WIDTH_DOTS = 2;
+const BAND_PATTERN_STROKE_WIDTH = 1.5;
 
 // --- CONSTANTES DE STYLE ---
 const STYLE_CONSTANTS = {
@@ -229,7 +237,9 @@ function NodeStripStatic({
     // colored dash blocks running along the band's centerline (the classic
     // waterproofing-membrane symbol). Dash length/gap are annotation props
     // (dashLength / dashGap, in strokeWidthUnit).
-    const useHatching = strokeType === "DASHED";
+    const useHatching =
+        strokeType === "DASHED" &&
+        getAnnotationBandConfig(mergedAnnotation).style === BAND_STYLE_NONE;
     const dashLinesData = useMemo(() => {
         if (!useHatching || !points || points.length < 2) return null;
         const distancePx = getStripDistancePx(geomAnnotation, baseMapMeterByPx);
@@ -249,6 +259,19 @@ function NodeStripStatic({
             }));
         return { paths, dashPx, gapPx, bandWidthPx: Math.abs(distancePx) };
     }, [useHatching, geomAnnotation, baseMapMeterByPx, points, pxScale]);
+
+    // --- BAND PATTERN (support symbol) ---
+    // `band.style` replaces the filled ribbon with a thick director line and
+    // strokes / dots across the band width (same width, side and PX / CM
+    // scaling as the ribbon, which stays as the transparent hit area).
+    const bandStyle = getAnnotationBandConfig(mergedAnnotation).style;
+    const useBandPattern = bandStyle !== BAND_STYLE_NONE;
+    const bandPattern = useMemo(() => {
+        if (!useBandPattern || !points || points.length < 2) return null;
+        const distancePx = getStripDistancePx(geomAnnotation, baseMapMeterByPx);
+        if (!distancePx) return null;
+        return getStripBandPattern(mergedAnnotation, distancePx, bandStyle);
+    }, [useBandPattern, bandStyle, geomAnnotation, baseMapMeterByPx, points]);
 
     // --- HELPERS STYLE ---
     const getFillStyle = () => {
@@ -394,7 +417,13 @@ function NodeStripStatic({
                         key={poly.id}
                         d={poly.d}
                         fill={stripFill ?? fillStyle.fill}
-                        fillOpacity={fillStyle.opacity}
+                        fillOpacity={
+                            useBandPattern
+                                ? hoveredPartId === mainPartId && !isTransient
+                                    ? 0.15
+                                    : 0
+                                : fillStyle.opacity
+                        }
                         fillRule="evenodd"
                         stroke={useHatching ? strokeColor : "none"}
                         strokeWidth={useHatching ? 1 : 0}
@@ -426,13 +455,39 @@ function NodeStripStatic({
                         ))}
                     </g>
                 )}
+                {/* Band pattern: strokes / dots across the band width */}
+                {useBandPattern && bandPattern && (
+                    <g style={{ pointerEvents: "none" }}>
+                        {bandPattern.lines.map((l, i) => (
+                            <line
+                                key={`band-line-${i}`}
+                                x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2}
+                                stroke={strokeColor}
+                                strokeWidth={BAND_PATTERN_STROKE_WIDTH}
+                                strokeLinecap="round"
+                                vectorEffect="non-scaling-stroke"
+                            />
+                        ))}
+                        {bandPattern.dots.map((d, i) => (
+                            <circle
+                                key={`band-dot-${i}`}
+                                cx={d.cx} cy={d.cy} r={d.r}
+                                fill={strokeColor}
+                            />
+                        ))}
+                    </g>
+                )}
             </g>
 
             {/* 2. LAYER STROKE (DIRECTRICE) - NON SÉLECTIONNÉ */}
             {!selected && directorSegments.map((seg, i) => {
                 if (seg.isHidden) return null;
 
-                const aestheticStrokeWidth = STYLE_CONSTANTS.STROKE_WIDTH_DEFAULT;
+                const aestheticStrokeWidth = useBandPattern
+                    ? bandStyle === "DOTS"
+                        ? BAND_DIRECTOR_WIDTH_DOTS
+                        : BAND_DIRECTOR_WIDTH_HATCH
+                    : STYLE_CONSTANTS.STROKE_WIDTH_DEFAULT;
 
                 // Segment-select modes (CUT_SEGMENT / TECHNICAL_RETURN) make the
                 // strip clickable per-segment even when it is not selected, so the

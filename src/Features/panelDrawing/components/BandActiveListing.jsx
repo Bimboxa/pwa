@@ -35,7 +35,7 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 //    (same badge as the base map selector of the top bar).
 // The expanded state lives in redux (popperMapListings.listingsPanelExpanded)
 // so it survives the popper remount between the 2D and 3D editors.
-// `headerOnly` (compact legend of the Dessin popper): the header alone — the
+// `headerOnly` (compact mode of the popper): the header alone — the
 // host lists every listing itself, there is no active listing to pick.
 // ---------------------------------------------------------------------------
 

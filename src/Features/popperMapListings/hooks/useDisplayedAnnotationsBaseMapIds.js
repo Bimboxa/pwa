@@ -14,6 +14,9 @@ import { useOverlayAnnotationsBaseMapIds } from "Features/baseMapOverlays/hooks/
 // docked Dessin panel (PanelDrawing).
 // Returns both sets: `otherDisplayedBaseMapIds` (without the main one) also
 // widens the popper's counters to those base maps.
+// `isEditor2d` (defaults to `isDessin2d`): the displayed editor is the 2D
+// one — the main base map follows the 2D eye. A 2D editor without overlays
+// (`isDessin2d` false) shows the main base map's annotations only.
 // ---------------------------------------------------------------------------
 
 const EMPTY = [];
@@ -21,6 +24,7 @@ const EMPTY = [];
 export default function useDisplayedAnnotationsBaseMapIds({
   baseMap,
   isDessin2d,
+  isEditor2d = isDessin2d,
 }) {
   // data
 
@@ -50,11 +54,12 @@ export default function useDisplayedAnnotationsBaseMapIds({
     () =>
       isDessin2d
         ? overlayAnnotationsBaseMapIds
-        : hideAnnotationsIn3d
+        : isEditor2d || hideAnnotationsIn3d
           ? EMPTY
           : extraBaseMapIdsIn3d,
     [
       isDessin2d,
+      isEditor2d,
       overlayAnnotationsBaseMapIds,
       hideAnnotationsIn3d,
       extraBaseMapIdsIn3d,
@@ -63,13 +68,13 @@ export default function useDisplayedAnnotationsBaseMapIds({
 
   const displayedBaseMapIds = useMemo(() => {
     if (!baseMap?.id) return EMPTY;
-    const mainShown = isDessin2d
+    const mainShown = isEditor2d
       ? !hideAnnotationsInViewer
       : !hideAnnotationsIn3d && !hideMainBaseMapAnnotationsIn3d;
     return [...(mainShown ? [baseMap.id] : []), ...otherDisplayedBaseMapIds];
   }, [
     baseMap?.id,
-    isDessin2d,
+    isEditor2d,
     hideAnnotationsInViewer,
     hideAnnotationsIn3d,
     hideMainBaseMapAnnotationsIn3d,

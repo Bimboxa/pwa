@@ -2,7 +2,10 @@ import { nanoid } from "@reduxjs/toolkit";
 
 import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
+import getNextAutoNumberLabelAsync from "Features/annotations/services/getNextAutoNumberLabelAsync";
+import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/utils/getNewAnnotationPropsFromAnnotationTemplate";
+import getTemplateDefaultLineType from "Features/mapEditor/utils/getTemplateDefaultLineType";
 
 import {
   buildMappingRels,
@@ -18,6 +21,7 @@ import {
   buildZoneFields,
 } from "../utils/buildHostPartFields";
 import computePolygonZones, { getZoneKey } from "../utils/computePolygonZones";
+import getHostSegmentOutwardOrientation from "../utils/getHostSegmentOutwardOrientation";
 import getPolygonSegments, { getSegmentKey } from "../utils/getPolygonSegments";
 
 export const PAINT_HOST_PART_ACTION = {
@@ -76,6 +80,7 @@ export default async function paintHostPartService({
   if (!host || !model) throw fail(PAINT_HOST_PART_ERROR.NO_HOST);
 
   let fields;
+  let segment = null;
   if (kind === HOST_PART_KIND_ZONE) {
     const zones = computePolygonZones(model);
     const zone = zones.find((z) => z.key === partKey);
@@ -88,7 +93,7 @@ export default async function paintHostPartService({
     }
     fields = buildZoneFields(zone);
   } else {
-    const segment = getPolygonSegments(model).find((s) => s.key === partKey);
+    segment = getPolygonSegments(model).find((s) => s.key === partKey);
     if (!segment) throw fail(PAINT_HOST_PART_ERROR.NO_PART);
     fields = buildSegmentFields(segment);
   }
@@ -138,15 +143,34 @@ export default async function paintHostPartService({
     type:
       kind === HOST_PART_KIND_ZONE
         ? "POLYGON"
-        : props.type === "STRIP"
+        : // SEGMENT: a band when the template's default tool draws one
+          props.type === "STRIP"
           ? "STRIP"
-          : "POLYLINE",
+          : getTemplateDefaultLineType(template),
     ...fields,
     autoCreatedFrom: host.id,
     autoGenKind: HOST_PART_AUTO_GEN_KIND,
   };
   if (host.layerId) row.layerId = host.layerId;
   if (kind !== HOST_PART_KIND_ZONE) row.closeLine = false;
+  // « Orienter vers l'extérieur » of the template: the band is stored on the
+  // side away from the material of its host (outside the contour, inside an
+  // opening). Read time (resolveSupportSymbols) only knows outer loops and
+  // falls back on this value when the surfaces around do not settle it.
+  if (row.type === "STRIP" && getAnnotationBandConfig(template).outward) {
+    const orientation = getHostSegmentOutwardOrientation(segment, model);
+    if (orientation) row.stripOrientation = orientation;
+  }
+  // « Nommage des annotations » of the template / « Numérotation
+  // automatique » of the listing: the painted part takes the next number
+  // (read outside the transaction).
+  if (!sameTemplate) {
+    const autoLabel = await getNextAutoNumberLabelAsync({
+      listingId: row.listingId,
+      annotationTemplateId: template.id,
+    });
+    if (autoLabel) row.label = autoLabel;
+  }
 
   await withUndoGroup(() =>
     db.transaction(

@@ -125,6 +125,8 @@ import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants
 //   — the image / annotations overlaid, greyed, on the main base map (see
 //   Features/baseMapOverlays). An uncalibrated base map (no meterByPx)
 //   cannot be placed: no eye, plain count.
+// - Dessin module, 2D displayed: every base map is listed too (the
+//   non-parallel ones without eye, plain count — a click selects them).
 // - BaseMaps module, 2D displayed: every base map is listed (the module's
 //   editing surface); the main row has no eye (the image is edited there),
 //   the PARALLEL rows get the 2D overlay eye / badge — the overlays and
@@ -331,13 +333,15 @@ export default function SectionBaseMapsList({
   const showMainImageEye = !isBaseMapsModule || isThreedDisplayed;
   const hideAnnotationsBadge = isBaseMapsModule && !showAnnotationsInBaseMaps;
   // 2D editors: the other base maps can be overlaid on the main one — only
-  // the ones parallel to it. The BaseMaps module lists EVERY base map (its
-  // editing surface) and offers the overlay eye on the parallel ones only;
+  // the ones parallel to it. The BaseMaps module (its editing surface) and
+  // the Dessin module list EVERY base map and offer the overlay eye on the
+  // parallel ones only;
   // the other 2D editors list the parallel ones alone — plus, on a
   // HORIZONTAL main base map, the VERTICAL ones: their eye shows their trace
   // (red line, LayerBaseMapTraces2d) instead of their image.
   const overlaysIn2d = !isThreedDisplayed;
-  const listParallelOnly = overlaysIn2d && !isBaseMapsModule;
+  const listParallelOnly =
+    overlaysIn2d && !isBaseMapsModule && viewerKey !== "MAP";
   // The switch also drives the traces of the VERTICAL base maps (red lines
   // on a HORIZONTAL main one), named only when some can be drawn.
   const hasVerticalTraces = useMemo(

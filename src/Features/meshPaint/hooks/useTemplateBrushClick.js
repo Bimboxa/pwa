@@ -9,7 +9,9 @@ import useCloneAnnotationAndEntity from "Features/mapEditor/hooks/useCloneAnnota
 import getAnnotationTemplateProps from "Features/annotations/utils/getAnnotationTemplateProps";
 import getAnnotationTypeOnTemplateChange from "Features/annotations/utils/getAnnotationTypeOnTemplateChange";
 import getEffectiveAnnotationType from "Features/annotations/utils/getEffectiveAnnotationType";
+import getTemplateDefaultLineType from "Features/mapEditor/utils/getTemplateDefaultLineType";
 import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
+import getNextAutoNumberLabelAsync from "Features/annotations/services/getNextAutoNumberLabelAsync";
 import getTemplateBrushRefusal, {
   TEMPLATE_BRUSH_REFUSAL,
   getTemplateBrushRefusalLabel,
@@ -23,7 +25,8 @@ import db from "App/db/db";
 //
 //   - convert (default): the annotation switches to the armed template —
 //     useChangeAnnotationTemplate (diff-only patch, type kept within the
-//     geometry family: a STRIP stays a STRIP under a Ligne template);
+//     geometry family; under a Ligne template the row becomes a STRIP or a
+//     POLYLINE after the template's « Outil par défaut »);
 //   - duplicate (mapEditor.templateBrushDuplicateTarget, switch « Dupliquer
 //     l'annotation cible », hotkey D): the annotation keeps its template and
 //     a copy carrying the armed template is created — same path as the
@@ -76,9 +79,26 @@ export default function useTemplateBrushClick() {
         return null;
       }
 
+      // Type of the converted row / of the copy: the one the template change
+      // resolves, a line becoming a band or a plain line after the template's
+      // « Outil par défaut » (points kept as is: they are the band's edge).
+      let type =
+        getAnnotationTypeOnTemplateChange(annotation, template) ??
+        annotationType;
+      if (type === "POLYLINE" || type === "STRIP") {
+        type = getTemplateDefaultLineType(template);
+      }
+
       try {
         if (!duplicate) {
-          await changeAnnotationTemplate(annotation, template);
+          // Auto-numbered template / listing: the converted row takes the
+          // next number (the copy of the duplicate path gets its own in
+          // useCloneAnnotationAndEntity).
+          const label = await getNextAutoNumberLabelAsync({
+            listingId: template.listingId,
+            annotationTemplateId: template.id,
+          });
+          await changeAnnotationTemplate(annotation, template, { type, label });
           return annotation.id;
         }
 
@@ -91,9 +111,7 @@ export default function useTemplateBrushClick() {
           annotationTemplateId: template.id,
           label: template.label,
           listingId: template.listingId,
-          type:
-            getAnnotationTypeOnTemplateChange(annotation, template) ??
-            annotationType,
+          type,
         };
         delete newAnnotation.hidden;
         delete newAnnotation.hiddenInLegend;

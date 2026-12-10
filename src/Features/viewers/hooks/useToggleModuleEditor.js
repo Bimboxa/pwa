@@ -10,6 +10,7 @@ import {
 } from "../services/syncCamerasOnViewerSwitch";
 import { selectEffectiveViewerKey } from "../utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "../utils/threedViewerKeys";
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 import { getActiveMapEditor } from "Features/mapEditor/services/mapEditorRegistry";
 import { getActiveBaseMapsGrid } from "Features/baseMapsGrid/services/baseMapsGridRegistry";
 
@@ -40,8 +41,12 @@ export default function useToggleModuleEditor() {
       // for every multi-editor module except BASE_MAPS, which displays its own
       // instance. Whichever it is, it is the one registered in
       // mapEditorRegistry (see MainMapEditorV3) and synced by switchThreedToMap.
-      const editor2dKey =
-        module.editors?.find((e) => !isThreedFamilyViewerKey(e)) ?? moduleKey;
+      // Plugin modules declare no editors (theirs default to the module key,
+      // i.e. the plugin's full-screen page): their 2D editor is "MAP".
+      const editor2dKey = isPluginModuleKey(moduleKey)
+        ? "MAP"
+        : (module.editors?.find((e) => !isThreedFamilyViewerKey(e)) ??
+          moduleKey);
       switchThreedToMap({
         dispatch,
         baseMap,
@@ -51,6 +56,8 @@ export default function useToggleModuleEditor() {
       });
     } else {
       if (disable3D) return;
+      // Plugin module on its full-screen page: no editor to toggle.
+      if (isPluginModuleKey(effectiveViewerKey)) return;
       // Base maps grid open over the 2D editor (pinned in the SCOPE module):
       // the editor camera was parked when the grid opened — pose it on the
       // GRID camera first, so the 3D start pose matches what is on screen.

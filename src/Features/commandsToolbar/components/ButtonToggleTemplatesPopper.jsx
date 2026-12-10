@@ -17,7 +17,7 @@ export default function ButtonToggleTemplatesPopper() {
 
   // strings
 
-  const labelS = "Gabarits";
+  const labelS = "Panneau d'annotations";
 
   // data
 

@@ -9,7 +9,9 @@ import activeListingCardSx from "../utils/activeListingCardSx";
 // module but read-only — every list one under the other, its whole tree
 // expanded (BusinessObjectsTree `expanded`), no creation / edition / linking
 // action. `listings`: [{listing, count}] (useScopeQuantityListings).
-export default function SectionPopperScopeQuantities({ listings }) {
+// `baseMapIds`: the base maps taking part in the quantities (the popper's
+// chips, BandQuantitiesBaseMaps) — the trees only count their annotations.
+export default function SectionPopperScopeQuantities({ listings, baseMapIds }) {
   // render
 
   return (
@@ -65,7 +67,12 @@ export default function SectionPopperScopeQuantities({ listings }) {
               {count}
             </Typography>
           </Box>
-          <BusinessObjectsTree listing={listing} readOnly expanded />
+          <BusinessObjectsTree
+            listing={listing}
+            readOnly
+            expanded
+            filterByBaseMapIds={baseMapIds}
+          />
         </Box>
       ))}
     </Box>

@@ -9,6 +9,8 @@ import isComponentTemplate from "Features/annotationComponents/utils/isComponent
 import { getOffsetLineLegendProps } from "Features/annotations/utils/getAnnotationOffsetLineConfig";
 import filterAnnotationsByViewBox from "Features/annotations/utils/filterAnnotationsByViewBox";
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
+import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
+import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // includeHiddenInLegend: keep the templates flagged `hiddenInLegend` (tagged
@@ -88,6 +90,13 @@ export default function useLegendItemsByBaseMapId(baseMapId, { viewBox, disabled
           offsetLine: getOffsetLineLegendProps(annotation, template),
           // CIRCULATION: the glyph is the band with an arrow inside.
           circulation: getCirculationLegendProps(annotation, template),
+          // Support symbols: the glyph is the band pattern / the termination.
+          bandStyle:
+            type === "STRIP" ? getAnnotationBandConfig(annotation).style : null,
+          terminationStyle:
+            type === "POINT" && getAnnotationTerminationConfig(annotation).enabled
+              ? getAnnotationTerminationConfig(annotation).style
+              : null,
           topViewDataUrl:
             template?.object3D?.topViewDataUrl ??
             annotation.object3D?.topViewDataUrl,

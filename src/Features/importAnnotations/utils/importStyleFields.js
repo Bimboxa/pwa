@@ -27,6 +27,10 @@ export const STYLE_FIELDS = [
   "stripOrientation",
   "dashLength",
   "dashGap",
+  // STRIP support symbol { style, outward } / POINT "Terminaison"
+  // { enabled, style }
+  "band",
+  "termination",
   // COTE / RULER
   "unit",
   "decimals",

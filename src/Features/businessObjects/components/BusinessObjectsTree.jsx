@@ -92,6 +92,12 @@ import DialogBusinessObjectForm from "./DialogBusinessObjectForm";
 // the whole tree from the root, every descendant indented, whatever the
 // shared level / mode / filter of redux — no search, no filter chips, no
 // level band.
+// `filterByDisplayedBaseMaps` (trees beside the editors: module left panel and
+// popper): the row quantities, linked annotations and solo targets only
+// cover the main base map and the other base maps whose annotations the
+// editor displays, like the annotation counters of the Dessin popper.
+// `filterByBaseMapIds` (SCOPE / Viewer « Quantités » side): same narrowing
+// on the base maps resolved by the host (the popper's quantities base maps).
 
 // sortable strategy keeping the non-dragged rows in place
 const noShiftStrategy = () => null;
@@ -100,6 +106,8 @@ export default function BusinessObjectsTree({
   listing,
   readOnly = false,
   expanded = false,
+  filterByDisplayedBaseMaps = false,
+  filterByBaseMapIds = null,
 }) {
   const dispatch = useDispatch();
 
@@ -157,6 +165,8 @@ export default function BusinessObjectsTree({
     mainAnnotationsByObjectId,
   } = useBusinessObjectQties({
     listingId: listing.id,
+    filterByDisplayedBaseMaps,
+    filterByBaseMapIds,
   });
 
   // Links to highlighted zones of PDF documents, in reading order.

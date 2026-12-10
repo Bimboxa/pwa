@@ -227,7 +227,10 @@ export default function PanelBusinessObjects({
         <Box sx={{ overflowY: "auto", flex: 1, minHeight: 0, pb: 1 }}>
           {activeListing && (
             <Box sx={contentCardSx}>
-              <BusinessObjectsTree listing={activeListing} />
+              <BusinessObjectsTree
+                listing={activeListing}
+                filterByDisplayedBaseMaps
+              />
             </Box>
           )}
         </Box>
