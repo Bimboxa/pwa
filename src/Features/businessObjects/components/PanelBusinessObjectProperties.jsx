@@ -13,7 +13,6 @@ import { setToaster } from "Features/layout/layoutSlice";
 
 import {
   Box,
-  Button,
   Checkbox,
   CircularProgress,
   FormControlLabel,
@@ -34,7 +33,6 @@ import {
   LocationOff,
 } from "@mui/icons-material";
 
-import IconAnnotationLinkAdd from "Features/icons/IconAnnotationLinkAdd";
 import IconAnnotationLinkRemove from "Features/icons/IconAnnotationLinkRemove";
 
 import db from "App/db/db";
@@ -45,6 +43,8 @@ import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSp
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
 import useUpdateBusinessObject from "../hooks/useUpdateBusinessObject";
 import useSetBusinessObjectAnnotationExclusions from "../hooks/useSetBusinessObjectAnnotationExclusions";
+import useScopeAnnotationTags from "../hooks/useScopeAnnotationTags";
+import useSyncBusinessObjectsTagLinks from "../hooks/useSyncBusinessObjectsTagLinks";
 import useBusinessObjectHoursBudget from "../hooks/useBusinessObjectHoursBudget";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import unsetMainAnnotationService from "../services/unsetMainAnnotationService";
@@ -61,6 +61,7 @@ import SectionBusinessObjectLinkedAnnotations from "./SectionBusinessObjectLinke
 import SectionBusinessObjectQuantities from "./SectionBusinessObjectQuantities";
 import ButtonAssignBusinessObjectAnnotations from "./ButtonAssignBusinessObjectAnnotations";
 import PanelBusinessObjectTemplateAnnotations from "./PanelBusinessObjectTemplateAnnotations";
+import PanelBusinessObjectTagLinks from "./PanelBusinessObjectTagLinks";
 import useNotesAppConfig from "Features/notesApp/hooks/useNotesAppConfig";
 import useNotesAppListingConfig from "Features/notesApp/hooks/useNotesAppListingConfig";
 import useNotesAppScopeLink from "Features/notesApp/hooks/useNotesAppScopeLink";
@@ -71,10 +72,7 @@ import { getBusinessObjectUnitText } from "../utils/getBusinessObjectQtyKind";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfListing";
 import resolveBusinessObjectAnnotationLinks from "../utils/resolveBusinessObjectAnnotationLinks";
-import {
-  getLinkedTemplateIds,
-  isTemplateLinked,
-} from "../utils/linkedTemplateIds";
+import { isTemplateLinked } from "../utils/linkedTemplateIds";
 import { getExcludedAnnotationIds } from "../utils/excludedAnnotationIds";
 import selectSelectedBusinessObjectId from "../utils/selectSelectedBusinessObjectId";
 import {
@@ -108,11 +106,12 @@ function blurOnEnter(e) {
 // reference quantity, color — the field set follows the listing type
 // features), the linked documents and the object's MAIN annotations (one per
 // base map, "Localisation" section, drawn from the Dessin popper).
-// "Quantités": the picking-mode toggle, the quantity summary (computed vs
-// reference, gap) and one card per linked annotation template with its
-// editable quantity formula (SectionBusinessObjectQuantities); a card opens
-// the template's linked annotations in a sub-panel
-// (PanelBusinessObjectTemplateAnnotations).
+// "Quantités": the quantity summary (computed vs reference, gap), the
+// "Relier" split button, the "Configuration par tag" card and one card per
+// linked annotation template with its editable quantity formula
+// (SectionBusinessObjectQuantities); a card opens the template's linked
+// annotations in a sub-panel (PanelBusinessObjectTemplateAnnotations), "Voir
+// le détail" opens the tag links (PanelBusinessObjectTagLinks).
 // Tasks (type feature hoursBudget) replace the unit with the hours ratio
 // field (Ratio / Cadence), add the rolled-up hours budget band and have no
 // color (feature color false).
@@ -182,6 +181,10 @@ export default function PanelBusinessObjectProperties() {
   const spriteImage = useAnnotationSpriteImage();
   const updateBusinessObject = useUpdateBusinessObject();
   const setExclusions = useSetBusinessObjectAnnotationExclusions();
+  const scopeTags = useScopeAnnotationTags({
+    annotationTemplates: annotationTemplates ?? [],
+  });
+  const syncTagLinks = useSyncBusinessObjectsTagLinks();
 
   const { value: baseMaps } = useBaseMaps();
   const baseMapNameById = useMemo(() => {
@@ -287,8 +290,13 @@ export default function PanelBusinessObjectProperties() {
 
   const [openedTemplateKey, setOpenedTemplateKey] = useState(null);
 
+  // state — "Configuration par tag" detail shown in the sub-panel
+
+  const [openedTagLinks, setOpenedTagLinks] = useState(false);
+
   useEffect(() => {
     setOpenedTemplateKey(null);
+    setOpenedTagLinks(false);
   }, [businessObjectId, effectiveTab]);
 
   // helpers — annotations feeding the object (rel-linked "Lien par
@@ -347,12 +355,10 @@ export default function PanelBusinessObjectProperties() {
       .map((annotation) => ({ annotation, rel: null, excluded: true }));
   }, [annotations, businessObject, openedTemplateKey]);
 
-  const isArmed = linkingBusinessObjectId === businessObject?.id;
-  const isLinking = isArmed && linkingMode === "LINK";
-  const isExcluding = isArmed && linkingMode === "EXCLUDE";
-  // "Lien par gabarit" present: exclusions (and the EXCLUDE picking mode)
-  // make sense
-  const hasTemplateLinks = getLinkedTemplateIds(businessObject).length > 0;
+  // picking mode toggle of the types without "Quantités" tab (issues,
+  // SectionBusinessObjectLinkedAnnotations)
+  const isLinking =
+    linkingBusinessObjectId === businessObject?.id && linkingMode === "LINK";
 
   // helpers — hours budget of the selected task
 
@@ -473,17 +479,17 @@ export default function PanelBusinessObjectProperties() {
     dispatch(setLinkingBusinessObjectId(isLinking ? null : businessObject.id));
   }
 
-  function handleToggleExcluding() {
-    dispatch(
-      setLinkingBusinessObjectId(
-        isExcluding ? null : { id: businessObject.id, mode: "EXCLUDE" }
-      )
-    );
-  }
-
   function handleLinkingDisabledChange(e) {
     updateBusinessObject(businessObject.id, {
       linkingDisabled: e.target.checked,
+    });
+  }
+
+  function handleSyncTagLinks() {
+    syncTagLinks({
+      businessObjectIds: [businessObject.id],
+      annotationTemplates: scopeTags.annotationTemplates,
+      hasHoursBudget,
     });
   }
 
@@ -582,6 +588,18 @@ export default function PanelBusinessObjectProperties() {
         onUnlink={handleUnlink}
         onExclude={handleExclude}
         onReinclude={handleReinclude}
+      />
+    );
+  }
+
+  if (effectiveTab === "QTY" && openedTagLinks) {
+    return (
+      <PanelBusinessObjectTagLinks
+        businessObject={businessObject}
+        unit={hasHoursBudget ? ratioUnit : businessObject.unit}
+        hasHoursBudget={hasHoursBudget}
+        scopeTags={scopeTags}
+        onBack={() => setOpenedTagLinks(false)}
       />
     );
   }
@@ -761,6 +779,26 @@ export default function PanelBusinessObjectProperties() {
                 sx={{ ml: 0, mt: -1 }}
               />
             )}
+            {/* « Désactiver le bouton relier »: the tree row hides its
+                « annotation + » (linking stays reachable from the
+                "Quantités" tab) */}
+            {hasQuantities && type.features?.annotationLinks !== false && (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={Boolean(businessObject.linkingDisabled)}
+                    onChange={handleLinkingDisabledChange}
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    Désactiver le bouton « relier » de la ligne
+                  </Typography>
+                }
+                sx={{ ml: 0, mt: -1 }}
+              />
+            )}
             {hasQuantities && !hasHoursBudget && (
               <Box sx={{ display: "flex", gap: 1 }}>
                 <TextField
@@ -928,62 +966,6 @@ export default function PanelBusinessObjectProperties() {
 
       {effectiveTab === "QTY" && (
         <>
-          {/* actions: picking modes (link / exclude from the template links) */}
-          <Box
-            sx={{
-              p: 1,
-              display: "flex",
-              gap: 1,
-              borderBottom: "1px solid",
-              borderColor: "divider",
-            }}
-          >
-            <Button
-              size="small"
-              variant={isLinking ? "contained" : "outlined"}
-              fullWidth
-              onClick={handleToggleLinking}
-              startIcon={<IconAnnotationLinkAdd fontSize="small" />}
-            >
-              {isLinking ? "Quitter le mode liaison (Échap)" : "Mode liaison"}
-            </Button>
-            {hasTemplateLinks && (
-              <Button
-                size="small"
-                variant={isExcluding ? "contained" : "outlined"}
-                fullWidth
-                onClick={handleToggleExcluding}
-                startIcon={<IconAnnotationLinkRemove fontSize="small" />}
-              >
-                {isExcluding
-                  ? "Quitter le mode exclusion (Échap)"
-                  : "Mode exclusion"}
-              </Button>
-            )}
-          </Box>
-
-          {/* « Désactiver le bouton relier »: the tree row hides its
-              « annotation + » (the picking mode stays reachable here) */}
-          <Box
-            sx={{ px: 1, borderBottom: "1px solid", borderColor: "divider" }}
-          >
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={Boolean(businessObject.linkingDisabled)}
-                  onChange={handleLinkingDisabledChange}
-                />
-              }
-              label={
-                <Typography variant="body2">
-                  Désactiver le bouton « relier » de la ligne
-                </Typography>
-              }
-              sx={{ ml: 0 }}
-            />
-          </Box>
-
           {/* hours budget (tasks) + quantity summary + template cards */}
           <Box sx={{ overflowY: "auto", flex: 1 }}>
             {/* tasks: rolled-up hours budget (own + sub-tasks) */}
@@ -1044,6 +1026,8 @@ export default function PanelBusinessObjectProperties() {
               spriteImage={spriteImage}
               emptyLabel={type.strings.noLinkedAnnotations}
               onOpenTemplate={setOpenedTemplateKey}
+              onSyncTagLinks={handleSyncTagLinks}
+              onOpenTagLinks={() => setOpenedTagLinks(true)}
             />
           </Box>
         </>

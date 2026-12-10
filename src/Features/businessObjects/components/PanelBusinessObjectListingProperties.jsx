@@ -48,6 +48,7 @@ import {
 
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
+import WhiteSectionTitle from "Features/form/components/WhiteSectionTitle";
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
@@ -55,10 +56,13 @@ import useDeleteAnnotationTemplate from "Features/annotations/hooks/useDeleteAnn
 
 import useLocationAnnotationTemplates from "../hooks/useLocationAnnotationTemplates";
 import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfListing";
+import useScopeAnnotationTags from "../hooks/useScopeAnnotationTags";
+import useSyncBusinessObjectsTagLinks from "../hooks/useSyncBusinessObjectsTagLinks";
 import renumberBusinessObjectsService from "../services/renumberBusinessObjectsService";
 import canLocateBusinessObjects from "../utils/canLocateBusinessObjects";
 import allowsMultipleLocationAnnotations from "../utils/allowsMultipleLocationAnnotations";
 import isBusinessObjectsTreeListing from "../utils/isBusinessObjectsTreeListing";
+import { getTagLinks } from "../utils/tagLinks";
 import useUpdateListingNotesAppConfig from "Features/notesApp/hooks/useUpdateListingNotesAppConfig";
 import { setBooleanSetting } from "Features/notesApp/utils/notesAppListingSettings";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
@@ -127,6 +131,10 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
   const numberingCaptionS =
     "Écrit la numérotation de l'arborescence (1, 1.1, 1.2…) dans le code des ouvrages. Les codes existants sont remplacés.";
   const treeModeS = "Mode arbre (hiérarchie)";
+  const tagLinksS = "Relier depuis les tags";
+  const tagLinksSyncS = "Mettre à jour les liens";
+  const tagLinksCaptionS =
+    "Relie par gabarit, pour chaque quantité configurée par tag, les gabarits du scope portant ses tags et leur applique la formule du tag. Aucun lien existant n'est retiré.";
   const canLocateS = "Localisation sur les plans";
   const canLocateCaptionS =
     "Les ouvrages peuvent être localisés sur les plans : dessiner un gabarit de localisation crée l'annotation principale de l'ouvrage. Les localisations existantes sont conservées.";
@@ -196,6 +204,24 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
   // codes card / location opt-in: types carrying them only
   const hasCode = Boolean(listingType.features.code);
   const hasLocate = Boolean(listingType.features.locate);
+  // "Relier depuis les tags": quantity-carrying types only (no templates
+  // query for the others)
+  const hasQuantities = Boolean(listingType.features.quantities);
+  const hasHoursBudget = Boolean(listingType.features.hoursBudget);
+  const scopeTags = useScopeAnnotationTags({
+    annotationTemplates: hasQuantities ? undefined : [],
+  });
+  const syncTagLinks = useSyncBusinessObjectsTagLinks();
+  const [syncingTagLinks, setSyncingTagLinks] = useState(false);
+  const tagLinkedObjectIds = (businessObjects ?? [])
+    .filter((o) => getTagLinks(o).length > 0)
+    .map((o) => o.id);
+  const tagLinksCountS =
+    tagLinkedObjectIds.length === 0
+      ? "Aucune ligne configurée par tag"
+      : `${tagLinkedObjectIds.length} ligne${
+          tagLinkedObjectIds.length > 1 ? "s" : ""
+        } configurée${tagLinkedObjectIds.length > 1 ? "s" : ""} par tag`;
   // Krnet "Mode arbre": tree (sub-objects, level navigation) or flat list
   const isTree = isBusinessObjectsTreeListing(listing);
   const updateNotesAppConfig = useUpdateListingNotesAppConfig(listing);
@@ -297,6 +323,16 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
     updateNotesAppConfig.updateSettings((s) =>
       setBooleanSetting(s, "treeMode", e.target.checked)
     );
+  }
+
+  async function handleSyncTagLinks() {
+    setSyncingTagLinks(true);
+    await syncTagLinks({
+      businessObjectIds: tagLinkedObjectIds,
+      annotationTemplates: scopeTags.annotationTemplates,
+      hasHoursBudget,
+    });
+    setSyncingTagLinks(false);
   }
 
   async function handleToggleCanLocate(e) {
@@ -510,6 +546,46 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
               </Typography>
             </Box>
           </WhiteSectionGeneric>
+
+          {hasQuantities && (
+            <WhiteSectionGeneric>
+              <Box sx={{ p: 1 }}>
+                <WhiteSectionTitle>{tagLinksS}</WhiteSectionTitle>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    mt: 0.5,
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{ flex: 1, minWidth: 0 }}
+                  >
+                    {tagLinksCountS}
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    disabled={tagLinkedObjectIds.length === 0 || syncingTagLinks}
+                    onClick={handleSyncTagLinks}
+                    sx={{ flexShrink: 0, textTransform: "none" }}
+                  >
+                    {tagLinksSyncS}
+                  </Button>
+                </Box>
+                <Typography
+                  variant="caption"
+                  sx={{ display: "block", mt: 0.5, color: "text.secondary" }}
+                >
+                  {tagLinksCaptionS}
+                </Typography>
+              </Box>
+            </WhiteSectionGeneric>
+          )}
 
           {hasLocate && (
             <WhiteSectionGeneric>
