@@ -10,6 +10,7 @@ import { getMeshingCommandDisabledState } from "../../utils/meshingCommandState"
 export default {
   key: "DELETE_ALL_MESHES",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Supprimer toutes les mailles",
   Icon: DeleteSweepIcon,
   Button: ButtonDeleteAllMeshes,

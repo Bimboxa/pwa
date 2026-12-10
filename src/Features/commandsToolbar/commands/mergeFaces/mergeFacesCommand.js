@@ -12,6 +12,7 @@ import { getThreedToolState } from "../../utils/drawToolCommandState";
 export default {
   key: "MERGE_FACES",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Fusionner des faces",
   Icon: IconMergeFaces,
   editors: [EDITOR_3D],

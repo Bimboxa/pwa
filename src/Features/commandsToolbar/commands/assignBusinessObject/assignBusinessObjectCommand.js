@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "ASSIGN_BUSINESS_OBJECT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Affecter les annotations à l'intérieur",
   Icon: SelectAll,
   Button: ButtonAssignBusinessObject,

@@ -54,7 +54,7 @@ export function getRememberedTemplatelessShapeKey(ctx) {
 // « D » shape of the Dessin module.
 export default function createTemplatelessDrawCommand(
   shapeKey,
-  { Icon, usesSelection, meshes = false } = {}
+  { Icon, usesSelection, tags, meshes = false } = {}
 ) {
   const shape = TEMPLATELESS_DRAWING_SHAPES.find((s) => s.key === shapeKey);
   if (!shape) throw new Error(`Unknown templateless shape ${shapeKey}`);
@@ -82,6 +82,7 @@ export default function createTemplatelessDrawCommand(
   return {
     key: `DRAW_${shapeKey}`,
     usesSelection,
+    tags,
     label: `Dessiner — ${shape.label}`,
     Icon,
     icon: Icon ? undefined : shape.icon,

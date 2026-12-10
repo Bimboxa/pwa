@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "CLOSE_WALL_FOOTPRINT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Retirer l'empreinte des murs",
   Icon: IconCloseWallFootprint,
   Button: ButtonCloseWallFootprint,

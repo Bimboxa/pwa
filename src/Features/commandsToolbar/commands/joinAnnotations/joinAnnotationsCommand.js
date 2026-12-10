@@ -7,6 +7,7 @@ import createToolGroupCommand from "../../utils/createToolGroupCommand";
 export default createToolGroupCommand({
   key: "JOIN_ANNOTATIONS",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Joindre",
   Icon: IconJoinAnnotations,
   editors: [EDITOR_2D],

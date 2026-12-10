@@ -21,6 +21,7 @@ import { DRAW_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
 export default {
   key: "DRAW_OFFSET_ZONE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Dessiner une zone décalée",
   Icon: IconOffsetZone,
   editors: [EDITOR_2D],

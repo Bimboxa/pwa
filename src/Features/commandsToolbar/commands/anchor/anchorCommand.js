@@ -12,6 +12,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "ANCHOR",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ancrer sur un voisin",
   Icon: IconAnchorSnap,
   editors: [EDITOR_2D],

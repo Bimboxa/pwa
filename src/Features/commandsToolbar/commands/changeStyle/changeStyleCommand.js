@@ -21,6 +21,7 @@ export { CHANGE_STYLE_MODE };
 export default {
   key: "CHANGE_STYLE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Changer de style",
   Icon: PaletteOutlinedIcon,
   Button: ButtonChangeStyle,

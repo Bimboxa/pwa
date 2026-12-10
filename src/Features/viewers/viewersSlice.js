@@ -85,6 +85,10 @@ const viewersInitialState = {
   // the Viewer — set by the scope creation flows, cleared when the scope
   // selection moves away.
   landOnDrawScopeId: null,
+  // Initial 3D camera pose declared by the scope's Krto configuration
+  // (`landing.camera3d`): set by the landing, consumed once by the 3D editor
+  // (ThreedLandingCamera) as soon as its renderer is ready.
+  pendingLandingCamera3d: null,
 };
 
 export const viewersSlice = createSlice({
@@ -172,6 +176,9 @@ export const viewersSlice = createSlice({
     setLandOnDrawScopeId: (state, action) => {
       state.landOnDrawScopeId = action.payload ?? null;
     },
+    setPendingLandingCamera3d: (state, action) => {
+      state.pendingLandingCamera3d = action.payload ?? null;
+    },
   },
   extraReducers: (builder) => {
     // A baseMap hidden in one scope must not open the next one blank:
@@ -222,6 +229,7 @@ export const {
   setBaseMapsSceneWireframe,
   setInitialFitDoneForScopeId,
   setLandOnDrawScopeId,
+  setPendingLandingCamera3d,
   //
 } = viewersSlice.actions;
 

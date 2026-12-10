@@ -9,6 +9,7 @@ export default createToolGroupCommand({
   // The cut targets the clicked annotation, but cutting is a natural next
   // step on a selected one: kept in the toolbar on a selection.
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Retirer un segment",
   Icon: IconCutLine,
   editors: [EDITOR_2D],

@@ -22,6 +22,7 @@ export { HIDE_ANNOTATION_MODE };
 export default {
   key: "HIDE_ANNOTATION",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Masquer l'annotation",
   Icon: VisibilityOffOutlinedIcon,
   Button: ButtonHideAnnotation,

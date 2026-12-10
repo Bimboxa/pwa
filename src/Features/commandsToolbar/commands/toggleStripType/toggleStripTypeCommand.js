@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "TOGGLE_STRIP_TYPE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Basculer ligne ↔ bande (mur)",
   Icon: Cached,
   Button: ButtonToggleStripType,

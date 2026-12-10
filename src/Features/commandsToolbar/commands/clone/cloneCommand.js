@@ -18,6 +18,7 @@ import {
 export default {
   key: "CLONE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Dupliquer",
   Icon: ContentCopy,
   Button: ButtonClone,

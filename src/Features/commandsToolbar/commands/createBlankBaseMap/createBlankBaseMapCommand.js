@@ -15,12 +15,21 @@ import { DRAW_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
 // base map, which becomes the main one. A second click on the armed button
 // cancels. Offered next to « Déplacer » / « Tourner le fond de plan », with
 // the same availability.
+// Hotkey « F » (3D editor) arms the placement; once armed, the placement owns
+// its letters (canFireCommandHotkey), so « F » then cycles the page format.
+// The meshing mode keeps its own « F » (merge adjacent faces).
 export default {
   key: "CREATE_BLANK_BASE_MAP",
   usesSelection: false,
   label: "Ajouter un fond de plan (page blanche)",
   Icon: IconCreateBaseMap,
   editors: [EDITOR_3D],
+  hotkey: {
+    key: "f",
+    plainOnly: true,
+    editors: [EDITOR_3D],
+    yieldWhen: (state) => Boolean(state.threedEditor?.meshingMode?.active),
+  },
   getState(ctx) {
     if (ctx.viewerKey === "THREED" || ctx.viewerKey === "SCOPE") {
       return { enabled: false, reason: "Module en lecture seule" };

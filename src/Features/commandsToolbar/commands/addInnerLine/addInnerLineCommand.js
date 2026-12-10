@@ -12,6 +12,7 @@ const hasLines = (lines) => (lines || []).some((l) => l?.points?.length >= 2);
 export default createPolygonLineCommand({
   key: "ADD_INNER_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter une ligne intérieure",
   Icon: Polyline,
   drawingMode: "ADD_INNER_LINE",

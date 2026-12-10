@@ -10,6 +10,8 @@ import UnfoldLess from "@mui/icons-material/UnfoldLess";
 import UnfoldMore from "@mui/icons-material/UnfoldMore";
 import ViewHeadline from "@mui/icons-material/ViewHeadline";
 
+import { storeListingsDisplayModeInLocalStorage } from "../services/listingsDisplayModeLocalStorage";
+
 // ---------------------------------------------------------------------------
 // ToggleListingsDisplayMode — display mode of the listings, in the "Listes
 // d'annotations" header (BandActiveListing):
@@ -20,7 +22,8 @@ import ViewHeadline from "@mui/icons-material/ViewHeadline";
 //   its annotation templates under it.
 // Derived from two redux flags (popperMapListings.compact and
 // .listingsPanelExpanded), so the selector state is found back when leaving
-// the compact mode from another surface.
+// the compact mode from another surface. The picked mode is the user's
+// preference, kept in localStorage (COMPACT by default).
 // ---------------------------------------------------------------------------
 
 export default function ToggleListingsDisplayMode({ showCompact = false }) {
@@ -56,6 +59,7 @@ export default function ToggleListingsDisplayMode({ showCompact = false }) {
   function handleChange(e, nextValue) {
     e.stopPropagation();
     if (!nextValue) return;
+    storeListingsDisplayModeInLocalStorage(nextValue);
     if (nextValue === "COMPACT") {
       dispatch(setCompact(true));
       return;

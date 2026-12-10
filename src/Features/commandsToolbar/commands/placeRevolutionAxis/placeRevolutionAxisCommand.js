@@ -24,6 +24,7 @@ export const VERTICAL_BASE_MAP_ONLY_REASON =
 export default {
   key: "PLACE_REVOLUTION_AXIS",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Axe sur plan de coupe",
   Icon: IconPlaceRevolutionAxis,
   editors: [EDITOR_2D],

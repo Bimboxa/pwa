@@ -11,6 +11,7 @@ export const SETTING_OUT_TYPES = ["POLYLINE"];
 export default {
   key: "SETTING_OUT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Calepiner",
   Icon: IconSettingOut,
   Button: ButtonSettingOut,

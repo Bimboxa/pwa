@@ -7,6 +7,7 @@ import createPolygonLineCommand from "../../utils/createPolygonLineCommand";
 export default createPolygonLineCommand({
   key: "ADD_GUIDE_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter une ligne guide",
   Icon: Timeline,
   drawingMode: "ADD_GUIDE_LINE",

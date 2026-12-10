@@ -14,6 +14,7 @@ import { getMeshingCommandDisabledState } from "../../utils/meshingCommandState"
 export default {
   key: "CREATE_MESHES",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Mailler",
   Icon: GridOnIcon,
   Button: ButtonCreateMeshes,

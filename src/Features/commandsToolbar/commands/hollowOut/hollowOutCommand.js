@@ -22,6 +22,7 @@ import {
 export default {
   key: "HOLLOW_OUT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Évider (découper par les annotations qui recoupent)",
   Icon: IconHollowOut,
   hotkey: { key: "e", editors: [EDITOR_2D] },

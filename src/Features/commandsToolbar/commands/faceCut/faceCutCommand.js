@@ -10,6 +10,7 @@ import createToolGroupCommand from "../../utils/createToolGroupCommand";
 export default createToolGroupCommand({
   key: "FACE_CUT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Coupe face",
   Icon: IconFaceCut,
   editors: [EDITOR_3D],

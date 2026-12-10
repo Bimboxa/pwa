@@ -18,6 +18,7 @@ const PICK_IN_PROGRESS_REASON = "Un mode de sélection est déjà actif";
 export default {
   key: "EXTRUDE_ALONG_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Extruder le long d'une ligne",
   Icon: IconExtrudeAlongLine,
   getState(ctx) {

@@ -13,6 +13,7 @@ import { getThreedToolState } from "../../utils/drawToolCommandState";
 export default {
   key: "EXTRUDE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Extruder",
   Icon: IconExtrudeFace,
   editors: [EDITOR_3D],

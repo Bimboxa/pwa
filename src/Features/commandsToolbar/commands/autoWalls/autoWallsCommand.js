@@ -7,6 +7,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "AUTO_WALLS",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Parois auto",
   Icon: IconAutoWalls,
   Button: ButtonAutoWalls,

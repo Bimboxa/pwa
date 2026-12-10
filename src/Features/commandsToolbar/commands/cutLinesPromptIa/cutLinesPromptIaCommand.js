@@ -12,6 +12,7 @@ import { getMeshingCommandDisabledState } from "../../utils/meshingCommandState"
 export default {
   key: "CUT_LINES_PROMPT_IA",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Ligne de coupe – prompt IA",
   Icon: SmartToyOutlinedIcon,
   Button: ButtonCutLinesPromptIa,

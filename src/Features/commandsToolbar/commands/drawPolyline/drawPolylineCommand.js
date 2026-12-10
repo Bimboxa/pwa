@@ -3,4 +3,5 @@ import createTemplatelessDrawCommand from "../../utils/createTemplatelessDrawCom
 // « Dessiner — POLYLINE » (templateless draft, hotkey D when last used).
 export default createTemplatelessDrawCommand("POLYLINE", {
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
 });

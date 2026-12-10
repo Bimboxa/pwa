@@ -15,6 +15,7 @@ const TYPES_REASON = "Sélectionnez exactement deux lignes ou surfaces";
 export default {
   key: "ADD_INTERSECTION_POINTS",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter les points d'intersection",
   Icon: IconIntersectionPoint,
   getState(ctx) {
