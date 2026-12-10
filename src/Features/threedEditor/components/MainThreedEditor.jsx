@@ -1619,8 +1619,11 @@ export default function MainThreedEditor() {
         subtractSourceAnnotationIdRef.current ||
         subtractTargetAnnotationIdRef.current
       );
-      const { linkingBusinessObjectId: linkingId, linkingMode } =
-        store.getState().businessObjects;
+      const {
+        linkingBusinessObjectId: linkingId,
+        linkingMode,
+        linkingByTemplate,
+      } = store.getState().businessObjects;
       const isPickMode =
         isSubtractionPick ||
         Boolean(sweepProfileAnnotationIdRef.current) ||
@@ -2072,6 +2075,7 @@ export default function MainThreedEditor() {
                   annotationId: nodeId,
                   linkingBusinessObjectId: linkingId,
                   linkingMode,
+                  linkingByTemplate,
                   dispatch,
                 });
               }

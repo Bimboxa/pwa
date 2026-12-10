@@ -674,6 +674,9 @@ const InteractionLayer = forwardRef(({
   // Business-object link mode (clicks toggle links to this "Ouvrages" object)
   const linkingBusinessObjectId = useSelector((s) => s.businessObjects.linkingBusinessObjectId);
   const linkingMode = useSelector((s) => s.businessObjects.linkingMode);
+  const linkingByTemplate = useSelector(
+    (s) => s.businessObjects.linkingByTemplate
+  );
   // Work-package link mode (clicks move annotations into this PLANNING package)
   const linkingWorkPackageId = useSelector((s) => s.businessObjects.linkingWorkPackageId);
   const selectedProjectId = useSelector((s) => s.projects.selectedProjectId);
@@ -6985,6 +6988,7 @@ const InteractionLayer = forwardRef(({
           annotationId: hit.dataset.nodeId,
           linkingBusinessObjectId,
           linkingMode,
+          linkingByTemplate,
           dispatch,
         });
       }

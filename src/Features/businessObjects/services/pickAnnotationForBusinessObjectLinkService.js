@@ -8,16 +8,19 @@ import {
 
 import toggleAnnotationBusinessObjectLinkService from "./toggleAnnotationBusinessObjectLinkService";
 import toggleAnnotationBusinessObjectExclusionService from "./toggleAnnotationBusinessObjectExclusionService";
+import linkAnnotationTemplateToBusinessObjectService from "./linkAnnotationTemplateToBusinessObjectService";
 
 // Picking mode click on an annotation (2D InteractionLayer and 3D
 // MainThreedEditor share it): toggles the annotation's N-N link to the armed
 // business object — or, in the EXCLUDE flavour, its exclusion from the
-// object's "Lien par gabarit" —, refreshes the Dexie mirrors and toasts the
+// object's "Lien par gabarit"; with linkingByTemplate (LINK flavour), links
+// the whole template of the annotation instead —, refreshes the Dexie mirrors and toasts the
 // outcome. The caller stays in the mode (only Escape exits it).
 export default async function pickAnnotationForBusinessObjectLinkService({
   annotationId,
   linkingBusinessObjectId,
   linkingMode,
+  linkingByTemplate,
   dispatch,
 }) {
   if (!annotationId || !linkingBusinessObjectId) return;
@@ -47,6 +50,32 @@ export default async function pickAnnotationForBusinessObjectLinkService({
               }
             : {
                 message: `Annotation réintégrée dans "${businessObject.label}"`,
+                severity: "success",
+              }
+      )
+    );
+    return;
+  }
+
+  if (linkingByTemplate) {
+    const { result, label } =
+      await linkAnnotationTemplateToBusinessObjectService({
+        businessObject,
+        annotationId,
+      });
+    if (result === "skipped") return;
+    if (result === "linked") dispatch(triggerBusinessObjectsUpdate());
+    dispatch(
+      setToaster(
+        result === "noTemplate"
+          ? {
+              message: "Cette annotation n'a pas de gabarit",
+              severity: "warning",
+            }
+          : result === "already"
+            ? { message: "Gabarit déjà relié", severity: "info" }
+            : {
+                message: `Gabarit "${label ?? "?"}" lié à "${businessObject.label}"`,
                 severity: "success",
               }
       )

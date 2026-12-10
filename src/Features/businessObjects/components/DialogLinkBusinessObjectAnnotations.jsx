@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 
 import {
+  Box,
   Button,
   Checkbox,
   Dialog,
@@ -9,24 +11,27 @@ import {
   DialogTitle,
   List,
   ListItemButton,
-  ListItemText,
   Typography,
 } from "@mui/material";
 
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
+import AvatarListing from "Features/listings/components/AvatarListing";
+
+import useListings from "Features/listings/hooks/useListings";
+
+import sortAnnotationTemplatesByOrder from "Features/annotations/utils/sortAnnotationTemplatesByOrder";
 
 import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 
-// "+" of the "Annotations liées" section ("Quantités" tab): how to link
-// annotations to the business object. Step MODE: "Par annotation" (the
-// existing picking mode on the map, one rel per clicked annotation) or
-// "Par gabarit" (whole-template link: every annotation of the template in the
-// scope, present and future). Step TEMPLATE: the templates having
-// annotations in the scope, not linked by template yet — multi-select.
+// "Par gabarit" button of the "Annotations liées" section ("Quantités" tab):
+// whole-template link of the business object (every annotation of the
+// template in the scope, present and future). Lists the templates having
+// annotations in the scope, not linked by template yet — multi-select,
+// grouped by listing in the order of the Dessin popper (listings by rank,
+// templates by orderIndex with their groups kept together).
 // annotations: every annotation in scope; annotationTemplateById: templates
 // index; spriteImage: the templates sprite (rows show the template icon and
-// color, like the quantity cards); onLinkByAnnotation(): the caller enters
-// the picking mode; onLinkByTemplate(annotationTemplateIds).
+// color, like the quantity cards); onLinkByTemplate(annotationTemplateIds).
 export default function DialogLinkBusinessObjectAnnotations({
   open,
   businessObject,
@@ -34,34 +39,30 @@ export default function DialogLinkBusinessObjectAnnotations({
   annotationTemplateById,
   spriteImage,
   onClose,
-  onLinkByAnnotation,
   onLinkByTemplate,
 }) {
   // strings
 
-  const titleS = "Lier des annotations";
-  const byAnnotationS = "Par annotation";
-  const byAnnotationHelperS =
-    "Cliquez les annotations à lier sur le plan (mode liaison).";
-  const byTemplateS = "Par gabarit";
-  const byTemplateHelperS =
-    "Toutes les annotations du gabarit dans le scope, présentes et futures (exclusions possibles ensuite).";
   const templateTitleS = "Lier par gabarit";
   const emptyS = "Aucun gabarit à lier dans ce scope";
+  const otherListingS = "Autres";
   const cancelS = "Annuler";
-  const backS = "Retour";
   const linkS = "Lier";
 
-  // state — "MODE" | "TEMPLATE"
+  // data — annotation listings of the scope, in the selector's rank order
 
-  const [step, setStep] = useState("MODE");
+  const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
+  const { value: listings } = useListings({
+    filterByScopeId: selectedScopeId,
+    filterByEntityModelType: "LOCATED_ENTITY",
+  });
+
+  // state
+
   const [selection, setSelection] = useState([]);
 
   useEffect(() => {
-    if (open) {
-      setStep("MODE");
-      setSelection([]);
-    }
+    if (open) setSelection([]);
   }, [open]);
 
   // helpers — templates with annotations in scope, not linked by template
@@ -75,13 +76,39 @@ export default function DialogLinkBusinessObjectAnnotations({
     });
     return [...ids]
       .filter((id) => !linked.has(id) && annotationTemplateById?.[id])
-      .map((id) => annotationTemplateById[id])
-      .sort((a, b) =>
-        (a.label ?? "").localeCompare(b.label ?? "", "fr", {
-          sensitivity: "base",
-        })
-      );
+      .map((id) => annotationTemplateById[id]);
   }, [annotations, annotationTemplateById, businessObject]);
+
+  // Same classification as the Dessin popper: one block per listing (rank
+  // order), templates in their listing order. Templates of a listing out of
+  // the scope's selector end in a last "Autres" block.
+  const templateGroups = useMemo(() => {
+    const templatesByListingId = new Map();
+    templates.forEach((template) => {
+      const key = template.listingId ?? null;
+      if (!templatesByListingId.has(key)) templatesByListingId.set(key, []);
+      templatesByListingId.get(key).push(template);
+    });
+    const groups = [];
+    (listings ?? []).forEach((listing) => {
+      const items = templatesByListingId.get(listing.id);
+      if (!items) return;
+      templatesByListingId.delete(listing.id);
+      groups.push({
+        key: listing.id,
+        listing,
+        templates: sortAnnotationTemplatesByOrder(items),
+      });
+    });
+    const others = [...templatesByListingId.values()].flat();
+    if (others.length > 0)
+      groups.push({
+        key: "__OTHERS__",
+        listing: null,
+        templates: sortAnnotationTemplatesByOrder(others),
+      });
+    return groups;
+  }, [templates, listings]);
 
   // handlers
 
@@ -102,44 +129,48 @@ export default function DialogLinkBusinessObjectAnnotations({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      {step === "MODE" ? (
-        <>
-          <DialogTitle>{titleS}</DialogTitle>
-          <DialogContent sx={{ px: 1 }}>
-            <List dense disablePadding>
-              <ListItemButton onClick={onLinkByAnnotation}>
-                <ListItemText
-                  primary={byAnnotationS}
-                  secondary={byAnnotationHelperS}
-                />
-              </ListItemButton>
-              <ListItemButton onClick={() => setStep("TEMPLATE")}>
-                <ListItemText
-                  primary={byTemplateS}
-                  secondary={byTemplateHelperS}
-                />
-              </ListItemButton>
-            </List>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={onClose}>{cancelS}</Button>
-          </DialogActions>
-        </>
-      ) : (
-        <>
-          <DialogTitle>{templateTitleS}</DialogTitle>
-          <DialogContent sx={{ px: 1, py: 0 }}>
-            {templates.length === 0 ? (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ px: 2, py: 1 }}
+      <DialogTitle>{templateTitleS}</DialogTitle>
+      <DialogContent sx={{ px: 1, py: 0 }}>
+        {templates.length === 0 ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ px: 2, py: 1 }}
+          >
+            {emptyS}
+          </Typography>
+        ) : (
+          templateGroups.map((group) => (
+            <Box key={group.key} sx={{ mb: 1 }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  px: 2,
+                  py: 0.75,
+                  position: "sticky",
+                  top: 0,
+                  zIndex: 1,
+                  bgcolor: "background.paper",
+                }}
               >
-                {emptyS}
-              </Typography>
-            ) : (
+                {group.listing && (
+                  <AvatarListing listing={group.listing} size={22} />
+                )}
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  noWrap
+                  sx={{ fontWeight: "bold", minWidth: 0 }}
+                >
+                  {group.listing
+                    ? (group.listing.name ?? group.listing.label)
+                    : otherListingS}
+                </Typography>
+              </Box>
               <List dense disablePadding>
-                {templates.map((template) => {
+                {group.templates.map((template) => {
                   const selected = selection.includes(template.id);
                   return (
                     <ListItemButton
@@ -176,21 +207,20 @@ export default function DialogLinkBusinessObjectAnnotations({
                   );
                 })}
               </List>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setStep("MODE")}>{backS}</Button>
-            <Button onClick={onClose}>{cancelS}</Button>
-            <Button
-              variant="contained"
-              disabled={selection.length === 0}
-              onClick={handleLink}
-            >
-              {selection.length > 0 ? `${linkS} (${selection.length})` : linkS}
-            </Button>
-          </DialogActions>
-        </>
-      )}
+            </Box>
+          ))
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{cancelS}</Button>
+        <Button
+          variant="contained"
+          disabled={selection.length === 0}
+          onClick={handleLink}
+        >
+          {selection.length > 0 ? `${linkS} (${selection.length})` : linkS}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

@@ -7,7 +7,7 @@ import {
 } from "../businessObjectsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 
-import { Box, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
+import { Box, Button, InputBase, Tooltip, Typography } from "@mui/material";
 import { Add } from "@mui/icons-material";
 
 import db from "App/db/db";
@@ -43,9 +43,9 @@ function getRefQtyText(refQty) {
 // quantity summary (computed from the annotations feeding the object,
 // reference quantity — editable, saved on blur — and gap — absolute +
 // percentage) then one card per annotation template
-// (CardBusinessObjectTemplateQty). The "+" of the "Annotations liées"
-// heading opens DialogLinkBusinessObjectAnnotations: link "Par annotation"
-// (picking mode, rels) or "Par gabarit" (whole-template link,
+// (CardBusinessObjectTemplateQty). Two buttons under the "Annotations liées"
+// heading: "Par annotation" (picking mode, rels) and "Par gabarit"
+// (DialogLinkBusinessObjectAnnotations: whole-template link,
 // businessObject.linkedTemplateIds). The cards cover every annotation
 // feeding the object, the MAIN ones ("Localisation") included — the rollup
 // counts both.
@@ -73,7 +73,12 @@ export default function SectionBusinessObjectQuantities({
   const refS = "Quantité de référence";
   const gapS = "Écart";
   const templatesS = "Annotations liées";
-  const addLinkS = "Lier des annotations";
+  const byAnnotationS = "Par annotation";
+  const byAnnotationHelperS =
+    "Cliquez les annotations à lier sur le plan (mode liaison)";
+  const byTemplateS = "Par gabarit";
+  const byTemplateHelperS =
+    "Toutes les annotations du gabarit dans le scope, présentes et futures";
 
   // data
 
@@ -283,7 +288,6 @@ export default function SectionBusinessObjectQuantities({
   }
 
   function handleLinkByAnnotation() {
-    setOpenLinkDialog(false);
     dispatch(setLinkingBusinessObjectId(businessObject.id));
   }
 
@@ -357,15 +361,34 @@ export default function SectionBusinessObjectQuantities({
         ))}
       </WhiteSectionGeneric>
 
-      {/* heading + "+" (link dialog) */}
-      <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
-          {templatesS}
-        </Typography>
-        <Tooltip title={addLinkS} placement="top" arrow>
-          <IconButton size="small" onClick={() => setOpenLinkDialog(true)}>
-            <Add fontSize="small" />
-          </IconButton>
+      {/* heading + the two link buttons (picking mode / template dialog) */}
+      <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
+        {templatesS}
+      </Typography>
+      <Box sx={{ display: "flex", gap: 1 }}>
+        <Tooltip title={byAnnotationHelperS} placement="top" arrow>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Add fontSize="small" />}
+            onClick={handleLinkByAnnotation}
+            sx={{ flex: 1, minWidth: 0, textTransform: "none" }}
+          >
+            {byAnnotationS}
+          </Button>
+        </Tooltip>
+        <Tooltip title={byTemplateHelperS} placement="top" arrow>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Add fontSize="small" />}
+            onClick={() => setOpenLinkDialog(true)}
+            sx={{ flex: 1, minWidth: 0, textTransform: "none" }}
+          >
+            {byTemplateS}
+          </Button>
         </Tooltip>
       </Box>
       {rows.length === 0 ? (
@@ -408,7 +431,6 @@ export default function SectionBusinessObjectQuantities({
           annotationTemplateById={annotationTemplateById}
           spriteImage={spriteImage}
           onClose={() => setOpenLinkDialog(false)}
-          onLinkByAnnotation={handleLinkByAnnotation}
           onLinkByTemplate={handleLinkByTemplate}
         />
       )}
