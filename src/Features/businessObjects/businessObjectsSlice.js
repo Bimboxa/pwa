@@ -65,6 +65,11 @@ const businessObjectsInitialState = {
   // "Lien par gabarit" (excludedAnnotationIds). Meaningful only while
   // linkingBusinessObjectId is set; back to "LINK" whenever it is cleared.
   linkingMode: "LINK",
+  // LINK picking mode option ("Lien par gabarit" switch of the helper): a
+  // click links the whole TEMPLATE of the clicked annotation
+  // (linkedTemplateIds) instead of the annotation. A user preference of the
+  // session: kept when the picking mode is left and armed again.
+  linkingByTemplate: false,
   // picking mode: work package armed for link/unlink clicks on the map
   // (one live link per annotation and listing — replace rule)
   linkingWorkPackageId: null,
@@ -166,6 +171,9 @@ export const businessObjectsSlice = createSlice({
       state.linkingMode = id ? mode : "LINK";
       if (id) state.linkingWorkPackageId = null;
     },
+    setLinkingByTemplate: (state, action) => {
+      state.linkingByTemplate = Boolean(action.payload);
+    },
     setTreeStateFilter: (state, action) => {
       state.treeStateFilter = action.payload ?? "ALL";
     },
@@ -205,6 +213,7 @@ export const {
   setTreeMode,
   setTreeScopeId,
   setLinkingBusinessObjectId,
+  setLinkingByTemplate,
   setTreeStateFilter,
   setListingsPanelExpanded,
 } = businessObjectsSlice.actions;

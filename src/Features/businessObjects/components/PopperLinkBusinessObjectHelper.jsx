@@ -1,9 +1,19 @@
 import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { setLinkingBusinessObjectId } from "../businessObjectsSlice";
+import {
+  setLinkingBusinessObjectId,
+  setLinkingByTemplate,
+} from "../businessObjectsSlice";
 
-import { Box, IconButton, Paper, Typography } from "@mui/material";
+import {
+  Box,
+  FormControlLabel,
+  IconButton,
+  Paper,
+  Switch,
+  Typography,
+} from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import CloseIcon from "@mui/icons-material/Close";
@@ -13,17 +23,23 @@ import db from "App/db/db";
 import IconAnnotationLinkAdd from "Features/icons/IconAnnotationLinkAdd";
 import IconAnnotationLinkRemove from "Features/icons/IconAnnotationLinkRemove";
 import SectionShortcutHelpers from "Features/annotations/components/SectionShortcutHelpers";
+import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
+import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
 
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 import { getExcludedAnnotationIds } from "../utils/excludedAnnotationIds";
+import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 import { softGradientCardSx } from "Features/dashboard/utils/dashboardStyles";
 
 // ---------------------------------------------------------------------------
 // PopperLinkBusinessObjectHelper — floating helper shown while the
 // business-object picking mode is armed (LINK: annotation clicks toggle a
 // rel; EXCLUDE: they toggle an exclusion from the "Lien par gabarit").
+// LINK mode carries the "Lien par gabarit" switch: on, a click links the
+// whole template of the clicked annotation and the helper lists the
+// templates already linked (a click on one of them only toasts).
 //
 // Rendered by the helper chain of PopperMapListings IN PLACE of the listings
 // panel — the PopperDrawingHelper pattern (same card, drag handle and exit
@@ -42,6 +58,10 @@ export default function PopperLinkBusinessObjectHelper() {
   const isExcludeMode = useSelector(
     (s) => s.businessObjects.linkingMode === "EXCLUDE"
   );
+  const linkingByTemplate = useSelector(
+    (s) => s.businessObjects.linkingByTemplate
+  );
+  const isByTemplate = linkingByTemplate && !isExcludeMode;
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
@@ -55,6 +75,18 @@ export default function PopperLinkBusinessObjectHelper() {
   const { value: rels } = useRelsBusinessObjectAnnotation({
     businessObjectId: linkingBusinessObjectId,
   });
+
+  // templates linked by template (shown while the switch is on), in link
+  // order; a deleted template is dropped
+  const linkedTemplateIdsKey = getLinkedTemplateIds(businessObject).join(",");
+  const linkedTemplates = useLiveQuery(async () => {
+    if (!isByTemplate || !linkedTemplateIdsKey) return [];
+    const templates = await db.annotationTemplates.bulkGet(
+      linkedTemplateIdsKey.split(",")
+    );
+    return templates.filter((t) => t && !t.deletedAt);
+  }, [isByTemplate, linkedTemplateIdsKey]);
+  const spriteImage = useAnnotationSpriteImage();
 
   // the object's listing type says whether the object carries a color
   // (listingsById = Dexie mirror kept by dexieSyncService)
@@ -75,7 +107,9 @@ export default function PopperLinkBusinessObjectHelper() {
 
   const count = isExcludeMode
     ? getExcludedAnnotationIds(businessObject).length
-    : (rels?.length ?? 0);
+    : isByTemplate
+      ? (linkedTemplates?.length ?? 0)
+      : (rels?.length ?? 0);
   const plural = count > 1 ? "s" : "";
 
   // strings
@@ -84,10 +118,15 @@ export default function PopperLinkBusinessObjectHelper() {
   const titleS = `${modeS} — ${businessObject?.label ?? ""}`;
   const instructionS = isExcludeMode
     ? "Cliquez sur une annotation d'un gabarit lié pour l'exclure du calcul, un second clic la réintègre."
-    : "Cliquez sur une annotation pour la lier à l'ouvrage, un second clic la délie.";
+    : isByTemplate
+      ? "Cliquez sur une annotation pour lier son gabarit à l'ouvrage : toutes ses annotations, présentes et futures."
+      : "Cliquez sur une annotation pour la lier à l'ouvrage, un second clic la délie.";
   const countS = isExcludeMode
     ? `${count} annotation${plural} exclue${plural}`
-    : `${count} annotation${plural} liée${plural}`;
+    : isByTemplate
+      ? `${count} gabarit${plural} relié${plural}`
+      : `${count} annotation${plural} liée${plural}`;
+  const byTemplateS = "Lien par gabarit";
   const escapeS = isExcludeMode
     ? "Quitter le mode exclusion"
     : "Quitter le mode liaison";
@@ -195,6 +234,54 @@ export default function PopperLinkBusinessObjectHelper() {
             {countS}
           </Typography>
         </Box>
+
+        {isByTemplate && linkedTemplates?.length > 0 && (
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 0.5,
+              maxHeight: 180,
+              overflowY: "auto",
+            }}
+          >
+            {linkedTemplates.map((template) => (
+              <Box
+                key={template.id}
+                sx={{ display: "flex", alignItems: "center", gap: 1 }}
+              >
+                <AnnotationTemplateIcon
+                  template={template}
+                  size={18}
+                  spriteImage={spriteImage}
+                />
+                <Typography variant="caption" noWrap sx={{ minWidth: 0 }}>
+                  {template.label}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+
+        {!isExcludeMode && (
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                color="secondary"
+                checked={isByTemplate}
+                onChange={(e) => {
+                  dispatch(setLinkingByTemplate(e.target.checked));
+                  // the switch is an INPUT: left focused, it would swallow
+                  // the editors' Escape (they ignore keys typed in inputs)
+                  e.target.blur();
+                }}
+              />
+            }
+            label={<Typography variant="caption">{byTemplateS}</Typography>}
+            sx={{ ml: 0, gap: 0.5 }}
+          />
+        )}
 
         <SectionShortcutHelpers shortcuts={[{ key: "Esc", label: escapeS }]} />
       </Box>
