@@ -6,14 +6,13 @@ import {
   setCapturePanelCondensed,
   setImageModeAspectRatio,
   setImageModeBorder,
-  setImageModeExportMode,
+  setImageModeHighRes,
   setImageModeLegendOverlay,
   setImageModePageFormat,
   setImageModeTitle,
   setImageModeTitleBlock,
 } from "../mapEditorSlice";
 
-import { selectCaptureHostViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import {
   selectImagesDisplayMode,
   selectImagesPhotosHidden,
@@ -38,16 +37,13 @@ import {
   BorderOuter,
   BrandingWatermark,
   Close,
-  ContentCopy,
+  Hd,
   CropLandscape,
   CropPortrait,
   CropSquare,
-  Image as ImageIcon,
   ListAlt,
   Numbers,
-  PhotoCamera,
   PhotoLibrary,
-  PictureAsPdf,
   Title,
   Tune,
   Wallpaper,
@@ -85,13 +81,6 @@ const PAGE_FORMAT_OPTIONS = [pageFormatOption("A4"), pageFormatOption("A3")];
 const LOCKED_PAGE_FORMAT_OPTIONS = ["A4", "A3", "A2", "A1", "A0"].map(
   pageFormatOption
 );
-
-const EXPORT_MODE_OPTIONS = [
-  { value: "pdf", label: "PDF", icon: <PictureAsPdf /> },
-  { value: "png", label: "PNG", icon: <ImageIcon /> },
-  { value: "clipboard", label: "Presse-papier", icon: <ContentCopy /> },
-  { value: "pov", label: "Point de vue", icon: <PhotoCamera /> },
-];
 
 const IMAGES_MODE_OPTIONS = IMAGES_DISPLAY_MODE_OPTIONS.map(
   ({ key, label, Icon }) => ({ value: key, label, icon: <Icon /> })
@@ -223,9 +212,10 @@ function BandDivider() {
 
 // Condensed format of the capture tool's right panel: a black band of icon
 // buttons for the options used while framing (frame, border, title, legend,
-// export format), grouped by dividers. The full tabbed panel
+// high definition), grouped by dividers. The export format is picked from the
+// capture button's dropdown (ButtonSaveCapture). The full tabbed panel
 // (PanelCaptureTool) stays one click away via "Options"; every other setting
-// (file name, high definition, logo, labels, filters) lives there only.
+// (file name, logo, labels, filters) lives there only.
 export default function ToolbarCaptureCondensed() {
   const dispatch = useDispatch();
 
@@ -241,7 +231,7 @@ export default function ToolbarCaptureCondensed() {
   const qtiesS = "Qtés";
   const photosS = "Photos";
   const photosModeS = "Mode photos";
-  const exportS = "Export";
+  const highResS = "HD";
   const optionsS = "Options";
 
   // data
@@ -259,8 +249,7 @@ export default function ToolbarCaptureCondensed() {
   // pill of PopperImages (in situ / ex situ and the links are set there).
   const photosHidden = useSelector(selectImagesPhotosHidden);
   const imagesDisplayMode = useSelector(selectImagesDisplayMode);
-  const exportMode = useSelector((s) => s.mapEditor.imageModeExportMode);
-  const hostViewerKey = useSelector(selectCaptureHostViewerKey);
+  const highRes = useSelector((s) => s.mapEditor.imageModeHighRes);
 
   // helpers
 
@@ -268,14 +257,6 @@ export default function ToolbarCaptureCondensed() {
   const titleBlockVisible = Boolean(titleBlock?.visible);
   const legendVisible = legendOverlay?.visible ?? true;
   const showQty = legendOverlay?.showQty ?? true;
-
-  // The "Point de vue" mode captures through useCapturePovView, which only
-  // knows the MAP and THREED hosts.
-  const povModeAvailable =
-    hostViewerKey === "MAP" || hostViewerKey === "THREED";
-  const exportOptions = EXPORT_MODE_OPTIONS.map((option) =>
-    option.value === "pov" ? { ...option, disabled: !povModeAvailable } : option
-  );
 
   // handlers
 
@@ -414,13 +395,17 @@ export default function ToolbarCaptureCondensed() {
 
       <BandDivider />
 
-      {/* 4. format d'export */}
-      <ToolbarSelect
-        label={exportS}
-        tooltip="Format d'export"
-        options={exportOptions}
-        value={exportMode}
-        onChange={(value) => dispatch(setImageModeExportMode(value))}
+      {/* 4. haute définition (same state as the panel's switch) */}
+      <ToolbarButton
+        icon={<Hd />}
+        label={highResS}
+        tooltip={
+          highRes
+            ? "Désactiver la haute définition"
+            : "Activer la haute définition"
+        }
+        active={highRes}
+        onClick={() => dispatch(setImageModeHighRes(!highRes))}
       />
 
       <BandDivider />
