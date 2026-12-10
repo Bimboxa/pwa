@@ -281,6 +281,7 @@ import TransformToolBadge from "Features/annotationTransform/components/Transfor
 import { TRANSFORM_TOOL_MODES, ROTATE_ANNOTATION_MODE, isTransformToolMode } from "Features/annotationTransform/utils/transformToolModes";
 import { getTransformSession, useTransformPhase } from "Features/annotationTransform/services/transformSessionStore";
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
+import { usePxSizingMode } from "Features/mapEditorGeneric/hooks/usePxSizing";
 import {
   REFERENCE_POINT_DRAWING_MODE,
   REFERENCE_POINTS_SNAP_ID,
@@ -2357,10 +2358,18 @@ const InteractionLayer = forwardRef(({
   };
 
   // FREE_TEXT placement ghost (ScreenCursorV2, screen space): page pt →
-  // screen px = page scale × base map pose × camera zoom.
+  // screen px = page scale × base map pose × camera zoom. "SCREEN" px sizing
+  // (« Vue impression » off): one pt is one screen px.
+  const pxSizingMode = usePxSizingMode();
+  const pxSizingModeRef = useRef(pxSizingMode);
+  pxSizingModeRef.current = pxSizingMode;
   const updateFreeTextGhostScale = (cameraZoom) => {
     const draft = newAnnotationRef.current;
     if (draft?.type !== "FREE_TEXT") return;
+    if (pxSizingModeRef.current === "SCREEN") {
+      screenCursorRef.current?.setGhostScale(1);
+      return;
+    }
     const pageScale = getTextPageScale({
       pagePxPerPt,
       pageFormat: draft.pageFormat,

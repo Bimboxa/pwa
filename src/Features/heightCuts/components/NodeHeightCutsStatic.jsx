@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
 
 import {
   HEIGHT_CUT_PART_TYPE,
@@ -33,6 +34,7 @@ const LOWERED_TINT = { fill: "#fff", opacity: 0.3 };
 export default function NodeHeightCutsStatic({
   layer,
   annotation,
+  containerK,
   faces,
   traces,
   selectedPartId,
@@ -43,7 +45,10 @@ export default function NodeHeightCutsStatic({
   // data
 
   const annotationId = annotation?.id;
-  const pageScale = getCotePageScale(annotation);
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getCotePageScale(annotation),
+    containerK,
+  });
 
   const { solidD, dashedD, neutralD } = useMemo(
     () => buildEdgePaths(faces),

@@ -16,9 +16,10 @@ const baseMapsInitialState = {
   // specific subview (e.g. "position3d" from the left panel's Position 3D
   // section) — consumed and cleared by the panel.
   propertiesRequestedView: null,
-  // Dashed sheet of the print zone in the 2D editors (PrintZoneLayer):
-  // hidden by default, toggled from the base map properties panel.
-  showPrintZone: false,
+  // « Vue impression » of the 2D editors: dashed sheet of the print zone
+  // (PrintZoneLayer) + px / pt sizes in page points (usePxSizing). On by
+  // default, toggled from the bottom bar or the base map properties panel.
+  showPrintZone: true,
   // Point picked by the « Altitude d'un point du fond de plan » command
   // (Features/baseMapPointHeight), waiting for its dialog:
   // { baseMapId, worldY } (worldY: current absolute altitude, m) or null.

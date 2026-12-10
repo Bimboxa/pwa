@@ -17,6 +17,7 @@ import {
   IMAGE_CONNECTOR_DASH,
 } from "Features/imageAnnotations/utils/getImageConnectorConfig";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "../hooks/usePxSizing";
 import {
   IMAGE_BADGE_HEIGHT_PX,
   IMAGE_BADGE_WIDTH_PX,
@@ -103,6 +104,13 @@ export default memo(function NodeImageStatic({
   // from the Photos panel (never hidden, ex situ nor veiled by it).
   const isObject2D = Boolean(imageAnnotation.isObject2D);
 
+  // Page-pt → image-px scale of the connector end marker ("SCREEN" px sizing
+  // of the 2D editor: one pt is one screen px instead, usePxSizing).
+  const { unitScale: markerPageScale } = usePxSizing({
+    pageScale: getCotePageScale(imageAnnotation),
+    containerK,
+  });
+
   if (!src || (imagesHidden && !isObject2D)) return null;
 
   // Props pour le drag global (déplacement)
@@ -170,7 +178,7 @@ export default memo(function NodeImageStatic({
   // FREE_TEXT ink), not screen-constant. Its geometry is drawn for the
   // default size and scaled to `imageConnectorSize`.
   const markerScaleTransform = `scale(${
-    (getCotePageScale(imageAnnotation) * connectorSize) /
+    (markerPageScale * connectorSize) /
     DEFAULT_IMAGE_CONNECTOR_SIZE
   })`;
   // An arrow needs a visible line to follow: otherwise it falls back to a dot.

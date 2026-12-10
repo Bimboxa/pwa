@@ -4,6 +4,8 @@ import theme from "Styles/theme";
 import getRectangleSizeLocks from "Features/rectangles/utils/getRectangleSizeLocks";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import { usePxSizingMode } from "../hooks/usePxSizing";
 import getStrokeDasharray from "Features/mapEditorGeneric/utils/getStrokeDasharray";
 
 import NodeLabelStatic from "./NodeLabelStatic";
@@ -62,6 +64,10 @@ export default memo(function NodeRectangleStatic({
     // "Bordure" (getAnnotationBorderConfig): contour colour + width (screen
     // px); off = no contour (historical look).
     const border = getAnnotationBorderConfig(annotation);
+    // "PAGE" px sizing (2D editor with « Vue impression » on): the border
+    // width is a page point of the print zone, it scales with the plan.
+    const isPagePx = usePxSizingMode() === "PAGE";
+    const borderWidth = border.width * (isPagePx ? getCotePageScale(annotation) : 1);
 
     // Centres pour la rotation
     const cx = width / 2;
@@ -214,10 +220,10 @@ export default memo(function NodeRectangleStatic({
                     })}
                     {...(border.enabled && {
                         stroke: border.color,
-                        strokeWidth: border.width,
-                        vectorEffect: "non-scaling-stroke",
+                        strokeWidth: borderWidth,
+                        vectorEffect: isPagePx ? undefined : "non-scaling-stroke",
                         ...(border.type === "DASHED" && {
-                            strokeDasharray: getStrokeDasharray(border.width),
+                            strokeDasharray: getStrokeDasharray(borderWidth),
                         }),
                     })}
                 />

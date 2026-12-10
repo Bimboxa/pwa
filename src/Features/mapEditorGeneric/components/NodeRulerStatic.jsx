@@ -13,6 +13,7 @@ import {
   DEFAULT_COTE_UNIT,
 } from "Features/annotations/constants/coteDisplayDefaults";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import getRulerLabelPlacement, {
   getRulerFieldPlacement,
@@ -164,7 +165,12 @@ export default function NodeRulerStatic({
   const strokeOpacity = selected ? 1 : rawStrokeOpacity;
 
   // Page-pt → image-px scale of the ruler ink (print zone of the base map).
-  const pageScale = getCotePageScale(merged);
+  // "SCREEN" px sizing (2D editor, « Vue impression » off): one pt is one
+  // screen px instead (usePxSizing).
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getCotePageScale(merged),
+    containerK,
+  });
   const pageScaleTransform = `scale(${pageScale})`;
 
   // A PX stroke width reads as page points.

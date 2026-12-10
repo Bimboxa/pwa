@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { isTransformToolMode } from "Features/annotationTransform/utils/transformToolModes";
 
 import useUpdateAnnotation from "Features/annotations/hooks/useUpdateAnnotation";
+import usePxSizing from "../hooks/usePxSizing";
 import usePendingAnnotationUpdates, {
   setPendingAnnotationUpdates,
   markPendingAnnotationUpdatesCommitted,
@@ -130,10 +131,15 @@ export default function NodeFreeTextStatic({
   // CSS inside — fontSize, padding, width — is authored in page points).
   // imageLongSidePx is stamped by useAnnotationsV2 (the only place imageSize
   // is known); missing (foreign host) → scale 1 = plain image px.
-  const pageScale = getTextPageScale({
-    pagePxPerPt,
-    pageFormat,
-    imageLongSidePx,
+  // "SCREEN" px sizing (2D editor, « Vue impression » off): one pt is one
+  // screen px instead (usePxSizing).
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getTextPageScale({
+      pagePxPerPt,
+      pageFormat,
+      imageLongSidePx,
+    }),
+    containerK,
   });
 
   // UI handles (target dot, width handle, selection outline) keep a constant

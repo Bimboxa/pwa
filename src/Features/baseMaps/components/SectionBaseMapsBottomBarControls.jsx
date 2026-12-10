@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { Box } from "@mui/material";
 
 import ButtonSoloDimStyle from "Features/annotations/components/ButtonSoloDimStyle";
+import ToggleButtonPrintView from "./ToggleButtonPrintView";
 import SelectorBaseMapsImageMode from "./SelectorBaseMapsImageMode";
 import ButtonToggleOtherBaseMapsGreyed from "./ButtonToggleOtherBaseMapsGreyed";
 import SelectorBaseMapsScanMode from "./SelectorBaseMapsScanMode";
@@ -70,6 +71,7 @@ export default function SectionBaseMapsBottomBarControls() {
         },
       }}
     >
+      {is2dEditor && <ToggleButtonPrintView />}
       {isAnySoloActive && <ButtonSoloDimStyle />}
       <SelectorBaseMapsImageMode />
       {isDessinModule && <ButtonToggleOtherBaseMapsGreyed />}

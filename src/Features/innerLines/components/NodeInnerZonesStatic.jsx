@@ -1,4 +1,5 @@
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
 import { formatHeightCutDelta } from "Features/heightCuts/constants/heightCutConstants";
 
 import {
@@ -29,6 +30,7 @@ const LOWERED_TINT = { fill: "#fff", opacity: 0.3 };
 export default function NodeInnerZonesStatic({
   layer,
   annotation,
+  containerK,
   zones,
   selectedPartId,
   hoveredPartId,
@@ -38,7 +40,10 @@ export default function NodeInnerZonesStatic({
   // data
 
   const annotationId = annotation?.id;
-  const pageScale = getCotePageScale(annotation);
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getCotePageScale(annotation),
+    containerK,
+  });
 
   // render
 

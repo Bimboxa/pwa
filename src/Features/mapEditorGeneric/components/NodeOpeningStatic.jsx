@@ -5,6 +5,8 @@ import { darken } from "@mui/material/styles";
 import NodeSegmentLengthsStatic from "./NodeSegmentLengthsStatic";
 import applyOpeningLengthEditService from "Features/annotations/services/applyOpeningLengthEditService";
 import coerceAnnotationNumericFields from "Features/annotations/utils/coerceAnnotationNumericFields";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "../hooks/usePxSizing";
 import getDoorSwingGeometry from "Features/annotations/utils/getDoorSwingGeometry";
 import { getOpeningType } from "Features/annotations/utils/isOpeningAnnotation";
 
@@ -94,9 +96,16 @@ function NodeOpeningStatic({
 
   // Band thickness across the wall (CM → image px via the base map scale).
   const isCmUnit = strokeWidthUnit === "CM" && baseMapMeterByPx > 0;
+  // PX thickness: fixed on screen / page points of the print zone in the 2D
+  // editor (usePxSizing), plain image px elsewhere.
+  const { mode: pxSizingMode, unitScale: pxUnitScale } = usePxSizing({
+    pageScale: getCotePageScale(mergedAnnotation),
+    containerK,
+    enabled: !isCmUnit,
+  });
   const bandWidth = isCmUnit
     ? (strokeWidth * 0.01) / baseMapMeterByPx
-    : strokeWidth;
+    : strokeWidth * (pxSizingMode ? pxUnitScale : 1);
 
   const door = useMemo(
     () =>

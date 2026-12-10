@@ -8,6 +8,7 @@ import getAnnotationLabelStubConfig from "Features/annotations/utils/getAnnotati
 import getAnnotationLabelSizeConfig from "Features/annotations/utils/getAnnotationLabelSizeConfig";
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
 import useMapZoom from "../hooks/useMapZoom";
+import usePxSizing from "../hooks/usePxSizing";
 import getLabelLeaderGeometry from "../utils/getLabelLeaderGeometry";
 import { useDispatch } from "react-redux";
 import { triggerBusinessObjectsUpdate } from "Features/businessObjects/businessObjectsSlice";
@@ -110,13 +111,17 @@ export default function NodeLabelStatic({
         (elbowImageSize
             ? Math.max(elbowImageSize.width || 0, elbowImageSize.height || 0)
             : undefined);
-    const pageScale = isFixedSize
-        ? getTextPageScale({
-              pagePxPerPt,
-              pageFormat: sizeCfg.pageFormat,
-              imageLongSidePx: imageLongSide,
-          })
-        : 1;
+    // "SCREEN" px sizing (2D editor, « Vue impression » off): one pt is one
+    // screen px instead (usePxSizing) — the chip keeps its fixed-size layout.
+    const { unitScale: fixedPageScale } = usePxSizing({
+        pageScale: getTextPageScale({
+            pagePxPerPt,
+            pageFormat: sizeCfg.pageFormat,
+            imageLongSidePx: imageLongSide,
+        }),
+        containerK,
+    });
+    const pageScale = isFixedSize ? fixedPageScale : 1;
     // Sub-labels: S/M/L from getAnnotationLabelPropsFromAnnotation (page pt
     // in fixed mode, screen px otherwise).
     // Standalone: page pt in fixed mode, the historical 14px otherwise.

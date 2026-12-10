@@ -9,6 +9,7 @@ import {
   DEFAULT_COTE_UNIT,
 } from "Features/annotations/constants/coteDisplayDefaults";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
 import getCoteLabelText from "Features/annotations/utils/getCoteLabelText";
 import getCoteLabelStyleGeometry, {
   getCoteLabelOffsetFromAnchor,
@@ -114,7 +115,12 @@ export default function NodeCoteStatic({
   // Page-pt → image-px scale: the cote ink (text, halo, PX strokes, dashes) is
   // sized in points of the print zone, hence FIXED relative to the base map —
   // same rule as FREE_TEXT. Selection affordances stay screen-constant.
-  const pageScale = getCotePageScale(merged);
+  // "SCREEN" px sizing (2D editor, « Vue impression » off): one pt is one
+  // screen px instead (usePxSizing).
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getCotePageScale(merged),
+    containerK,
+  });
   const pageScaleTransform = `scale(${pageScale})`;
 
   // A PX stroke width reads as page points.
