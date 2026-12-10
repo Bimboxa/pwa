@@ -7,11 +7,11 @@ import { ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 // ---------------------------------------------------------------------------
 // ToggleContentMode — header toggle of the floating PopperMapListings and
 // of the docked Dessin panel (PanelDrawing, "Fonds de plan | Annotations"):
-// the module's objects (`showObjects`, labelled
-// after the business-objects module — "Ouvrages", "Quantités"…, far left) |
 // "Contenu" (`showContent`, the scope content of the SCOPE module) |
 // "Fonds de plan" (`showBaseMaps`, off in the popper while the base maps
 // list is detached) | "Annotations" |
+// the module's objects (`showObjects`, labelled after the business-objects
+// module — "Ouvrages", "Quantités"…) |
 // "Quantités" (`showQuantities`, the read-only quantities lists of the SCOPE
 // module, labelled after the quantities module) | "Photos" (Viewer module
 // with photos, `showPhotos`). The
@@ -48,10 +48,11 @@ export default function ToggleContentMode({
 
   const options = [
     ...(showMeshes ? [{ value: "MESHES", label: meshesS }] : []),
-    ...(showObjects ? [{ value: "OBJECTS", label: objectsLabel }] : []),
     ...(showContent ? [{ value: "CONTENT", label: contentS }] : []),
     ...(showBaseMaps ? [{ value: "BASE_MAPS", label: baseMapsS }] : []),
     { value: "ANNOTATIONS", label: annotationsLabel },
+    // the module's own objects ("Quantités", "Ouvrages"…): after Annotations
+    ...(showObjects ? [{ value: "OBJECTS", label: objectsLabel }] : []),
     ...(showQuantities
       ? [{ value: "QUANTITIES", label: quantitiesLabel }]
       : []),
