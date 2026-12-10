@@ -1,7 +1,10 @@
-// « Crayon » (Pencil, hotkey D — 2D editor): a templateless POLYLINE draft
-// flagged `isPencil`. It is drawn like a line, and the commit decides what it
-// becomes (useHandlePencilCommit): inner lines of the surface underneath, a
-// templateless line, or a templateless surface when closed.
+// « Crayon » (Pencil, hotkey D — 2D and 3D editors): a templateless POLYLINE
+// draft flagged `isPencil`. It is drawn like a line, and the commit decides
+// what it becomes: a templateless line, or a templateless surface when
+// closed. On a surface: inner lines of that surface in 2D
+// (useHandlePencilCommit), an edge of that annotation's mesh in 3D — its
+// face in two, still one annotation (threedDrawing
+// useDrawingPointerHandlers.commitPencil).
 
 export const PENCIL_LABEL = "Crayon";
 

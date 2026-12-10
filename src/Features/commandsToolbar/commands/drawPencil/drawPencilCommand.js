@@ -3,22 +3,23 @@ import Create from "@mui/icons-material/Create";
 import { PENCIL_LABEL } from "Features/pencil/constants/pencilTools";
 import startPencilDraw from "Features/pencil/utils/startPencilDraw";
 
-import { EDITOR_2D } from "../../constants/commandEditors";
+import { ALL_EDITORS } from "../../constants/commandEditors";
 import {
   DRAW_IN_PROGRESS_REASON,
   TOOL_IN_PROGRESS_REASON,
   getDrawToolsGate,
 } from "../../utils/drawToolCommandState";
 
-// « Crayon » (hotkey D, 2D editor): drawn like a templateless line; the
-// commit turns it into inner lines of the surface underneath, a templateless
-// line, or a templateless surface when closed (Features/pencil).
+// « Crayon » (hotkey D): drawn like a templateless line; the commit turns it
+// into a templateless line, or a templateless surface when closed. On a
+// surface: inner lines of that surface in 2D (Features/pencil), an edge of
+// that annotation's mesh in 3D (useDrawingPointerHandlers.commitPencil).
 export default {
   key: "DRAW_PENCIL",
   usesSelection: false,
   label: PENCIL_LABEL,
   Icon: Create,
-  editors: [EDITOR_2D],
+  editors: ALL_EDITORS,
   hotkey: { key: "d" },
   getState(ctx) {
     if (ctx.viewerKey !== "MAP") {
@@ -44,6 +45,8 @@ export default {
     return { enabled: true };
   },
   run(ctx, { dispatch, store }) {
-    startPencilDraw(dispatch, store.getState());
+    startPencilDraw(dispatch, store.getState(), {
+      threed: ctx.isThreedEditor,
+    });
   },
 };

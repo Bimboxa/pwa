@@ -11,14 +11,18 @@ import {
   filterPencilTools,
 } from "../constants/pencilTools";
 
-// « Crayon » (hotkey D, 2D editor): arm a templateless line draft flagged
-// `isPencil`. Twin of startTemplatelessDraw, with the pencil's own tool group
-// and session key — the « D » remembered shape of the Dessin commands is left
-// untouched.
-export default function startPencilDraw(dispatch, state) {
+// « Crayon » (hotkey D): arm a templateless line draft flagged `isPencil`.
+// Twin of startTemplatelessDraw, with the pencil's own tool group and session
+// key — the « D » remembered shape of the Dessin commands is left untouched.
+// options.threed: started from the 3D editor (its line tools only).
+export default function startPencilDraw(
+  dispatch,
+  state,
+  { threed = false } = {}
+) {
   const tools = filterPencilTools(
     getDrawingToolsByShape(PENCIL_DRAWING_SHAPE, {
-      editor: "2D",
+      editor: threed ? "3D" : "2D",
       templateless: true,
     })
   );

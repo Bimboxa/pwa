@@ -83,6 +83,9 @@ import {
   repeatDrawingPattern,
 } from "Features/mapEditor/utils/patternRepeat";
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
+import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplatelessDraw";
+import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
+import { isPencilDraft } from "Features/pencil/constants/pencilTools";
 
 import createFlatMesh3dAnnotationService from "Features/annotationMesh3d/services/createFlatMesh3dAnnotationService";
 import cutFaceAlongPathService from "Features/threedFaceCut/services/cutFaceAlongPathService";
@@ -1030,6 +1033,66 @@ export default function useDrawingPointerHandlers() {
     // `closed`). True when committed.
     async function commitTemplateless(points, { closed = false } = {}) {
       const draft = getLiveDrawing().draft;
+      if (isPencilDraft(draft)) {
+        return await commitPencil(points, { closed, draft });
+      }
+      return await commitTemplatelessDraft(points, { closed, draft });
+    }
+
+    // « Crayon » (SketchUp-like line): a trace on a face of an annotation
+    // becomes an edge of that annotation's mesh — its face in two, still one
+    // annotation (`meshOnly`: never the two-annotation split of « Coupe
+    // face »); else — or when it cuts nothing (not edge to edge, not on one
+    // face…) — it is committed as drawn: a template-less surface when closed,
+    // a template-less line otherwise. True when committed.
+    async function commitPencil(points, { closed, draft }) {
+      // `isPencil` is transport-only: never stored on the annotation.
+      // eslint-disable-next-line no-unused-vars
+      const { isPencil, ...lineDraft } = draft;
+
+      if (points.length >= 2 && points.some((point) => point.nodeId)) {
+        const result = await runFaceCut(points, { closed, meshOnly: true });
+        console.log(`[threedDrawing] pencil face edge: ${result.kind}`);
+        if (result.kind === "FAILED") {
+          dispatch(
+            setToaster({
+              message: result.message || faceCutFailedS,
+              severity: "error",
+            })
+          );
+          finishCommit();
+          return true;
+        }
+        if (result.kind !== "NONE") {
+          finishCommit(points);
+          return true;
+        }
+      }
+
+      if (closed && points.length >= 3) {
+        const surfaceDraft = {
+          ...getTemplatelessDraft(
+            "POLYGON",
+            store.getState().mapEditor.draftPropsByTemplateId?.[
+              getTemplatelessDraftKey("POLYGON")
+            ]
+          ),
+          type: "POLYGON",
+        };
+        const committed = await commitTemplatelessDraft(points, {
+          closed: true,
+          draft: surfaceDraft,
+        });
+        // No surface encoding (non-planar loop): a closed line below.
+        if (committed) return true;
+      }
+      return await commitTemplatelessDraft(points, {
+        closed,
+        draft: lineDraft,
+      });
+    }
+
+    async function commitTemplatelessDraft(points, { closed = false, draft }) {
       const common = {
         baseMaps: getHostBaseMaps(),
         projectId,
@@ -1408,8 +1471,38 @@ export default function useDrawingPointerHandlers() {
     // only when the tool was launched on one), whatever the outcome the
     // path is consumed and the tool stays armed.
     async function cutFace(points, { closed = false } = {}) {
+      const result = await runFaceCut(points, {
+        closed,
+        target: getFaceCutTarget(),
+      });
+      console.log(
+        `[threedDrawing] face cut: ${result.kind}${result.annotationId ? ` ${result.annotationId}` : ""}`
+      );
+      if (result.kind === "NONE") {
+        const message =
+          noFaceCutByReasonS[result.reason] ??
+          noFaceCutByReasonS.NOT_EDGE_TO_EDGE;
+        dispatch(setToaster({ message, severity: "warning" }));
+      } else if (result.kind === "FAILED") {
+        dispatch(
+          setToaster({
+            message: result.message || faceCutFailedS,
+            severity: "error",
+          })
+        );
+      }
+      finishCommit();
+    }
+
+    // Cut of the face the path lies on (`target`: a given face only;
+    // `meshOnly`: as an edge of the annotation's mesh), with no feedback: the
+    // service result, a throw turned into `{ kind: "FAILED", message }`.
+    async function runFaceCut(
+      points,
+      { closed = false, target = null, meshOnly = false } = {}
+    ) {
       try {
-        const result = await cutFaceAlongPathService({
+        return await cutFaceAlongPathService({
           editor,
           vertices: points,
           closed,
@@ -1417,29 +1510,13 @@ export default function useDrawingPointerHandlers() {
           dispatch,
           createAnnotationFn: createAnnotation,
           updateAnnotationFn: updateAnnotation,
-          target: getFaceCutTarget(),
+          target,
+          meshOnly,
         });
-        console.log(
-          `[threedDrawing] face cut: ${result.kind}${result.annotationId ? ` ${result.annotationId}` : ""}`
-        );
-        if (result.kind === "NONE") {
-          const message =
-            noFaceCutByReasonS[result.reason] ??
-            noFaceCutByReasonS.NOT_EDGE_TO_EDGE;
-          dispatch(setToaster({ message, severity: "warning" }));
-        } else if (result.kind === "FAILED") {
-          dispatch(setToaster({ message: faceCutFailedS, severity: "error" }));
-        }
       } catch (err) {
         console.error("[threedDrawing] face cut failed", err);
-        dispatch(
-          setToaster({
-            message: err?.message || faceCutFailedS,
-            severity: "error",
-          })
-        );
+        return { kind: "FAILED", message: err?.message };
       }
-      finishCommit();
     }
 
     // "Coupe face" rectangle: the loop anchored on a face, its sides along
