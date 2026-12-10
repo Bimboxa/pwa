@@ -6,15 +6,15 @@ import { ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 
 // ---------------------------------------------------------------------------
 // ToggleContentMode — header toggle of the floating PopperMapListings and
-// of the docked Dessin panel (PanelDrawing, "Annotations | Fonds de plan"):
+// of the docked Dessin panel (PanelDrawing, "Fonds de plan | Annotations"):
 // the module's objects (`showObjects`, labelled
 // after the business-objects module — "Ouvrages", "Quantités"…, far left) |
 // "Contenu" (`showContent`, the scope content of the SCOPE module) |
-// "Quantités" (`showQuantities`, the read-only quantities lists of the SCOPE
-// module, labelled after the quantities module) |
-// "Annotations" | "Photos" (Viewer module with photos, `showPhotos`) |
 // "Fonds de plan" (`showBaseMaps`, off in the popper while the base maps
-// list is detached). The
+// list is detached) | "Annotations" |
+// "Quantités" (`showQuantities`, the read-only quantities lists of the SCOPE
+// module, labelled after the quantities module) | "Photos" (Viewer module
+// with photos, `showPhotos`). The
 // mode lives in redux (popperMapListings.viewerContentMode) so both
 // surfaces agree.
 // ---------------------------------------------------------------------------
@@ -50,12 +50,12 @@ export default function ToggleContentMode({
     ...(showMeshes ? [{ value: "MESHES", label: meshesS }] : []),
     ...(showObjects ? [{ value: "OBJECTS", label: objectsLabel }] : []),
     ...(showContent ? [{ value: "CONTENT", label: contentS }] : []),
+    ...(showBaseMaps ? [{ value: "BASE_MAPS", label: baseMapsS }] : []),
+    { value: "ANNOTATIONS", label: annotationsLabel },
     ...(showQuantities
       ? [{ value: "QUANTITIES", label: quantitiesLabel }]
       : []),
-    { value: "ANNOTATIONS", label: annotationsLabel },
     ...(showPhotos ? [{ value: "PHOTOS", label: photosS }] : []),
-    ...(showBaseMaps ? [{ value: "BASE_MAPS", label: baseMapsS }] : []),
   ];
   // "PHOTOS" stored from the Viewer module while this surface has no Photos
   // side: the body shows the annotations, so does the toggle.

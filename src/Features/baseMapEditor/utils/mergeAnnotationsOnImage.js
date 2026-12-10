@@ -22,6 +22,13 @@ import getStripePolygons, {
   STRIP_DASH_DEFAULTS,
 } from "Features/geometry/utils/getStripePolygons";
 import { offsetPolyline } from "Features/geometry/utils/offsetPolylineAsPolygon";
+import getStripBandPattern from "Features/geometry/utils/getStripBandPattern";
+import getTerminationGeometry, {
+  placeTerminationGeometry,
+} from "Features/geometry/utils/getTerminationGeometry";
+import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
+import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
+import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import {
   expandArcsInPath,
   expandArcsInPathWithHiddenMap,
@@ -30,6 +37,33 @@ import {
 // On-screen constants mirrored from the SVG renderers (screen px at zoom 1 =
 // image px in the flattened image).
 const STRIP_DIRECTOR_WIDTH_PX = 2; // NodeStripStatic STROKE_WIDTH_DEFAULT
+// Band pattern (support symbol) — NodeStripStatic BAND_* constants.
+const BAND_DIRECTOR_WIDTH_HATCH_PX = 4;
+const BAND_PATTERN_STROKE_WIDTH_PX = 1.5;
+
+// "Terminaison" POINT: bar + pattern placed on the point, in image pixels
+// (size in CM follows the plan scale, like NodePointStatic). Null when the
+// point is a regular one.
+function getPlacedTermination(annotation, meterByPx) {
+  const termination = getAnnotationTerminationConfig(annotation);
+  if (!termination.enabled || !annotation.point) return null;
+  const rawSize = Number(annotation.size) || 20;
+  const size =
+    annotation.sizeUnit === "CM" && meterByPx > 0
+      ? rawSize / 100 / meterByPx
+      : rawSize;
+  return {
+    size,
+    ...placeTerminationGeometry(
+      getTerminationGeometry({ size, style: termination.style }),
+      {
+        x: annotation.point.x,
+        y: annotation.point.y,
+        angle: annotation.terminationAngle ?? DEFAULT_TERMINATION_ANGLE,
+      }
+    ),
+  };
+}
 const STRIP_EXT_DIRECTOR_COLOR = "#00e5ff"; // NodeStripStatic isExt director
 const STRIP_DASH_BAND_RATIO = 0.6; // NodeStripStatic DASH_BAND_RATIO
 const OPENING_GAP_COLOR = "#ffffff"; // NodeOpeningStatic GAP_COLOR
@@ -298,9 +332,36 @@ function drawStrip(ctx, annotation, meterByPx) {
 
   const color = strokeColor || fillColor || "#000000";
   const shapes = getStripePolygons(annotation, meterByPx, true);
-  const useHatching = strokeType === "DASHED";
+  // Support symbol: thick director line + strokes / dots, no filled band.
+  const bandStyle = getAnnotationBandConfig(annotation).style;
+  const useBandPattern = bandStyle !== "NONE";
+  const useHatching = strokeType === "DASHED" && !useBandPattern;
 
-  if (shapes.length) {
+  if (useBandPattern) {
+    const pattern = getStripBandPattern(
+      annotation,
+      getStripDistancePx(annotation, meterByPx),
+      bandStyle
+    );
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(color, 1);
+    ctx.fillStyle = hexToRgba(color, 1);
+    ctx.lineWidth = BAND_PATTERN_STROKE_WIDTH_PX;
+    ctx.lineCap = "round";
+    ctx.setLineDash([]);
+    for (const l of pattern.lines) {
+      ctx.beginPath();
+      ctx.moveTo(l.x1, l.y1);
+      ctx.lineTo(l.x2, l.y2);
+      ctx.stroke();
+    }
+    for (const d of pattern.dots) {
+      ctx.beginPath();
+      ctx.arc(d.cx, d.cy, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (shapes.length) {
     traceStripShapes(ctx, shapes);
     ctx.fillStyle = useHatching ? "#ffffff" : hexToRgba(color, strokeOpacity);
     ctx.fill("evenodd");
@@ -355,7 +416,10 @@ function drawStrip(ctx, annotation, meterByPx) {
     getStripChunks(annotation);
   ctx.save();
   ctx.strokeStyle = hexToRgba(isExt ? STRIP_EXT_DIRECTOR_COLOR : color, 1);
-  ctx.lineWidth = STRIP_DIRECTOR_WIDTH_PX;
+  ctx.lineWidth =
+    useBandPattern && bandStyle !== "DOTS"
+      ? BAND_DIRECTOR_WIDTH_HATCH_PX
+      : STRIP_DIRECTOR_WIDTH_PX;
   ctx.lineCap = "butt";
   ctx.lineJoin = "round";
   ctx.setLineDash([]);
@@ -616,6 +680,36 @@ export function drawAnnotation(ctx, annotation, meterByPx) {
       if (!point) return;
       const color = fillColor || strokeColor || "#2196f3";
       const r = 4;
+
+      const placed = getPlacedTermination(annotation, meterByPx);
+      if (placed) {
+        const barWidth = Math.max(placed.size * 0.12, 1);
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(color, 1);
+        ctx.fillStyle = hexToRgba(color, 1);
+        ctx.setLineDash([]);
+        ctx.lineCap = "butt";
+        ctx.lineWidth = barWidth;
+        ctx.beginPath();
+        ctx.moveTo(placed.bar.x1, placed.bar.y1);
+        ctx.lineTo(placed.bar.x2, placed.bar.y2);
+        ctx.stroke();
+        ctx.lineCap = "round";
+        ctx.lineWidth = barWidth / 3;
+        for (const l of placed.lines) {
+          ctx.beginPath();
+          ctx.moveTo(l.x1, l.y1);
+          ctx.lineTo(l.x2, l.y2);
+          ctx.stroke();
+        }
+        for (const d of placed.dots) {
+          ctx.beginPath();
+          ctx.arc(d.cx, d.cy, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+      }
 
       ctx.beginPath();
       ctx.arc(point.x, point.y, r, 0, Math.PI * 2);

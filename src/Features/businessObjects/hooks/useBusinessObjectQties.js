@@ -1,8 +1,14 @@
 import { useMemo } from "react";
+import { useSelector } from "react-redux";
 
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
+import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useRelsBusinessObjectAnnotation from "./useRelsBusinessObjectAnnotation";
 import useBusinessObjects from "./useBusinessObjects";
+import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
+
+import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
+import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
 import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 
@@ -15,8 +21,32 @@ import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 // Returns {qtiesByObjectId: {count, length, surface}, annotationsByObjectId,
 // mainRelsByObjectId, mainAnnotationsByObjectId} — the last two hold the
 // object's MAIN annotations (rels flagged isMain, one per base map).
-export default function useBusinessObjectQties({ listingId } = {}) {
+// `filterByDisplayedBaseMaps` (trees shown beside the editors): the
+// quantities and the linked annotations are narrowed with the rule of the
+// Dessin popper's annotation counters — the base maps whose annotations
+// badge is on in the base maps list: the main one under its own badge, the
+// other base maps whose annotations the displayed editor shows (2D overlays
+// with their badge on, 3D base maps with a display mode:
+// useDisplayedAnnotationsBaseMapIds). The MAIN annotations stay those of the
+// whole scope — they locate the object on every base map.
+// `filterByBaseMapIds` (array): same narrowing on the base maps the host
+// resolved itself (the popper's quantities base maps, whose rule also knows
+// the SCOPE grid) — wins over `filterByDisplayedBaseMaps`.
+export default function useBusinessObjectQties({
+  listingId,
+  filterByDisplayedBaseMaps = false,
+  filterByBaseMapIds = null,
+} = {}) {
   // data
+
+  const baseMap = useMainBaseMap();
+  const isEditor2d = useSelector(
+    (s) => !isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
+  const { displayedBaseMapIds } = useDisplayedAnnotationsBaseMapIds({
+    baseMap,
+    isDessin2d: isEditor2d,
+  });
 
   const { value: rels } = useRelsBusinessObjectAnnotation({ listingId });
   const { value: businessObjects } = useBusinessObjects({ listingId });
@@ -31,8 +61,33 @@ export default function useBusinessObjectQties({ listingId } = {}) {
 
   // main
 
-  return useMemo(
-    () => computeBusinessObjectQties({ rels, annotations, businessObjects }),
-    [rels, annotations, businessObjects]
-  );
+  return useMemo(() => {
+    const scopeQties = computeBusinessObjectQties({
+      rels,
+      annotations,
+      businessObjects,
+    });
+    if (!filterByDisplayedBaseMaps && !filterByBaseMapIds) return scopeQties;
+    const baseMapIdSet = new Set(filterByBaseMapIds ?? displayedBaseMapIds);
+    const baseMapQties = computeBusinessObjectQties({
+      rels,
+      annotations: (annotations ?? []).filter(
+        (annotation) =>
+          annotation.baseMapId && baseMapIdSet.has(annotation.baseMapId)
+      ),
+      businessObjects,
+    });
+    return {
+      ...baseMapQties,
+      mainRelsByObjectId: scopeQties.mainRelsByObjectId,
+      mainAnnotationsByObjectId: scopeQties.mainAnnotationsByObjectId,
+    };
+  }, [
+    rels,
+    annotations,
+    businessObjects,
+    filterByDisplayedBaseMaps,
+    filterByBaseMapIds,
+    displayedBaseMapIds,
+  ]);
 }

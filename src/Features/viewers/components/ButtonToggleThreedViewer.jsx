@@ -3,7 +3,10 @@ import { useSelector } from "react-redux";
 import useSelectedViewer from "../hooks/useSelectedViewer";
 import useToggleModuleEditor from "../hooks/useToggleModuleEditor";
 import useTogglePovViewerMode from "Features/pov/hooks/useTogglePovViewerMode";
-import { selectEffectiveViewerKey } from "../utils/effectiveViewerKey";
+import {
+  selectEffectiveViewerKey,
+  selectIsPluginModuleWithEditor,
+} from "../utils/effectiveViewerKey";
 
 import { Box, ToggleButton, ToggleButtonGroup } from "@mui/material";
 
@@ -12,8 +15,9 @@ import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
 // Explicit 2D | 3D toggle showing which editor the current module displays —
 // the left-band (module) selection does not move. Rendered in the bottom-right
 // overlay of both editors (UILayerDesktop / MainThreedEditor), not in the top
-// bar. Only multi-editor modules (Dessin, POV, Zones, Viewer) show it;
-// single-editor modules (MESHES, ...) have no toggle.
+// bar. Only multi-editor modules (Dessin, POV, Zones, Viewer) and the plugin
+// modules docked beside an editor show it; single-editor modules (MESHES,
+// ...) have no toggle.
 export default function ButtonToggleThreedViewer() {
   const toggleModuleEditor = useToggleModuleEditor();
   const togglePovViewerMode = useTogglePovViewerMode();
@@ -22,8 +26,10 @@ export default function ButtonToggleThreedViewer() {
   const selectedViewerKey = useSelector((s) => s.viewers.selectedViewerKey);
   const effectiveViewerKey = useSelector(selectEffectiveViewerKey);
   const disable3D = useSelector((s) => s.appConfig.disable3D);
+  const isPluginWithEditor = useSelector(selectIsPluginModuleWithEditor);
 
-  const hasEditorToggle = selectedViewer?.editors?.length > 1;
+  const hasEditorToggle =
+    selectedViewer?.editors?.length > 1 || isPluginWithEditor;
   if (!hasEditorToggle || disable3D) return null;
 
   const isThreed = effectiveViewerKey === "THREED";

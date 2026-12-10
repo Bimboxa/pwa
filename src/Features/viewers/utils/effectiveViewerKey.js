@@ -31,6 +31,16 @@ export const selectIsPovViewer = (s) =>
 export const selectIsScopeModule = (s) =>
   s.viewers.selectedViewerKey === "SCOPE";
 
+// Plugin module docked beside the shared editors (not its full-screen page):
+// it toggles 2D / 3D like a multi-editor module, although its catalog entry
+// declares no `editors` (the module switch keeps its own stored editor key).
+export const selectIsPluginModuleWithEditor = (s) => {
+  const moduleKey = s.viewers.selectedViewerKey;
+  if (!isPluginModuleKey(moduleKey)) return false;
+  const editorKey = s.viewers.editorKeyByModule?.[moduleKey];
+  return editorKey === "MAP" || editorKey === "THREED";
+};
+
 export const selectEffectiveViewerKey = (s) => {
   const moduleKey = s.viewers.selectedViewerKey;
   // POINT_OF_VIEW keeps its own editor mode until it migrates to

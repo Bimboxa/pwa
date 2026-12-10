@@ -21,6 +21,10 @@ import SectionAnnotationCote from "./SectionAnnotationCote";
 import FieldAnnotationFill from "./FieldAnnotationFill";
 import FieldAnnotationBorder from "./FieldAnnotationBorder";
 import { BORDER_ANNOTATION_TYPES } from "../utils/getAnnotationBorderConfig";
+import FieldAnnotationBand from "./FieldAnnotationBand";
+import { BAND_ANNOTATION_TYPES } from "../utils/getAnnotationBandConfig";
+import FieldAnnotationTermination from "./FieldAnnotationTermination";
+import { TERMINATION_ANNOTATION_TYPES } from "../utils/getAnnotationTerminationConfig";
 import FieldAnnotationStroke from "./FieldAnnotationStroke";
 import FieldAnnotationStrokeWidth from "./FieldAnnotationStrokeWidth";
 import FieldAnnotationIsEraser from "./FieldAnnotationIsEraser";
@@ -221,6 +225,20 @@ export default function SectionAnnotationPropertiesContent({
         )}
         {showStrokeWidth && (
           <FieldAnnotationStrokeWidth
+            annotation={annotation}
+            overrideFields={overrideFields}
+          />
+        )}
+        {/* "Bande" (STRIP): support symbol style + outward side. */}
+        {BAND_ANNOTATION_TYPES.includes(type) && (
+          <FieldAnnotationBand
+            annotation={annotation}
+            overrideFields={overrideFields}
+          />
+        )}
+        {/* "Terminaison" (POINT): end-support symbol instead of the dot. */}
+        {TERMINATION_ANNOTATION_TYPES.includes(type) && (
+          <FieldAnnotationTermination
             annotation={annotation}
             overrideFields={overrideFields}
           />

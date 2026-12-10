@@ -10,6 +10,8 @@ import { resolveDrawingShape } from "Features/annotations/constants/drawingShape
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import useObject3DTopView from "Features/object3D/hooks/useObject3DTopView";
+import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
+import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import {
   getCirculationArrowPathForSpan,
   getCirculationLegendProps,
@@ -60,6 +62,15 @@ export default function AnnotationTemplateIcon({
   const isDashedStroke = template.strokeType === "DASHED";
   // COMPONENT: the line sits lower, the « C » badge takes the top right.
   const lineY = shape === "COMPONENT" ? 12 : 10;
+  // Support symbols: "Bande" pattern of a POLYLINE template (its STRIP rows),
+  // "Terminaison" of a POINT template.
+  const bandStyle =
+    shape === "POLYLINE" ? getAnnotationBandConfig(template).style : "NONE";
+  const hasBandPattern = bandStyle !== "NONE";
+  const bandHatchDx = { HATCH_45: 4, HATCH_90: 0, HATCH_135: -4 }[bandStyle];
+  const termination =
+    shape === "POINT" ? getAnnotationTerminationConfig(template) : null;
+  const isTermination = Boolean(termination?.enabled);
 
   // helpers - light color detection
 
@@ -549,7 +560,72 @@ export default function AnnotationTemplateIcon({
           </defs>
         )}
 
+        {isTermination && (
+          <g opacity={opacity}>
+            <line
+              x1="9"
+              y1="10"
+              x2="18"
+              y2="10"
+              stroke={color}
+              strokeWidth="1.5"
+            />
+            <line
+              x1="9"
+              y1="3"
+              x2="9"
+              y2="17"
+              stroke={color}
+              strokeWidth={termination.style === "DOTS" ? 1.5 : 2.5}
+            />
+            {[6, 10, 14].map((y) =>
+              termination.style === "DOTS" ? (
+                <circle key={y} cx="6.5" cy={y} r="1.7" fill={color} />
+              ) : (
+                <line
+                  key={y}
+                  x1="9"
+                  y1={y - 2}
+                  x2="5"
+                  y2={y + 2}
+                  stroke={color}
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                />
+              )
+            )}
+          </g>
+        )}
+        {hasBandPattern && (
+          <g opacity={opacity}>
+            <line
+              x1="2"
+              y1="7"
+              x2="18"
+              y2="7"
+              stroke={color}
+              strokeWidth={bandStyle === "DOTS" ? 1.5 : 2.5}
+            />
+            {[5, 10, 15].map((x) =>
+              bandStyle === "DOTS" ? (
+                <circle key={x} cx={x} cy="10.2" r="2" fill={color} />
+              ) : (
+                <line
+                  key={x}
+                  x1={x}
+                  y1="7"
+                  x2={x - bandHatchDx}
+                  y2="14"
+                  stroke={color}
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                />
+              )
+            )}
+          </g>
+        )}
         {shapeType === "circle" &&
+          !isTermination &&
           shape === "POINT" &&
           template.variant === "SQUARE" && (
             <rect
@@ -565,6 +641,7 @@ export default function AnnotationTemplateIcon({
             />
           )}
         {shapeType === "circle" &&
+          !isTermination &&
           !(shape === "POINT" && template.variant === "SQUARE") && (
             <circle
               cx="10"
@@ -576,7 +653,7 @@ export default function AnnotationTemplateIcon({
               strokeWidth={isLightColor ? 1 : 0}
             />
           )}
-        {shapeType === "polyline" && isLightColor && (
+        {shapeType === "polyline" && !hasBandPattern && isLightColor && (
           <line
             x1="2"
             y1={lineY}
@@ -588,7 +665,7 @@ export default function AnnotationTemplateIcon({
             strokeDasharray={isDashedStroke ? "4 2" : undefined}
           />
         )}
-        {shapeType === "polyline" && (
+        {shapeType === "polyline" && !hasBandPattern && (
           <line
             x1="2"
             y1={lineY}

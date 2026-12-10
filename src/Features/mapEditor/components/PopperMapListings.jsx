@@ -50,6 +50,7 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import SectionListingProcedures from "Features/annotationsAuto/components/SectionListingProcedures";
 import SectionListingPluginProcedures from "Features/plugins/components/SectionListingPluginProcedures";
+import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -80,6 +81,8 @@ import useScopeQuantityListings from "Features/popperMapListings/hooks/useScopeQ
 import BandBaseMapsSummary from "Features/popperMapListings/components/BandBaseMapsSummary";
 import IconButtonToggleCollapsed from "Features/layout/components/IconButtonToggleCollapsed";
 import usePopperBaseMapsCounts from "Features/popperMapListings/hooks/usePopperBaseMapsCounts";
+import useQuantitiesBaseMaps from "Features/popperMapListings/hooks/useQuantitiesBaseMaps";
+import BandQuantitiesBaseMaps from "Features/popperMapListings/components/BandQuantitiesBaseMaps";
 import useScopeListing from "Features/listingViewer/hooks/useScopeListing";
 import useScopeGridAnnotationsFilter from "Features/listingViewer/hooks/useScopeGridAnnotationsFilter";
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
@@ -1763,7 +1766,34 @@ export default function PopperMapListings() {
     (s) =>
       isCommentsModule && !isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
   );
-  const showsOverlays2d = isDessin2d || isComments2d || isViewer2d;
+  // Business-objects modules (Quantités, Ouvrages…): same widening as
+  // Dessin — they display the shared editors, with the same overlays / 3D
+  // display modes, and their objects tree counts the same base maps
+  // (useBusinessObjectQties `filterByDisplayedBaseMaps`).
+  const isBusinessObjects2d = useSelector(
+    (s) =>
+      isBusinessObjectsModuleKey(viewerKey) &&
+      !isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
+  // SCOPE module with its grid left: same rule as the Viewer module — in 2D
+  // the main base map plus the overlays with their badge on.
+  const isScope2d = useSelector(
+    (s) =>
+      isScopeModule &&
+      !isScopeGridOpen &&
+      !isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
+  const showsOverlays2d =
+    isDessin2d ||
+    isComments2d ||
+    isViewer2d ||
+    isBusinessObjects2d ||
+    isScope2d;
+  // 2D editor displayed, whatever the module: the main base map follows the
+  // 2D annotations badge (not the 3D one).
+  const isEditor2d = useSelector(
+    (s) => !isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
   const showLayers = useSelector((s) => s.popperMapListings.showLayers);
   // Raw popperMapListings.interactionMode overridden by the module / display
   // contexts (selectEffectiveInteractionMode): "Maillage" toggle, 3D viewers,
@@ -1846,18 +1876,76 @@ export default function PopperMapListings() {
   } = useDisplayedAnnotationsBaseMapIds({
     baseMap,
     isDessin2d: showsOverlays2d,
+    isEditor2d,
   });
   const extraBaseMapIdsIn3d = useExtraBaseMapIdsIn3d();
   // Dessin / Infos modules and Viewer 2D, main base map scope: the templates
   // and counters cover those base maps on top of the main one (same set as
   // the 3D mirror of the other modules).
   const widenToDisplayed =
-    (isDessinPopper || isCommentsModule || isViewer2d) &&
+    (isDessinPopper ||
+      isCommentsModule ||
+      isViewer2d ||
+      isBusinessObjectsModule ||
+      (isScopeModule && !isScopeGridOpen)) &&
     otherDisplayedBaseMapIds.length > 0;
+  // SCOPE grid: the sheets whose annotations badge is on in the base maps
+  // list (baseMapsGrid.hiddenAnnotationsBaseMapIds).
+  const gridHiddenAnnotationsIds = useSelector(
+    (s) => s.baseMapsGrid.hiddenAnnotationsBaseMapIds
+  );
+  const scopeSheetIdsWithAnnotations = useMemo(() => {
+    const hiddenSet = new Set(gridHiddenAnnotationsIds);
+    return scopeSheetIds.filter((id) => !hiddenSet.has(id));
+  }, [scopeSheetIds, gridHiddenAnnotationsIds]);
   const extraBaseMapIds = useMemo(() => {
-    if (!isScopeGridOpen) return extraBaseMapIdsIn3d;
-    return scopeSheetIds.filter((id) => id !== baseMap?.id);
-  }, [isScopeGridOpen, extraBaseMapIdsIn3d, scopeSheetIds, baseMap?.id]);
+    if (isScopeGridOpen)
+      return scopeSheetIdsWithAnnotations.filter((id) => id !== baseMap?.id);
+    // SCOPE module, grid left: like the other modules (2D overlays with
+    // their badge on, 3D display modes).
+    if (isScopeModule) return otherDisplayedBaseMapIds;
+    return extraBaseMapIdsIn3d;
+  }, [
+    isScopeGridOpen,
+    isScopeModule,
+    otherDisplayedBaseMapIds,
+    extraBaseMapIdsIn3d,
+    scopeSheetIdsWithAnnotations,
+    baseMap?.id,
+  ]);
+
+  // Base maps taking part in the quantities and counters — ONE rule for
+  // every module: those whose annotations badge is on in the base maps list
+  // (the main one included: its badge off takes it out). SCOPE grid: the
+  // sheets with their badge on. Shown as chips under the header
+  // (BandQuantitiesBaseMaps).
+  // BaseMaps module in 2D: its editor always shows the main base map's
+  // annotations (no main badge state there).
+  const quantitiesBaseMapIds = useMemo(() => {
+    if (isScopeGridOpen) return scopeSheetIdsWithAnnotations;
+    if (
+      isBaseMapsLegend &&
+      !isBaseMapsLegendThreed &&
+      baseMap?.id &&
+      !displayedAnnotationsBaseMapIds.includes(baseMap.id)
+    )
+      return [baseMap.id, ...displayedAnnotationsBaseMapIds];
+    return displayedAnnotationsBaseMapIds;
+  }, [
+    isScopeGridOpen,
+    scopeSheetIdsWithAnnotations,
+    isBaseMapsLegend,
+    isBaseMapsLegendThreed,
+    baseMap?.id,
+    displayedAnnotationsBaseMapIds,
+  ]);
+  const quantitiesBaseMapIdSet = useMemo(
+    () => new Set(quantitiesBaseMapIds),
+    [quantitiesBaseMapIds]
+  );
+  const quantitiesBaseMaps = useQuantitiesBaseMaps({
+    baseMapIds: quantitiesBaseMapIds,
+  });
 
   // single annotation source for all counts and for the SELECT-mode visibility
   // filter. `ignoreSolo` keeps this set stable while a zone is soloed (zonings
@@ -1875,6 +1963,8 @@ export default function PopperMapListings() {
       viewerKey === "ZONES" ||
       viewerKey === "COMMENTS" ||
       isBusinessObjectsModuleKey(viewerKey) ||
+      // plugin modules (e.g. "Calcul"): Dessin-like popper beside the editors
+      isPluginModuleKey(viewerKey) ||
       isPovViewer ||
       isThreedViewer ||
       isScopeModule,
@@ -1946,9 +2036,12 @@ export default function PopperMapListings() {
     () =>
       allAnnotationsInclHidden?.filter(
         (a) =>
-          !a.hidden && (!scopeAnnotationIdSet || scopeAnnotationIdSet.has(a.id))
+          !a.hidden &&
+          // base maps with their annotations badge off: out of the counts
+          (!a.baseMapId || quantitiesBaseMapIdSet.has(a.baseMapId)) &&
+          (!scopeAnnotationIdSet || scopeAnnotationIdSet.has(a.id))
       ),
-    [allAnnotationsInclHidden, scopeAnnotationIdSet]
+    [allAnnotationsInclHidden, scopeAnnotationIdSet, quantitiesBaseMapIdSet]
   );
 
   const annotationTemplates = useAnnotationTemplates();
@@ -1957,51 +2050,16 @@ export default function PopperMapListings() {
     [annotationTemplates]
   );
 
-  // Compact display mode of the listings (Dessin popper, third state of
-  // ToggleListingsDisplayMode in the "Listes d'annotations" header): the
-  // popper is a legend of the SELECTED base map — every listing at once,
-  // narrowed to the listings / groups / templates with an annotation on it
-  // (no listing selector; the rows keep the Dessin behaviour: a click draws
-  // with the template).
-  // Kept = listing not hidden (the 2D map excludes the hidden listings, this
-  // popper's set does not) and the main base map's annotations displayed.
-  // The template eye does NOT remove rows: eye-hidden templates stay listed
-  // (greyed) so they can be re-enabled — only the counters and quantities
-  // are narrowed to the visible annotations. The other displayed base maps
-  // (2D overlays, 3D display modes) stay out: rows, counters and quantities
-  // are the selected base map's.
+  // Compact display mode of the listings (third state of
+  // ToggleListingsDisplayMode in the "Listes d'annotations" header, every
+  // popper with the listings block): no listing selector, every listing at
+  // once with its templates under it. Nothing else changes: same listings,
+  // same template rows (a click keeps the module's behaviour), same
+  // counters and quantities as the selector modes.
   const compact = useSelector((s) => s.popperMapListings.compact);
-  const isCompact = isDessinPopper && compact && !isLocateBusinessObjectMode;
-  const isMainBaseMapAnnotationsShown =
-    Boolean(baseMap?.id) && displayedAnnotationsBaseMapIds.includes(baseMap.id);
-  // Rows of the compact legend: eye-hidden templates' annotations included.
-  const compactAnnotationsInclHidden = useMemo(() => {
-    if (!isCompact) return null;
-    if (!isMainBaseMapAnnotationsShown) return [];
-    const hiddenListingIdSet = new Set(hiddenListingsIds);
-    return (allAnnotationsInclHidden ?? []).filter(
-      (a) =>
-        a.baseMapId === baseMap.id &&
-        Boolean(annotationTemplateById?.[a.annotationTemplateId]) &&
-        !hiddenListingIdSet.has(
-          getAnnotationRowListingId(a, annotationTemplateById)
-        )
-    );
-  }, [
-    isCompact,
-    isMainBaseMapAnnotationsShown,
-    hiddenListingsIds,
-    allAnnotationsInclHidden,
-    baseMap?.id,
-    annotationTemplateById,
-  ]);
-  // Counters and quantities of the compact legend: visible annotations only.
-  const compactAnnotations = useMemo(
-    () => compactAnnotationsInclHidden?.filter((a) => !a.hidden) ?? null,
-    [compactAnnotationsInclHidden]
-  );
+  const isCompact = compact && !isLegendPopper && !isLocateBusinessObjectMode;
   // Annotations behind the listing counters and the rows' quantities.
-  const countedAnnotations = compactAnnotations ?? allAnnotations;
+  const countedAnnotations = allAnnotations;
 
   // Chip eyes mirror the listing-row eye: a listing is hidden when every one
   // of its templates is hidden.
@@ -2255,22 +2313,21 @@ export default function PopperMapListings() {
     (s) => s.threedEditor.hideMainBaseMapAnnotationsIn3d
   );
   const legendAnnotations = useMemo(() => {
-    // "Compact" Dessin popper: the annotations of the selected base map
-    // only, eye-hidden templates included (their rows stay, greyed).
-    if (compactAnnotationsInclHidden) return compactAnnotationsInclHidden;
-    let arr = allAnnotationsInclHidden ?? [];
+    let arr = (allAnnotationsInclHidden ?? []).filter(
+      (a) => !a.baseMapId || quantitiesBaseMapIdSet.has(a.baseMapId)
+    );
     if (mirrors3dFilters && hideMainAnnotationsIn3d)
       arr = arr.filter((a) => a.baseMapId !== baseMap?.id);
     if (scopeAnnotationIdSet)
       arr = arr.filter((a) => scopeAnnotationIdSet.has(a.id));
     return arr;
   }, [
-    compactAnnotationsInclHidden,
     allAnnotationsInclHidden,
     mirrors3dFilters,
     hideMainAnnotationsIn3d,
     baseMap?.id,
     scopeAnnotationIdSet,
+    quantitiesBaseMapIdSet,
   ]);
 
   // Parts painted in 3D (« Pinceau ») — same scope as the annotations above
@@ -2283,6 +2340,8 @@ export default function PopperMapListings() {
       viewerKey === "ZONES" ||
       viewerKey === "COMMENTS" ||
       isBusinessObjectsModuleKey(viewerKey) ||
+      // plugin modules (e.g. "Calcul"): Dessin-like popper beside the editors
+      isPluginModuleKey(viewerKey) ||
       isPovViewer ||
       isThreedViewer,
     filterByMainBaseMap: true,
@@ -2293,6 +2352,11 @@ export default function PopperMapListings() {
     filterBySelectedScope: true,
     keepHiddenTemplates: true,
     annotationTemplates,
+    // main base map with its annotations badge off: its parts are out too
+    excludeBaseMapIds:
+      baseMap?.id && !quantitiesBaseMapIdSet.has(baseMap.id)
+        ? [baseMap.id]
+        : null,
     ...(isViewer2d ? { excludeListingsIds: hiddenListingsIds } : {}),
     ...(mirrors3dFilters
       ? {
@@ -2337,28 +2401,7 @@ export default function PopperMapListings() {
         : [],
     [isMeshesModule, annotationTemplates]
   );
-  // "Compact" Dessin popper: the painting templates count like the drawn
-  // ones — listing not hidden, main base map's annotations displayed.
-  // Eye-hidden templates keep their row (unfiltered painted quantities).
-  const compactPaintedTemplates = useMemo(() => {
-    if (!isCompact || !isMainBaseMapAnnotationsShown) return [];
-    const hiddenListingIdSet = new Set(hiddenListingsIds);
-    return Object.keys(painted.qtiesByTemplateId ?? {})
-      .map((templateId) => annotationTemplateById?.[templateId])
-      .filter((t) => t && !hiddenListingIdSet.has(t.listingId));
-  }, [
-    isCompact,
-    isMainBaseMapAnnotationsShown,
-    hiddenListingsIds,
-    painted,
-    annotationTemplateById,
-  ]);
   const visibleTemplateIds = useMemo(() => {
-    if (isCompact)
-      return new Set([
-        ...legendAnnotations.map((a) => a.annotationTemplateId),
-        ...compactPaintedTemplates.map((t) => t.id),
-      ]);
     return isSelectFilter
       ? new Set([
           ...legendAnnotations
@@ -2368,22 +2411,8 @@ export default function PopperMapListings() {
           ...painted.templateIds,
         ])
       : null;
-  }, [
-    isCompact,
-    compactPaintedTemplates,
-    isSelectFilter,
-    legendAnnotations,
-    coteTemplates,
-    painted,
-  ]);
+  }, [isSelectFilter, legendAnnotations, coteTemplates, painted]);
   const visibleListingIds = useMemo(() => {
-    if (isCompact)
-      return new Set(
-        [
-          ...legendAnnotations.map((a) => a.listingId),
-          ...compactPaintedTemplates.map((t) => t.listingId),
-        ].filter(Boolean)
-      );
     return isSelectFilter
       ? new Set([
           ...legendAnnotations.map((a) => a.listingId).filter(Boolean),
@@ -2391,14 +2420,7 @@ export default function PopperMapListings() {
           ...painted.listingIds,
         ])
       : null;
-  }, [
-    isCompact,
-    compactPaintedTemplates,
-    isSelectFilter,
-    legendAnnotations,
-    coteTemplates,
-    painted,
-  ]);
+  }, [isSelectFilter, legendAnnotations, coteTemplates, painted]);
 
   const scopedListings = visibleListingIds
     ? visibleListings?.filter((l) => visibleListingIds.has(l.id))
@@ -2427,13 +2449,9 @@ export default function PopperMapListings() {
       ? [scopeFilterListing]
       : scopedListings;
   // Counts of the "Fonds de plan" side rows, aligned on the listing
-  // counters. Compact: displayedListings is narrowed to the selected base
-  // map's listings — the per-base-map counts keep every listing of the
-  // scope.
+  // counters.
   const { countByBaseMapId: bandCountByBaseMapId } = usePopperBaseMapsCounts({
-    listingIds: (isCompact ? visibleListings : displayedListings)?.map(
-      (l) => l.id
-    ),
+    listingIds: displayedListings?.map((l) => l.id),
     displayedBaseMapIds: displayedAnnotationsBaseMapIds,
     enabled: hasListingsBlock,
   });
@@ -2811,6 +2829,9 @@ export default function PopperMapListings() {
             minHeight: 0,
           }}
         >
+          {/* Base maps taking part in the objects' quantities (the tree is
+              narrowed to them), same line of chips as the standard body. */}
+          <BandQuantitiesBaseMaps baseMaps={quantitiesBaseMaps} />
           <SectionPopperBusinessObjects typeKey={moduleTypeKey} />
         </Box>
       )}
@@ -2830,7 +2851,15 @@ export default function PopperMapListings() {
       {/* "Quantités" side (SCOPE / Viewer modules): the quantities lists of the scope,
           read-only, one under the other. */}
       {!collapsed && showScopeQuantitiesBody && (
-        <SectionPopperScopeQuantities listings={scopeQuantityListings} />
+        <>
+          {/* Base maps taking part in the quantities: the trees below only
+              count their annotations. */}
+          <BandQuantitiesBaseMaps baseMaps={quantitiesBaseMaps} />
+          <SectionPopperScopeQuantities
+            listings={scopeQuantityListings}
+            baseMapIds={quantitiesBaseMapIds}
+          />
+        </>
       )}
 
       {/* "Fonds de plan" side: the base maps list replaces the whole body,
@@ -2863,6 +2892,9 @@ export default function PopperMapListings() {
 
       {showStandardBody && (
         <>
+          {/* Base maps taking part in the quantities, one line of chips. */}
+          <BandQuantitiesBaseMaps baseMaps={quantitiesBaseMaps} />
+
           {/* Interaction mode toggle (DRAW / EDIT / SELECT) — advanced mode
               only; hidden in 3D and viewer mode (read-only) */}
           {/* Standard body (layers / listings / base maps) */}
@@ -2980,7 +3012,7 @@ export default function PopperMapListings() {
                   activeListing={activeListing}
                   countsByListingId={selectorCountsById}
                   showAddListing={canAddListing}
-                  showCompact={isDessinPopper}
+                  showCompact
                   headerOnly={isCompact}
                   showMoreActions={
                     showListingsMoreActions && !hasActiveObjectHeader
@@ -3069,7 +3101,7 @@ export default function PopperMapListings() {
             {/* Viewer 2D: the legend is scoped to the current baseMap — make
                 the empty case explicit instead of a blank panel. */}
             {!showPhotosBody &&
-              (isViewer2d || isBaseMapsLegend || isCompact) &&
+              (isViewer2d || isBaseMapsLegend) &&
               hasNoListing && (
                 <Box sx={{ px: 1.5, py: 1.5 }}>
                   <Typography
@@ -3135,9 +3167,9 @@ export default function PopperMapListings() {
                   ))}
                 </Box>
               )}
-              {/* "Compact" Dessin popper: the same full legend, over the
-                  selected base map — its rows keep the Dessin behaviour
-                  (a click draws with the template). */}
+              {/* Compact mode: the same "every listing at once" layout,
+                  with all the templates of each listing — the rows keep
+                  the module's behaviour (a click draws with the template). */}
               {isLocateBusinessObjectMode
                 ? null
                 : isLegendPopper || isCompact

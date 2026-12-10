@@ -16,9 +16,8 @@ import ViewHeadline from "@mui/icons-material/ViewHeadline";
 // - COLLAPSED: the listings selector is folded, the active listing shows as
 //   a band above its templates;
 // - EXPANDED: the listings selector is unfolded (SectionPopperListings);
-// - COMPACT (`showCompact`, Dessin popper only): legend of the selected base
-//   map — every listing at once, narrowed to the listings / templates that
-//   have a visible annotation on it.
+// - COMPACT (`showCompact`): no selector — every listing at once, each with
+//   its annotation templates under it.
 // Derived from two redux flags (popperMapListings.compact and
 // .listingsPanelExpanded), so the selector state is found back when leaving
 // the compact mode from another surface.
@@ -31,7 +30,7 @@ export default function ToggleListingsDisplayMode({ showCompact = false }) {
 
   const collapsedS = "Sélecteur de listes replié";
   const expandedS = "Sélecteur de listes déployé";
-  const compactS = "Compact : toutes les listes visibles sur le fond de plan";
+  const compactS = "Compact : tous les gabarits, par liste";
 
   // data
 

@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import { BandHatchIcon, BandDotsIcon, TerminationHatchIcon, TerminationDotsIcon } from "Features/annotations/components/SupportSymbolIcons";
 import { lighten } from "@mui/material/styles";
 import { Polyline, Pentagon as Polygon, Rectangle, Square, Circle, Texture } from "@mui/icons-material";
 
@@ -122,7 +123,7 @@ export default memo(function NodeLegendStatic({
     } = spriteImage || {};
 
     // Helper Icon Component (Statique)
-    function LegendIcon({ type, iconKey, fillColor, strokeColor, fillType, strokeType, variant, topViewDataUrl, color2D, offsetLine, strokeWidth, strokeWidthUnit, circulation }) {
+    function LegendIcon({ type, iconKey, fillColor, strokeColor, fillType, strokeType, variant, topViewDataUrl, color2D, offsetLine, strokeWidth, strokeWidthUnit, circulation, bandStyle, terminationStyle }) {
         const commonStyle = {
             width: `${ICON_PX}px`,
             height: `${ICON_PX}px`,
@@ -264,6 +265,28 @@ export default memo(function NodeLegendStatic({
                     {!["HATCHING", "HATCHING_LEFT"].includes(fillType) && (
                         <Rectangle style={{ ...muiIconStyle }} />
                     )}
+                </div>
+            );
+        }
+
+        // Support symbols: the band pattern / the termination, as drawn.
+        if (type === "STRIP" && bandStyle && bandStyle !== "NONE") {
+            const symbolStyle = { ...muiIconStyle, fill: undefined, color: strokeColor };
+            return (
+                <div style={{ ...commonStyle, background: "white" }}>
+                    {bandStyle === "DOTS"
+                        ? <BandDotsIcon style={symbolStyle} />
+                        : <BandHatchIcon style={symbolStyle} angle={Number(bandStyle.split("_")[1])} />}
+                </div>
+            );
+        }
+        if (type === "POINT" && terminationStyle) {
+            const symbolStyle = { ...muiIconStyle, fill: undefined, color: fillColor };
+            return (
+                <div style={{ ...commonStyle, background: "white" }}>
+                    {terminationStyle === "DOTS"
+                        ? <TerminationDotsIcon style={symbolStyle} />
+                        : <TerminationHatchIcon style={symbolStyle} />}
                 </div>
             );
         }
@@ -455,6 +478,8 @@ export default memo(function NodeLegendStatic({
                                         <LegendIcon
                                             type={it.type}
                                             variant={it.variant}
+                                            bandStyle={it.bandStyle}
+                                            terminationStyle={it.terminationStyle}
                                             iconKey={it.iconType ?? it.iconKey}
                                             fillColor={it.fillColor}
                                             strokeColor={it.strokeColor}

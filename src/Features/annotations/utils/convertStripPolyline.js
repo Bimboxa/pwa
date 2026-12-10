@@ -41,5 +41,7 @@ export function getStripProps(annotation = {}) {
     strokeType: annotation.strokeType,
     dashLength: annotation.dashLength,
     dashGap: annotation.dashGap,
+    // own support-symbol override; undefined keeps following the template
+    band: annotation.band,
   };
 }

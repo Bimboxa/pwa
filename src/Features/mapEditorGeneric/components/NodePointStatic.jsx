@@ -1,6 +1,10 @@
 import React, { memo, useMemo } from "react";
 import { darken } from "@mui/material/styles";
 
+import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import getTerminationGeometry from "Features/geometry/utils/getTerminationGeometry";
+import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
+
 function NodePointStatic({
     annotation,
     annotationOverride, // Pour le drag (transient)
@@ -86,6 +90,23 @@ function NodePointStatic({
     // 7. Rayon / Demi-taille pour le dessin
     const halfSize = sizeInLocalUnits / 2;
 
+    // 8. "Terminaison": end-support symbol instead of the dot — a bar at 90°
+    // to the connected segment, pattern on the side away from the line.
+    // `terminationAngle` is derived at read time (resolveSupportSymbols).
+    const termination = getAnnotationTerminationConfig(mergedAnnotation);
+    const terminationGeometry = useMemo(() => {
+        if (!termination.enabled) return null;
+        return getTerminationGeometry({
+            size: sizeInLocalUnits,
+            style: termination.style,
+        });
+    }, [termination.enabled, termination.style, sizeInLocalUnits]);
+    const terminationAngleDeg =
+        ((mergedAnnotation.terminationAngle ?? DEFAULT_TERMINATION_ANGLE) * 180) /
+        Math.PI;
+    // Bar / hatch widths follow the symbol size (screen px in PX, plan in CM).
+    const terminationBarWidth = Math.max(sizeInLocalUnits * 0.12, 0.0001);
+
     return (
         <g
             transform={`translate(${currentX}, ${currentY})`}
@@ -111,7 +132,38 @@ function NodePointStatic({
             <g style={{ transform: scaleTransform }}>
 
                 {/* Forme Visuelle */}
-                {variant === "SQUARE" ? (
+                {terminationGeometry ? (
+                    <g
+                        transform={`rotate(${terminationAngleDeg})`}
+                        style={selected ? { filter: "drop-shadow(0px 2px 3px rgba(0,0,0,0.4))" } : {}}
+                    >
+                        <line
+                            {...terminationGeometry.bar}
+                            stroke={displayFillColor}
+                            strokeOpacity={fillOpacity ?? 1}
+                            strokeWidth={terminationBarWidth}
+                            strokeLinecap="butt"
+                        />
+                        {terminationGeometry.lines.map((l, i) => (
+                            <line
+                                key={`termination-line-${i}`}
+                                {...l}
+                                stroke={displayFillColor}
+                                strokeOpacity={fillOpacity ?? 1}
+                                strokeWidth={terminationBarWidth / 3}
+                                strokeLinecap="round"
+                            />
+                        ))}
+                        {terminationGeometry.dots.map((d, i) => (
+                            <circle
+                                key={`termination-dot-${i}`}
+                                {...d}
+                                fill={displayFillColor}
+                                fillOpacity={fillOpacity ?? 1}
+                            />
+                        ))}
+                    </g>
+                ) : variant === "SQUARE" ? (
                     <rect
                         x={-halfSize}
                         y={-halfSize}

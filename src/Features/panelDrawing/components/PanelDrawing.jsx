@@ -24,11 +24,12 @@ import PanelAnnotationDetail from "./PanelAnnotationDetail";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
-import useExtraBaseMapIdsIn3d from "Features/threedEditor/hooks/useExtraBaseMapIdsIn3d";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useListings from "Features/listings/hooks/useListings";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 import usePopperBaseMapsCounts from "Features/popperMapListings/hooks/usePopperBaseMapsCounts";
+import useQuantitiesBaseMaps from "Features/popperMapListings/hooks/useQuantitiesBaseMaps";
+import BandQuantitiesBaseMaps from "Features/popperMapListings/components/BandQuantitiesBaseMaps";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
 import getAnnotationRowListingId from "Features/blocks/utils/getAnnotationRowListingId";
 import computeAnnotationTemplateQties from "Features/annotations/utils/computeAnnotationTemplateQties";
@@ -97,9 +98,6 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   const hiddenListingsIds = useSelector(
     (s) => s.listings.hiddenListingsIds || []
   );
-  const hideMainAnnotationsIn3d = useSelector(
-    (s) => s.threedEditor.hideMainBaseMapAnnotationsIn3d
-  );
   const selectedListingId = useSelector((s) => s.listings.selectedListingId);
   // Coming from the LISTING module: the panel scopes to that listing only
   // (same rule as PopperMapListings).
@@ -119,13 +117,24 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   const viewerScope = useSelector((s) => s.panelDrawing.viewerAnnotationsScope);
   const isAllScope = viewerScope === "ALL";
   const baseMap = useMainBaseMap();
-  const extraBaseMapIds = useExtraBaseMapIdsIn3d();
-  // Base maps whose annotations the displayed editor shows (counts of the
-  // annotations band) — same set as the Dessin popper.
-  const { displayedBaseMapIds } = useDisplayedAnnotationsBaseMapIds({
-    baseMap,
-    isDessin2d: !isThreedEditor,
+  // Base maps whose annotations the displayed editor shows — the base maps
+  // behind the panel's quantities (chips under the header) and the counts
+  // of the annotations band: same rule as the Dessin popper. The others are
+  // the 2D overlays with their badge on / the 3D base maps with a mode.
+  const { displayedBaseMapIds, otherDisplayedBaseMapIds: extraBaseMapIds } =
+    useDisplayedAnnotationsBaseMapIds({
+      baseMap,
+      isDessin2d: !isThreedEditor,
+    });
+  const displayedBaseMapIdSet = useMemo(
+    () => new Set(displayedBaseMapIds),
+    [displayedBaseMapIds]
+  );
+  const quantitiesBaseMaps = useQuantitiesBaseMaps({
+    baseMapIds: displayedBaseMapIds,
   });
+  const mainAnnotationsOff =
+    Boolean(baseMap?.id) && !displayedBaseMapIdSet.has(baseMap.id);
   const annotationTemplates = useAnnotationTemplates();
   const spriteImage = useAnnotationSpriteImage();
 
@@ -146,9 +155,9 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
     withQties: true,
     // block instances count as copies of their block's members
     expandBlockInstances: true,
+    ...(!isAllScope ? { extraBaseMapIds } : {}),
     ...(isThreedEditor && !isAllScope
       ? {
-          extraBaseMapIds,
           excludeProfileTemplates: true,
           excludeListingsIds: hiddenListingsIds,
         }
@@ -166,13 +175,16 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
     // a blocks base map, none of their annotations otherwise)
     filterByBlocksContext: true,
     keepHiddenTemplates: true,
-    ...(isThreedEditor && !isAllScope
+    ...(!isAllScope
       ? {
           extraBaseMapIds,
+          excludeBaseMapIds: mainAnnotationsOff ? [baseMap.id] : null,
+        }
+      : {}),
+    ...(isThreedEditor && !isAllScope
+      ? {
           excludeProfileTemplates: true,
           excludeListingsIds: hiddenListingsIds,
-          excludeBaseMapIds:
-            hideMainAnnotationsIn3d && baseMap?.id ? [baseMap.id] : null,
         }
       : {}),
   });
@@ -228,16 +240,13 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
 
   const scopedAnnotations = useMemo(() => {
     let arr = annotations ?? [];
-    if (isThreedEditor && !isAllScope && hideMainAnnotationsIn3d)
-      arr = arr.filter((a) => a.baseMapId !== baseMap?.id);
+    // base maps with their annotations badge off: out of the quantities
+    if (!isAllScope)
+      arr = arr.filter(
+        (a) => !a.baseMapId || displayedBaseMapIdSet.has(a.baseMapId)
+      );
     return arr;
-  }, [
-    annotations,
-    isThreedEditor,
-    isAllScope,
-    hideMainAnnotationsIn3d,
-    baseMap?.id,
-  ]);
+  }, [annotations, isAllScope, displayedBaseMapIdSet]);
 
   const annotationTemplateById = useMemo(
     () => getItemsByKey(annotationTemplates ?? [], "id"),
@@ -442,6 +451,15 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
                 baseMapsCount={displayedBaseMapsCount}
                 sx={{ pl: 2 }}
               />
+
+              {/* Base maps taking part in the quantities, one line of
+                  chips ("Tous" scope: the whole repérage, no chips). */}
+              {!isAllScope && (
+                <BandQuantitiesBaseMaps
+                  baseMaps={quantitiesBaseMaps}
+                  sx={{ pl: 2 }}
+                />
+              )}
 
               {baseMap && !baseMap.meterByPx && (
                 <WarningBaseMapNotToScale sx={{ mx: 1.5, mt: 0 }} />

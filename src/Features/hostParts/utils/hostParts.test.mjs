@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import buildHostPartsModel from "./buildHostPartsModel.js";
 import computePolygonZones from "./computePolygonZones.js";
+import getHostSegmentOutwardOrientation from "./getHostSegmentOutwardOrientation.js";
 import getPolygonSegments from "./getPolygonSegments.js";
 import pickHostPart from "./pickHostPart.js";
 import planHostPartsSync from "./planHostPartsSync.js";
@@ -369,5 +370,32 @@ test("brush host candidates: topmost by default, template list when set", async 
   assert.equal(
     isBrushHostCandidate({ annotationTemplateId: "x" }, limited),
     false
+  );
+});
+
+test("outward orientation of a painted segment: away from the material", () => {
+  const model = makeHost({
+    contour: ["A", "B", "C", "D"],
+    cuts: [["h1", "h2", "h3", "h4"]],
+    inner: { M: [5, 0], N: [5, 4] },
+    lines: [["M", "N"]],
+    coords: { ...SQUARE, h1: [4, 4], h2: [6, 4], h3: [6, 6], h4: [4, 6] },
+  });
+  const seg = (a, b) => ({ a: { x: a[0], y: a[1] }, b: { x: b[0], y: b[1] } });
+  // contour edge A → B: material on its left (+normal = +y), band on the right
+  assert.equal(
+    getHostSegmentOutwardOrientation(seg([0, 0], [10, 0]), model),
+    -1
+  );
+  assert.equal(
+    getHostSegmentOutwardOrientation(seg([10, 0], [0, 0]), model),
+    1
+  );
+  // opening edge h1 → h2: the hole is on its left, the band goes into it
+  assert.equal(getHostSegmentOutwardOrientation(seg([4, 4], [6, 4]), model), 1);
+  // inner line: material on both sides
+  assert.equal(
+    getHostSegmentOutwardOrientation(seg([5, 0], [5, 4]), model),
+    null
   );
 });

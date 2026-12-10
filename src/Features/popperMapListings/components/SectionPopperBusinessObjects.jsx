@@ -86,7 +86,10 @@ export default function SectionPopperBusinessObjects({ typeKey }) {
               ...activeListingCardSx("secondary.main"),
             }}
           >
-            <BusinessObjectsTree listing={activeListing} />
+            <BusinessObjectsTree
+              listing={activeListing}
+              filterByDisplayedBaseMaps
+            />
           </Box>
         )}
       </Box>

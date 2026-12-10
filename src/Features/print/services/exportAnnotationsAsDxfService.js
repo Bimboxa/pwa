@@ -7,8 +7,17 @@ import {
   TrueColor,
 } from "@tarikjabiri/dxf";
 
+import getStripBandPattern from "Features/geometry/utils/getStripBandPattern";
+import getTerminationGeometry, {
+  placeTerminationGeometry,
+} from "Features/geometry/utils/getTerminationGeometry";
+import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
+import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
+import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import { getAnnotationRingClosed } from "Features/annotations/utils/segmentFlags";
-import getStripePolygons from "Features/geometry/utils/getStripePolygons";
+import getStripePolygons, {
+  getStripDistancePx,
+} from "Features/geometry/utils/getStripePolygons";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import downloadBlob from "Features/files/utils/downloadBlob";
@@ -213,6 +222,30 @@ function addRasterImage(dxf, { path, width, height, modelWidth, layerName }) {
   };
 }
 
+// "Terminaison" POINT: bar + pattern placed on the point, in image pixels
+// (size in CM follows the plan scale, like NodePointStatic). Null when the
+// point is a regular one.
+function getPlacedTermination(annotation, meterByPx) {
+  const termination = getAnnotationTerminationConfig(annotation);
+  if (!termination.enabled || !annotation.point) return null;
+  const rawSize = Number(annotation.size) || 20;
+  const size =
+    annotation.sizeUnit === "CM" && meterByPx > 0
+      ? rawSize / 100 / meterByPx
+      : rawSize;
+  return {
+    size,
+    ...placeTerminationGeometry(
+      getTerminationGeometry({ size, style: termination.style }),
+      {
+        x: annotation.point.x,
+        y: annotation.point.y,
+        angle: annotation.terminationAngle ?? DEFAULT_TERMINATION_ANGLE,
+      }
+    ),
+  };
+}
+
 export default async function exportAnnotationsAsDxf({
   annotations,
   baseMap,
@@ -349,6 +382,30 @@ export default async function exportAnnotationsAsDxf({
       case "STRIP": {
         // Band outline computed in the PIXEL domain (getStripePolygons
         // converts CM widths itself with meterByPx), then transformed.
+        // Support symbol: director line + strokes / dots instead of the
+        // band outline.
+        const bandStyle = getAnnotationBandConfig(a).style;
+        if (bandStyle !== "NONE") {
+          done = addRing(a.points, getAnnotationRingClosed(a));
+          const pattern = getStripBandPattern(
+            a,
+            getStripDistancePx(a, meterByPx),
+            bandStyle
+          );
+          pattern.lines.forEach((l) =>
+            addRing(
+              [
+                { x: l.x1, y: l.y1 },
+                { x: l.x2, y: l.y2 },
+              ],
+              false
+            )
+          );
+          pattern.dots.forEach((d) =>
+            dxf.addCircle(toPoint3d({ x: d.cx, y: d.cy }), d.r * k, opts)
+          );
+          break;
+        }
         const shapes = getStripePolygons(a, meterByPx, true);
         shapes.forEach((shape) => {
           if (addRing(shape.points, true)) done = true;
@@ -364,6 +421,27 @@ export default async function exportAnnotationsAsDxf({
       }
       case "POINT":
       case "MARKER": {
+        const placed =
+          a.type === "POINT" && isResolvedPoint(a.point)
+            ? getPlacedTermination(a, meterByPx)
+            : null;
+        if (placed) {
+          // "Terminaison": bar + strokes / dots.
+          [placed.bar, ...placed.lines].forEach((l) =>
+            addRing(
+              [
+                { x: l.x1, y: l.y1 },
+                { x: l.x2, y: l.y2 },
+              ],
+              false
+            )
+          );
+          placed.dots.forEach((d) =>
+            dxf.addCircle(toPoint3d({ x: d.cx, y: d.cy }), d.r * k, opts)
+          );
+          done = true;
+          break;
+        }
         if (isResolvedPoint(a.point)) {
           // CIRCLE rather than a DXF POINT entity (near-invisible in most
           // viewers).

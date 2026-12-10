@@ -46,6 +46,8 @@ const TEMPLATE_KEYS = [
   "strokeWidthUnit",
   "strokeType",
   "stripOrientation",
+  "band",
+  "termination",
   "fillColor",
   "fillOpacity",
   // POINT: dot variant and size
