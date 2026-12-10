@@ -1,5 +1,6 @@
 import { TOOLBAR_LAYOUTS } from "../constants/toolbarLayout";
 import createAnnotationTemplateCommand from "./createAnnotationTemplate/createAnnotationTemplateCommand";
+import { COMMAND_TAGS } from "../constants/commandTags";
 
 import addCommentCommand from "./addComment/addCommentCommand";
 import addLocatedCommentCommand from "./addLocatedComment/addLocatedCommentCommand";
@@ -121,6 +122,11 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 //   or reads them (pivot, seed, carried set…). With « Masquer les commandes
 //   désactivées » on, the toolbar only shows these commands while at least
 //   one annotation is selected (utils/isCommandShown);
+// - `tags` (optional array, constants/commandTags): `"DRAWING_COMMAND"` on
+//   every command that creates / edits / displays annotations (grep
+//   `"DRAWING_COMMAND"`) — left out while the scope has no base map
+//   (ctx.hasNoBaseMap, utils/getCommandState). A new annotation command
+//   MUST carry it;
 // - `isOffered(appConfig)` (optional): false when the organisation's
 //   configuration does not provide what the command needs — the command is
 //   then left out everywhere (toolbar, menus, dialog), never just disabled;
@@ -265,6 +271,10 @@ if (import.meta.env.DEV) {
       console.error(
         `[commandsToolbar] ${c.key} has no usesSelection tag (true / false)`
       );
+    }
+    const unknownTags = (c.tags ?? []).filter((t) => !COMMAND_TAGS.includes(t));
+    if (unknownTags.length) {
+      console.error(`[commandsToolbar] ${c.key} has unknown tags`, unknownTags);
     }
     if (typeof c.getState !== "function") {
       console.error(`[commandsToolbar] ${c.key} has no getState()`);

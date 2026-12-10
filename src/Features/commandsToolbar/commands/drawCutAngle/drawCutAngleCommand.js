@@ -27,6 +27,7 @@ const CUT_LINE_SHAPE = "CUT_LINE";
 export default {
   key: "DRAW_CUT_ANGLE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Coupe par angle",
   Icon: IconCutAngle,
   editors: [EDITOR_3D],

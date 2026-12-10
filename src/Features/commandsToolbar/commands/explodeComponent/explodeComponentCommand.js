@@ -34,6 +34,7 @@ export function getExplodeComponentTargets(ctx) {
 export default {
   key: "EXPLODE_COMPONENT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Éclater le composant",
   Icon: CallSplit,
   Button: ButtonExplodeComponent,

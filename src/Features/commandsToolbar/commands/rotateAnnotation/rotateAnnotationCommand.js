@@ -14,6 +14,7 @@ import {
 export default {
   key: "ROTATE_ANNOTATION",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Tourner",
   Icon: RotateRight,
   hotkey: {

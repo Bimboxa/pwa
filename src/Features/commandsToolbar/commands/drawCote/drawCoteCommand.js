@@ -4,5 +4,6 @@ import createTemplatelessDrawCommand from "../../utils/createTemplatelessDrawCom
 // « Dessiner — COTE » (templateless draft, hotkey D when last used).
 export default createTemplatelessDrawCommand("COTE", {
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   meshes: true,
 });

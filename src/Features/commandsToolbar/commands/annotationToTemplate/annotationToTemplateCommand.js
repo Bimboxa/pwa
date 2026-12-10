@@ -13,6 +13,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "ANNOTATION_TO_TEMPLATE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Annotation → Modèle",
   Icon: StyleOutlinedIcon,
   Button: ButtonAnnotationToTemplate,

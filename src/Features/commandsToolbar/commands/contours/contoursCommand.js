@@ -12,6 +12,7 @@ export const CONTOURS_TYPES = ["POLYLINE", "STRIP", "POLYGON"];
 export default {
   key: "CONTOURS",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Contours",
   Icon: IconContours,
   Button: ButtonContours,

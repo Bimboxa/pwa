@@ -18,6 +18,7 @@ export const SUBTRACT_TYPES_REASON =
 export default {
   key: "SUBTRACT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Soustraire une annotation",
   Icon: IconSubtract,
   getState(ctx) {

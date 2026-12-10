@@ -8,6 +8,7 @@ import { getSelectionGate } from "./selectionCommandState";
 export default function createViewToggleCommand({
   key,
   usesSelection,
+  tags,
   label,
   Icon,
   getValue,
@@ -17,6 +18,7 @@ export default function createViewToggleCommand({
   return {
     key,
     usesSelection,
+    tags,
     label,
     Icon,
     editors: [EDITOR_2D],

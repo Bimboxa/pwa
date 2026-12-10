@@ -15,6 +15,7 @@ export default createToolGroupCommand({
   // The cut targets the clicked annotation, but cutting is a natural next
   // step on a selected one: kept in the toolbar on a selection.
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ouverture",
   Icon: IconOpeningRectangle,
   editors: [EDITOR_2D],

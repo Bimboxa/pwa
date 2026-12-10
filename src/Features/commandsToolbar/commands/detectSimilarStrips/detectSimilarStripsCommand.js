@@ -10,6 +10,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "DETECT_SIMILAR_STRIPS",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Détection similaire",
   Icon: AutoFixHigh,
   Button: ButtonDetectSimilarStrips,

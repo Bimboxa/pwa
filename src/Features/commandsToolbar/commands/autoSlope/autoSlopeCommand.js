@@ -8,6 +8,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "AUTO_SLOPE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Pente auto (raccorder les deux surfaces voisines)",
   Icon: IconAutoSlope,
   Button: ButtonAutoSlope,

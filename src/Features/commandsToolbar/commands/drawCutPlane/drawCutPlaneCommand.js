@@ -21,6 +21,7 @@ const CUT_LINE_SHAPE = "CUT_LINE";
 export default {
   key: "DRAW_CUT_PLANE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Plan de coupe",
   Icon: IconCutPlane,
   editors: [EDITOR_3D],

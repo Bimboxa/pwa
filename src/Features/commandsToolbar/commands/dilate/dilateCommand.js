@@ -18,6 +18,7 @@ export function getDilateTargets(ctx) {
 export default {
   key: "DILATE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Dilater / Contracter",
   Icon: IconDilate,
   Button: ButtonDilate,

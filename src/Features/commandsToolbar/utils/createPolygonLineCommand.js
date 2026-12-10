@@ -14,6 +14,7 @@ import { getSingleAnnotationState } from "./selectionCommandState";
 export default function createPolygonLineCommand({
   key,
   usesSelection,
+  tags,
   label,
   Icon,
   drawingMode,
@@ -25,6 +26,7 @@ export default function createPolygonLineCommand({
   return {
     key,
     usesSelection,
+    tags,
     label,
     Icon,
     ...(Button ? { Button } : {}),

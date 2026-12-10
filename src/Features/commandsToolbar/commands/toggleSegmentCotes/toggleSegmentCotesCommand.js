@@ -9,6 +9,7 @@ import createViewToggleCommand from "../../utils/createViewToggleCommand";
 export default createViewToggleCommand({
   key: "TOGGLE_SEGMENT_COTES",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Afficher / Masquer les cotes",
   Icon: Straighten,
   getValue: (ctx) => ctx.showSegmentCotes,

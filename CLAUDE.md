@@ -106,6 +106,14 @@ If you write inline `x/y` to `annotation.points` without going through `db.point
 
 Full storage model, write patterns, and common bug signatures: [`docs/annotations/POINTS_STORAGE.md`](docs/annotations/POINTS_STORAGE.md).
 
+## Commands toolbar — `DRAWING_COMMAND` tag
+
+Commands of the unified toolbar live in `src/Features/commandsToolbar/commands/<name>/<name>Command.js` (docs: [`docs/commandsToolbar/README.md`](docs/commandsToolbar/README.md)).
+
+- Every command that creates, edits or displays annotations carries `tags: ["DRAWING_COMMAND"]` (right under `usesSelection`). List them with `grep -rn '"DRAWING_COMMAND"' src/Features/commandsToolbar/commands`.
+- Tagged commands are hidden while the scope has no base map (`ctx.hasNoBaseMap`, rule in `utils/getCommandState.js`). To filter / hide drawing commands in another context, filter on the tag (`hasCommandTag(command, DRAWING_COMMAND)` from `constants/commandTags.js`) — never on a hard-coded list of keys.
+- When adding a command that works on annotations, add the tag. Grid, user frame, reference points, base map and Infos commands are NOT tagged.
+
 ## Commit message format
 
 ```

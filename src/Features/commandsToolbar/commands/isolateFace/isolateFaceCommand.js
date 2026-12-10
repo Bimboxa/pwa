@@ -10,6 +10,7 @@ import { getThreedToolState } from "../../utils/drawToolCommandState";
 export default {
   key: "ISOLATE_FACE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Isoler une face",
   Icon: IconIsolateFace,
   editors: [EDITOR_3D],

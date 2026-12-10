@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "SLOPE_WALLS",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Parois de la pente",
   Icon: IconSlopeWall,
   Button: ButtonSlopeWalls,

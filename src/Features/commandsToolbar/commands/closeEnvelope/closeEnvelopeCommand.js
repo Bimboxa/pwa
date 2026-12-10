@@ -11,6 +11,7 @@ export const CLOSE_ENVELOPE_TYPES = ["POLYLINE", "STRIP"];
 export default {
   key: "CLOSE_ENVELOPE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Fermer l'enveloppe",
   Icon: IconCloseEnvelope,
   Button: ButtonCloseEnvelope,

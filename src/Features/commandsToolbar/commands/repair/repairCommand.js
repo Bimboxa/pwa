@@ -8,6 +8,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "REPAIR",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Réparer la géométrie",
   Icon: Healing,
   getState: (ctx) =>

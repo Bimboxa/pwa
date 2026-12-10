@@ -24,6 +24,7 @@ export const HORIZONTAL_BASE_MAP_ONLY_REASON =
 export default {
   key: "REVOLUTION_AXIS",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Axe de révolution",
   Icon: Adjust,
   hotkey: {

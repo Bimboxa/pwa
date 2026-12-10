@@ -25,6 +25,7 @@ import {
 export default {
   key: "DRAW_SECTION_LINE",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Dessiner un trait de coupe",
   Icon: IconSectionLine,
   editors: [EDITOR_2D, EDITOR_3D],

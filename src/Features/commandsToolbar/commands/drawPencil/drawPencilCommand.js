@@ -17,6 +17,7 @@ import {
 export default {
   key: "DRAW_PENCIL",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: PENCIL_LABEL,
   Icon: Create,
   editors: ALL_EDITORS,

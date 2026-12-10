@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "TOGGLE_CLOSE_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Fermer / Ouvrir la ligne",
   Icon: CloseFullscreen,
   getState(ctx) {

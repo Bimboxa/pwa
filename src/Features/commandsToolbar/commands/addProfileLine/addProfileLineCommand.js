@@ -25,6 +25,7 @@ const TYPES_3D_REASON = "Réservé aux lignes";
 export default {
   key: "ADD_PROFILE_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter un profil",
   Icon: ShowChart,
   Button: ButtonAddProfileLine,

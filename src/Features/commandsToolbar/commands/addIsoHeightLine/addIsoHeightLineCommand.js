@@ -7,6 +7,7 @@ import createPolygonLineCommand from "../../utils/createPolygonLineCommand";
 export default createPolygonLineCommand({
   key: "ADD_ISO_HEIGHT_LINE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter une courbe de niveau",
   Icon: SsidChart,
   drawingMode: "ADD_ISO_HEIGHT_LINE",

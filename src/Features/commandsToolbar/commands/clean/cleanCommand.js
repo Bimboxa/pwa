@@ -10,6 +10,7 @@ import ButtonClean from "./ButtonClean";
 export default {
   key: "CLEAN",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Nettoyer",
   Icon: CleaningServices,
   Button: ButtonClean,

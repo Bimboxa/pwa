@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "SIMPLIFY",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Simplifier la géométrie",
   Icon: IconSimplify,
   Button: ButtonSimplify,

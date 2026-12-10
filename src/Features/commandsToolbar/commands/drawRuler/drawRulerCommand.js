@@ -4,5 +4,6 @@ import createTemplatelessDrawCommand from "../../utils/createTemplatelessDrawCom
 // « Dessiner — RULER » (templateless draft, hotkey D when last used).
 export default createTemplatelessDrawCommand("RULER", {
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   meshes: true,
 });

@@ -13,6 +13,7 @@ import { getMeshingCommandDisabledState } from "../../utils/meshingCommandState"
 export default {
   key: "MERGE_ADJACENT_MESHES",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Fusionner les mailles adjacentes",
   Icon: JoinFullIcon,
   Button: ButtonMergeAdjacentMeshes,

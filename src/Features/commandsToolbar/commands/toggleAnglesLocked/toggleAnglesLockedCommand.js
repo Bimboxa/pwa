@@ -9,6 +9,7 @@ import createViewToggleCommand from "../../utils/createViewToggleCommand";
 export default createViewToggleCommand({
   key: "TOGGLE_ANGLES_LOCKED",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Angles verrouillés (conserver les angles lors des déplacements)",
   Icon: Lock,
   getValue: (ctx) => ctx.anglesLocked,

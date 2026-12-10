@@ -11,6 +11,7 @@ import { NOT_OFFERED_STATE } from "../../utils/getCommandState";
 export default {
   key: "AUTO_DETECTION",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Détection auto",
   Icon: AutoAwesome,
   Button: ButtonAutoDetection,

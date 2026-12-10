@@ -28,6 +28,7 @@ function getState(ctx) {
 export default ALIGN_MODES.map(({ key, label }) => ({
   key,
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label,
   Icon: ALIGN_MODE_ICONS[key],
   Button: ButtonAlignAnnotations,

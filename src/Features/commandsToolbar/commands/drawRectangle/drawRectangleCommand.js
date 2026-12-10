@@ -4,4 +4,5 @@ import createTemplatelessDrawCommand from "../../utils/createTemplatelessDrawCom
 // rigid rectangle (bbox + rotation) drawn with the 2-click rectangle tool.
 export default createTemplatelessDrawCommand("RECTANGLE", {
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
 });

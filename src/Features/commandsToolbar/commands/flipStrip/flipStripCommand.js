@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "FLIP_STRIP",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Inverser le sens",
   Icon: Flip,
   Button: ButtonFlipStrip,

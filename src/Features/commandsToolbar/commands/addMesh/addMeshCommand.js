@@ -15,6 +15,7 @@ import { getMeshingToolCommandState } from "../../utils/meshingCommandState";
 export default {
   key: "ADD_MESH",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter une maille",
   Icon: AddBoxOutlinedIcon,
   editors: [EDITOR_3D],

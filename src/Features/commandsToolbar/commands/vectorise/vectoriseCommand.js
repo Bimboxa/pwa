@@ -12,6 +12,7 @@ export const VECTORISE_TYPES = ["POLYGON"];
 export default {
   key: "VECTORISE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Vectoriser les murs",
   Icon: IconVectorisation,
   Button: ButtonVectorise,

@@ -11,6 +11,7 @@ export const CONVERT_TYPES = ["POLYGON"];
 export default {
   key: "CONVERT",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Transformer (surface → ligne)",
   Icon: IconConvertAnnotation,
   Button: ButtonConvert,

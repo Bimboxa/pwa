@@ -12,6 +12,7 @@ import { getSelectionGate } from "../../utils/selectionCommandState";
 export default {
   key: "WRAPPER_MODE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Déplacer / Redimensionner",
   Icon: IconResizeFrame,
   editors: [EDITOR_2D],

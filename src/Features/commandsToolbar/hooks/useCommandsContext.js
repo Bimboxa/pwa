@@ -32,6 +32,7 @@ import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemp
 import { resolveSelectedAnnotationPart } from "Features/annotations/hooks/useSelectedAnnotationPart";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import { selectDisabledModuleKeys } from "Features/scopeConfig/utils/scopeConfigSelectors";
 import useDrawingToolsAvailability from "./useDrawingToolsAvailability";
@@ -214,6 +215,14 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const meterByPx = baseMap?.getMeterByPx?.() ?? baseMap?.meterByPx;
   const hasScale = Number.isFinite(meterByPx) && meterByPx > 0;
   const isVerticalBaseMap = baseMap?.orientation === "VERTICAL";
+  // Scope without any base map (same test as ThreedNoBaseMapHint: none
+  // visible in the scope; undefined while the query loads): the commands
+  // tagged DRAWING_COMMAND are left out (utils/getCommandState).
+  const { value: baseMaps } = useBaseMaps();
+  const hasNoBaseMap =
+    Boolean(selectedScopeId) &&
+    Array.isArray(baseMaps) &&
+    baseMaps.length === 0;
 
   const { canEditAnnotation } = useAnnotationPermissions({ annotations });
   const { isReadOnly: isReadOnlyScope } = useReadOnlyScope();
@@ -391,6 +400,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       meterByPx,
       hasScale,
       isVerticalBaseMap,
+      hasNoBaseMap,
       // permissions
       canEditAnnotation,
       selectionEditable,
@@ -466,6 +476,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       meterByPx,
       hasScale,
       isVerticalBaseMap,
+      hasNoBaseMap,
       canEditAnnotation,
       selectionEditable,
       readOnly,

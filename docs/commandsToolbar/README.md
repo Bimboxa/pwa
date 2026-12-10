@@ -118,6 +118,8 @@ and select the new base map; Escape cancels.
 editor, third entry of the « Fond de plan » section next to « Déplacer » /
 « Tourner le fond de plan », same availability) needs no selection: it arms
 the `blankBaseMapPlacement` slice (`Features/threedBaseMapCreate`).
+Hotkey « F » (3D editor only — « F » is « Couper une surface » in 2D; it
+yields to the meshing mode, whose « F » toggles the adjacent faces merge).
 `BlankBaseMapPlacementOverlayThreed` resolves the point under the cursor with
 the first-point snap cascade of the 3D drawing (`computeSnapTarget`: vertex,
 edge, scan, ground grid node, base map plane / annotation face) and previews
@@ -185,6 +187,31 @@ move together (`explodeComponentService`). The component itself is deleted,
 the freed annotations are selected, the whole is one undo step. Only enabled
 on a component with at least one generated annotation, so with « Masquer les
 commandes désactivées » on it only shows while a component is selected.
+
+## Drawing commands tag (`tags: ["DRAWING_COMMAND"]`)
+
+Every command that creates, edits or displays annotations carries
+`tags: ["DRAWING_COMMAND"]` in its own `commands/<name>/<name>Command.js`,
+right under `usesSelection` (factories only forward `tags`), so
+`grep -rn '"DRAWING_COMMAND"' src/Features/commandsToolbar/commands` lists
+them — at runtime `COMMANDS.filter((c) => hasCommandTag(c, DRAWING_COMMAND))`
+(`constants/commandTags.js`). Tagged: the draws, the line / wall / surface
+tools, the cuts, the subtraction, the faces, the selection tools, move /
+rotate / hide of an annotation and the 2D view toggles, the quality tools,
+« Détection auto », the section marks and offset zones, the cut lines and the
+mailles. NOT tagged: the grid, the scale figure, the elevation view, the
+reference points, the user frame, the base map commands (move / rotate /
+point height / blank page / section base map) and the Infos commands.
+
+Rule (`utils/getCommandState.js`): while the scope has no base map
+(`ctx.hasNoBaseMap` — same test as `ThreedNoBaseMapHint`: no base map visible
+in the scope, false while the query loads) a tagged command resolves to
+`NO_BASE_MAP_STATE` (`enabled: false`, `hidden: true`): out of the toolbar,
+of the group / right-click menus, and its hotkey does not fire, whatever
+« Masquer les commandes désactivées » says. The « Commandes » dialog (a
+catalog) still lists it. A new command working on annotations MUST carry the
+tag; a new tag must be declared in `COMMAND_TAGS` (dev assertion of
+`commands/index.js`).
 
 ## Selection filter (`usesSelection`)
 
@@ -434,6 +461,7 @@ Details and limits: `src/Features/threedMergeFaces/README.md`.
 export default {
   key: "HOLLOW_OUT",
   usesSelection: true,            // REQUIRED — kept by the context filter on a selection
+  tags: ["DRAWING_COMMAND"],      // on every command working on annotations (hidden without base map)
   label: "Évider (…)",            // tooltip + menu text
   Icon: IconHollowOut,            // component (or `icon` element on variants)
   editors: ["2D", "3D"],          // default both; elsewhere disabled with a reason

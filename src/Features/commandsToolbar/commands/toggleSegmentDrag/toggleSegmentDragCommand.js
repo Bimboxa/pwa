@@ -9,6 +9,7 @@ import createViewToggleCommand from "../../utils/createViewToggleCommand";
 export default createViewToggleCommand({
   key: "TOGGLE_SEGMENT_DRAG",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Déplacement de segment (sinon : ajout d'un point au survol)",
   Icon: IconSegmentDrag,
   getValue: (ctx) => ctx.segmentDragEnabled,

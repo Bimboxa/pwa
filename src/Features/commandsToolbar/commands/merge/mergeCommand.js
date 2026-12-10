@@ -32,6 +32,7 @@ const UNAVAILABLE_REASONS = {
 export default {
   key: "MERGE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Fusionner les annotations",
   Icon: CallMerge,
   Button: ButtonMerge,

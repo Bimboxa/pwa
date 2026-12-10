@@ -9,6 +9,7 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 export default {
   key: "ADD_SLOPE",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Ajouter une pente",
   Icon: TrendingUp,
   Button: ButtonAddSlope,

@@ -27,6 +27,7 @@ import {
 export default {
   key: "MOVE_ANNOTATION",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Déplacer",
   Icon: OpenWith,
   hotkey: { key: "m", plainOnly: true },

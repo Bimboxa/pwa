@@ -15,6 +15,7 @@ import getCutOverlapCandidates from "Features/duplicatesDetection/utils/getCutOv
 export default {
   key: "DETECT_DUPLICATES",
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
   label: "Détection des doublons",
   Icon: JoinInner,
   Button: ButtonDetectDuplicates,

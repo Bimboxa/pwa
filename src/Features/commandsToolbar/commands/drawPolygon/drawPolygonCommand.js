@@ -7,4 +7,5 @@ import createTemplatelessDrawCommand from "../../utils/createTemplatelessDrawCom
 export default createTemplatelessDrawCommand("POLYGON", {
   Icon: PentagonIcon,
   usesSelection: false,
+  tags: ["DRAWING_COMMAND"],
 });

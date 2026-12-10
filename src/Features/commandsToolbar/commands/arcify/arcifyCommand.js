@@ -61,6 +61,7 @@ export function getArcifyPointsTarget(ctx) {
 export default {
   key: "ARCIFY",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Détecter les arcs",
   Icon: IconCurvature,
   Button: ButtonArcify,

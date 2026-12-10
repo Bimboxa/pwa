@@ -16,6 +16,7 @@ import {
 export default {
   key: "SUBTRACT_FROM",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "À soustraire de…",
   Icon: IconSubtractFrom,
   getState(ctx) {

@@ -12,6 +12,7 @@ import {
 export default {
   key: "REENTRANT_ANGLES",
   usesSelection: true,
+  tags: ["DRAWING_COMMAND"],
   label: "Angles rentrants",
   Icon: IconReentrantAngle,
   Button: ButtonReentrantAngles,
