@@ -3,6 +3,12 @@ import { createSlice } from "@reduxjs/toolkit";
 import getInitSelectedModuleKey from "Features/init/services/getInitSelectedModuleKey";
 import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/businessObjectModuleKeys";
 
+import { loadListingsDisplayModeFromLocalStorage } from "./services/listingsDisplayModeLocalStorage";
+
+// Display mode of the listings, user preference kept in localStorage
+// (COMPACT by default), written back by ToggleListingsDisplayMode.
+const initialListingsDisplayMode = loadListingsDisplayModeFromLocalStorage();
+
 // Header toggle of the popper / PanelDrawing: "MESHES" (the mailles list,
 // Maillage module with the mailles drawer closed, popper only) | "OBJECTS"
 // (the objects and listings of a business-objects module, popper only) |
@@ -31,7 +37,7 @@ const popperMapListingsSlice = createSlice({
     // the listings panel is expanded between the active listing band and
     // the templates. In redux so it survives the popper remount between the
     // 2D and 3D editors.
-    listingsPanelExpanded: true,
+    listingsPanelExpanded: initialListingsDisplayMode !== "COLLAPSED",
     // "Calques" header of the annotations popper (SectionLayers): the layers
     // list is expanded under the header. In redux for the same reason.
     layersPanelExpanded: true,
@@ -74,8 +80,9 @@ const popperMapListingsSlice = createSlice({
     // ToggleListingsDisplayMode, "Listes d'annotations" header, every
     // module): no listing selector — every listing at once, each with its
     // annotation templates under it. In redux so it survives the popper
-    // remount between the 2D and 3D editors.
-    compact: false,
+    // remount between the 2D and 3D editors. Default mode, then the user's
+    // preference (localStorage).
+    compact: initialListingsDisplayMode === "COMPACT",
     // "Traits de coupe" switch at the bottom of the base maps list: the
     // section marks (BASE_MAP_LINK) are rendered in the Fonds de plan and
     // Dessin modules, 2D and 3D. Arming the section line tool turns it back
