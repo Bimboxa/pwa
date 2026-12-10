@@ -69,7 +69,9 @@ const VERTICAL_FACE_MAX_NORMAL_Z = 0.05;
 // { annotationId, faceIndex, isMesh3d, displayedMesh } — the selected face
 // the cut is bound to; `displayedMesh` is the LOCAL mesh its index addresses
 // (the displayed object's conversion), re-located by geometry on the
-// un-shrunk conversion that gets written.
+// un-shrunk conversion that gets written. meshOnly (« Crayon »): never the
+// plan encodings — the path becomes an edge of the annotation's own mesh
+// (one annotation, its face in two), no annotation is created.
 // Returns { kind: "POLYGON_2D" | "WALL_2D" | "MESH", annotationId } once cut,
 // { kind: "FAILED" } when the cut could not be written, or { kind: "NONE",
 // reason } when the path cuts no face — reason (most telling one over the
@@ -88,6 +90,7 @@ export default async function cutFaceAlongPathService({
   createAnnotationFn,
   updateAnnotationFn,
   target = null,
+  meshOnly = false,
 }) {
   if (!editor || !vertices || vertices.length < 2) {
     return { kind: "NONE", reason: "NO_ANNOTATION" };
@@ -145,7 +148,12 @@ export default async function cutFaceAlongPathService({
 
     // Bound to a selected face: only that face is cut, never the whole
     // solid a plan split would cut through.
-    if (!target && ctx.isConversion && (await canSplitIn2d(ctx.annotation))) {
+    if (
+      !target &&
+      !meshOnly &&
+      ctx.isConversion &&
+      (await canSplitIn2d(ctx.annotation))
+    ) {
       const normal = getFaceNormal(
         ctx.mesh.vertices,
         ctx.mesh.faces[split.faceIndex]

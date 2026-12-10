@@ -516,7 +516,7 @@ Several commands may share a letter: each one yields (`yieldWhen`) when it is
 not the one to fire and badges the letter only then (`showBadgeWhen`).
 
 « D » is the « Crayon » command's (`commands/drawPencil/`, `DRAW_PENCIL`, 2D
-editor, first button of the « Dessin » section); the « Dessiner — … »
+and 3D editors, first button of the « Dessin » section); the « Dessiner — … »
 commands (`utils/createTemplatelessDrawCommand.js`) carry no hotkey.
 
 ### « Crayon » (`Features/pencil`)
@@ -537,6 +537,25 @@ tools (`constants/pencilTools.js`, own session key `DRAW:PENCIL`). The commit
 
 Hosts are the surfaces the « Ligne intérieure » command accepts (no mesh, no
 iso-height / profile lines, no offset zone).
+
+In the 3D editor the same draft rides the templateless 3D drawing
+(`startPencilDraw(…, { threed: true })`: line, segment, rectangle and
+centre / radius circle tools) and its commit is `commitPencil` of
+`threedDrawing/hooks/useDrawingPointerHandlers.js`:
+
+- a trace with a vertex on an annotation (face, vertex or edge snap) is first
+  tried as an edge of that annotation's mesh (`cutFaceAlongPathService` with
+  `meshOnly`, no locked face): the annotation becomes — or stays — a mesh
+  whose face is split in two by an edge-to-edge trace (a closed loop inside
+  a face makes an inner face). Still ONE annotation: never the two-annotation
+  plan split of « Coupe face »;
+- when it cuts nothing (not edge to edge, not on one face, nothing
+  underneath) the trace is committed as drawn, without a warning: a
+  templateless surface (POLYGON) when closed — a closed line when the loop
+  has no surface encoding —, a templateless line otherwise.
+
+Unlike the 2D commit, a 3D trace overflowing a face is not split at its
+contour: it stays one line.
 
 ## Adding a command
 
