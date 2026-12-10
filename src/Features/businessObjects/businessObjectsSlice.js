@@ -70,6 +70,10 @@ const businessObjectsInitialState = {
   // (linkedTemplateIds) instead of the annotation. A user preference of the
   // session: kept when the picking mode is left and armed again.
   linkingByTemplate: false,
+  // main action of the "Relier" split button of the "Quantités" tab —
+  // "TEMPLATE" ("Relier par gabarit", default) | "ANNOTATION" ("Relier par
+  // annotation"): the last mode picked in its menu, for the session.
+  linkButtonMode: "TEMPLATE",
   // picking mode: work package armed for link/unlink clicks on the map
   // (one live link per annotation and listing — replace rule)
   linkingWorkPackageId: null,
@@ -174,6 +178,10 @@ export const businessObjectsSlice = createSlice({
     setLinkingByTemplate: (state, action) => {
       state.linkingByTemplate = Boolean(action.payload);
     },
+    setLinkButtonMode: (state, action) => {
+      state.linkButtonMode =
+        action.payload === "ANNOTATION" ? "ANNOTATION" : "TEMPLATE";
+    },
     setTreeStateFilter: (state, action) => {
       state.treeStateFilter = action.payload ?? "ALL";
     },
@@ -214,6 +222,7 @@ export const {
   setTreeScopeId,
   setLinkingBusinessObjectId,
   setLinkingByTemplate,
+  setLinkButtonMode,
   setTreeStateFilter,
   setListingsPanelExpanded,
 } = businessObjectsSlice.actions;

@@ -52,6 +52,9 @@ export default function useUpdateBusinessObject() {
       // non-default 3D display of the annotations of a template while the
       // object is SOLO (see utils/templateView3d), replaced as a whole
       templateViews3d,
+      // [{tagKey, formula}] — tag links ("Configuration par tag", see
+      // utils/tagLinks), replaced as a whole
+      tagLinks,
       // {[fieldId]: value} — listing-model field values (Fiche tab), merged
       // into businessObject.fieldValues; an empty value drops the key
       fieldValues,
@@ -88,6 +91,7 @@ export default function useUpdateBusinessObject() {
       updates.excludedAnnotationIds = excludedAnnotationIds;
     if (Array.isArray(templateViews3d))
       updates.templateViews3d = templateViews3d;
+    if (Array.isArray(tagLinks)) updates.tagLinks = tagLinks;
     if (status != null) {
       const closed = status === BUSINESS_OBJECT_STATUS.CLOSED;
       updates.status = closed

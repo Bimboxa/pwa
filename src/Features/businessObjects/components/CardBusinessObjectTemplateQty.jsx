@@ -1,10 +1,7 @@
-import { useEffect, useState } from "react";
-
 import {
   Box,
   Chip,
   IconButton,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -14,15 +11,12 @@ import { AddLink, ChevronRight, LinkOff } from "@mui/icons-material";
 
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
+import FieldQtyFormula from "./FieldQtyFormula";
 
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
 import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
-import {
-  getDefaultQtyFormula,
-  normalizeQtyFormula,
-  parseQtyFormula,
-} from "../utils/qtyFormula";
+import { getDefaultQtyFormula } from "../utils/qtyFormula";
 import {
   DEFAULT_TEMPLATE_VIEW3D,
   normalizeTemplateView3d,
@@ -96,9 +90,6 @@ export default function CardBusinessObjectTemplateQty({
   // strings
 
   const noTemplateS = "Sans gabarit";
-  const formulaS = "Formule";
-  const helperS =
-    "S = surface, S_VPP = surface vide pour plein (ouvertures, trous, soustractions et morceaux supprimés non déduits), L = longueur, U = unité, H = hauteur (par annotation). Un nombre seul = quantité saisie pour le gabarit.";
   const byAnnotationS = "Lien par annotation";
   const byTemplateS = "Lien par gabarit";
   const isByTemplate = Boolean(row.isLinkedByTemplate);
@@ -126,22 +117,11 @@ export default function CardBusinessObjectTemplateQty({
   // data
 
   const defaultFormula = getDefaultQtyFormula(unit);
-  const formula = row.formula ?? defaultFormula ?? "";
   const view3dOptions = template ? VIEW3D_OPTIONS_BY_TYPE[template.type] : null;
   const view = normalizeTemplateView3d(view3d ?? DEFAULT_TEMPLATE_VIEW3D);
   const view3dValue = view3dOptions
     ? view3dOptions.filter((o) => view[o.key]).map((o) => o.key)
     : [];
-
-  // state
-
-  const [text, setText] = useState(formula);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    setText(formula);
-    setError(null);
-  }, [formula]);
 
   // helpers
 
@@ -152,37 +132,6 @@ export default function CardBusinessObjectTemplateQty({
       : `${formatBusinessObjectNumber(value, 1)} ${getBusinessObjectUnitLabel(unit)}`;
 
   // handlers
-
-  function handleBlur() {
-    const next = text.trim();
-    // emptied: back to the default formula
-    if (!next) {
-      setError(null);
-      if (row.formula) onFormulaChange(row.annotationTemplateId, "");
-      else setText(formula);
-      return;
-    }
-    if (normalizeQtyFormula(next) === normalizeQtyFormula(formula)) {
-      setError(null);
-      setText(formula);
-      return;
-    }
-    const parsed = parseQtyFormula(next);
-    if (!parsed.isValid) {
-      setError(parsed.error);
-      return;
-    }
-    setError(null);
-    onFormulaChange(row.annotationTemplateId, next);
-  }
-
-  function handleKeyDown(e) {
-    if (e.key === "Enter") e.target.blur();
-    if (e.key === "Escape") {
-      setText(formula);
-      setError(null);
-    }
-  }
 
   // non-exclusive group: keys = the options on; nothing on → default
   function handleView3dChange(_e, keys) {
@@ -285,24 +234,11 @@ export default function CardBusinessObjectTemplateQty({
       </Box>
 
       {/* formula */}
-      <TextField
-        fullWidth
-        size="small"
-        label={formulaS}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        error={Boolean(error)}
-        helperText={error ?? helperS}
+      <FieldQtyFormula
+        value={row.formula}
+        defaultFormula={defaultFormula}
+        onChange={(formula) => onFormulaChange(row.annotationTemplateId, formula)}
         sx={{ mt: 1.5 }}
-        slotProps={{
-          htmlInput: {
-            spellCheck: false,
-            autoComplete: "off",
-            sx: { fontFamily: "monospace", fontSize: 13 },
-          },
-        }}
       />
 
       {/* 3D display (solo) */}
