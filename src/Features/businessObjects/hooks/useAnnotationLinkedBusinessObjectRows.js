@@ -20,7 +20,11 @@ const EMPTY = [];
 
 // Business objects (types with quantities, every module) ONE annotation
 // feeds — by rel or by its template's link, exclusions honoured —, as
-// display rows for the map hover tooltip: [{id, number, label, qtyLabel}].
+// display rows for the map hover tooltip:
+// [{id, number, label, qtyLabel, depth}], ordered like the quantities tree
+// (listings by rank, then the depth-first walk of each listing: sortIndex
+// under each parent). `depth` counts the ancestors that are rows too, so a
+// child indents under its parent only when the parent is listed.
 // `number` is the tree numbering of the listing (autoNumbering types) or
 // the stored code; `qtyLabel` is the annotation's quantity in the object's
 // unit (the object's formula for the template when defined, else the unit's
@@ -57,25 +61,42 @@ export default function useAnnotationLinkedBusinessObjectRows({
     });
     if (fed.length === 0) return EMPTY;
 
-    // numbering per listing (tree numbering when the type auto-numbers)
+    // per listing (rank order): tree position of each object, and its
+    // numbering (tree numbering when the type auto-numbers, else the code)
+    const fedIds = new Set(fed.map((o) => o.id));
     const numberById = {};
-    [...new Set(fed.map((o) => o.listingId))].forEach((listingId) => {
-      const type = getBusinessObjectTypeOfListing(listingsById?.[listingId]);
-      const listingObjects = scopeObjects.filter(
-        (o) => o.listingId === listingId
-      );
-      if (type.features?.autoNumbering) {
+    const orderById = {};
+    const depthById = {};
+    let order = 0;
+    [...new Set(fed.map((o) => o.listingId))]
+      .sort((a, b) =>
+        String(listingsById?.[a]?.rank ?? "").localeCompare(
+          String(listingsById?.[b]?.rank ?? "")
+        )
+      )
+      .forEach((listingId) => {
+        const type = getBusinessObjectTypeOfListing(listingsById?.[listingId]);
+        const listingObjects = scopeObjects.filter(
+          (o) => o.listingId === listingId
+        );
         const flat = buildBusinessObjectsTree(listingObjects);
-        const meta = getBusinessObjectsTreeDisplayMeta(flat);
-        flat.forEach(({ businessObject }, i) => {
-          numberById[businessObject.id] = meta[i]?.number ?? null;
+        const meta = type.features?.autoNumbering
+          ? getBusinessObjectsTreeDisplayMeta(flat)
+          : null;
+        const fedDepthStack = []; // per tree depth: fed ancestors count
+        flat.forEach(({ businessObject, depth }, i) => {
+          const id = businessObject.id;
+          orderById[id] = order++;
+          numberById[id] = meta
+            ? (meta[i]?.number ?? null)
+            : businessObject.code || null;
+          fedDepthStack.length = depth;
+          const fedAncestors = fedDepthStack[depth - 1] ?? 0;
+          depthById[id] = fedAncestors;
+          fedDepthStack[depth] = fedAncestors + (fedIds.has(id) ? 1 : 0);
         });
-      } else {
-        listingObjects.forEach((o) => {
-          numberById[o.id] = o.code || null;
-        });
-      }
-    });
+      });
+    fed.sort((a, b) => (orderById[a.id] ?? 0) - (orderById[b.id] ?? 0));
 
     return fed.map((businessObject) => {
       const stats = createEmptyQties();
@@ -88,6 +109,7 @@ export default function useAnnotationLinkedBusinessObjectRows({
         id: businessObject.id,
         number: numberById[businessObject.id] ?? null,
         label: businessObject.label ?? "",
+        depth: depthById[businessObject.id] ?? 0,
         qtyLabel: getBusinessObjectQtyLabel(businessObject.unit, stats),
       };
     });
