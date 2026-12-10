@@ -17,7 +17,7 @@ import {
 //   (missing = origin of the user frame).
 // - sectionViewVisible: in the 2D editor, the popper showing the nearest
 //   VERTICAL base map as the figure sees it (PopperScaleFigureSectionView)
-//   is shown — on by default, switched from the menu of the command or
+//   is shown — off by default, switched from the menu of the command or
 //   closed from the popper itself.
 // Rendered by threedEditor/js/ScaleFigureManager (3D) and
 // LayerScaleFigure2d (2D), moved with the 3D « Déplacer » tool
