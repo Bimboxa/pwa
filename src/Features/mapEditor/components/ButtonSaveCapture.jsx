@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
-import { setCaptureToolActive, setCaptureTitleText } from "../mapEditorSlice";
+import {
+  setCaptureToolActive,
+  setCaptureTitleText,
+  setImageModeExportMode,
+} from "../mapEditorSlice";
 import {
   setPovAiEnhanceEnabled,
   setPovSharePreviewEnabled,
@@ -21,17 +25,25 @@ import {
   Checkbox,
   Divider,
   IconButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import {
+  ArrowDropDown,
   AutoAwesome,
   CenterFocusStrong,
   Close,
   CloudUpload,
+  ContentCopy,
   Edit,
+  Image as ImageIcon,
   PhotoCamera,
+  PictureAsPdf,
 } from "@mui/icons-material";
 
 import PovAiEnhanceFrameOverlay from "Features/pov/components/PovAiEnhanceFrameOverlay";
@@ -57,6 +69,35 @@ import composeEnhancedPovImage from "Features/pov/utils/composeEnhancedPovImage"
 import downloadBlob from "Features/files/utils/downloadBlob";
 import imageToPdfAsync from "Features/pdf/utils/imageToPdfAsync";
 
+// Export modes of the capture button: `label` in the dropdown menu,
+// `buttonLabel` on the button itself once the mode is picked.
+const EXPORT_MODE_OPTIONS = [
+  {
+    value: "pdf",
+    label: "PDF",
+    buttonLabel: "Exporter en PDF",
+    Icon: PictureAsPdf,
+  },
+  {
+    value: "png",
+    label: "PNG",
+    buttonLabel: "Exporter en PNG",
+    Icon: ImageIcon,
+  },
+  {
+    value: "clipboard",
+    label: "Presse-papier",
+    buttonLabel: "Copier dans le presse-papier",
+    Icon: ContentCopy,
+  },
+  {
+    value: "pov",
+    label: "Point de vue",
+    buttonLabel: "Créer le point de vue",
+    Icon: PhotoCamera,
+  },
+];
+
 // Save bar of the global Capture tool (hotkey V), anchored below the capture
 // frame — the ButtonSavePov counterpart, but with a downloaded PNG as the
 // deliverable instead of a db.povs record: the capture title field (feeds
@@ -71,7 +112,7 @@ export default function ButtonSaveCapture() {
 
   // strings
 
-  const createS = "Créer la capture";
+  const exportModeS = "Format d'export";
   const aiEnhanceS = "IA";
   const aiEnhanceTooltipS = "Amélioration IA";
   const editPromptS = "Modifier le prompt d'amélioration IA";
@@ -142,6 +183,7 @@ export default function ButtonSaveCapture() {
   // {originalUrl, enhancedUrl, enhancedBlob, loading, error} | null
   const [aiState, setAiState] = useState(null);
   const [openPrompt, setOpenPrompt] = useState(false);
+  const [exportMenuAnchorEl, setExportMenuAnchorEl] = useState(null);
 
   // helpers
 
@@ -161,6 +203,11 @@ export default function ButtonSaveCapture() {
     hostViewerKey === "MAP" || hostViewerKey === "THREED";
   const exportMode =
     storedExportMode === "pov" && !povModeAvailable ? "pdf" : storedExportMode;
+
+  const exportOption =
+    EXPORT_MODE_OPTIONS.find((option) => option.value === exportMode) ??
+    EXPORT_MODE_OPTIONS[0];
+  const ExportIcon = exportOption.Icon;
 
   // The share checkbox needs both a POV-capable host and the push endpoint
   // in the org config.
@@ -467,6 +514,11 @@ export default function ButtonSaveCapture() {
     mapEditor.setCameraMatrix?.({ x, y, k });
   }
 
+  function handleSelectExportMode(value) {
+    setExportMenuAnchorEl(null);
+    if (value !== storedExportMode) dispatch(setImageModeExportMode(value));
+  }
+
   function handleQuit() {
     // PanelCaptureTool's transition effect closes the panel if it is open
     // on the CAPTURE tool.
@@ -584,7 +636,7 @@ export default function ButtonSaveCapture() {
           <Button
             variant="contained"
             color="secondary"
-            startIcon={<PhotoCamera />}
+            startIcon={<ExportIcon />}
             onClick={handleClick}
             disabled={busy}
             sx={{
@@ -592,14 +644,58 @@ export default function ButtonSaveCapture() {
               boxShadow: "none",
               // the pill's overflow:hidden rounds the outer corners
               borderRadius: 0,
-              px: 2.5,
+              pl: 2.5,
+              pr: 1.5,
               // the label must stay on one line whatever the pill's width
               whiteSpace: "nowrap",
               flexShrink: 0,
             }}
           >
-            {createS}
+            {exportOption.buttonLabel}
           </Button>
+
+          {/* dropdown arrow: picks the export mode the button runs */}
+          <Tooltip title={exportModeS}>
+            <Button
+              variant="contained"
+              color="secondary"
+              onClick={(e) => setExportMenuAnchorEl(e.currentTarget)}
+              sx={{
+                boxShadow: "none",
+                borderRadius: 0,
+                minWidth: 0,
+                px: 0.5,
+                flexShrink: 0,
+                borderLeft: "1px solid rgba(255,255,255,0.35)",
+              }}
+            >
+              <ArrowDropDown />
+            </Button>
+          </Tooltip>
+
+          {/* opens upward: the bar sits at the bottom of the viewport */}
+          <Menu
+            open={Boolean(exportMenuAnchorEl)}
+            anchorEl={exportMenuAnchorEl}
+            onClose={() => setExportMenuAnchorEl(null)}
+            anchorOrigin={{ vertical: "top", horizontal: "right" }}
+            transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+          >
+            {EXPORT_MODE_OPTIONS.map(({ value, label, Icon }) => (
+              <MenuItem
+                key={value}
+                dense
+                selected={value === exportMode}
+                disabled={value === "pov" && !povModeAvailable}
+                onClick={() => handleSelectExportMode(value)}
+              >
+                <ListItemIcon>
+                  <Icon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>{label}</ListItemText>
+              </MenuItem>
+            ))}
+          </Menu>
 
           {/* "share" option: the capture also becomes a shared POV preview */}
           {shareAvailable && (
