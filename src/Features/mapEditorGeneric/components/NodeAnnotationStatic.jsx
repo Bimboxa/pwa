@@ -146,6 +146,7 @@ function NodeAnnotationStatic({
       annotation={resolvedAnnotation}
       printMode={printMode}
       baseMapMeterByPx={baseMapMeterByPx}
+      containerK={containerK}
     />
   ) : null;
   // "Only the offset line": the main shape is not drawn (nor hit-testable),

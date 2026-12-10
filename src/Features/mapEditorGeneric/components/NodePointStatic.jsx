@@ -1,6 +1,8 @@
 import React, { memo, useMemo } from "react";
 import { darken } from "@mui/material/styles";
 
+import { usePxSizingMode } from "../hooks/usePxSizing";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import getTerminationGeometry from "Features/geometry/utils/getTerminationGeometry";
 import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
@@ -45,6 +47,9 @@ function NodePointStatic({
         return size;
     }, [size, sizeUnit, baseMapMeterByPx]);
 
+    const isPagePx = usePxSizingMode() === "PAGE";
+    const pagePtScale = getCotePageScale(mergedAnnotation);
+
     // 4. Transformation d'Échelle (Le cœur du fix taille)
     const scaleTransform = useMemo(() => {
         // Si unité physique (CM), le point doit grossir avec le zoom -> Pas de correction d'échelle (scale 1)
@@ -53,9 +58,12 @@ function NodePointStatic({
         // Si unité écran (PX), on veut une taille fixe à l'écran, indépendante du zoom (noScale).
         // On annule les DEUX facteurs d'échelle : le zoom caméra (var(--map-zoom)) ET l'échelle
         // du conteneur (containerK), comme la zone de hit et tous les nœuds FIXED_IN_SCREEN.
+        // "PAGE" px sizing (2D editor with « Vue impression » on): a PX size is
+        // a page point of the print zone, it scales with the plan.
+        if (isPagePx) return `scale(${pagePtScale})`;
         const k = containerK || 1;
         return `scale(calc(1 / (var(--map-zoom, 1) * ${k})))`;
-    }, [sizeUnit, containerK]);
+    }, [sizeUnit, containerK, isPagePx, pagePtScale]);
 
     // 4b. Transformation d'échelle fixe pour la zone de hit (toujours fixe, quel que soit le sizeUnit)
     const hitZoneScaleTransform = useMemo(() => {

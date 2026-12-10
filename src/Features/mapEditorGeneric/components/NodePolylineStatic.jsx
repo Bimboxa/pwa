@@ -62,6 +62,8 @@ import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/ge
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import getPolygonSlope from "Features/annotations/utils/getPolygonSlope";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import useMapZoom from "../hooks/useMapZoom";
+import { usePxSizingMode } from "../hooks/usePxSizing";
 import getCirculationArrowPath, {
   CIRCULATION_ARROW_DEFAULT_LENGTH_PT,
   CIRCULATION_ARROW_DEFAULT_OPACITY,
@@ -345,14 +347,37 @@ function NodePolylineStatic({
 
   // --- CALCUL ÉPAISSEUR TRAIT ---
   const isCmUnit = strokeWidthUnit === "CM" && baseMapMeterByPx > 0;
-  const scalesWithZoom = isCmUnit;
+  // Px sizing of the host (usePxSizing): in "PAGE" mode (2D editor with
+  // « Vue impression » on) a PX width is a page point of the print zone — it
+  // scales with the plan like a CM width. "SCREEN" / no provider: fixed on
+  // screen (non-scaling stroke).
+  const pxSizingMode = usePxSizingMode();
+  const pagePtScale = getCotePageScale(mergedAnnotation);
+  const isPagePx = pxSizingMode === "PAGE" && !isCmUnit;
+  const pxWidthScale = isPagePx ? pagePtScale : 1;
+  const scalesWithZoom = isCmUnit || isPagePx;
+  // Screen-constant ink in "SCREEN" mode: only the circulation arrows need
+  // the zoom in JS (glyph path), the other inks are scaled in CSS.
+  const isScreenPx = pxSizingMode === "SCREEN";
+  const mapZoom = useMapZoom(isScreenPx && isCirculation);
+  // Props of a `<g>` scaling page-pt ink to image px (× factor).
+  const getPagePtScaleProps = (factor = 1) =>
+    isScreenPx
+      ? {
+          style: {
+            transform: `scale(calc(${factor} / (var(--map-zoom, 1) * ${containerK || 1})))`,
+          },
+        }
+      : { transform: `scale(${pagePtScale * factor})` };
 
   const computedStrokeWidth = useMemo(() => {
-    if (type === "POLYGON") return hasBorder ? borderWidth : 0.5;
+    if (type === "POLYGON") return (hasBorder ? borderWidth : 0.5) * pxWidthScale;
     if (isCmUnit) return (strokeWidth * 0.01) / baseMapMeterByPx;
-    // PX mode: raw value, vectorEffect="non-scaling-stroke" keeps it fixed on screen
-    return strokeWidth;
+    // PX mode: raw value, vectorEffect="non-scaling-stroke" keeps it fixed on
+    // screen ("PAGE" px sizing: page points, scaling with the plan).
+    return strokeWidth * pxWidthScale;
   }, [
+    pxWidthScale,
     strokeWidth,
     strokeWidthUnit,
     baseMapMeterByPx,
@@ -1343,7 +1368,7 @@ function NodePolylineStatic({
   // hence FIXED relative to the base map — same rule as COTE / FREE_TEXT.
   const slopeFontScale =
     getSlopeFontSizePt(mergedAnnotation.slopeFontSize) / SLOPE_FONT_SIZE_PT;
-  const slopeScaleTransform = `scale(${getCotePageScale(mergedAnnotation) * slopeFontScale})`;
+  const slopeScaleProps = getPagePtScaleProps(slopeFontScale);
 
   // --- CIRCULATION ARROWS ---
   // Anchors every `arrowStep` meters along the path (centred distribution).
@@ -1375,7 +1400,9 @@ function NodePolylineStatic({
     const lengthPt = Number(mergedAnnotation.arrowLength);
     const length =
       (lengthPt > 0 ? lengthPt : CIRCULATION_ARROW_DEFAULT_LENGTH_PT) *
-      getCotePageScale(mergedAnnotation);
+      (isScreenPx
+        ? 1 / ((mapZoom || 1) * (containerK || 1))
+        : pagePtScale);
 
     // Thickness (head height) as a share of the band width. A PX band has a
     // screen-fixed width, a share of it means nothing in base map space: the
@@ -1825,10 +1852,11 @@ function NodePolylineStatic({
 
   // Counter-scale for patterns (hatching, eraser) to keep fixed size on screen in PX mode
   const patternTransformStyle = useMemo(() => {
+    if (isPagePx) return { transform: `scale(${pagePtScale})` };
     if (scalesWithZoom) return undefined;
     const k = containerK || 1;
     return { transform: `scale(calc(1 / (var(--map-zoom, 1) * ${k})))` };
-  }, [containerK, scalesWithZoom]);
+  }, [containerK, scalesWithZoom, isPagePx, pagePtScale]);
 
   const renderVertex = (pt, cutIndex, source) => {
     const isPointSelected =
@@ -2155,6 +2183,7 @@ function NodePolylineStatic({
         <NodeInnerZonesStatic
           layer="HIT"
           annotation={mergedAnnotation}
+          containerK={containerK}
           zones={innerZones}
           selectedPartId={selectedPartId}
           hoveredPartId={effectiveHoveredPartId}
@@ -2261,6 +2290,7 @@ function NodePolylineStatic({
         <NodeHeightCutsStatic
           layer="HIT"
           annotation={mergedAnnotation}
+          containerK={containerK}
           faces={heightFaces}
           traces={heightCutTraces}
           selectedPartId={selectedPartId}
@@ -2316,6 +2346,7 @@ function NodePolylineStatic({
         <NodeHeightCutsStatic
           layer="INK"
           annotation={mergedAnnotation}
+          containerK={containerK}
           faces={heightFaces}
           traces={heightCutTraces}
         />
@@ -2327,6 +2358,7 @@ function NodePolylineStatic({
         <NodeInnerZonesStatic
           layer="INK"
           annotation={mergedAnnotation}
+          containerK={containerK}
           zones={innerZones}
         />
       )}
@@ -2432,7 +2464,7 @@ function NodePolylineStatic({
                 so we negate the components when computing the arrow rotation.
                 Visible on POLYGON unless the template sets `hideSlope`, and
                 a measurable gradient (rounded slope >= 1%). Arrow glyphs + text
-                are wrapped in `slopeScaleTransform` (page pt of the print
+                are wrapped in `slopeScaleProps` (page pt of the print
                 zone) so they keep a fixed size relative to the base map,
                 matching the technique used by NodeCoteStatic. */}
       {/* STAIRS NOSINGS — transverse strokes separating the steps of an
@@ -2798,9 +2830,7 @@ function NodePolylineStatic({
                     key={`layout-arrow-${line.partId}-${ai}`}
                     transform={`translate(${arrow.tip.x}, ${arrow.tip.y}) rotate(${arrow.angle})`}
                   >
-                    <g
-                      transform={`scale(${getCotePageScale(mergedAnnotation)})`}
-                    >
+                    <g {...getPagePtScaleProps()}>
                       <polygon
                         points={`0,0 ${-LAYOUT_ARROW_LENGTH_PT},${-LAYOUT_ARROW_HALF_WIDTH_PT} ${-LAYOUT_ARROW_LENGTH_PT},${LAYOUT_ARROW_HALF_WIDTH_PT}`}
                         fill={layoutStroke}
@@ -2839,7 +2869,7 @@ function NodePolylineStatic({
               <g
                 transform={`translate(${line.mid.point.x}, ${line.mid.point.y}) rotate(${labelAngleDeg})`}
               >
-                <g transform={`scale(${getCotePageScale(mergedAnnotation)})`}>
+                <g {...getPagePtScaleProps()}>
                   {line.labelLines.map((text, li) => {
                     const isPrimary = li === 0;
                     const fontSize = isPrimary
@@ -2978,7 +3008,7 @@ function NodePolylineStatic({
                 />
                 <g transform={`translate(${gl.head.x}, ${gl.head.y})`}>
                   <g transform={`rotate(${gl.angleDeg})`}>
-                    <g transform={slopeScaleTransform}>
+                    <g {...slopeScaleProps}>
                       <polygon
                         points={`0,0 ${-headLen},${-headW / 2} ${-headLen},${headW / 2}`}
                         fill={arrowColor}
@@ -2987,7 +3017,7 @@ function NodePolylineStatic({
                   </g>
                 </g>
                 <g transform={`translate(${gl.mid.x}, ${gl.mid.y})`}>
-                  <g transform={slopeScaleTransform}>
+                  <g {...slopeScaleProps}>
                     <text
                       x={0}
                       y={-12}
@@ -3016,7 +3046,7 @@ function NodePolylineStatic({
           middle of an `isSpan` guideLine: one stroke along the line with a
           HALF arrowhead (single 45° barb) at each end, on opposite sides.
           Always visible (part of the plan drawing), fixed size in page pt of
-          the print zone (slopeScaleTransform, like the slope value). */}
+          the print zone (slopeScaleProps, like the slope value). */}
       {guideLinesData
         .filter((gl) => gl.isSpan)
         .map((gl) => {
@@ -3030,7 +3060,7 @@ function NodePolylineStatic({
               style={{ pointerEvents: "none" }}
             >
               <g transform={`rotate(${gl.midAngleDeg})`}>
-                <g transform={slopeScaleTransform}>
+                <g {...slopeScaleProps}>
                   <polyline
                     points={`${-h + barb},${-barb} ${-h},0 ${h},0 ${h - barb},${barb}`}
                     fill="none"
@@ -3085,7 +3115,7 @@ function NodePolylineStatic({
                 style={{ pointerEvents: "none" }}
               >
                 <g transform={`rotate(${angleDeg})`}>
-                  <g transform={slopeScaleTransform}>
+                  <g {...slopeScaleProps}>
                     <line
                       x1={-L / 2}
                       y1={0}
@@ -3100,7 +3130,7 @@ function NodePolylineStatic({
                     />
                   </g>
                 </g>
-                <g transform={slopeScaleTransform}>
+                <g {...slopeScaleProps}>
                   <text
                     x={normalX * textOffset}
                     y={normalY * textOffset}

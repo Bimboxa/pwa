@@ -8,6 +8,8 @@ import {
   getLinearLayoutTickOffsets,
 } from "Features/annotations/utils/getLinearLayoutBars";
 import coerceAnnotationNumericFields from "Features/annotations/utils/coerceAnnotationNumericFields";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "../hooks/usePxSizing";
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import NodeSegmentLengthsStatic from "./NodeSegmentLengthsStatic";
 
@@ -127,10 +129,17 @@ function NodeLinearLayoutStatic({
   }, [hasScale, spacingM, lengthPx, baseMapMeterByPx, layoutAlign]);
 
   // Sample bar at real scale (full band width, strokeWidth cm thick).
+  // PX thickness: fixed on screen / page points of the print zone in the 2D
+  // editor (usePxSizing), plain image px elsewhere.
+  const { mode: pxSizingMode, unitScale: pxUnitScale } = usePxSizing({
+    pageScale: getCotePageScale(mergedAnnotation),
+    containerK,
+    enabled: strokeWidthUnit !== "CM",
+  });
   const barThicknessPx = hasScale
     ? strokeWidthUnit === "CM"
       ? (strokeWidth * 0.01) / baseMapMeterByPx
-      : strokeWidth
+      : strokeWidth * (pxSizingMode ? pxUnitScale : 1)
     : 0;
 
   const counterScaleTransform = useMemo(() => {

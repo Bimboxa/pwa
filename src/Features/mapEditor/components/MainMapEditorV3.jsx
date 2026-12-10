@@ -27,7 +27,6 @@ import {
   setSelectedItem,
   clearSelection,
 } from "Features/selection/selectionSlice";
-import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 import {
   setPropertiesRequestedView,
   triggerBaseMapsUpdate,
@@ -48,6 +47,7 @@ import {
 } from "../services/mapEditorRegistry";
 
 import useBgImageInMapEditor from "Features/mapEditor/hooks/useBgImageInMapEditor";
+import { PxSizingContext } from "Features/mapEditorGeneric/hooks/usePxSizing";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useBaseMapPose from "Features/mapEditor/hooks/useBaseMapPose";
 import applyDeltaPosToAnnotation from "Features/mapEditorGeneric/utils/applyDeltaPosToAnnotation";
@@ -938,6 +938,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     (forViewerKey === "BASE_MAPS" && !(selectedItems?.length > 0));
   const printZoneInteractive =
     !enabledDrawingMode && !isBaseMapSelected && !isLegendSelected;
+  // Sheet frame / sheet label: the base map becomes the selected item, on
+  // its print zone view. The properties panel is NOT opened: a click only
+  // selects (same rule as the base map name).
   const handlePrintZoneSelect = () => {
     if (!baseMap?.id) return;
     dispatch(
@@ -947,7 +950,6 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         listingId: baseMap.listingId,
       })
     );
-    dispatch(setSelectedMenuItemKey("SELECTION_PROPERTIES"));
     dispatch(setPropertiesRequestedView("printZone"));
   };
   // Base map name: the base map itself becomes the selected item, on its
@@ -3266,6 +3268,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           }}
         >
           <InteractionProvider>
+            {/* px / pt sizes of the annotations: page points of the print
+                zone under « Vue impression », fixed on screen otherwise */}
+            <PxSizingContext.Provider
+              value={isPrintZoneSheetShown ? "PAGE" : "SCREEN"}
+            >
             <InteractionLayer
               rectanglePlacementRotationRef={rectanglePlacementRotationRef}
               hideBaseMapImage={hideBaseMapImage}
@@ -3671,6 +3678,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 />
               )}
             </InteractionLayer>
+            </PxSizingContext.Provider>
 
             {/* Editor chrome (ortho snap, clipping plane, edit scale…) is
                     hidden while a capture frame is active (POV framing or the

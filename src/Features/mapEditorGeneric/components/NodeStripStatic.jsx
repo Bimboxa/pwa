@@ -6,6 +6,8 @@ import theme from "Styles/theme";
 import NodeLabelStatic from "./NodeLabelStatic";
 import NodeSegmentLengthsStatic from "./NodeSegmentLengthsStatic";
 import useMapZoom from "../hooks/useMapZoom";
+import { usePxSizingMode } from "../hooks/usePxSizing";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import getStripePolygons, {
     getStripChunks,
@@ -118,8 +120,15 @@ function NodeStripStatic({
     const isPxUnit = !(
         mergedAnnotation.strokeWidthUnit === "CM" && baseMapMeterByPx > 0
     );
-    const mapZoom = useMapZoom(isPxUnit);
-    const pxScale = isPxUnit ? 1 / ((mapZoom || 1) * (containerK || 1)) : 1;
+    // "PAGE" px sizing (2D editor with « Vue impression » on): a PX width is
+    // a page point of the print zone instead — no zoom subscription then.
+    const isPagePx = usePxSizingMode() === "PAGE";
+    const mapZoom = useMapZoom(isPxUnit && !isPagePx);
+    const pxScale = !isPxUnit
+        ? 1
+        : isPagePx
+            ? getCotePageScale(mergedAnnotation)
+            : 1 / ((mapZoom || 1) * (containerK || 1));
     const geomAnnotation = isPxUnit
         ? {
             ...mergedAnnotation,

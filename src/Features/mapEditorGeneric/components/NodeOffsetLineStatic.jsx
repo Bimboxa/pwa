@@ -12,6 +12,7 @@ import getAnnotationOffsetLineConfig, {
 import getOffsetLineGeometry from "Features/annotations/utils/getOffsetLineGeometry";
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
 import getCoteDisplayValue from "Features/annotations/utils/getCoteDisplayValue";
 import measureTextWidth from "Features/annotations/utils/measureTextWidth";
 import getStrokeDasharray from "Features/mapEditorGeneric/utils/getStrokeDasharray";
@@ -56,7 +57,12 @@ function getUprightAngle(angle) {
 // make InteractionLayer absorb the gesture (no pan, no whole-annotation move)
 // and select the annotation on a plain click. The label is a plain selection
 // target through the `data-node-*` attributes of the root group.
-function NodeOffsetLineStatic({ annotation, printMode, baseMapMeterByPx }) {
+function NodeOffsetLineStatic({
+  annotation,
+  printMode,
+  baseMapMeterByPx,
+  containerK,
+}) {
   // data
 
   const updateAnnotation = useUpdateAnnotation();
@@ -93,7 +99,11 @@ function NodeOffsetLineStatic({ annotation, printMode, baseMapMeterByPx }) {
   );
   const draggable = !printMode && Boolean(annotationId) && !locked;
 
-  const pageScale = getCotePageScale(annotation);
+  // Page pt, or screen px in the "SCREEN" px sizing of the 2D editor.
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: getCotePageScale(annotation),
+    containerK,
+  });
   // STRIP: the stored points are one EDGE of the band, which extends toward
   // the left normal × stripOrientation (getStripDistancePx). A positive
   // offset is the side OPPOSITE the band, so the offset line follows the

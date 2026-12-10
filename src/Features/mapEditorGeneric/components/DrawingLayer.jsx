@@ -39,6 +39,7 @@ import useObject3DTopView from "Features/object3D/hooks/useObject3DTopView";
 import getImageAnnotationSizeInBaseMapPx from "Features/imageAnnotations/utils/getImageAnnotationSizeInBaseMapPx";
 import getStrokeDasharray from "Features/mapEditorGeneric/utils/getStrokeDasharray";
 import useMapZoom from "Features/mapEditorGeneric/hooks/useMapZoom";
+import { usePxSizingMode } from "Features/mapEditorGeneric/hooks/usePxSizing";
 import { getBlockDefId } from "Features/blocks/js/blockDefinitionsStore";
 import { getBlockInstanceTransform } from "Features/blocks/utils/blockInstanceGeometry";
 import getRectangleSizeInPx from "Features/rectangles/utils/getRectangleSizeInPx";
@@ -224,6 +225,19 @@ const DrawingLayer = forwardRef(
     const mapZoom = useMapZoom();
     const pxScaleRef = useRef(1);
     pxScaleRef.current = 1 / ((mapZoom || 1) * (containerK || 1));
+    // Page-pt → image-px scale of the cote previews; "SCREEN" px sizing
+    // (« Vue impression » off): one pt is one screen px, like the nodes.
+    const pxSizingMode = usePxSizingMode();
+    const pxSizingModeRef = useRef(pxSizingMode);
+    pxSizingModeRef.current = pxSizingMode;
+    const pagePxPerPtRef = useRef(pagePxPerPt);
+    pagePxPerPtRef.current = pagePxPerPt;
+    const getPagePtScale = () =>
+      pxSizingModeRef.current === "SCREEN"
+        ? pxScaleRef.current
+        : pagePxPerPtRef.current > 0
+          ? pagePxPerPtRef.current
+          : 1;
     const revolutionPlacementGhostSourceRef = useRef(
       revolutionPlacementGhostSource
     );
@@ -846,7 +860,7 @@ const DrawingLayer = forwardRef(
               // "Étiquette" style: horizontal value at the label's default
               // placement (the label prefix is only known once the cote is
               // created — auto-numbering). Mirrors NodeCoteStatic.
-              const pageScale = pagePxPerPt > 0 ? pagePxPerPt : 1;
+              const pageScale = getPagePtScale();
               const geom = getCoteLabelStyleGeometry({
                 p1,
                 p2,
@@ -894,7 +908,7 @@ const DrawingLayer = forwardRef(
               }
               // Page-pt → image-px scale (print zone): the value is sized in
               // page points, fixed vs the base map — see getCotePageScale.
-              const pageScale = pagePxPerPt > 0 ? pagePxPerPt : 1;
+              const pageScale = getPagePtScale();
               const textNormalSign =
                 (textFlip ? -1 : 1) * (offPx >= 0 ? 1 : -1);
               const fs = Number(na.fontSize) || 18;

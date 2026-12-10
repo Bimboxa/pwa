@@ -9,6 +9,7 @@ import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
 
 import { resolveDetailResource } from "Features/baseMaps/services/detailBaseMapUtils";
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
+import usePxSizing from "../hooks/usePxSizing";
 import getAnnotationDetailSizeConfig from "Features/annotations/utils/getAnnotationDetailSizeConfig";
 import getDetailBubbleGeometry, {
   DETAIL_LINE_HEIGHT,
@@ -93,7 +94,7 @@ function NodeDetailStatic({
 
   // Page-pt → image-px scale (print zone of the base map). Rows that were
   // not stamped by useAnnotationsV2 (drafts) fall back to 1.
-  const pageScale = useMemo(() => {
+  const printPageScale = useMemo(() => {
     const scale = getTextPageScale({
       pagePxPerPt: merged.pagePxPerPt,
       pageFormat: "A4",
@@ -101,6 +102,12 @@ function NodeDetailStatic({
     });
     return scale > 0 ? scale : 1;
   }, [merged.pagePxPerPt, merged.imageLongSidePx]);
+  // "SCREEN" px sizing (2D editor, « Vue impression » off): one pt is one
+  // screen px instead (usePxSizing).
+  const { unitScale: pageScale } = usePxSizing({
+    pageScale: printPageScale,
+    containerK,
+  });
 
   // The bubble follows the text being typed.
   const displayedText = selected ? localValue : bubbleText;
