@@ -1,7 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 
 import {
-  NORMAL_AXES,
   selectBlankBaseMapPlacement,
   setBlankBaseMapPlacementParams,
 } from "../blankBaseMapPlacementSlice";
@@ -21,6 +20,7 @@ import {
 
 import SectionTransformToolHelper from "Features/annotationTransform/components/SectionTransformToolHelper";
 import KeyChip from "Features/annotations/components/KeyChip";
+import RowNormalAxisToggle from "Features/threedDrawing/components/RowNormalAxisToggle";
 
 import {
   FORMATS,
@@ -44,7 +44,6 @@ const FORMAT_LABELS = {
   carre: "Carré",
   portrait: "Portrait",
 };
-const NORMAL_AXIS_LABELS = { AUTO: "Auto", X: "X", Y: "Y", Z: "Z" };
 const NORMAL_AXIS_TITLES = {
   AUTO: "Plan détecté sous la souris",
   X: "Page verticale, normale à l'axe X",
@@ -78,7 +77,6 @@ export default function SectionBlankBaseMapPlacementHelper() {
   const sizeS = "Taille";
   const formatS = "Format";
   const scaleS = "Échelle";
-  const normalS = "Axe normal";
 
   // data
 
@@ -129,17 +127,6 @@ export default function SectionBlankBaseMapPlacementHelper() {
       value: scale,
       options: SCALES.map((s) => ({ value: s, content: `1:${s}` })),
     },
-    {
-      keyCap: "N",
-      label: normalS,
-      param: "normalAxis",
-      value: normalAxis,
-      options: NORMAL_AXES.map((axis) => ({
-        value: axis,
-        title: NORMAL_AXIS_TITLES[axis],
-        content: NORMAL_AXIS_LABELS[axis],
-      })),
-    },
   ];
 
   // render
@@ -185,6 +172,13 @@ export default function SectionBlankBaseMapPlacementHelper() {
             </ToggleButtonGroup>
           </Box>
         ))}
+        <RowNormalAxisToggle
+          value={normalAxis}
+          onChange={(axis) =>
+            dispatch(setBlankBaseMapPlacementParams({ normalAxis: axis }))
+          }
+          titles={NORMAL_AXIS_TITLES}
+        />
       </Paper>
     </SectionTransformToolHelper>
   );

@@ -22,6 +22,7 @@ import {
   deleteLastRectYBuffer,
   setEnabledDrawingMode,
   setRectCurrentAxis,
+  cycleRectNormalAxis,
   setRectHasFirstPoint,
   setRectXBuffer,
   setRectYBuffer,
@@ -2466,6 +2467,19 @@ export default function useDrawingPointerHandlers() {
             dispatch(setNewAnnotation({}));
           }
         }
+        return;
+      }
+      // N cycles the normal axis of a template / "Dessin" rectangle's plane
+      // (« Axe normal » of the drawing helper), before and after its anchor.
+      if (
+        behavior === "RECTANGLE" &&
+        e.key.toLowerCase() === "n" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        if (!e.repeat) dispatch(cycleRectNormalAxis());
         return;
       }
       if (

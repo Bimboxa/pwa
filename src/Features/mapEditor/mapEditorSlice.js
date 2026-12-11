@@ -7,6 +7,10 @@ import {
   DEFAULT_EDGE_SCOPE_MODE,
   normalizeEdgeScopeMode,
 } from "Features/meshPaint/constants/edgeScopeModes";
+import {
+  NORMAL_AXES,
+  nextNormalAxis,
+} from "Features/threedDrawing/constants/normalAxes";
 
 // Drops the whole drawing session: no tool armed, no in-progress smartDetect
 // state. Shared by setEnabledDrawingMode(null) and the MODULE switch (see the
@@ -17,6 +21,7 @@ function resetDrawingSessionState(state) {
   state.showLayerScreenCursor = false;
   state.drawingHasFirstPoint = false;
   state.repairMode = "AUTO";
+  state.rectNormalAxis = "AUTO";
   state.smartDetectEnabled = false;
   state.smartDetectMode = "HOVER";
   state.smartDetectionPresent = false;
@@ -314,6 +319,10 @@ const mapEditorInitialState = {
   // user axis (gizmo frame) each side runs along, so the user types a
   // dimension with X / Y / Z. The 2D rectangle keeps X / Y.
   rectSideAxes: ["X", "Y"],
+  // Axis of the user frame the plane of a rectangle drawn in 3D is normal to
+  // ("X" | "Y" | "Z"), or "AUTO": the natural plane of the view
+  // (pickNaturalPlane). Cycled with N; back to "AUTO" when a tool is armed.
+  rectNormalAxis: "AUTO",
 
   // Typed thickness / height entry while drawing (E = épaisseur → strokeWidth,
   // H = hauteur → height). Same keyboard mechanism as the rectangle X/Y dims,
@@ -485,6 +494,7 @@ export const mapEditorSlice = createSlice({
       state.showLayerScreenCursor = true;
       // Reset the localized-repair override whenever a tool is (re)selected.
       state.repairMode = "AUTO";
+      state.rectNormalAxis = "AUTO";
       // Switching to a tool whose helper has no « Détection auto » card: drop
       // the detection armed by the previous tool, so no detection runs
       // without its switch being visible.
@@ -901,6 +911,14 @@ export const mapEditorSlice = createSlice({
       state.rectSideAxes =
         Array.isArray(axes) && axes.length === 2 ? axes : ["X", "Y"];
     },
+    setRectNormalAxis: (state, action) => {
+      state.rectNormalAxis = NORMAL_AXES.includes(action.payload)
+        ? action.payload
+        : "AUTO";
+    },
+    cycleRectNormalAxis: (state) => {
+      state.rectNormalAxis = nextNormalAxis(state.rectNormalAxis);
+    },
     clearRectDims: (state) => {
       state.rectXBuffer = "";
       state.rectYBuffer = "";
@@ -1305,6 +1323,8 @@ export const {
   setRectCurrentAxis,
   setRectHasFirstPoint,
   setRectSideAxes,
+  setRectNormalAxis,
+  cycleRectNormalAxis,
   clearRectDims,
 
   // typed thickness / height entry (E / H)

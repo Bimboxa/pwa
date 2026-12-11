@@ -5,6 +5,7 @@ import {
   SCALES,
   SIZES,
 } from "Features/baseMaps/utils/getBlankBaseMapGeometry";
+import { NORMAL_AXES } from "Features/threedDrawing/constants/normalAxes";
 
 // « Ajouter un fond de plan (page blanche) » command of the 3D editor: a
 // blank page follows the cursor — centred on the point snapped like the first
@@ -18,8 +19,8 @@ import {
 //
 // normalAxis: axis of the user frame the page is normal to — "Z" lays it
 // flat, "X" / "Y" stand it up — or "AUTO": the plane detected under the
-// cursor decides.
-export const NORMAL_AXES = ["AUTO", "Z", "X", "Y"];
+// cursor decides (NORMAL_AXES, shared with the 3D rectangle).
+export { NORMAL_AXES };
 
 const initialState = {
   active: false,

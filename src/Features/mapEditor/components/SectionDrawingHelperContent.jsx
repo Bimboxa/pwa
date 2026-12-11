@@ -93,6 +93,8 @@ import SectionCutLineDrawHelperContent from "Features/threedCutLines/components/
 import SectionCutPlaneDrawHelperContent from "Features/threedCutLines/components/SectionCutPlaneDrawHelperContent";
 import SectionSectionBaseMapPlacementHelper from "Features/baseMapLinks/components/SectionSectionBaseMapPlacementHelper";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
+import SectionRectangleNormalAxis from "Features/threedDrawing/components/SectionRectangleNormalAxis";
+import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools";
 import SectionBlankBaseMapPlacementHelper from "Features/threedBaseMapCreate/components/SectionBlankBaseMapPlacementHelper";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/SectionOffsetZoneMoveHelper";
@@ -496,6 +498,10 @@ export default function SectionDrawingHelperContent() {
   const isCutAngleDraw = useSelector(selectIsCutAngleDrawActive);
   // "Coupe face" (3D): one message per tool, its own shortcuts.
   const isFaceCut = useSelector(selectIsFaceCutDrawActive);
+  const showRectangleNormalAxis =
+    isThreedToggledEditor &&
+    !isFaceCut &&
+    getDrawingToolByKey(enabledDrawingMode)?.behavior === "RECTANGLE";
   // Launched on a selected face: the cut is bound to it.
   const hasFaceCutLock = useSelector(
     (s) => selectIsFaceCutDrawActive(s) && Boolean(getFaceCutLockedPart(s))
@@ -1187,6 +1193,9 @@ export default function SectionDrawingHelperContent() {
       {/* Typed length / dimension constraints of the armed mode (rectangle
           sides, segment length, radius, cut distance) — null otherwise. */}
       {!isSectionMarkLocate && <SectionDrawingConstraints />}
+      {/* Rectangle drawn in 3D (template / "Dessin"): the axis its plane is
+          normal to (N). Not "Coupe face": that rectangle lives on its face. */}
+      {showRectangleNormalAxis && <SectionRectangleNormalAxis />}
       {/* `*N` repetition of the pattern just drawn (click-drawn paths,
           2D and 3D) — null otherwise. */}
       <SectionDrawingPatternRepeat />

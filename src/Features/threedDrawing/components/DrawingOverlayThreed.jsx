@@ -315,12 +315,12 @@ export default function DrawingOverlayThreed() {
     (s) => s.mapEditor.patternRepeatBuffer
   );
   // Typed X / Y dimensions of a rectangle (template, "Dessin" or "Coupe
-  // face") and the axis being typed: the preview and its side badges follow
+  // face"), the axis being typed and the forced normal axis: the preview and its side badges follow
   // them (re-run of the pointer-move effect, which reads the store).
   const rectDimsKey = useSelector((s) =>
     getDrawingToolByKey(s.mapEditor.enabledDrawingMode)?.behavior ===
     "RECTANGLE"
-      ? `${s.mapEditor.rectXBuffer}|${s.mapEditor.rectYBuffer}|${s.mapEditor.rectCurrentAxis}`
+      ? `${s.mapEditor.rectXBuffer}|${s.mapEditor.rectYBuffer}|${s.mapEditor.rectCurrentAxis}|${s.mapEditor.rectNormalAxis}`
       : ""
   );
 
@@ -759,6 +759,8 @@ export default function DrawingOverlayThreed() {
         through: anchor,
         userAxes,
         supportNormal: getSupportNormal(anchor),
+        // « Axe normal » of the drawing helper (N): a forced plane.
+        normalAxis: store.getState().mapEditor.rectNormalAxis,
       });
       if (!natural) return null;
       if (natural.isSupport && anchorHost && !anchor.faceNormal) {
@@ -1743,16 +1745,17 @@ export default function DrawingOverlayThreed() {
     isAxisDraft,
   ]);
 
-  // Typed length changed (digit / Backspace / consumed by a click), or the
-  // arrow-key axis lock set / released: re-run the hover from the last
-  // pointer position so the rubber band and the badge follow the key
-  // without a mouse move. Declared after the pointer-move effect: on a
+  // Typed length changed (digit / Backspace / consumed by a click), the
+  // arrow-key axis lock set / released, or a rectangle key pressed (side
+  // targeted with X / Y / Z, typed dimension, normal axis cycled with N):
+  // re-run the hover from the last pointer position so the rubber band, the
+  // rectangle and the badges follow the key without a mouse move. Declared after the pointer-move effect: on a
   // click, pushDrawingVertex + clearConstraintBuffer are batched, the effect
   // above re-closes over the new vertex first, then this one redraws the
   // free preview from it.
   useEffect(() => {
     rerunRef.current?.();
-  }, [constraintBuffer, patternRepeatBuffer, axisLock]);
+  }, [constraintBuffer, patternRepeatBuffer, axisLock, rectDimsKey]);
 
   if (!active) return null;
   return (
