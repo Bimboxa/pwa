@@ -17,6 +17,9 @@ import ButtonToggleGrid from "./ButtonToggleGrid";
 export default {
   key: "TOGGLE_GRID",
   usesSelection: false,
+  // the grid is a snap target of the vertex / move edits of a selected
+  // annotation: its toggle stays in the toolbar on a selection
+  keepOnSelection: true,
   label: "Grille",
   Icon: Grid4x4Icon,
   editors: ALL_EDITORS,

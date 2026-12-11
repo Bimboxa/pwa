@@ -5,7 +5,8 @@
 // - on: the toolbar follows the context — only the commands available in it
 //   stay, and while at least one annotation is selected (2D or 3D — the
 //   shared selection slice, `ctx.selectedAnnotationIds`) only the ones
-//   tagged `usesSelection: true`.
+//   tagged `usesSelection: true`, plus the few `keepOnSelection: true` ones
+//   (« Grille »: ignores the selection but stays useful while editing it).
 // An armed command (`state.active`) is always shown so it can be toggled off.
 // A command the configuration does not offer (`state.hidden`, see
 // getCommandState) is never shown, whatever the switch.
@@ -14,6 +15,7 @@ export default function isCommandShown(item, ctx, { hideDisabledCommands }) {
   if (!hideDisabledCommands) return true;
   if (item.state?.active) return true;
   const hasSelection = ctx.selectedAnnotationIds.length > 0;
-  if (hasSelection && !item.command.usesSelection) return false;
+  const { usesSelection, keepOnSelection } = item.command;
+  if (hasSelection && !usesSelection && !keepOnSelection) return false;
   return Boolean(item.state?.enabled);
 }

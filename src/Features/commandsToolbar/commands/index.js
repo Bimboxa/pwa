@@ -122,6 +122,9 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 //   or reads them (pivot, seed, carried set…). With « Masquer les commandes
 //   désactivées » on, the toolbar only shows these commands while at least
 //   one annotation is selected (utils/isCommandShown);
+// - `keepOnSelection` (optional boolean): a `usesSelection: false` command
+//   the toolbar still shows on a selection (« Grille », a snap target of the
+//   edits of the selected annotation) — no selection badge;
 // - `tags` (optional array, constants/commandTags): `"DRAWING_COMMAND"` on
 //   every command that creates / edits / displays annotations (grep
 //   `"DRAWING_COMMAND"`) — left out while the scope has no base map

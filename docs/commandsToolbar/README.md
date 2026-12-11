@@ -243,7 +243,10 @@ switch, « Masquer les commandes désactivées » (`hideDisabledCommands`).
 Off, the toolbar shows every command, selection or not. On, it follows the
 context: a command is shown only when it is available, and — while
 `ctx.selectedAnnotationIds` is not empty (the shared selection slice, same
-source in the 2D and the 3D editor) — only when `usesSelection` is true. An
+source in the 2D and the 3D editor) — only when `usesSelection` is true, or
+when the command declares `keepOnSelection: true` (« Grille »: it ignores the
+selection, but its nodes are snap targets of the edits of the selected
+annotation, so its toggle stays at hand; no selection badge). An
 armed command (`state.active`) is always shown so it can be toggled off.
 A command may also declare `isOffered(appConfig)`: when it returns false the
 organisation's configuration does not provide what the command needs
