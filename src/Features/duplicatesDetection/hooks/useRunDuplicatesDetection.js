@@ -11,6 +11,7 @@ import { setToaster } from "Features/layout/layoutSlice";
 import runDuplicatesDetection from "../services/duplicatesDetectionService";
 import getDuplicateCandidates from "../utils/getDuplicateCandidates";
 import getCutOverlapCandidates from "../utils/getCutOverlapCandidates";
+import getCoincidentPointsCandidates from "../utils/getCoincidentPointsCandidates";
 import serializeAnnotationsForDetection from "../utils/serializeAnnotationsForDetection";
 import {
   MIN_OVERLAP_M,
@@ -25,7 +26,7 @@ function newRunId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-// run(annotations, { meterByPx, baseMapId }) → Promise<result | null>.
+// run(annotations, { meterByPx, baseMapId, imageSize }) → Promise<result | null>.
 // Shared by the toolbar button (ctx.annotations) and the helper's
 // « Relancer » (its own main-base-map query): the candidates filter makes both
 // sets identical. Status / result go to duplicatesDetectionSlice.
@@ -34,7 +35,7 @@ export default function useRunDuplicatesDetection() {
   const toleranceCm = useSelector((s) => s.duplicatesDetection.toleranceCm);
 
   return useCallback(
-    async (annotations, { meterByPx, baseMapId } = {}) => {
+    async (annotations, { meterByPx, baseMapId, imageSize } = {}) => {
       const candidates = getDuplicateCandidates(annotations, { baseMapId });
       // polygons checked for their own overlapping cuts, on top of the
       // candidates compared between them
@@ -45,7 +46,12 @@ export default function useRunDuplicatesDetection() {
       const hasCutCandidates =
         cutsOnly.length > 0 ||
         getCutOverlapCandidates(candidates, { baseMapId }).length > 0;
-      if (candidates.length < 2 && !hasCutCandidates) {
+      // lines with coincident points are listed live by the helper: they
+      // only need the run to open it
+      const hasCoincidentPoints =
+        getCoincidentPointsCandidates(annotations, { baseMapId, imageSize })
+          .length > 0;
+      if (candidates.length < 2 && !hasCutCandidates && !hasCoincidentPoints) {
         dispatch(
           setToaster({
             message: "Aucune annotation à comparer",

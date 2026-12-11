@@ -24,6 +24,7 @@ import getLinkedListingReadOnlyMessage from "Features/listings/utils/getLinkedLi
 import getUserTrigram from "Features/auth/utils/getUserTrigram";
 import { notifyLocalChange } from "Features/remoteScopeConfigurations/services/localChangeTracker";
 import syncMeshPaintsAfterUndoService from "Features/meshPaint/services/syncMeshPaintsAfterUndoService";
+import { notifyAnnotationPointsWritten } from "Features/annotations/services/coincidentPointsWatcher";
 
 function getCurrentUserIdMaster() {
   const state = store.getState();
@@ -903,6 +904,11 @@ AUDIT_TABLES.forEach((tableName) => {
     // so they must not trip the local-change tracker (would falsely mark the scope
     // dirty and fire per-record during bulk imports).
     if (!_skipOwnershipGuard) notifyLocalChange();
+    // User write of an annotation ring: deferred coincident-points check
+    // (error toast, see coincidentPointsWatcher).
+    if (!_skipOwnershipGuard && tableName === "annotations") {
+      notifyAnnotationPointsWritten(primKey ?? obj?.id);
+    }
   });
 
   db[tableName].hook("updating", function (modifications, primKey, obj, tx) {
@@ -914,6 +920,15 @@ AUDIT_TABLES.forEach((tableName) => {
     // a Krto "newest wins" merge over a user edit) and no dirty flag.
     if (tx?.derivedWrite) return modifications;
     if (!_skipOwnershipGuard) notifyLocalChange();
+    if (
+      !_skipOwnershipGuard &&
+      tableName === "annotations" &&
+      Object.keys(modifications).some(
+        (key) => key.startsWith("points") || key.startsWith("cuts")
+      )
+    ) {
+      notifyAnnotationPointsWritten(primKey);
+    }
 
     if (_skipOwnershipGuard) {
       // System write (import / sync / authorized cascade): preserve incoming

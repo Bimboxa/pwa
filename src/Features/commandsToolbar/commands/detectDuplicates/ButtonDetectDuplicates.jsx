@@ -39,6 +39,7 @@ export default function ButtonDetectDuplicates({
     run(ctx.annotations, {
       meterByPx: ctx.meterByPx,
       baseMapId: ctx.baseMap?.id,
+      imageSize: ctx.baseMap?.getImageSize?.(),
     });
   }
 

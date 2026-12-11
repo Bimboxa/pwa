@@ -8,6 +8,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import db from "App/db/db";
 
 import getContiguousPointRun from "../utils/getContiguousPointRun";
+import isPointReferenced from "../utils/isPointReferencedByAnnotation";
 import fitCircleArcThroughPoints from "Features/geometry/utils/fitCircleArcThroughPoints";
 import {
   SEGMENT_FLAG_FIELDS,
@@ -34,22 +35,6 @@ function buildFullCircleChain(center, r, startAngle) {
     pts.push(onCircle(t0 + dTheta / 2, "circle"));
   }
   return pts;
-}
-
-function isPointReferenced(annotation, pointId) {
-  if (annotation.points?.some((p) => p?.id === pointId)) return true;
-  if (annotation.cuts?.some((c) => c?.points?.some((p) => p?.id === pointId))) {
-    return true;
-  }
-  if (annotation.innerPoints?.some((p) => p?.id === pointId)) return true;
-  if (
-    annotation.guideLines?.some((g) =>
-      g?.points?.some((p) => p?.id === pointId || p?.pointId === pointId)
-    )
-  ) {
-    return true;
-  }
-  return false;
 }
 
 // In-place "arc-ify" of a contiguous run of selected points: fits ONE circle

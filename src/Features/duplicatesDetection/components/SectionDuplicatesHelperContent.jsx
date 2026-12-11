@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import Refresh from "@mui/icons-material/Refresh";
 import DeleteSweep from "@mui/icons-material/DeleteSweep";
+import Healing from "@mui/icons-material/Healing";
 
 import RowDuplicateAnnotation from "./RowDuplicateAnnotation";
 import DialogDeleteRessource from "Features/layout/components/DialogDeleteRessource";
@@ -33,7 +34,9 @@ import useSelectAnnotationFromPanel from "Features/panelDrawing/hooks/useSelectA
 import useRunDuplicatesDetection from "../hooks/useRunDuplicatesDetection";
 import useDuplicatesHelperRows from "../hooks/useDuplicatesHelperRows";
 import useCutOverlapsHelperRows from "../hooks/useCutOverlapsHelperRows";
+import useCoincidentPointsHelperRows from "../hooks/useCoincidentPointsHelperRows";
 import mergeOverlappingCutsService from "../services/mergeOverlappingCutsService";
+import removeCoincidentPointsService from "Features/annotations/services/removeCoincidentPointsService";
 import findDuplicateAnnotations from "Features/annotations/utils/findDuplicateAnnotations";
 import getItemsByKey from "Features/misc/utils/getItemsByKey";
 import isEditableTarget from "Features/commandsToolbar/utils/isEditableTarget";
@@ -49,6 +52,9 @@ import isEditableTarget from "Features/commandsToolbar/utils/isEditableTarget";
 // superposées », shows the polygons whose own openings (cuts) overlap each
 // other — their area comes off the surface more than once — each row with a
 // « Réparer » button replacing its overlapping groups by their union.
+// A third list, « Points en doublon », shows the lines / strips / polygons
+// holding consecutive coincident points (computed live, not by the run), with
+// one « Retirer les points en doublon » button fixing them all.
 // Only mounted while a run exists (status !== "idle"), so its
 // own annotations query (same scope as the « Doublons » card) runs only then.
 // Escape closes the helper (clearDetection).
@@ -68,6 +74,8 @@ export default function SectionDuplicatesHelperContent() {
   const deleteExactS = "Supprimer les doublons exacts";
   const cutOverlapsS = "Ouvertures superposées";
   const repairS = "Réparer";
+  const coincidentPointsS = "Points en doublon";
+  const removeCoincidentPointsS = "Retirer les points en doublon";
 
   // data
 
@@ -121,6 +129,13 @@ export default function SectionDuplicatesHelperContent() {
     hasScale: runHasScale,
   });
 
+  // lines / strips / polygons holding consecutive coincident points (live)
+  const { rows: pointRows } = useCoincidentPointsHelperRows({
+    annotations,
+    templateById,
+    baseMap,
+  });
+
   // exact duplicates among the listed ones: same template, type, layer and
   // geometry — the oldest annotation of each group is kept
   const exactDuplicateIds = useMemo(
@@ -137,6 +152,7 @@ export default function SectionDuplicatesHelperContent() {
   const [openDelete, setOpenDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [mergingCuts, setMergingCuts] = useState(false);
+  const [removingPoints, setRemovingPoints] = useState(false);
 
   // helpers
 
@@ -144,9 +160,10 @@ export default function SectionDuplicatesHelperContent() {
   const duplicatesCount = result?.duplicates?.length ?? 0;
   const pairsCount = result?.pairs?.length ?? 0;
   const cutOverlapsCount = cutRows.length;
+  const coincidentPointsCount = pointRows.length;
   const summaryS =
     duplicatesCount === 0
-      ? cutOverlapsCount === 0
+      ? cutOverlapsCount === 0 && coincidentPointsCount === 0
         ? noneS
         : null
       : `${duplicatesCount} doublon${duplicatesCount > 1 ? "s" : ""} · ${pairsCount} paire${pairsCount > 1 ? "s" : ""}`;
@@ -174,7 +191,11 @@ export default function SectionDuplicatesHelperContent() {
 
   function relaunch(annotationsToCheck) {
     const meterByPx = baseMap?.getMeterByPx?.() ?? baseMap?.meterByPx;
-    run(annotationsToCheck ?? [], { meterByPx, baseMapId: baseMap?.id });
+    run(annotationsToCheck ?? [], {
+      meterByPx,
+      baseMapId: baseMap?.id,
+      imageSize: baseMap?.getImageSize?.(),
+    });
   }
 
   function handleRelaunch() {
@@ -239,6 +260,42 @@ export default function SectionDuplicatesHelperContent() {
       );
     } finally {
       setMergingCuts(false);
+    }
+  }
+
+  // removes the coincident points of every listed annotation; the list is
+  // live, so it empties itself once the query catches up
+  async function handleRemoveCoincidentPoints() {
+    if (removingPoints || running) return;
+    setRemovingPoints(true);
+    try {
+      const imageSize = baseMap?.getImageSize?.();
+      let removedCount = 0;
+      for (const row of pointRows) {
+        const res = await removeCoincidentPointsService({
+          annotation: row.annotation,
+          imageSize,
+        });
+        removedCount += res.removedCount;
+      }
+      dispatch(
+        setToaster({
+          message: `${removedCount} point${removedCount > 1 ? "s" : ""} en doublon retiré${removedCount > 1 ? "s" : ""}`,
+        })
+      );
+    } catch (e) {
+      console.error(
+        "[duplicatesDetection] coincident points removal failed:",
+        e
+      );
+      dispatch(
+        setToaster({
+          message: "Échec du retrait des points en doublon",
+          isError: true,
+        })
+      );
+    } finally {
+      setRemovingPoints(false);
     }
   }
 
@@ -402,6 +459,43 @@ export default function SectionDuplicatesHelperContent() {
                       onClick: handleRepairCuts,
                       disabled: running || mergingCuts,
                     }}
+                  />
+                ))}
+              </Paper>
+            </>
+          )}
+          {coincidentPointsCount > 0 && (
+            <>
+              <Typography
+                variant="body2"
+                sx={{ fontWeight: 600, px: 0.5, mt: 1 }}
+              >
+                {coincidentPointsS}
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<Healing fontSize="small" />}
+                onClick={handleRemoveCoincidentPoints}
+                disabled={running || removingPoints}
+                sx={{ textTransform: "none", alignSelf: "flex-start" }}
+              >
+                {removeCoincidentPointsS}
+              </Button>
+              <Paper
+                elevation={0}
+                sx={{
+                  border: "1px solid",
+                  borderColor: "divider",
+                  overflow: "hidden",
+                }}
+              >
+                {pointRows.map((row) => (
+                  <RowDuplicateAnnotation
+                    key={row.annotationId}
+                    row={row}
+                    selected={row.annotationId === selectedAnnotationId}
+                    onClick={handleRowClick}
                   />
                 ))}
               </Paper>
