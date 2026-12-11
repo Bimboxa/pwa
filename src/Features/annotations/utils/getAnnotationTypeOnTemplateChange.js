@@ -7,6 +7,7 @@ import {
 } from "../constants/drawingShapeConfig";
 import getEffectiveAnnotationType from "./getEffectiveAnnotationType";
 import isDegeneratePolygonRow from "./isDegeneratePolygonRow";
+import isPolylineSurfaceRow from "./isPolylineSurfaceRow";
 
 // Resolves the annotation `type` to write when an annotation switches to
 // another template (null when the template has no resolvable shape).
@@ -30,6 +31,9 @@ import isDegeneratePolygonRow from "./isDegeneratePolygonRow";
 // (extrudeClosedShape refuses a ring under 3 points). Its colours still
 // follow the template through the colour channel mirror
 // (getAnnotationPropsFromAnnotationTemplateProps).
+//
+// Same hold for a POLYLINE swept into a surface (isPolylineSurfaceRow): a
+// surface template styles it, the open path the sweep is built on stays.
 export default function getAnnotationTypeOnTemplateChange(
   annotation,
   template
@@ -57,6 +61,10 @@ export default function getAnnotationTypeOnTemplateChange(
   }
 
   if (nextType === "POLYGON" && isDegeneratePolygonRow(annotation)) {
+    return currentType;
+  }
+
+  if (nextType === "POLYGON" && isPolylineSurfaceRow(annotation)) {
     return currentType;
   }
 

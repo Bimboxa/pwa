@@ -13,6 +13,7 @@ import {
   getGeometryKindFromType,
 } from "Features/annotations/constants/drawingShapeConfig";
 import getEffectiveAnnotationType from "Features/annotations/utils/getEffectiveAnnotationType";
+import isPolylineSurfaceRow from "Features/annotations/utils/isPolylineSurfaceRow";
 import sortAnnotationTemplatesInPanelOrder from "Features/annotations/utils/sortAnnotationTemplatesInPanelOrder";
 import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 
@@ -91,9 +92,18 @@ export function isTemplateCompatibleWithAnnotation(
     // Compared on the shape the ANNOTATIONS carry: a component template is
     // drawn as a POLYLINE / POLYGON row, so a line may become the source of a
     // line component, a surface the source of a surface one — and back.
+    const candidateAnnotationShape = getAnnotationDrawingShape(candidateShape);
+    // A polyline swept into a surface (extrusion along a line, inline
+    // profile) is a mesh for the user: every line AND surface model fits, the
+    // row keeps its POLYLINE type (getAnnotationTypeOnTemplateChange).
+    if (
+      isPolylineSurfaceRow(annotation) &&
+      ["POLYLINE", "POLYGON"].includes(candidateAnnotationShape)
+    ) {
+      return true;
+    }
     return (
-      getAnnotationDrawingShape(referenceShape) ===
-      getAnnotationDrawingShape(candidateShape)
+      getAnnotationDrawingShape(referenceShape) === candidateAnnotationShape
     );
   }
   const currentCategory = resolveShapeCategory(referenceShape);
