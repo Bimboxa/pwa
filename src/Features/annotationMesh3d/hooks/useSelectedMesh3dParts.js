@@ -14,6 +14,7 @@ import { getActiveThreedEditor } from "Features/threedEditor/services/threedEdit
 import getDisplayedMesh3d from "../services/getDisplayedMesh3d";
 import loadStoredMesh3d from "../services/loadStoredMesh3d";
 import getMesh3dPartsInfo from "../utils/getMesh3dPartsInfo";
+import getMesh3dSolidPart from "../utils/getMesh3dSolidPart";
 import isMesh3dClosed from "../utils/isMesh3dClosed";
 import { getSelectedMesh3dParts } from "../utils/mesh3dPartIds";
 
@@ -65,10 +66,13 @@ export default function useSelectedMesh3dParts() {
     const info = getMesh3dPartsInfo(mesh, parts);
     // A host carved live by a subtraction is display-only (no write converts
     // it until « Soustraire définitivement »): the deletion is disabled on it
-    // like on an open mesh, instead of failing silently.
+    // like on an open mesh, instead of failing silently. The sheet of a
+    // zero-thickness inner zone does not open the solid it hangs on.
     const isClosed =
       !mesh ||
-      (isMesh3dClosed(mesh) && !displayed?.carved && !carvedMeshObject);
+      (isMesh3dClosed(getMesh3dSolidPart(mesh)) &&
+        !displayed?.carved &&
+        !carvedMeshObject);
     return {
       annotationId,
       parts,

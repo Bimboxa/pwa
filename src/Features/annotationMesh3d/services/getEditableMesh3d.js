@@ -8,6 +8,7 @@ import getAnnotationVerticalLift from "Features/threedEditor/js/utilsAnnotations
 import ensureUnshrunkHostObject from "Features/meshPaint/services/ensureUnshrunkHostObject";
 
 import isAnnotationConvertibleToMesh3d from "../utils/isAnnotationConvertibleToMesh3d";
+import getMesh3dSolidPart from "../utils/getMesh3dSolidPart";
 import { isMesh3dOriented } from "../utils/isMesh3dClosed";
 import { mesh3dToLocal } from "../utils/mesh3dFrame";
 import convertObject3DToMesh3d from "./convertObject3DToMesh3d";
@@ -118,7 +119,11 @@ export default async function getEditableMesh3d({
   const object =
     sceneManager.annotationsManager?.annotationsObjectsMap?.[annotationId];
   const mesh = convertObject3DToMesh3d(object, baseMapGroup, { allowOpen });
-  if (!mesh || (allowOpen && !isMesh3dOriented(mesh))) return null;
+  // The sheets of zero-thickness zones hang on edges of the solid: they are
+  // left out of the orientation check.
+  if (!mesh || (allowOpen && !isMesh3dOriented(getMesh3dSolidPart(mesh)))) {
+    return null;
+  }
   return {
     annotation,
     mesh,
