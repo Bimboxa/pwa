@@ -19,7 +19,6 @@ import {
   setCoplanarPoints3d,
   setJoinMergeIfPossible,
   setMeshBrushCreateAnnotation,
-  setMeshBrushPaintAllEdges,
   setMeshBrushPaintAllFaces,
   setMeshBrushPartMode,
   setRepairMode,
@@ -28,6 +27,9 @@ import {
   setTemplateBrushTargetMode,
 } from "Features/mapEditor/mapEditorSlice";
 import { REPAIR_MODES } from "Features/localizedRepair/constants/repairShortcuts";
+import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
+import SectionOffsetHelper from "Features/offset/components/SectionOffsetHelper";
+import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { selectMeshBrushPartType } from "Features/meshPaint/utils/meshBrushSelectors";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
 import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
@@ -345,7 +347,7 @@ export default function SectionDrawingHelperContent() {
   const meshBrushEdgeS = "Arête";
   const meshBrushCreateAnnotationS = "Créer une annotation";
   const meshBrushPaintAllFacesS = "Peindre toutes les faces de l'annotation";
-  const meshBrushPaintAllEdgesS = "Peindre toutes les arêtes de l'annotation";
+  const meshBrushEdgeScopeS = "Arêtes peintes";
   const templateBrushConvertS =
     "Cliquez sur une annotation pour lui appliquer le gabarit";
   const templateBrushDuplicateS =
@@ -421,9 +423,6 @@ export default function SectionDrawingHelperContent() {
   // all — one switch per part type, the one of the current type is shown.
   const meshBrushPaintAllFaces = useSelector(
     (s) => s.mapEditor.meshBrushPaintAllFaces
-  );
-  const meshBrushPaintAllEdges = useSelector(
-    (s) => s.mapEditor.meshBrushPaintAllEdges
   );
   const isMeshBrushFace = meshBrushPartType === MESH_PAINT_PART_TYPES.FACE;
   // « Calepinage surface » (RECTANGLE template, 3D): one click lays the
@@ -681,6 +680,12 @@ export default function SectionDrawingHelperContent() {
     return <SectionChangeStyleHelper />;
   }
 
+  // « Offset » armed from the commands toolbar (2D and 3D): the step, the
+  // edge scope and the typed distance.
+  if (enabledDrawingMode === OFFSET_MODE) {
+    return <SectionOffsetHelper />;
+  }
+
   // « Masquer l'annotation » armed from the commands toolbar (2D and 3D):
   // the hint + the count of hidden items, no loupe / smart detect.
   if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
@@ -784,23 +789,19 @@ export default function SectionDrawingHelperContent() {
               <Typography variant="caption" color="text.secondary">
                 {isMeshBrushFace
                   ? meshBrushPaintAllFacesS
-                  : meshBrushPaintAllEdgesS}
+                  : meshBrushEdgeScopeS}
               </Typography>
-              <Switch
-                size="small"
-                checked={Boolean(
-                  isMeshBrushFace
-                    ? meshBrushPaintAllFaces
-                    : meshBrushPaintAllEdges
-                )}
-                onChange={(e) =>
-                  dispatch(
-                    isMeshBrushFace
-                      ? setMeshBrushPaintAllFaces(e.target.checked)
-                      : setMeshBrushPaintAllEdges(e.target.checked)
-                  )
-                }
-              />
+              {isMeshBrushFace ? (
+                <Switch
+                  size="small"
+                  checked={Boolean(meshBrushPaintAllFaces)}
+                  onChange={(e) =>
+                    dispatch(setMeshBrushPaintAllFaces(e.target.checked))
+                  }
+                />
+              ) : (
+                <ToggleEdgeScope />
+              )}
             </Box>
             <Box
               sx={{

@@ -245,6 +245,8 @@ import getAnnotationLabelPropsFromAnnotation from 'Features/annotations/utils/ge
 import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotationLabelSelectionItem } from 'Features/annotations/utils/annotationLabelSelection';
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
+import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
+import { fireOffsetClick } from "Features/offset/services/offsetSessionStore";
 import { COPY_ANNOTATION_STYLE_MODE } from 'Features/annotations/constants/copyAnnotationStyleMode';
 import toggleSelectedNodeFunction from '../utils/toggleSelectedNode';
 
@@ -2597,8 +2599,8 @@ const InteractionLayer = forwardRef(({
   // the template.
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
-  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", "ROOM_CLICK", BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
+  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -5793,6 +5795,15 @@ const InteractionLayer = forwardRef(({
             return;
           }
 
+          // OFFSET (« Offset » command): Escape leaves the mode — with a
+          // line picked, OffsetLayer2d consumed the key and went back to the
+          // pick step instead.
+          if (enabledDrawingMode === OFFSET_MODE) {
+            dispatch(setEnabledDrawingMode(null));
+            e.stopPropagation();
+            return;
+          }
+
           // HIDE_ANNOTATION: Escape only leaves the mode — the registry of
           // hidden items is kept (it is emptied from the command's dropdown).
           if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
@@ -7143,6 +7154,14 @@ const InteractionLayer = forwardRef(({
       if (!nodeId || isForeignFootprintId(nodeId)) return;
       if (!permissions.canEditAnnotation(nodeId)) return;
       onCopyStyleClickRef.current?.(nodeId);
+      return;
+    }
+
+    // --- OFFSET (« Offset » command, Features/offset): the click picks the
+    // line outlined by OffsetLayer2d, then validates the offset — never a
+    // selection.
+    if (enabledDrawingMode === OFFSET_MODE) {
+      fireOffsetClick();
       return;
     }
 
@@ -10027,6 +10046,15 @@ const InteractionLayer = forwardRef(({
         }
       }
 
+      // « Offset » armed: a click on a draggable node is the command's click
+      // too (pick the hovered line / validate), never a selection.
+      if (enabledDrawingMode === OFFSET_MODE) {
+        fireOffsetClick();
+        if (tooltipData) setTooltipData(null);
+        handleAnnotationDragEnd();
+        return;
+      }
+
       // « Masquer l'annotation » armed: the click hides the annotation (a
       // label chip hides its annotation) instead of selecting it.
       if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
@@ -10311,6 +10339,7 @@ const InteractionLayer = forwardRef(({
     // see clickOnly below).
     if (
       enabledDrawingModeRef.current === "CHANGE_STYLE" ||
+      enabledDrawingModeRef.current === OFFSET_MODE ||
       enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
       enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE
     ) {
@@ -10617,6 +10646,8 @@ const InteractionLayer = forwardRef(({
         isRectangleInMultiSelection ||
         isNodeOwnedDrag ||
         enabledDrawingModeRef.current === "CHANGE_STYLE" ||
+        // « Offset »: the click picks a line / validates, never moves
+        enabledDrawingModeRef.current === OFFSET_MODE ||
         // « Masquer l'annotation »: the click hides, never moves
         enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
         // « Copier le style »: the click applies the style, never moves

@@ -431,6 +431,49 @@ ligne » row (`RowSweepSourcesRefresh`) whose « Actualiser la 3D » rebuilds
 the ring from the guide and re-applies the profile
 (`refreshSweepAlongLineService`, one undo step).
 
+### « Offset » (`OFFSET`)
+
+`commands/offset/` (2D + 3D, « Dessin » section next to « Crayon » and
+« Extruder », hotkey `W`): offsets
+a line / an edge by a distance given by the cursor or typed, like SketchUp.
+`run` toggles `mapEditor.enabledDrawingMode === "OFFSET"` — one flag for both
+editors, no slice. Everything lives in `Features/offset`.
+
+- Stage `PICK`: the hovered line is shown in fluo green; a click freezes it.
+  Stage `DISTANCE`: the offset line follows the cursor (side = side of the
+  cursor); digits type a distance in meters; a click or Enter commits, Escape
+  steps back (distance → pick → exit). Session in
+  `services/offsetSessionStore.js` (external store, no Redux).
+- Edge scope (`mapEditor.edgeScopeMode`, `ToggleEdgeScope`, shared with the
+  edge mode of the « Pinceau », where it replaces the old « Peindre toutes les
+  arêtes » switch): `SEGMENT` (the clicked segment; on a surface its ends
+  slide along the neighbouring edges), `CONTINUOUS` (the clicked loop —
+  contour or one hole — or the whole polyline; default) and `ANNOTATION`
+  (contour + every hole).
+- The typed distance is kept from one offset to the next until the command
+  is left (`isBufferKept`: the next typed key starts a new value).
+- The inner lines of a surface are pickable too (source `INNER`,
+  `utils/getInnerLineChain.js`): one line, or its chain — the loop a
+  previous inward offset left — offset into other inner lines on either
+  side, refused outside the surface. In 3D they are picked as lines lying in
+  the flat face of the surface (`getLinePaths` of `meshBrushPick.pickEdge`).
+- Geometry: `utils/buildOffsetPlan.js` (pure, node tests), frame-agnostic.
+  Result kinds: `NEW_POLYLINE` (the source is a line), `INNER_LINE` (surface,
+  offset toward the matter), `CONTOUR_REPLACE` (surface, offset toward the
+  void: the offset line becomes the contour, the old one an inner line), or a
+  refusal (`TOO_LARGE`, `NO_GEOMETRY`).
+- Write: `services/commitOffsetService.js`, one undo group. New `db.points`
+  rows only — an existing row is never moved (corners shared with neighbours).
+- 2D: `OffsetLayer2d` (mounted in `StaticMapContent`), clicks routed by
+  `InteractionLayer` (`fireOffsetClick`).
+- 3D: `OffsetOverlayThreed` picks the edge with the brush picker
+  (`meshBrushPick.pickEdge`) and builds a work frame
+  (`utils/buildOffsetWorkFrame.js`): `PLAN` when the edge is the contour of a
+  flat 2D annotation (same commit as in 2D), else `FACE` (plane of the
+  bordering face). On a `FACE`: inward on an `isMesh3d` host = an edge of the
+  mesh (`cutFaceAlongPathService`, `meshOnly`), anything else = a standalone
+  templateless 3D polyline (`commitDrawnPolyline`).
+
 ### « Fusionner les annotations » (`MERGE`)
 
 `commands/merge/` (2D + 3D, SELECTION group, no hotkey): merges the selected

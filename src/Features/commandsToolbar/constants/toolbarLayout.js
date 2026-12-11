@@ -105,7 +105,11 @@ const DEFAULT_SECTIONS = [
     key: "DRAW",
     label: "Dessin",
     entries: [
+      // « Crayon » (D), « Extruder » (E) and « Offset » (W) side by side: the
+      // SketchUp-like trio of the modelling keys
       "DRAW_PENCIL",
+      "EXTRUDE",
+      "OFFSET",
       "DRAW_POLYLINE",
       "DRAW_POLYGON",
       "DRAW_RECTANGLE",
@@ -219,7 +223,12 @@ const DEFAULT_SECTIONS = [
   {
     key: "FACES",
     label: "Faces / Extrusion",
-    entries: ["EXTRUDE", "EXTRUDE_ALONG_LINE", "ISOLATE_FACE", "MERGE_FACES"],
+    entries: [
+      // « Extruder » sits next to « Crayon » in the « Dessin » section
+      "EXTRUDE_ALONG_LINE",
+      "ISOLATE_FACE",
+      "MERGE_FACES",
+    ],
   },
   // create / modify from the selected annotations
   {

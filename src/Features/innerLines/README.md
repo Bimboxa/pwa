@@ -84,6 +84,27 @@ Suppr sur la zone, ou bouton de la barre).
 En mode « Continu », une ligne « Niveau » (`isoHeight`) dont une seule
 extrémité appartient à la zone perd son drapeau.
 
+### Depuis la 3D : « Extruder » (E)
+
+Dans l'éditeur 3D, l'outil « Extruder » survole **une zone à la fois** dès que
+la surface en a au moins deux (kind `ZONE` de
+`threedExtrude/hooks/useExtrudePointerHandlers`, zone sous le curseur :
+`innerLines/js/getInnerZoneFaceRegion`). Le pousser / tirer s'ajoute au
+delta « Décaissé » de la zone (`updateInnerZoneFaceService`, côté de la zone
+inchangé). La hauteur de la surface entière se règle alors dans ses propriétés.
+
+Zone **tirée vers le haut depuis une surface plate** (hauteur 0) : elle monte
+comme un volume, pas comme un morceau de feuille soulevé. La surface prend la
+hauteur de sa zone la plus haute et les autres zones sont décaissées d'autant
+(`threedExtrude/utils/resolveZoneExtrusion`, une seule annulation) — la même
+forme qu'en partant d'un bloc dont on pousse les autres zones vers le bas.
+
+Des lignes intérieures **plates** (aucune hauteur sur un point intérieur,
+aucune zone décaissée) n'empêchent plus de figer la surface en maillage 3D
+(`isAnnotationConvertibleToMesh3d`) : ses zones deviennent des faces du
+maillage (`convertObject3DToMesh3d`, `userData.innerZonesLocal`). Une ligne qui
+ne délimite aucune zone n'est pas conservée.
+
 ## Transformer une zone en trou
 
 Le bouton « Trou » de la barre (`convertInnerZoneToCutService`, un seul undo)

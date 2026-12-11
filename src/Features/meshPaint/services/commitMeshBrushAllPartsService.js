@@ -55,6 +55,8 @@ const isLive = (row) => row && !row.deletedAt;
  * @param {string} [params.projectId]
  * @param {string} params.scopeId
  * @param {number} [params.smoothAngleDeg] - « Sélection de face » angle
+ * @param {"ANNOTATION"|"LOOP"} [params.edgeScope] - edges: every edge of the
+ *   host, or the loop of the clicked one (getMeshBrushAllPartsPlan)
  * @param {boolean} [params.createAsAnnotation]
  * @param {object} [params.templateProps] - the armed newAnnotation draft
  * @param {object[]} [params.baseMaps] - resolved base maps (2D commit host)
@@ -71,6 +73,7 @@ export default async function commitMeshBrushAllPartsService({
   projectId,
   scopeId,
   smoothAngleDeg = 0,
+  edgeScope = "ANNOTATION",
   createAsAnnotation = false,
   templateProps = null,
   baseMaps = [],
@@ -126,6 +129,8 @@ export default async function commitMeshBrushAllPartsService({
       rows,
       templateId: liveTemplate.id,
       smoothAngleDeg,
+      edgeScope,
+      hitNormal: target.hitNormal ?? null,
     });
 
   let plan = getPlan(target.localGeometry);

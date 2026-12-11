@@ -1761,5 +1761,22 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
     object.userData.hatchFill = { direction: hatchDirection };
   }
 
+  // Inner zones of a surface (base-map-local meters): coplanar, they are one
+  // face for the geometry but faces of their own for the user — the freeze
+  // into a face mesh keeps them apart (convertObject3DToMesh3d).
+  if (
+    annotation.type === "POLYGON" &&
+    !annotation.isMesh3d &&
+    annotation.innerLineZones?.length >= 2
+  ) {
+    const toLocal = (ring) => (ring || []).map((p) => pixelToWorld(p, baseMap));
+    object.userData.innerZonesLocal = annotation.innerLineZones.map((zone) =>
+      (zone.polygons || []).map((polygon) => ({
+        points: toLocal(polygon.points),
+        holes: (polygon.holes || []).map(toLocal),
+      }))
+    );
+  }
+
   return object;
 }

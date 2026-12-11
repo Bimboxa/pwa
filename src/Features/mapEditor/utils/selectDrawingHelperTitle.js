@@ -13,6 +13,7 @@ import {
 } from "Features/threedDrawing/utils/templateFaceDrawSelectors";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import {
   isBaseMapLinkDraft,
   isBaseMapLinkLocateDraft,
@@ -44,6 +45,8 @@ export default function selectDrawingHelperTitle(s) {
   if (s.mapEditor.enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return "Masquer l'annotation";
   }
+  // « Offset » command (2D and 3D editors).
+  if (s.mapEditor.enabledDrawingMode === OFFSET_MODE) return "Offset";
   if (s.mapEditor.enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
     return "Copier le style";
   }

@@ -627,7 +627,10 @@ export function createMeshBrushPicker(sceneManager) {
     return { best, hostHitRefusal };
   }
 
-  function edgeTarget(best) {
+  // hitNormal: local normal of the face of THIS host under the cursor (null
+  // over the void or over another object) — the face whose loop the edge
+  // scope « continuous » paints.
+  function edgeTarget(best, hitNormal = null) {
     const { host, data, curve, curveIndex, smoothAngleDeg, clip } = best;
     const metrics = getMeshPaintMetrics(host.baseMap);
     if (!metrics) return refused(PAINT_REFUSAL.NO_SCALE, host.hostId);
@@ -644,6 +647,7 @@ export function createMeshBrushPicker(sceneManager) {
       baseMapId: host.baseMapId,
       metrics,
       localGeometry,
+      hitNormal,
       clip,
       candidate: {
         partType: EDGE,
@@ -703,10 +707,8 @@ export function createMeshBrushPicker(sceneManager) {
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
     };
-    const accept = makeAccept(
-      clippingPlane,
-      getOccluder(sceneHit?.intersect, raycaster.ray.direction)
-    );
+    const occluder = getOccluder(sceneHit?.intersect, raycaster.ray.direction);
+    const accept = makeAccept(clippingPlane, occluder);
     const screen = { camera, rect, cursor, accept };
     const paintEdge = pickPaintEdge(screen);
     const { best, hostHitRefusal } = pickHostEdge({
@@ -721,7 +723,16 @@ export function createMeshBrushPicker(sceneManager) {
     ) {
       return paintTarget(paintEdge.object);
     }
-    if (best) return edgeTarget(best);
+    if (best) {
+      const isOnHost =
+        sceneHit?.kind === "HOST" && sceneHit.root === best.host.root;
+      return edgeTarget(
+        best,
+        occluder && isOnHost
+          ? getFrame(best.host.group).dirToLocal(occluder.normal)
+          : null
+      );
+    }
     if (hostHitRefusal) return refused(hostHitRefusal);
     // A GLB scene has no edge index: its facets only.
     if (sceneHit?.kind === "SCENE") {
@@ -730,5 +741,110 @@ export function createMeshBrushPicker(sceneManager) {
     return null;
   }
 
-  return { pick };
+  // Lines that are no feature edge of their host, near the cursor, from the
+  // local polylines `getLinePaths(host, {hasSolid})` gives: a thin line (a
+  // host without solid: a POLYLINE without height), or lines lying IN a
+  // face of a solid host (the inner lines of a surface).
+  function pickHostLine({ camera, rect, cursor, accept }, getLinePaths) {
+    const { annotationsManager } = getManagers();
+    const roots = annotationsManager?.annotationsObjectsMap ?? {};
+    let best = null;
+    for (const root of Object.values(roots)) {
+      if (!root?.parent || !isObjectChainVisible(root)) continue;
+      const host = getHostContext(root);
+      if (!host?.isUnderBaseMapGroup || getHostRefusal(host, null)) continue;
+      const hasSolid = getHostSolidMeshes(root).length > 0;
+      box.setFromObject(root);
+      if (!isBoxNearCursor(box, camera, rect, cursor, BRUSH_EDGE_PICK_PX)) {
+        continue;
+      }
+      const frame = getFrame(host.group);
+      for (const path of getLinePaths(host, { hasSolid }) ?? []) {
+        for (let i = 1; i < path.points.length; i++) {
+          const hit = getSegmentScreenHit(
+            frame.toWorld(path.points[i - 1]),
+            frame.toWorld(path.points[i]),
+            camera,
+            rect,
+            cursor
+          );
+          if (!hit || hit.distancePx > BRUSH_EDGE_PICK_PX) continue;
+          if (!accept(hit.point)) continue;
+          if (!best || hit.distancePx < best.distancePx) {
+            best = { distancePx: hit.distancePx, host, path };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Edge under the cursor for the tools that work on the lines of the
+   * annotations themselves (« Offset »): no paint, no template.
+   *
+   * @param {{clientX: number, clientY: number}} event
+   * @param {object} [options]
+   * @param {(host: object, info: {hasSolid: boolean}) =>
+   *   Array<{points: Array<{x, y, z}>}>|null} [options.getLinePaths] -
+   *   base-map-local polylines of a host that are no feature edge of it (a
+   *   line without height — no solid —, the inner lines of a surface): they
+   *   are picked by screen distance too
+   * @returns {null
+   *   | {kind: "EDGE", host: object, index: object, points: Array<{x, y, z}>,
+   *       hitNormal: {x, y, z}|null, distancePx: number}
+   *   | {kind: "LINE", host: object, path: object, distancePx: number}}
+   *   host: {hostId, root, source, baseMapId, group, baseMap}; EDGE: a
+   *   straight feature edge of the host part index (`index`), base-map-local
+   *   points; hitNormal: local normal of the face under the cursor (the face
+   *   the user is looking at), null over the void.
+   */
+  function pickEdge(event, { getLinePaths = null } = {}) {
+    const camera = sceneManager?.camera;
+    const dom = sceneManager?.renderer?.domElement;
+    if (!camera || !dom || !sceneManager.scene || !event) return null;
+    const rect = dom.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    mouse.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(mouse, camera);
+    const clippingPlane = getActiveClippingPlane(sceneManager);
+    const sceneHit = getSceneHit(clippingPlane);
+    const cursor = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+    const occluder = getOccluder(sceneHit?.intersect, raycaster.ray.direction);
+    const screen = {
+      camera,
+      rect,
+      cursor,
+      accept: makeAccept(clippingPlane, occluder),
+    };
+    const { best } = pickHostEdge({
+      ...screen,
+      sceneHit,
+      armedTemplateId: null,
+      smoothAngleDeg: 0,
+    });
+    const line = getLinePaths ? pickHostLine(screen, getLinePaths) : null;
+    if (line && (!best || line.distancePx <= best.distancePx)) {
+      return { kind: "LINE", ...line };
+    }
+    if (!best) return null;
+    return {
+      kind: "EDGE",
+      host: best.host,
+      index: best.data.getIndex(),
+      points: best.curve.points,
+      hitNormal: occluder
+        ? getFrame(best.host.group).dirToLocal(occluder.normal)
+        : null,
+      distancePx: best.distancePx,
+    };
+  }
+
+  return { pick, pickEdge };
 }

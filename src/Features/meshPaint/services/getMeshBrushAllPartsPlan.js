@@ -3,10 +3,40 @@ import {
   MESH_PAINT_PART_TYPES,
 } from "Features/meshPaint/constants/meshPaintConstants";
 import { getHostPartData } from "Features/meshPaint/js/buildHostPartIndexFromObject";
+import findEdgeLoop, {
+  isEdgeOnLoop,
+} from "Features/meshPaint/utils/findEdgeLoop";
 import getMeshPaintMetrics from "Features/meshPaint/utils/getMeshPaintMetrics";
 import listHostEdgeParts from "Features/meshPaint/utils/listHostEdgeParts";
 import listHostFaceParts from "Features/meshPaint/utils/listHostFaceParts";
 import planPaintAllParts from "Features/meshPaint/utils/planPaintAllParts";
+
+// Edge scope « continuous »: the loop is read on the face under the cursor
+// (`hitNormal`) when the clicked edge lies on its contour, else on a face
+// parallel to the plan (|cos| between its normal and the reference normal).
+const LOOP_FACE_MIN_ALIGNMENT = 0.99;
+const LOOP_HIT_FACE_MIN_ALIGNMENT = 0.95;
+
+// Loop of the edge scope « continuous » for the clicked edge, or null (the
+// plain click then stands).
+function getScopeLoop({ index, clickedPart, hitNormal, isMesh3d }) {
+  const points = clickedPart.points;
+  if (hitNormal) {
+    const loop =
+      findEdgeLoop(index, points, {
+        preferNormal: hitNormal,
+        minAlignment: LOOP_HIT_FACE_MIN_ALIGNMENT,
+      })?.loop ?? null;
+    // An edge only touching the face (the rim of a cylinder seen from its
+    // side facet) is not part of its contour.
+    if (loop && isEdgeOnLoop(points, loop)) return loop;
+  }
+  if (isMesh3d) return null;
+  return (
+    findEdgeLoop(index, points, { minAlignment: LOOP_FACE_MIN_ALIGNMENT })
+      ?.loop ?? null
+  );
+}
 
 /**
  * three adapter of « Peindre toutes les faces de l'annotation » / « Peindre
@@ -31,6 +61,14 @@ import planPaintAllParts from "Features/meshPaint/utils/planPaintAllParts";
  * @param {object[]} params.rows - effective paint rows of the base map
  * @param {string} params.templateId - the armed template
  * @param {number} [params.smoothAngleDeg] - « Sélection de face » angle
+ * @param {"ANNOTATION"|"LOOP"} [params.edgeScope] - edges only. "LOOP" (edge
+ *   scope « continuous »): the parts are the edges of the loop — outer
+ *   contour or hole — the clicked edge lies on, read on the face under the
+ *   cursor (`hitNormal`), else on the flat face parallel to the plan; null
+ *   when there is no such loop (an edge of a 3D mesh hovered from the void,
+ *   a host that is not built): the plain click then stands.
+ * @param {{x, y, z}|null} [params.hitNormal] - local normal of the face of
+ *   the host under the cursor (edge scope "LOOP")
  * @returns {(ReturnType<typeof planPaintAllParts> & {metrics: object,
  *   hash: string|null, isClickedFromIndex: boolean}) | null} null without
  *   frame metrics; hash: geometry hash of the host the parts were read on
@@ -47,6 +85,8 @@ export default function getMeshBrushAllPartsPlan({
   rows,
   templateId,
   smoothAngleDeg = 0,
+  edgeScope = "ANNOTATION",
+  hitNormal = null,
 }) {
   const imagesManager = sceneManager?.imagesManager;
   const annotationsManager = sceneManager?.annotationsManager;
@@ -67,6 +107,19 @@ export default function getMeshBrushAllPartsPlan({
       : null;
 
   const isFace = partType === MESH_PAINT_PART_TYPES.FACE;
+  const isLoopScope = !isFace && edgeScope === "LOOP";
+  let loop = null;
+  if (isLoopScope) {
+    const source = annotationsManager?.getAnnotationSource?.(hostId);
+    if (!data) return null;
+    loop = getScopeLoop({
+      index: data.getIndex(),
+      clickedPart,
+      hitNormal,
+      isMesh3d: Boolean(source?.isMesh3d),
+    });
+    if (!loop) return null;
+  }
   let listed = { parts: [], clickedIndex: -1, isClosed: true, tooMany: false };
   if (data && isFace) {
     listed = listHostFaceParts(data.getIndex(), {
@@ -81,6 +134,7 @@ export default function getMeshBrushAllPartsPlan({
       ...listHostEdgeParts(data.getIndex(), {
         smoothAngleDeg,
         maxParts: BRUSH_MAX_ALL_PARTS,
+        loop,
       }),
     };
   }
@@ -96,6 +150,7 @@ export default function getMeshBrushAllPartsPlan({
     rows,
     metrics,
     templateId,
+    removeListedOnly: isLoopScope,
   });
   // A host with too many parts only refuses a click that would paint them.
   const tooMany = plan.tooMany || (listed.tooMany && plan.action !== "REMOVED");

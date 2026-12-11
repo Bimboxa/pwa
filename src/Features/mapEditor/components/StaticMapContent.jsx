@@ -27,6 +27,7 @@ import {
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
+import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
 import NodeLabelStatic from "Features/mapEditorGeneric/components/NodeLabelStatic";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import resolveAnnotationDefaults from "Features/annotations/utils/resolveAnnotationDefaults";
@@ -682,6 +683,13 @@ function StaticMapContent({
 
         {/* part (zone / segment) under the 2D brush, « Partie » target */}
         <HostPartBrushHoverLayer annotations={annotations} />
+
+        {/* « Offset » command: hovered line, live offset preview */}
+        <OffsetLayer2d
+          annotations={annotations}
+          meterByPx={baseMapMeterByPx}
+          imageSize={baseMapImageSize}
+        />
 
         {/* clipping plane segment (2D-defined cut plane) */}
         {clippingPlanEnabled &&
