@@ -203,6 +203,7 @@ const DEFAULT_SECTIONS = [
       "ISOLATE_SEGMENT",
       "SURFACE_CUT",
       "FACE_CUT",
+      "CUT_BY_ANNOTATION",
     ],
   },
   // topological cuts: subtraction, hollow out

@@ -1,0 +1,475 @@
+import { Box3, Mesh, Sphere } from "three";
+
+import { nanoid } from "@reduxjs/toolkit";
+
+import db from "App/db/db";
+import { withUndoGroup, withoutUndo } from "App/db/undoManager";
+
+import {
+  asClosedCutter,
+  isAnnotationSubtractionBakeable,
+} from "Features/annotationMesh3d/services/bakeAnnotationSubtractionsService";
+import convertObject3DToMesh3d from "Features/annotationMesh3d/services/convertObject3DToMesh3d";
+import writeMesh3dService, {
+  buildMesh3dStorage,
+} from "Features/annotationMesh3d/services/writeMesh3dService";
+import { getMesh3dSignedVolume } from "Features/annotationMesh3d/utils/getMesh3dQties";
+import isMesh3dClosed from "Features/annotationMesh3d/utils/isMesh3dClosed";
+import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
+import { isForeignFootprintId } from "Features/annotations/constants/foreignFootprint";
+import { asClosedSolidOperand } from "Features/annotations/constants/shape3DConfig";
+import isHollowSubtractionHost from "Features/annotations/utils/isHollowSubtractionHost";
+import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
+import { copyMeshPaintsForSplit } from "Features/meshPaint/services/copyMeshPaintsService";
+import getSplitPieceProps from "Features/surfaceCut/utils/getSplitPieceProps";
+import buildAnnotationSolidObjectsAsync from "Features/threedEditor/js/utilsAnnotationsManager/buildAnnotationSolidObjectsAsync";
+import buildMergedWorldSolid, {
+  MERGED_SOLID_MATERIAL,
+} from "Features/threedEditor/js/utilsAnnotationsManager/buildMergedWorldSolid";
+import createAnnotationObject3D from "Features/threedEditor/js/utilsAnnotationsManager/createAnnotationObject3D";
+import createBaseMapFrameGroup from "Features/threedEditor/js/utilsAnnotationsManager/createBaseMapFrameGroup";
+import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
+import {
+  getSoupVolume,
+  toNonIndexedArea,
+  toNonIndexedVolume,
+} from "Features/threedEditor/js/utilsAnnotationsManager/getSoupMeasures";
+import {
+  MIN_REMOVED_AREA_M2,
+  MIN_REMOVED_VOLUME_M3,
+} from "Features/threedEditor/js/utilsAnnotationsManager/getSubtractionRemovedMeasure";
+import { isObjectChainVisible } from "Features/threedEditor/js/utilsAnnotationsManager/visibilityPick";
+import { bumpSnapIndexEpoch } from "Features/threedEditor/threedEditorSlice";
+
+import getPlanarSoupPlane from "../utils/getPlanarSoupPlane";
+import getPlaneCrossing, { PLANE_CROSSING } from "../utils/getPlaneCrossing";
+import splitSolidByBrush, {
+  buildHalfSpaceGeometry,
+  dropZeroThicknessMembranes,
+  weldSoupPositions,
+} from "../utils/splitSolidByBrush";
+
+// « Couper » (3D): the selected annotation — the CUTTER — cuts every
+// annotation displayed in the 3D scene that it intercepts.
+//
+// - A PLANAR cutter (a flat polygon, a sheet drawn in 3D, a single-segment
+//   sheet wall: every triangle of its 3D object in one plane) cuts like a
+//   blade limited to its footprint: a host is cut in two — the part on each
+//   side of the plane — only when the plane goes THROUGH it, i.e. the whole
+//   section of the host lies inside the footprint. A host the footprint
+//   stops inside is left alone (skipped: NOT_CROSSED).
+// - A VOLUME cutter cuts along its envelope: the part of the host inside the
+//   volume, and the part outside.
+//
+// Each cut host becomes TWO `isMesh3d` annotations: the larger piece keeps
+// the row (id, relations, mesh paints), the other one is created with its
+// fields (surfaceCut's getSplitPieceProps). Nothing is removed, the cutter is
+// left as it is, and no relation is kept: the cut is frozen in the geometry.
+// ONE undo step for the whole command.
+//
+// Only what the scene shows is cut: the built objects of AnnotationsManager
+// whose object chain is visible (a hidden annotation is never built, a
+// hidden base map hides its group). A host carrying openings or taking part
+// in a live subtraction is skipped (HOST): the relation would point at one
+// piece only.
+//
+// cutter: the selected annotation (resolved). editor: the active ThreedEditor.
+//
+// Returns { status: "done", cutCount, skipped: { NOT_CROSSED, HOST, FAILED } }
+//       | { status: "refused", reason } (CUT_REFUSED_REASONS).
+
+export const CUT_REFUSED_REASONS = {
+  NO_EDITOR: "NO_EDITOR",
+  CUTTER_NOT_BUILT: "CUTTER_NOT_BUILT",
+  CUTTER_OPEN: "CUTTER_OPEN",
+};
+
+const HOST_TYPES = ["POLYGON", "POLYLINE", "STRIP"];
+
+// A cut piece is a frozen shape (a cut revolution keeps its facets), not a
+// mesh drawn by hand: same cap as the permanent subtraction of a generated
+// shape.
+const MAX_FACES = 8000;
+
+// Solid host: the two pieces must add up to the host (a boolean gone wrong
+// loses or doubles a part).
+const VOLUME_TOLERANCE_RATIO = 1e-2;
+
+const YIELD_EVERY = 4;
+const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const refused = (reason) => ({ status: "refused", reason });
+
+function disposeTree(object) {
+  object?.traverse?.((child) => {
+    try {
+      child.userData?.dispose?.();
+    } catch {
+      /* ignore */
+    }
+    if (child.geometry) child.geometry.dispose();
+    if (child.material && child.material !== MERGED_SOLID_MATERIAL) {
+      child.material.dispose?.();
+    }
+  });
+}
+
+// What « Couper » may cut: the annotations the permanent subtraction freezes
+// into a mesh, plus the POLYGON prisms whose faces are parametric (inner
+// zones moved as blocks, height cuts) — a cut reads the built solid, whatever
+// drove its faces.
+function isCuttableHost(annotation) {
+  if (!annotation?.id || isForeignFootprintId(annotation.id)) return false;
+  if (!HOST_TYPES.includes(annotation.type)) return false;
+  if (annotation.isOpening || annotation.isMeshCell) return false;
+  if (annotation.isBaseMapAnnotation) return false;
+  if (isAnnotationSubtractionBakeable(annotation)) return true;
+  return annotation.type === "POLYGON" && !annotation.shape3D?.key;
+}
+
+// Ids (among `ids`) of the annotations carrying openings or taking part in
+// a subtraction, as host or as cutter.
+async function getRelatedIds(ids) {
+  if (!ids.length) return new Set();
+  const [openings, asSource, asTarget] = await Promise.all([
+    db.relAnnotationOpenings.where("hostAnnotationId").anyOf(ids).toArray(),
+    db.relAnnotationSubtractions
+      .where("sourceAnnotationId")
+      .anyOf(ids)
+      .toArray(),
+    db.relAnnotationSubtractions
+      .where("targetAnnotationId")
+      .anyOf(ids)
+      .toArray(),
+  ]);
+  const related = new Set();
+  for (const rel of openings) {
+    if (!rel.deletedAt) related.add(rel.hostAnnotationId);
+  }
+  for (const rel of asSource) {
+    if (!rel.deletedAt) related.add(rel.sourceAnnotationId);
+  }
+  for (const rel of asTarget) {
+    if (!rel.deletedAt) related.add(rel.targetAnnotationId);
+  }
+  return related;
+}
+
+export default async function cutAnnotationsByAnnotationService({
+  cutter,
+  editor,
+  dispatch,
+}) {
+  const manager = editor?.sceneManager?.annotationsManager;
+  const baseMapsById = editor?.sceneManager?.imagesManager?.baseMapsMap;
+  if (!cutter?.id || !manager || !baseMapsById) {
+    return refused(CUT_REFUSED_REASONS.NO_EDITOR);
+  }
+  const getBaseMap = (id) =>
+    baseMapsById instanceof Map ? baseMapsById.get(id) : baseMapsById[id];
+
+  // No render-only tweak (footprint shrink, « Delta offset 3D » lift), nor
+  // the camera-driven half-view of a revolution.
+  const options = {
+    ...(manager.getBuildOptions?.() ?? {}),
+    antiAliasingShrink: false,
+  };
+  const hostOptions = {
+    ...options,
+    revolutionSection: undefined,
+    revolutionSectionByAxisId: undefined,
+    revolutionSectionFill: false,
+  };
+
+  const frames = [];
+  const geometries = [];
+  const track = (geometry) => {
+    if (geometry) geometries.push(geometry);
+    return geometry;
+  };
+  const buildInFrame = (annotation, baseMap, metrics, buildOptions) => {
+    const object = createAnnotationObject3D(
+      { ...annotation, _noAntiAliasingShrink: true },
+      metrics,
+      buildOptions
+    );
+    if (!object) return null;
+    const frame = createBaseMapFrameGroup(getBaseMapTransform(baseMap));
+    frame.add(object);
+    frame.updateMatrixWorld(true);
+    frames.push(frame);
+    return { object, frame };
+  };
+
+  try {
+    // 1. The cutter: a plane (+ footprint), or closed volume brushes.
+    const cutterSource = manager.getAnnotationSource?.(cutter.id) ?? cutter;
+    const cutterBaseMap = getBaseMap(cutterSource.baseMapId);
+    const cutterMetrics = getBaseMapForRender(cutterBaseMap);
+    if (!cutterMetrics) return refused(CUT_REFUSED_REASONS.CUTTER_NOT_BUILT);
+    const cutterBuilt = buildInFrame(
+      cutterSource,
+      cutterBaseMap,
+      cutterMetrics,
+      hostOptions
+    );
+    const cutterSolid = cutterBuilt
+      ? buildMergedWorldSolid(cutterBuilt.object)
+      : null;
+    if (!cutterSolid) return refused(CUT_REFUSED_REASONS.CUTTER_NOT_BUILT);
+    track(cutterSolid.geometry);
+    const footprintPositions =
+      cutterSolid.geometry.getAttribute("position").array;
+    const plane = getPlanarSoupPlane(footprintPositions);
+
+    let volumeBrushes = null;
+    let cutterBox = null;
+    if (!plane) {
+      const closedCutter = asClosedCutter(cutterSource);
+      if (isHollowSubtractionHost(asClosedSolidOperand(closedCutter))) {
+        return refused(CUT_REFUSED_REASONS.CUTTER_OPEN);
+      }
+      const objects = (
+        await buildAnnotationSolidObjectsAsync(
+          { ...closedCutter, _noAntiAliasingShrink: true },
+          cutterMetrics,
+          options
+        )
+      ).filter(Boolean);
+      volumeBrushes = [];
+      cutterBox = new Box3();
+      for (const object of objects) {
+        const frame = createBaseMapFrameGroup(
+          getBaseMapTransform(cutterBaseMap)
+        );
+        frame.add(object);
+        frame.updateMatrixWorld(true);
+        frames.push(frame);
+        const solid = buildMergedWorldSolid(object);
+        if (!solid) continue;
+        track(solid.geometry);
+        if (Math.abs(getSoupVolume(solid.geometry)) < MIN_REMOVED_VOLUME_M3) {
+          continue;
+        }
+        solid.geometry.computeBoundingBox();
+        cutterBox.union(solid.geometry.boundingBox);
+        volumeBrushes.push(solid.geometry);
+      }
+      if (!volumeBrushes.length) {
+        return refused(CUT_REFUSED_REASONS.CUTTER_OPEN);
+      }
+    }
+
+    // 2. The hosts: what the scene shows, the cutter aside.
+    const hosts = [];
+    for (const [id, object] of Object.entries(
+      manager.annotationsObjectsMap ?? {}
+    )) {
+      if (id === cutter.id || !object || !isObjectChainVisible(object))
+        continue;
+      const source = manager.getAnnotationSource?.(id);
+      if (isCuttableHost(source)) hosts.push(source);
+    }
+    const relatedIds = await getRelatedIds(hosts.map((host) => host.id));
+
+    // 3. Plan every cut before writing anything.
+    const skipped = { NOT_CROSSED: 0, HOST: 0, FAILED: 0 };
+    const plans = [];
+    let tested = 0;
+    for (const host of hosts) {
+      const baseMap = getBaseMap(host.baseMapId);
+      const metrics = getBaseMapForRender(baseMap);
+      if (!metrics) continue;
+      try {
+        const built = buildInFrame(host, baseMap, metrics, hostOptions);
+        const hostSolid = built ? buildMergedWorldSolid(built.object) : null;
+        if (!hostSolid) continue;
+        track(hostSolid.geometry);
+        const hostGeometry = track(
+          dropZeroThicknessMembranes(hostSolid.geometry)
+        );
+        hostGeometry.computeBoundingBox();
+        const hollow = isHollowSubtractionHost(host);
+
+        let brushes = volumeBrushes;
+        if (plane) {
+          const crossing = getPlaneCrossing({
+            hostPositions: hostGeometry.getAttribute("position").array,
+            plane,
+            footprintPositions,
+          });
+          if (crossing === PLANE_CROSSING.NONE) continue;
+          if (crossing === PLANE_CROSSING.PARTIAL) {
+            skipped.NOT_CROSSED += 1;
+            continue;
+          }
+          const sphere = hostGeometry.boundingBox.getBoundingSphere(
+            new Sphere()
+          );
+          brushes = [track(buildHalfSpaceGeometry(plane, sphere))];
+        } else if (!hostGeometry.boundingBox.intersectsBox(cutterBox)) {
+          continue;
+        }
+
+        const split = splitSolidByBrush(hostGeometry, brushes, { hollow });
+        tested += 1;
+        if (tested % YIELD_EVERY === 0) await yieldToBrowser();
+        if (!split) {
+          skipped.FAILED += 1;
+          continue;
+        }
+        // Float32 noise of the booleans: twin vertices along the cut.
+        track(weldSoupPositions(split.inside, { plane }));
+        track(weldSoupPositions(split.outside, { plane }));
+
+        const measure = (geometry) =>
+          hollow
+            ? toNonIndexedArea(geometry)
+            : Math.abs(toNonIndexedVolume(geometry));
+        const minPiece = hollow ? MIN_REMOVED_AREA_M2 : MIN_REMOVED_VOLUME_M3;
+        const pieces = [split.inside, split.outside]
+          .map((geometry) => ({ geometry, measure: measure(geometry) }))
+          .sort((a, b) => b.measure - a.measure);
+        // One side is empty: the cutter does not really enter the host.
+        if (pieces[1].measure < minPiece) continue;
+
+        if (relatedIds.has(host.id)) {
+          skipped.HOST += 1;
+          continue;
+        }
+        if (!hollow) {
+          const total = Math.abs(getSoupVolume(hostGeometry));
+          const sum = pieces[0].measure + pieces[1].measure;
+          if (Math.abs(sum - total) > VOLUME_TOLERANCE_RATIO * total) {
+            console.warn(
+              `[cutAnnotationsByAnnotationService] ${host.id}: the pieces do not add up to the host (${sum} vs ${total} m³)`
+            );
+            skipped.FAILED += 1;
+            continue;
+          }
+        }
+
+        const meshes = pieces.map(({ geometry }) => {
+          const piece = new Mesh(geometry, MERGED_SOLID_MATERIAL);
+          piece.userData = { role: "SOLID", hasSubtraction: true };
+          piece.updateMatrixWorld(true);
+          return convertObject3DToMesh3d(piece, built.frame, {
+            carved: true,
+            allowOpen: hollow,
+            maxFaces: MAX_FACES,
+          });
+        });
+        const isValid = (mesh) =>
+          mesh?.faces?.length > 0 &&
+          (hollow || (isMesh3dClosed(mesh) && getMesh3dSignedVolume(mesh) > 0));
+        if (!meshes.every(isValid)) {
+          console.warn(
+            `[cutAnnotationsByAnnotationService] ${host.id}: a piece could not be read as a face mesh`
+          );
+          skipped.FAILED += 1;
+          continue;
+        }
+        plans.push({ hostId: host.id, meshes, metrics });
+      } catch (error) {
+        console.warn(
+          `[cutAnnotationsByAnnotationService] ${host.id} skipped`,
+          error
+        );
+        skipped.FAILED += 1;
+      }
+    }
+    if (!plans.length) return { status: "done", cutCount: 0, skipped };
+
+    // 4. Write them as ONE undo step.
+    let cutCount = 0;
+    await withUndoGroup(async () => {
+      for (const plan of plans) {
+        try {
+          if (await writeCut(plan)) cutCount += 1;
+          else skipped.FAILED += 1;
+        } catch (error) {
+          console.error(
+            `[cutAnnotationsByAnnotationService] ${plan.hostId}: write failed`,
+            error
+          );
+          skipped.FAILED += 1;
+        }
+      }
+    });
+    if (cutCount) {
+      dispatch?.(triggerAnnotationsUpdate());
+      dispatch?.(bumpSnapIndexEpoch());
+    }
+    return { status: "done", cutCount, skipped };
+  } finally {
+    frames.forEach((frame) => disposeTree(frame));
+    geometries.forEach((geometry) => geometry.dispose?.());
+  }
+}
+
+// The larger piece replaces the host's geometry, the other one becomes a new
+// annotation carrying the host's fields.
+async function writeCut({ hostId, meshes, metrics }) {
+  const row = await db.annotations.get(hostId);
+  if (!row || row.deletedAt) return false;
+
+  const storage = buildMesh3dStorage({
+    mesh: meshes[1],
+    baseOffsetZ: 0,
+    metrics,
+    baseMapId: row.baseMapId,
+    projectId: row.projectId,
+    listingId: row.listingId,
+  });
+  if (!storage) return false;
+
+  const kept = await writeMesh3dService({
+    annotation: row,
+    mesh: meshes[0],
+    baseOffsetZ: 0,
+    metrics,
+  });
+  if (!kept) return false;
+  // « Réinitialiser » would bring the whole original back over the other
+  // piece: a cut piece has no reset.
+  if (kept.mesh3dSource) {
+    await db.annotations.update(hostId, { mesh3dSource: undefined });
+  }
+
+  const { pointRows, ...fields } = storage;
+  await withoutUndo(() => db.points.bulkAdd(pointRows));
+  const props = getSplitPieceProps(kept);
+  delete props.mesh3dSource;
+  const piece = {
+    ...props,
+    id: nanoid(),
+    type: "POLYGON",
+    isMesh3d: true,
+    height: 0,
+    ...fields,
+  };
+  await db.annotations.add(piece);
+  if (piece.listingId) {
+    const listing = await db.listings.get(piece.listingId);
+    if (listing?.sortedAnnotationIds) {
+      await db.listings.update(piece.listingId, {
+        sortedAnnotationIds: [...listing.sortedAnnotationIds, piece.id],
+      });
+    }
+  }
+
+  // Painted parts (« Pinceau ») follow their piece.
+  try {
+    await copyMeshPaintsForSplit({
+      sourceHostId: hostId,
+      newHostIds: [piece.id],
+      metrics,
+    });
+  } catch (error) {
+    console.warn(
+      "[cutAnnotationsByAnnotationService] mesh paints not distributed",
+      error
+    );
+  }
+  return true;
+}

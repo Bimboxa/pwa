@@ -99,7 +99,7 @@ jeu de fantômes posé au dernier delta, l'ancien tenant lieu des copies
 par le commit (roots neufs à l'identité) : la re-saisie est **différée**
 (`services/rearmMoveAnnotationAfterCommit.js`, `subscribeAnnotationReady`
 des ids emportés, repli 2,5 s) puis rebâtie au point de dépôt avec le buffer
-conservé. **« Copier »** (`C`, la commande `FACE_CUT` de la toolbar des commandes cède
+conservé. **« Copier »** (`C`, la commande `CUT_BY_ANNOTATION` de la toolbar des commandes cède
 la touche) : `services/armMoveCopyThreedService.js` — `*1` sauf copies déjà
 tapées, `repeat = true`.
 

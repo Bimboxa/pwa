@@ -303,7 +303,7 @@ Deux fonctionnalités jumelles, portées par la même saisie clavier
   reprend et bâtit aussitôt les fantômes.
 - Touches : en 2D, `R` / `C` n'ont pas d'autre propriétaire tant que
   `MOVE_ANNOTATION` est armé. En 3D, la commande `ROTATE_ANNOTATION` cède `R`
-  et la commande `FACE_CUT` cède `C` (`hotkey.yieldWhen`) tant que
+  et la commande `CUT_BY_ANNOTATION` cède `C` (`hotkey.yieldWhen`) tant que
   `moveAnnotationMode.active`.
 
 #### Mécanique
