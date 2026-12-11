@@ -1043,9 +1043,11 @@ export default function useDrawingPointerHandlers() {
     // « Crayon » (SketchUp-like line): a trace on a face of an annotation
     // becomes an edge of that annotation's mesh — its face in two, still one
     // annotation (`meshOnly`: never the two-annotation split of « Coupe
-    // face »); else — or when it cuts nothing (not edge to edge, not on one
-    // face…) — it is committed as drawn: a template-less surface when closed,
-    // a template-less line otherwise. True when committed.
+    // face »). The trace may run over several faces of that annotation, each
+    // segment an edge of its face — all or nothing. Else — or when it cuts
+    // nothing (a segment off the faces, an end left inside a face…) — it is
+    // committed as drawn: a template-less surface when closed, a
+    // template-less line otherwise. True when committed.
     async function commitPencil(points, { closed, draft }) {
       // `isPencil` is transport-only: never stored on the annotation.
       // eslint-disable-next-line no-unused-vars
