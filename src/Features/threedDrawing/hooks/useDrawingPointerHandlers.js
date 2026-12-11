@@ -850,12 +850,23 @@ export default function useDrawingPointerHandlers() {
       return annotation;
     }
 
-    // Closed contour with arc points (a centre / radius circle) as straight
-    // segments, for the commits that have no arc encoding (mesh sheets).
-    function bakeArcVertices(vertices) {
+    // Path with arc points (a centre / radius circle, an arc of a line) as
+    // straight segments, for the commits that have no arc encoding (mesh
+    // sheets, mesh edges). A sample of an arc keeps the host (node, base
+    // map) of the vertex its arc starts from.
+    function bakeArcVertices(vertices, { closed = true } = {}) {
       if (!vertices.some((v) => typeOf(v) === "circle")) return vertices;
-      return expandArcsInPath3d(vertices, adaptiveArcSamples, true).map(
-        (v) => ({ ...v, type: "square" })
+      let host = {};
+      return expandArcsInPath3d(vertices, adaptiveArcSamples, closed).map(
+        (v) => {
+          if (v.nodeId || v.baseMapId) {
+            host = {
+              ...(v.nodeId ? { nodeId: v.nodeId } : {}),
+              ...(v.baseMapId ? { baseMapId: v.baseMapId } : {}),
+            };
+          }
+          return { ...host, ...v, type: "square" };
+        }
       );
     }
 
@@ -1054,7 +1065,12 @@ export default function useDrawingPointerHandlers() {
       const { isPencil, ...lineDraft } = draft;
 
       if (points.length >= 2 && points.some((point) => point.nodeId)) {
-        const result = await runFaceCut(points, { closed, meshOnly: true });
+        // A mesh edge is straight: the arcs of the trace (circle tool, arc
+        // points) are cut along their chords.
+        const result = await runFaceCut(bakeArcVertices(points, { closed }), {
+          closed,
+          meshOnly: true,
+        });
         console.log(`[threedDrawing] pencil face edge: ${result.kind}`);
         if (result.kind === "FAILED") {
           dispatch(
