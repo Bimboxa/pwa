@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
 
+import { useSelector } from "react-redux";
+
+import { selectDisabledBaseMapListingIdsKey } from "Features/scopes/selectors/selectDisabledBaseMapListingIds";
+
 import {
   Chip,
   Divider,
@@ -24,7 +28,9 @@ import DialogBlockLabel from "./DialogBlockLabel";
 // - a blocks base map: sets / changes / clears their block
 //   (`annotation.blockId`), no geometry change;
 // - a regular base map: MOVES them into the block and leaves an instance of
-//   the block in place (useLinkAnnotationsToBlock).
+//   the block in place (useLinkAnnotationsToBlock). Offered only when the
+//   scope can reach a blocks base map (one that is not in a folder hidden in
+//   the scope): a scope that does not work with blocks gets no chip.
 export default function ChipBlockLink({ annotations }) {
   // strings
 
@@ -41,6 +47,7 @@ export default function ChipBlockLink({ annotations }) {
   const createBlock = useCreateBlock();
   const setAnnotationsBlock = useSetAnnotationsBlock();
   const linkAnnotationsToBlock = useLinkAnnotationsToBlock();
+  const disabledListingIdsKey = useSelector(selectDisabledBaseMapListingIdsKey);
 
   // state
 
@@ -54,6 +61,15 @@ export default function ChipBlockLink({ annotations }) {
     [blocksBaseMaps]
   );
 
+  const hasBlocksBaseMapInScope = useMemo(() => {
+    const disabledListingIds = new Set(
+      disabledListingIdsKey ? disabledListingIdsKey.split(",") : []
+    );
+    return (blocksBaseMaps ?? []).some(
+      (b) => !disabledListingIds.has(b.listingId)
+    );
+  }, [blocksBaseMaps, disabledListingIdsKey]);
+
   const onBlocksBaseMap =
     annotations?.length > 0 &&
     annotations.every(
@@ -65,7 +81,7 @@ export default function ChipBlockLink({ annotations }) {
   // regular base map: the whole selection must be movable into a block
   const movable =
     !onBlocksBaseMap &&
-    blocksBaseMaps !== undefined &&
+    hasBlocksBaseMapInScope &&
     annotations?.length > 0 &&
     annotations.every((a) => !blocksBaseMapIds.has(a.baseMapId)) &&
     !getBlockLinkRefusal(annotations);
