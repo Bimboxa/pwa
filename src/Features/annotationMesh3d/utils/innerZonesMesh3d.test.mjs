@@ -83,4 +83,12 @@ test("flat inner lines do not prevent the conversion", () => {
     }),
     false
   );
+  // ... except for the face selection (display only).
+  assert.equal(
+    isAnnotationConvertibleToMesh3d(
+      { ...base, innerLineFaces: [{ id: "f", delta: -0.1 }] },
+      { allowRaisedInnerLines: true }
+    ),
+    true
+  );
 });

@@ -33,7 +33,11 @@ export default function getFaceVertexHandles({
   const displayed = getDisplayedMesh3d(editor, annotationId, {
     allowSingleFace: true,
   });
-  const face = displayed?.mesh?.faces?.[faceIndex];
+  // Inner lines carrying heights: the faces are selectable, but their vertex
+  // heights are driven by the zones, not edited from the faces.
+  const face = displayed?.hasRaisedInnerLines
+    ? null
+    : displayed?.mesh?.faces?.[faceIndex];
   const source = annotationsManager?.getAnnotationSource?.(annotationId);
   const baseMap = sceneManager?.imagesManager?.baseMapsMap?.[source?.baseMapId];
   const metrics = getBaseMapForRender(baseMap);
