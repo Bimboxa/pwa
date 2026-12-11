@@ -1,6 +1,7 @@
 import db from "App/db/db";
 
 import repairAnnotationGeometry from "Features/annotations/utils/repairAnnotationGeometry";
+import removeCoincidentPointsService from "Features/annotations/services/removeCoincidentPointsService";
 import {
   centerlineToStripEdge,
   getStripWidthPx,
@@ -8,6 +9,7 @@ import {
 } from "Features/annotations/utils/convertStripPolyline";
 
 // « Réparer la géométrie » of a resolved annotation (pixel-space points):
+// first drops the consecutive coincident points (removeCoincidentPointsService), then
 // repairs the contour + cuts (repairAnnotationGeometry) and writes the
 // normalized points back (annotation record + db.points, which resolvePoints
 // prioritizes). A STRIP is repaired on its band centerline, then its stored
@@ -21,6 +23,12 @@ export default async function repairAnnotationService({
   const refImageSize = baseMap?.getImageSize?.();
   if (!refImageSize) return;
   const { width: refW, height: refH } = refImageSize;
+
+  // stored rings first (for a STRIP: its stored edge)
+  ({ annotation } = await removeCoincidentPointsService({
+    annotation,
+    imageSize: refImageSize,
+  }));
 
   if (annotation.type === "STRIP") {
     const meterByPx = baseMap?.getMeterByPx?.() ?? baseMap?.meterByPx;
