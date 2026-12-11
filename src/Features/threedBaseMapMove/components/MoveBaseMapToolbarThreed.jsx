@@ -6,7 +6,7 @@ import { IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 
 // Bottom toolbar shown while the "Déplacer" (move base map) mode is active —
-// same swap pattern as CoteToolbarThreed.
+// same swap pattern as ExtrudeToolbarThreed.
 export default function MoveBaseMapToolbarThreed() {
   const dispatch = useDispatch();
 

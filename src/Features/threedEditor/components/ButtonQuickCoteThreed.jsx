@@ -3,7 +3,10 @@ import { useDispatch } from "react-redux";
 import { setNewAnnotation } from "Features/annotations/annotationsSlice";
 import { setEnabledDrawingMode } from "Features/mapEditor/mapEditorSlice";
 
-import { IconButton, Paper, Tooltip } from "@mui/material";
+import { Architecture as Scale } from "@mui/icons-material";
+import { Box, IconButton, Paper, Tooltip } from "@mui/material";
+
+import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
 
 import useCommandsRuntime from "Features/commandsToolbar/hooks/useCommandsRuntime";
 import { COMMANDS_BY_KEY } from "Features/commandsToolbar/commands";
@@ -13,7 +16,9 @@ import { COMMANDS_BY_KEY } from "Features/commandsToolbar/commands";
 // two points ride the generic 3D drawing pipeline, so they get the snaps,
 // axis locks and typed lengths of a polyline draw. Same availability as the
 // toolbar command (read from the mounted toolbar's runtime); a click on the
-// armed button leaves the tool.
+// armed button leaves the tool; hotkey « Q » (declared on the command) arms it — the letter is
+// shown in a badge hung on the bottom-right corner (same badge as « Z » / « T »). Same compass icon as the 2D editor's scale /
+// cote button (ButtonEditScaleVariantFirst).
 export default function ButtonQuickCoteThreed() {
   const dispatch = useDispatch();
 
@@ -33,6 +38,7 @@ export default function ButtonQuickCoteThreed() {
   const enabled = Boolean(state.enabled);
   const active = Boolean(state.active);
   const title = !enabled && state.reason ? state.reason : tooltipS;
+  const hotkeyLabel = command.hotkey?.key?.toUpperCase();
 
   // handlers
 
@@ -58,8 +64,27 @@ export default function ButtonQuickCoteThreed() {
           height: 40,
           p: 0.5,
           boxSizing: "border-box",
+          position: "relative",
         }}
       >
+        {hotkeyLabel && (
+          <Box
+            sx={{
+              position: "absolute",
+              bottom: -6,
+              right: -2,
+              transform: "scale(0.75)",
+              transformOrigin: "bottom right",
+              pointerEvents: "none",
+              zIndex: 1,
+              bgcolor: "background.paper",
+              borderRadius: "6px",
+              lineHeight: 0,
+            }}
+          >
+            <ShortcutBadge>{hotkeyLabel}</ShortcutBadge>
+          </Box>
+        )}
         <IconButton
           onClick={handleClick}
           disabled={!enabled}
@@ -72,7 +97,7 @@ export default function ButtonQuickCoteThreed() {
             bgcolor: active ? "action.selected" : undefined,
           }}
         >
-          {command.icon}
+          <Scale />
         </IconButton>
       </Paper>
     </Tooltip>

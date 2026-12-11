@@ -119,7 +119,7 @@ export default function ToolbarDrawingDraft() {
   // the matching toolbar field).
   const metricInputField = useSelector((s) => s.mapEditor.metricInputField);
   // Template-driven 3D cote keeps the 2D drawing state armed while the 3D
-  // dimension mode runs — CoteToolbarThreed owns the bottom UI there.
+  // dimension mode runs — no bottom bar there (the drawing helper panel guides).
   const isTemplateCoteDraw3d = useSelector(selectIsTemplateCoteDrawActive);
   // "3D" in the Dessin module's 3D editor: the tool toggle then offers the
   // 3D-only tools (« Pinceau ») — same list as the template row's picker.
