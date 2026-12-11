@@ -6,6 +6,7 @@ import getTriangleFaceLabels from "Features/threedEditor/js/utilsAnnotationsMana
 import buildMesh3dFromCarvedTriangles from "../utils/buildMesh3dFromCarvedTriangles";
 import buildMesh3dFromTriangles from "../utils/buildMesh3dFromTriangles";
 import { getMesh3dSignedVolume } from "../utils/getMesh3dQties";
+import { WELD_PRECISION_M } from "../utils/mesh3dConstants";
 import isMesh3dClosed, { isMesh3dOriented } from "../utils/isMesh3dClosed";
 import { getLoopAreaVector, reverseFace } from "../utils/mesh3dTopology";
 import orientMesh3dFaces from "../utils/orientMesh3d";
@@ -24,6 +25,14 @@ const MAX_FACES = 2000;
 // by createAnnotationObject3D): the ring around a loop and the loop become
 // two faces, the inner lines the edges between them. An inner line that
 // delimits no zone is not kept.
+//
+// A zone recessed by the whole thickness of the surface (« Décaissé » down
+// to the bottom) has its top lying on its bottom: the two coincident caps
+// would cancel out (buildMesh3dFromTriangles) and leave a hole nothing can be
+// picked in. With options.allowOpen, such a zone is kept as ONE face — a
+// sheet closing the hole, appended after the faces of the solid and counted
+// in `sheetFaceCount` on the returned mesh (getMesh3dSolidPart reads the
+// solid without them). Deleting it leaves the closed frame.
 //
 // Returns the LOCAL mesh with ABSOLUTE local z (the annotation's offsetZ is
 // baked in the geometry; the caller re-bases it), or null when the solid is
@@ -87,18 +96,29 @@ export default function convertObject3DToMesh3d(
   }
   if (positions.length < 9) return null;
 
-  if (!carved && applyInnerZoneLabels(positions, labels, object)) {
+  // Cap zone of every triangle (0: none, sign: facing up / down).
+  const triZones = new Int32Array(labels.length);
+  if (!carved && applyInnerZoneLabels(positions, labels, object, triZones)) {
     hasLabels = true;
   }
+  const sheets = allowOpen
+    ? extractZoneSheets(positions, labels, triZones)
+    : null;
 
   let mesh = carved
     ? buildMesh3dFromCarvedTriangles({ positions })
     : buildMesh3dFromTriangles({
-        positions,
-        labels: hasLabels ? labels : null,
+        positions: sheets ? sheets.solidPositions : positions,
+        labels: hasLabels ? (sheets ? sheets.solidLabels : labels) : null,
       });
   if (!mesh || mesh.faces.length > (maxFaces ?? MAX_FACES)) return null;
 
+  mesh = finalizeSolid(mesh, { allowOpen });
+  return mesh && sheets ? appendSheetFaces(mesh, sheets) : mesh;
+}
+
+// Orientation of the converted solid (null when it is not convertible).
+function finalizeSolid(mesh, { allowOpen }) {
   // triangulateAnnotationGeometry (sloped tops, break points...) winds its
   // side walls along the drawn outline while its caps always look up / down:
   // an outline drawn clockwise gives a watertight solid whose walls disagree
@@ -141,7 +161,7 @@ function isInRing(x, y, ring) {
 // Inner zones of a surface → face labels: a cap triangle gets the zone its
 // centre lies in, combined with its break-point label. Returns whether any
 // label was written (`labels` is edited in place).
-function applyInnerZoneLabels(positions, labels, object) {
+function applyInnerZoneLabels(positions, labels, object, triZones) {
   const zones = object.userData?.innerZonesLocal;
   if (!(zones?.length >= 2)) return false;
   const base = zones.length + 1;
@@ -172,9 +192,86 @@ function applyInnerZoneLabels(positions, labels, object) {
       zoneId = index + 1;
     }
     if (zoneId) applied = true;
+    triZones[t] = nz > 0 ? zoneId : -zoneId;
     labels[t] = labels[t] * base + zoneId;
   }
   return applied;
+}
+
+// Zone caps closer than this (m) lie on each other: a zero-thickness zone.
+const ZONE_SHEET_TOL_M = 1e-3;
+
+// Zones whose top and bottom caps coincide (see the header): their cap
+// triangles are taken out of the solid's soup, the ones facing up kept as
+// sheets. Null when there is none.
+function extractZoneSheets(positions, labels, triZones) {
+  const ranges = new Map();
+  for (let t = 0; t < triZones.length; t++) {
+    const zoneId = Math.abs(triZones[t]);
+    if (!zoneId) continue;
+    let range = ranges.get(zoneId);
+    if (!range) {
+      range = { min: Infinity, max: -Infinity, up: false, down: false };
+      ranges.set(zoneId, range);
+    }
+    if (triZones[t] > 0) range.up = true;
+    else range.down = true;
+    for (let c = 0; c < 3; c++) {
+      const z = positions[9 * t + 3 * c + 2];
+      if (z < range.min) range.min = z;
+      if (z > range.max) range.max = z;
+    }
+  }
+  const flat = new Set();
+  for (const [zoneId, range] of ranges) {
+    if (range.up && range.down && range.max - range.min <= ZONE_SHEET_TOL_M) {
+      flat.add(zoneId);
+    }
+  }
+  if (!flat.size) return null;
+
+  const solidPositions = [];
+  const solidLabels = [];
+  const sheetPositions = [];
+  const sheetLabels = [];
+  for (let t = 0; t < triZones.length; t++) {
+    const isSheetZone = flat.has(Math.abs(triZones[t]));
+    if (isSheetZone && triZones[t] < 0) continue;
+    const target = isSheetZone ? sheetPositions : solidPositions;
+    for (let i = 9 * t; i < 9 * t + 9; i++) target.push(positions[i]);
+    (isSheetZone ? sheetLabels : solidLabels).push(labels[t]);
+  }
+  if (solidPositions.length < 9) return null;
+  return { solidPositions, solidLabels, sheetPositions, sheetLabels };
+}
+
+// The sheets as faces appended to the solid's mesh, their vertices welded on
+// the solid's ones (the sheet shares the foot of the risers around it).
+function appendSheetFaces(mesh, sheets) {
+  const sheetMesh = buildMesh3dFromTriangles({
+    positions: sheets.sheetPositions,
+    labels: sheets.sheetLabels,
+  });
+  if (!sheetMesh?.faces.length) return mesh;
+  const vertices = mesh.vertices.map((v) => ({ ...v }));
+  const tolSq = WELD_PRECISION_M * WELD_PRECISION_M;
+  const remap = sheetMesh.vertices.map((p) => {
+    const found = vertices.findIndex(
+      (v) => (v.x - p.x) ** 2 + (v.y - p.y) ** 2 + (v.z - p.z) ** 2 <= tolSq
+    );
+    if (found >= 0) return found;
+    vertices.push({ x: p.x, y: p.y, z: p.z });
+    return vertices.length - 1;
+  });
+  const faces = sheetMesh.faces.map((face) => ({
+    loop: face.loop.map((vi) => remap[vi]),
+    holes: (face.holes || []).map((hole) => hole.map((vi) => remap[vi])),
+  }));
+  return {
+    vertices,
+    faces: [...mesh.faces, ...faces],
+    sheetFaceCount: faces.length,
+  };
 }
 
 // Consistently oriented open mesh wound away from its centroid: the faces

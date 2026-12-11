@@ -4,7 +4,14 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from "three";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+} from "three";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 
 const root = path.resolve(
@@ -54,18 +61,20 @@ function carvedSlabGeometry() {
 
 // A regular annotation's displayed object: a Group holding the SOLID mesh,
 // parented in its base map group, as the builders do.
-function scene({ carved, source = {} }) {
+function scene({ carved, source = {}, geometry = null, userData = null }) {
   const baseMapGroup = new Group();
   const solid = new Mesh(
-    carved
-      ? carvedSlabGeometry()
-      : new BoxGeometry(4, 4, 0.3).translate(0, 0, 0.15),
+    geometry ??
+      (carved
+        ? carvedSlabGeometry()
+        : new BoxGeometry(4, 4, 0.3).translate(0, 0, 0.15)),
     new MeshBasicMaterial()
   );
   solid.userData = carved
     ? { role: "SOLID", hasSubtraction: true }
     : { role: "SOLID" };
   const object = new Group();
+  if (userData) object.userData = userData;
   object.add(solid);
   baseMapGroup.add(object);
   baseMapGroup.updateMatrixWorld(true);
@@ -125,6 +134,129 @@ test("a host with a recessed inner zone has selectable faces", () => {
       .hasRaisedInnerLines,
     false
   );
+});
+
+// Slab 4 × 4 × 1 whose 2 × 2 core is recessed by `depth`, as the stepped
+// build displays it: ring caps, outer sides, risers, and the two caps of the
+// core (the bottom one stays on z = 0).
+function recessedSlab(depth) {
+  const O = [0, 4];
+  const I = [1, 3];
+  const positions = [];
+  const quad = (points, flip) => {
+    const [a, b, c, d] = points;
+    const tris = flip ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
+    positions.push(...tris.flat());
+  };
+  const flat = (corners, z, up) =>
+    quad(
+      corners.map(([x, y]) => [x, y, z]),
+      !up
+    );
+  const ring = (z, up) => {
+    for (let k = 0; k < 4; k++) {
+      const x = [O[0], O[1], O[1], O[0]];
+      const y = [O[0], O[0], O[1], O[1]];
+      const xi = [I[0], I[1], I[1], I[0]];
+      const yi = [I[0], I[0], I[1], I[1]];
+      const n = (k + 1) % 4;
+      flat(
+        [
+          [x[k], y[k]],
+          [x[n], y[n]],
+          [xi[n], yi[n]],
+          [xi[k], yi[k]],
+        ],
+        z,
+        up
+      );
+    }
+  };
+  const core = [
+    [I[0], I[0]],
+    [I[1], I[0]],
+    [I[1], I[1]],
+    [I[0], I[1]],
+  ];
+  const walls = (corners, z0, z1, inward) =>
+    corners.forEach((a, k) => {
+      const b = corners[(k + 1) % 4];
+      quad(
+        [
+          [...a, z0],
+          [...b, z0],
+          [...b, z1],
+          [...a, z1],
+        ],
+        inward
+      );
+    });
+  ring(1, true);
+  ring(0, false);
+  flat(core, 1 - depth, true);
+  flat(core, 0, false);
+  walls(
+    [
+      [O[0], O[0]],
+      [O[1], O[0]],
+      [O[1], O[1]],
+      [O[0], O[1]],
+    ],
+    0,
+    1,
+    false
+  );
+  walls(core, 1 - depth, 1, true);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  const ringZone = {
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 4 },
+      { x: 0, y: 4 },
+    ],
+    holes: [core.map(([x, y]) => ({ x, y }))],
+  };
+  const coreZone = { points: core.map(([x, y]) => ({ x, y })), holes: [] };
+  return {
+    geometry,
+    userData: { innerZonesLocal: [[ringZone], [coreZone]] },
+    source: {
+      innerLines: [{ points: [{ pointId: "a" }, { pointId: "b" }] }],
+      innerLineFaces: [{ id: "f", delta: -depth }],
+    },
+  };
+}
+
+test("a zone recessed down to the bottom stays one selectable face", () => {
+  // Half-way down: a closed stepped solid, the core has a top and a bottom.
+  const half = getDisplayedMesh3d(
+    scene({ carved: false, ...recessedSlab(0.5) }).editor,
+    "a1"
+  );
+  assert.equal(half.mesh.faces.length, 12);
+  assert.equal(half.mesh.sheetFaceCount, undefined);
+
+  // All the way down: the two caps of the core lie on each other. The frame
+  // (10 faces) is closed, and the core is kept as one sheet, appended last.
+  const { mesh } = getDisplayedMesh3d(
+    scene({ carved: false, ...recessedSlab(1) }).editor,
+    "a1"
+  );
+  assert.equal(mesh.faces.length, 11);
+  assert.equal(mesh.sheetFaceCount, 1);
+  const sheet = mesh.faces[10];
+  assert.equal(sheet.loop.length, 4);
+  assert.equal(sheet.holes.length, 0);
+  for (const vi of sheet.loop) {
+    const v = mesh.vertices[vi];
+    assert.ok(Math.abs(v.z) < 1e-6);
+    assert.ok([1, 3].includes(Math.round(v.x)));
+    assert.ok([1, 3].includes(Math.round(v.y)));
+  }
+  // The sheet shares the vertices at the foot of the risers.
+  assert.equal(mesh.vertices.length, 16);
 });
 
 test("the cache follows a geometry swapped in place by the carve", () => {
