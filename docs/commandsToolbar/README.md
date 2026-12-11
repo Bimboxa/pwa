@@ -655,7 +655,14 @@ centre / radius circle tools) and its commit is `commitPencil` of
   whose face is split in two by an edge-to-edge trace (a closed loop inside
   a face makes an inner face). Still ONE annotation: never the two-annotation
   plan split of « Coupe face »;
-- when it cuts nothing (not edge to edge, not on one face, nothing
+- the trace may run over SEVERAL faces of that annotation (top, then down a
+  side…): `annotationMesh3d/utils/splitMesh3dAlongPath.js` walks it in
+  stretches — the longest run of segments one face carries — and splits each
+  face in turn, the junction points landing on the shared edges. All or
+  nothing: a segment off the faces, or a path end left inside a face (a mesh
+  stores no free edge), cuts nothing; a segment along an existing edge is
+  skipped. One host only: a trace over two annotations cuts nothing;
+- when it cuts nothing (dangling end, a segment off the faces, nothing
   underneath) the trace is committed as drawn, without a warning: a
   templateless surface (POLYGON) when closed — a closed line when the loop
   has no surface encoding —, a templateless line otherwise.

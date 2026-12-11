@@ -23,6 +23,7 @@ import {
 } from "Features/annotationMesh3d/utils/mesh3dTopology";
 import { MESH3D_FACE_PART } from "Features/annotationMesh3d/utils/mesh3dPartIds";
 import remapMesh3dParts from "Features/annotationMesh3d/utils/remapMesh3dParts";
+import splitMesh3dAlongPath from "Features/annotationMesh3d/utils/splitMesh3dAlongPath";
 import { splitMesh3dFaceDetailed } from "Features/annotationMesh3d/utils/splitMesh3dFace";
 import splitPolylineAtVertex from "Features/mapEditor/utils/splitPolylineAtVertex";
 import { copyMeshPaintsForSplit } from "Features/meshPaint/services/copyMeshPaintsService";
@@ -73,7 +74,10 @@ const VERTICAL_FACE_MAX_NORMAL_Z = 0.05;
 // plan encodings — the path becomes an edge of the annotation's own mesh
 // (one annotation, its face in two), no annotation is created; a swept
 // sheet (POLYLINE + inline profile, « Extruder le long d'une ligne ») is
-// frozen into a mesh for it, which the other cuts keep refusing.
+// frozen into a mesh for it, which the other cuts keep refusing. Its path
+// may run over SEVERAL faces of the annotation, each segment an edge of the
+// face it lies on — all or nothing (splitMesh3dAlongPath): a segment off the
+// faces or an end left inside a face cuts nothing.
 // Returns { kind: "POLYGON_2D" | "WALL_2D" | "MESH", annotationId } once cut,
 // { kind: "FAILED" } when the cut could not be written, or { kind: "NONE",
 // reason } when the path cuts no face — reason (most telling one over the
@@ -140,7 +144,8 @@ export default async function cutFaceAlongPathService({
       vertices,
       closed,
       camera,
-      faceIndices
+      faceIndices,
+      meshOnly
     );
     if (!split) {
       const why = explainNoSplit(ctx.mesh, local, closed, faceIndices);
@@ -203,7 +208,14 @@ export default async function cutFaceAlongPathService({
       }
       const resplit =
         unshrunk && !(faceIndices && !faceIndices.length)
-          ? splitPathOnMesh3d(unshrunk, vertices, closed, camera, faceIndices)
+          ? splitPathOnMesh3d(
+              unshrunk,
+              vertices,
+              closed,
+              camera,
+              faceIndices,
+              meshOnly
+            )
           : null;
       if (!resplit?.split) {
         console.warn(
@@ -253,9 +265,26 @@ function getTargetFaceIndices(target, ctx, { remap = false } = {}) {
 // (split null when it cuts no face). A conversion may read an object up to
 // 10 mm away from the one the path was drawn on (anti-aliasing shrink, either
 // way): the face is then re-detected near the path and the path moved onto
-// it. faceIndices: the only faces the path may cut (null: any).
-function splitPathOnMesh3d(ctx, vertices, closed, camera, faceIndices = null) {
+// it. faceIndices: the only faces the path may cut (null: any). meshOnly
+// (« Crayon », no bound face): the path may run over several faces, all or
+// nothing — `split` is then { mesh } only.
+function splitPathOnMesh3d(
+  ctx,
+  vertices,
+  closed,
+  camera,
+  faceIndices = null,
+  meshOnly = false
+) {
   let local = vertices.map((v) => worldToMesh3dLocal(v, ctx));
+  if (meshOnly && !faceIndices) {
+    const along = splitMesh3dAlongPath(ctx.mesh, local, {
+      closed,
+      snap: Boolean(ctx.isConversion),
+      rayDir: ctx.isConversion ? getViewRayLocal(ctx, vertices, camera) : null,
+    });
+    return { local, split: along };
+  }
   let split = splitMesh3dFaceDetailed(ctx.mesh, local, { closed, faceIndices });
   if (!split && ctx.isConversion) {
     const snapped = snapPathOntoMesh3dFace(ctx.mesh, local, {
