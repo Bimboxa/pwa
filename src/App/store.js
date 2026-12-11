@@ -75,6 +75,7 @@ import layersReducer from "Features/layers/layersSlice";
 import popperMapListingsReducer from "Features/popperMapListings/popperMapListingsSlice";
 import sectionBaseMapPlacementReducer from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import blankBaseMapPlacementReducer from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import revolveReducer from "Features/threedRevolve/revolveSlice";
 import offsetZoneMoveReducer from "Features/offsetZones/offsetZoneMoveSlice";
 import baseMapTracesReducer from "Features/baseMapTraces/baseMapTracesSlice";
 import popperImagesReducer from "Features/popperImages/popperImagesSlice";
@@ -187,6 +188,7 @@ const store = configureStore({
     popperMapListings: popperMapListingsReducer,
     sectionBaseMapPlacement: sectionBaseMapPlacementReducer,
     blankBaseMapPlacement: blankBaseMapPlacementReducer,
+    revolve: revolveReducer,
     offsetZoneMove: offsetZoneMoveReducer,
     baseMapTraces: baseMapTracesReducer,
     popperImages: popperImagesReducer,

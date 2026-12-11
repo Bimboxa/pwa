@@ -31,6 +31,7 @@ import isolateFaceCommand from "./isolateFace/isolateFaceCommand";
 import mergeFacesCommand from "./mergeFaces/mergeFacesCommand";
 import extrudeCommand from "./extrude/extrudeCommand";
 import extrudeAlongLineCommand from "./extrudeAlongLine/extrudeAlongLineCommand";
+import revolveCommand from "./revolve/revolveCommand";
 import offsetCommand from "./offset/offsetCommand";
 import moveAnnotationCommand from "./moveAnnotation/moveAnnotationCommand";
 import rotateAnnotationCommand from "./rotateAnnotation/rotateAnnotationCommand";
@@ -169,6 +170,7 @@ export const COMMANDS = [
   mergeFacesCommand,
   extrudeCommand,
   extrudeAlongLineCommand,
+  revolveCommand,
   offsetCommand,
   moveAnnotationCommand,
   rotateAnnotationCommand,

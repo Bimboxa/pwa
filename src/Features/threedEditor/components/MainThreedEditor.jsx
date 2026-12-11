@@ -143,6 +143,8 @@ import useSectionBaseMapPlacement from "Features/baseMapLinks/hooks/useSectionBa
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import BlankBaseMapPlacementOverlayThreed from "Features/threedBaseMapCreate/components/BlankBaseMapPlacementOverlayThreed";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import RevolveOverlayThreed from "Features/threedRevolve/components/RevolveOverlayThreed";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import OffsetOverlayThreed from "Features/offset/components/OffsetOverlayThreed";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
@@ -717,6 +719,9 @@ export default function MainThreedEditor() {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Révolution » too (RevolveOverlayThreed): its clicks give the axis and
+  // validate the candidate.
+  const revolveActive = useSelector(selectIsRevolveActive);
   // « Offset » too (OffsetOverlayThreed): its clicks pick an edge and
   // validate the offset.
   const offsetActive = useSelector(
@@ -725,16 +730,19 @@ export default function MainThreedEditor() {
   const sectionBaseMapPlacementActiveRef = useRef(
     sectionBaseMapPlacementActive ||
       blankBaseMapPlacementActive ||
+      revolveActive ||
       offsetActive
   );
   useEffect(() => {
     sectionBaseMapPlacementActiveRef.current =
       sectionBaseMapPlacementActive ||
       blankBaseMapPlacementActive ||
+      revolveActive ||
       offsetActive;
   }, [
     sectionBaseMapPlacementActive,
     blankBaseMapPlacementActive,
+    revolveActive,
     offsetActive,
   ]);
   const sectionLineThreedHelperActive = useSelector(
@@ -3928,7 +3936,8 @@ export default function MainThreedEditor() {
         (sectionLineThreedHelperActive ||
           offsetZoneMoveActive ||
           referencePointPlacementActive ||
-          blankBaseMapPlacementActive) && (
+          blankBaseMapPlacementActive ||
+          revolveActive) && (
           <PortalEditorFloatingPanels hidden={walkActive}>
             <PopperDrawingHelper />
           </PortalEditorFloatingPanels>
@@ -4177,6 +4186,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
       {isThreedViewer && <BaseMapPointHeightOverlayThreed />}
       {isThreedViewer && <BlankBaseMapPlacementOverlayThreed />}
+      {isThreedViewer && <RevolveOverlayThreed />}
       {isThreedViewer && <OffsetOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}
       {isThreedViewer && <RotateAnnotationOverlayThreed />}

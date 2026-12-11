@@ -6,6 +6,7 @@ import { setCaptureToolActive } from "Features/mapEditor/mapEditorSlice";
 import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtractPickMode";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { isLetterClaimed } from "Features/commandsToolbar/utils/hotkeyClaims";
 import isKeydownInsidePopup from "Features/commandsToolbar/utils/isKeydownInsidePopup";
 
@@ -75,6 +76,8 @@ export default function useRightPanelToolHotkeys() {
       if (s.threedEditor.walkMode.active) return;
       // The blank page placement owns its letters (T / F / E / N).
       if (selectIsBlankBaseMapPlacementActive(s)) return;
+      // « Révolution » too (X / Y / Z / A / R).
+      if (selectIsRevolveActive(s)) return;
       // A draw / paste / subtract owns its own letters (e.g. "B" = STRIP).
       if (s.mapEditor.enabledDrawingMode) return;
       if (s.mapEditor.pasteClipboard || selectSubtractPickAnnotationId(s))

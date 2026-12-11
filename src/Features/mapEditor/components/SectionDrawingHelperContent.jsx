@@ -97,6 +97,8 @@ import SectionRectangleNormalAxis from "Features/threedDrawing/components/Sectio
 import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools";
 import SectionBlankBaseMapPlacementHelper from "Features/threedBaseMapCreate/components/SectionBlankBaseMapPlacementHelper";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import SectionRevolveHelper from "Features/threedRevolve/components/SectionRevolveHelper";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/SectionOffsetZoneMoveHelper";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import SectionReferencePointPlacementHelper from "Features/referencePoints/components/SectionReferencePointPlacementHelper";
@@ -392,6 +394,8 @@ export default function SectionDrawingHelperContent() {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Révolution » command (Features/threedRevolve).
+  const revolveActive = useSelector(selectIsRevolveActive);
   // « Déplacer » on an offset zone (3D editor): its own helper body.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   const referencePointPlacementThreedActive = useSelector(
@@ -629,6 +633,9 @@ export default function SectionDrawingHelperContent() {
   }
   if (blankBaseMapPlacementActive) {
     return <SectionBlankBaseMapPlacementHelper />;
+  }
+  if (revolveActive) {
+    return <SectionRevolveHelper />;
   }
   if (offsetZoneMoveActive) {
     return <SectionOffsetZoneMoveHelper />;
