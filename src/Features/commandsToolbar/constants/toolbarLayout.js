@@ -220,13 +220,15 @@ const DEFAULT_SECTIONS = [
       "HOLLOW_OUT",
     ],
   },
-  // faces (3D editor) + the profile sweep along a line (2D / 3D)
+  // faces (3D editor) + the profile sweep along a line (2D / 3D) + the
+  // revolution of a profile around an axis (3D editor)
   {
     key: "FACES",
     label: "Faces / Extrusion",
     entries: [
       // « Extruder » sits next to « Crayon » in the « Dessin » section
       "EXTRUDE_ALONG_LINE",
+      "REVOLVE",
       "ISOLATE_FACE",
       "MERGE_FACES",
     ],

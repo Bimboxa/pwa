@@ -14,6 +14,7 @@ import {
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import {
   isBaseMapLinkDraft,
   isBaseMapLinkLocateDraft,
@@ -37,6 +38,8 @@ export default function selectDrawingHelperTitle(s) {
   }
   // « Ajouter un fond de plan (page blanche) » (3D editor).
   if (selectIsBlankBaseMapPlacementActive(s)) return "Nouveau fond de plan";
+  // « Révolution » command (3D editor).
+  if (selectIsRevolveActive(s)) return "Révolution";
   // « Déplacer » on an offset zone (3D editor).
   if (selectOffsetZoneMoveActive(s)) return "Déplacer la zone";
   if (s.mapEditor.enabledDrawingMode === CHANGE_STYLE_MODE) {

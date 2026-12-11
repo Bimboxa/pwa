@@ -2,6 +2,7 @@ import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtrac
 import { selectSweepPickAnnotationId } from "Features/mapEditor/utils/sweepPickMode";
 
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 
 import isEditableTarget from "./isEditableTarget";
 import isKeydownInsidePopup from "./isKeydownInsidePopup";
@@ -34,6 +35,8 @@ export default function canFireCommandHotkey(e, state) {
   if (state.threedEditor.walkMode.active) return false;
   // The blank page placement owns its letters (T / F / E / N).
   if (selectIsBlankBaseMapPlacementActive(state)) return false;
+  // « Révolution » owns its letters too (X / Y / Z / A / R).
+  if (selectIsRevolveActive(state)) return false;
   if (state.leftPanel.leftPanelDocked && state.panelDrawing.detailTemplateId)
     return false;
   return true;

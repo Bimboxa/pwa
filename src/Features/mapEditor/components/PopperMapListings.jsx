@@ -120,6 +120,7 @@ import IconButtonCreateBaseMapListing from "Features/baseMapEditor/components/Ic
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
 import {
@@ -1659,6 +1660,8 @@ export default function PopperMapListings() {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Révolution » command (Features/threedRevolve).
+  const revolveActive = useSelector(selectIsRevolveActive);
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   // « Détection des doublons » run displayed (floating helper in drawer mode)
   const duplicatesActive = useSelector(selectDuplicatesDetectionActive);
@@ -2599,7 +2602,8 @@ export default function PopperMapListings() {
     sectionLineThreedHelperActive ||
     offsetZoneMoveActive ||
     referencePointPlacementThreedActive ||
-    blankBaseMapPlacementActive
+    blankBaseMapPlacementActive ||
+    revolveActive
   ) {
     return <PopperDrawingHelper />;
   }

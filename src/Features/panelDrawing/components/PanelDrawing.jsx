@@ -43,6 +43,7 @@ import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThr
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectDuplicatesDetectionActive } from "Features/duplicatesDetection/duplicatesDetectionSlice";
 
@@ -81,6 +82,8 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Révolution » command (Features/threedRevolve).
+  const revolveActive = useSelector(selectIsRevolveActive);
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
   );
@@ -369,6 +372,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
           sectionBaseMapPlacementActive ||
           offsetZoneMoveActive ||
           blankBaseMapPlacementActive ||
+          revolveActive ||
           referencePointPlacementThreedActive) &&
         helpersDocked ? (
         <>

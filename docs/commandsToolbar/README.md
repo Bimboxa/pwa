@@ -341,6 +341,7 @@ src/Data/edx/commands/
 ---
 gif: ./assets/change_style.gif
 ---
+
 Applique un autre modèle d'annotation aux annotations sélectionnées…
 ```
 
@@ -400,8 +401,7 @@ intermediate menu on the click anchor:
 - « Profils existants »: the project's annotations flagged « Profil »
   (`annotation.isProfile`, `annotations/utils/listProfileAnnotations`, shared
   with the Élévation « Choisir un profil » button). Picking one calls
-  `applyProfileFromAnnotationService` on the selected POLYLINE (seed segment
-  0) and sub-selects the new profile line; on a POLYGON host the items are
+  `applyProfileFromAnnotationService` on the selected POLYLINE (seed segment 0) and sub-selects the new profile line; on a POLYGON host the items are
   disabled (« Réservé aux lignes », the service's contract).
 
 ### « Extruder le long d'une ligne » (`EXTRUDE_ALONG_LINE`)
@@ -430,6 +430,30 @@ base map required). `ToolbarEditAnnotation` shows a « Extrudé le long d'une
 ligne » row (`RowSweepSourcesRefresh`) whose « Actualiser la 3D » rebuilds
 the ring from the guide and re-applies the profile
 (`refreshSweepAlongLineService`, one undo step).
+
+### « Révolution » (`REVOLVE`)
+
+`commands/revolve/` (3D only, next to « Extruder le long d'une ligne », no
+hotkey): the selected POLYLINE is the PROFILE, revolved around an axis into a
+surface. `run` arms `revolveSlice` (`Features/threedRevolve`, own slice +
+overlay, like the blank page placement); `RevolveOverlayThreed` then owns the
+pointer and the keys, `SectionRevolveHelper` is the drawing helper.
+
+- 1st click (snapped like the first point of a 3D drawing): a point of the
+  axis. `X` / `Y` / `Z`: axis of the user frame through it (Z by default);
+  `A` = « Autre »: a 2nd click gives the direction.
+- `R` cycles the angle 90 / 180 / 360 (default) / « Autre » (typed value, in
+  the helper or with the digits; a negative angle turns the other way).
+- Once the axis is known the candidate blinks in fluo green; a click, Space
+  or Enter commits, Escape steps back (direction point → axis point → exit).
+- Commit (`commitRevolveService` → `writeMesh3dService`): the polyline row
+  itself becomes the baked mesh (POLYGON `isMesh3d`, same id / template /
+  listing, one undo step). Nothing stays parametric — unlike the
+  `REVOLUTION` shape3D, whose axis is always the base map normal.
+- Geometry: `threedRevolve/utils/buildRevolveMesh.js` (pure, node test) —
+  one quad per profile segment × angular step, triangles at the poles and for
+  skew segments, open shell, steps from the « segments per circle » setting
+  capped at `REVOLVE_MAX_FACES`.
 
 ### « Offset » (`OFFSET`)
 
@@ -569,7 +593,7 @@ selection toolbar (`ToolbarEditMesh3dParts`) shows them as two sections,
 template and creates, in one undo step and with one annotations trigger:
 
 | Selection       | Target « Surface » (POLYGON templates) | Target « Ligne » (POLYLINE templates) |
-|-----------------|----------------------------------------|---------------------------------------|
+| --------------- | -------------------------------------- | ------------------------------------- |
 | faces only      | one surface per face                   | one closed polyline per face ring     |
 | edges only      | —                                      | one two-point polyline per edge       |
 | faces and edges | one surface per face                   | one two-point polyline per edge       |

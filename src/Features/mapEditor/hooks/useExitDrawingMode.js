@@ -30,6 +30,10 @@ import {
   selectIsBlankBaseMapPlacementActive,
   stopBlankBaseMapPlacement,
 } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import {
+  selectIsRevolveActive,
+  stopRevolve,
+} from "Features/threedRevolve/revolveSlice";
 import { cancelOffsetZoneMove } from "Features/offsetZones/services/offsetZoneMoveService";
 
 // "Quitter le dessin" (X of the drawing helper): leaves the armed draw / tool
@@ -67,6 +71,10 @@ export default function useExitDrawingMode() {
     // « Ajouter un fond de plan (page blanche) »: drops the previewed page.
     if (selectIsBlankBaseMapPlacementActive(state)) {
       dispatch(stopBlankBaseMapPlacement());
+    }
+    // « Révolution »: drops the candidate surface.
+    if (selectIsRevolveActive(state)) {
+      dispatch(stopRevolve());
     }
     // « Ajouter un point de repère » armed in the 3D editor.
     if (state.threedEditor.referencePointPlacementMode.active) {

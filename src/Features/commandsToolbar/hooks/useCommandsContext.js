@@ -11,6 +11,7 @@ import { selectSelectedTraceBaseMapId } from "Features/baseMapTraces/baseMapTrac
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectBaseMapPointHeightPickingActive } from "Features/baseMapPointHeight/utils/baseMapPointHeightPicking";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
@@ -153,6 +154,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Révolution » command (Features/threedRevolve).
+  const revolveActive = useSelector(selectIsRevolveActive);
   const moveBaseMapModeActive = useSelector(
     (s) => s.threedEditor.moveBaseMapMode.active
   );
@@ -363,6 +366,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       blankBaseMapPlacementActive,
+      revolveActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
@@ -442,6 +446,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       blankBaseMapPlacementActive,
+      revolveActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       referencePointPlacementActive,
