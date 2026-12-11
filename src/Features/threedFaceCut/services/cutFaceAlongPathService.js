@@ -71,7 +71,9 @@ const VERTICAL_FACE_MAX_NORMAL_Z = 0.05;
 // (the displayed object's conversion), re-located by geometry on the
 // un-shrunk conversion that gets written. meshOnly (« Crayon »): never the
 // plan encodings — the path becomes an edge of the annotation's own mesh
-// (one annotation, its face in two), no annotation is created.
+// (one annotation, its face in two), no annotation is created; a swept
+// sheet (POLYLINE + inline profile, « Extruder le long d'une ligne ») is
+// frozen into a mesh for it, which the other cuts keep refusing.
 // Returns { kind: "POLYGON_2D" | "WALL_2D" | "MESH", annotationId } once cut,
 // { kind: "FAILED" } when the cut could not be written, or { kind: "NONE",
 // reason } when the path cuts no face — reason (most telling one over the
@@ -115,6 +117,7 @@ export default async function cutFaceAlongPathService({
       annotationId,
       unshrink: false,
       allowOpen: true,
+      allowInlineExtrusion: meshOnly,
     });
     if (!ctx) {
       console.warn(
@@ -193,6 +196,7 @@ export default async function cutFaceAlongPathService({
         editor,
         annotationId,
         allowOpen: true,
+        allowInlineExtrusion: meshOnly,
       });
       if (unshrunk) {
         faceIndices = getTargetFaceIndices(target, unshrunk, { remap: true });
