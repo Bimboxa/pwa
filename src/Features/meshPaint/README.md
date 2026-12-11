@@ -80,7 +80,13 @@ Conséquences de la clé commune : l'outil mémorisé par modèle (`selectedTool
 - **Garde anti-doublon** : avant toute écriture, le plan est fouillé en base (toutes les annotations vivantes du fond, chargées en 3D ou non) pour une annotation **du même modèle et du même type au même endroit** — le critère de « Détection des doublons » (`findOverlappingAnnotations`, tolérance par défaut : longueur partagée pour les lignes, surface d'intersection pour les polygones), `utils/findSamePlaceAnnotation.js` + `services/findSamePlace2dAnnotationService.js`, branché sur le hook `checkBeforeCommit` de `commitDrawnFace` / `commitDrawnPolyline` et, pour les bandes de mur, sur chaque bande avant le groupe d'undo. Trouvée → statut `DUPLICATE`, **rien n'est créé (ni annotation, ni points, ni peinture)**, toaster d'erreur « Annotation non créée pour éviter un doublon ». Replay : `scripts/replay/meshBrushSamePlaceReplay.js`.
 - Un clic = une étape d'undo (`withUndoGroup`). Après création, l'exemption de rétrécissement de session de l'hôte est retirée (`removeShrinkExemptAnnotationIds`) : la bande est collée au parement, l'hôte redevient rétréci.
 
-**Peindre toutes les faces / toutes les arêtes de l'annotation** (`mapEditor.meshBrushPaintAllFaces` en mode Facette, `mapEditor.meshBrushPaintAllEdges` en mode Arête : un switch par type de partie dans la section « Options de peinture » du DrawingHelper, inactifs par défaut)
+**Portée des arêtes** (`mapEditor.edgeScopeMode`, toggle à 3 icônes `components/ToggleEdgeScope.jsx` en mode Arête, partagé avec la commande « Offset » — `constants/edgeScopeModes.js`)
+
+- **Segment** : l'arête droite cliquée seule (le pick ignore l'angle « Sélection de face »).
+- **Continu** (défaut) : toute la boucle — contour extérieur ou trou — de la face sur laquelle se trouve l'arête (`utils/findEdgeLoop.js`, `edgeScope: "LOOP"` de `getMeshBrushAllPartsPlan`) ; « Retirer tout » ne retire alors que les peintures de cette boucle. Une arête borde plusieurs faces : c'est la face de l'hôte **sous le curseur** qui donne la boucle (`target.hitNormal`, y compris sur un maillage 3D) ; curseur dans le vide, ou arête qui ne fait que toucher cette face : la face plane parallèle au plan. Sans boucle (maillage 3D survolé depuis le vide) : la courbe de l'angle « Sélection de face », comme un clic simple.
+- **Annotation** : toutes les arêtes de l'hôte, règles ci-dessous.
+
+**Peindre toutes les faces / toutes les arêtes de l'annotation** (`mapEditor.meshBrushPaintAllFaces` en mode Facette : switch de la section « Options de peinture » du DrawingHelper, inactif par défaut ; en mode Arête : portée « Annotation » ci-dessus)
 
 Les règles ci-dessous sont écrites pour les faces ; elles valent à l'identique pour les arêtes (voir « Arêtes » en fin de liste).
 

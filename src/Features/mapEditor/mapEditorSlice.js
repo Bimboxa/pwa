@@ -3,6 +3,10 @@ import setInitSelectedMainBaseMapId from "Features/init/services/setInitSelected
 import { setSelectedViewerKey } from "Features/viewers/viewersSlice";
 import { SMART_DETECT_UI_MODES } from "Features/mapEditor/utils/getEffectiveDetectionMode";
 import { appendToPatternRepeatBuffer as appendKeyToPatternRepeatBuffer } from "Features/mapEditor/utils/patternRepeat";
+import {
+  DEFAULT_EDGE_SCOPE_MODE,
+  normalizeEdgeScopeMode,
+} from "Features/meshPaint/constants/edgeScopeModes";
 
 // Drops the whole drawing session: no tool armed, no in-progress smartDetect
 // state. Shared by setEnabledDrawingMode(null) and the MODULE switch (see the
@@ -87,9 +91,13 @@ const mapEditorInitialState = {
   surfaceLayoutOverlap: false,
   surfaceLayoutCorner: 0,
   surfaceLayoutRotated: false,
-  // « Pinceau » (3D, edges): the same for the edges of the host (switch
-  // « Peindre toutes les arêtes de l'annotation », shown in edge mode).
-  meshBrushPaintAllEdges: false,
+  // Edge scope of the « Pinceau » in edge mode (3D) and of the « Offset »
+  // command (2D + 3D): what one click on an edge covers — "SEGMENT" (the
+  // clicked edge), "CONTINUOUS" (the loop of a surface / the whole polyline;
+  // on a 3D mesh, the curve of the « Sélection de face » angle) or
+  // "ANNOTATION" (every edge of the annotation). Drawing helper toggle
+  // ToggleEdgeScope, see meshPaint/constants/edgeScopeModes.
+  edgeScopeMode: DEFAULT_EDGE_SCOPE_MODE,
   // « Pinceau » in the 2D editor (template brush): when true, a clicked
   // annotation keeps its template and a DUPLICATE carrying the armed template
   // is created instead (drawing helper switch « Dupliquer l'annotation
@@ -539,8 +547,8 @@ export const mapEditorSlice = createSlice({
     setMeshBrushPaintAllFaces: (state, action) => {
       state.meshBrushPaintAllFaces = Boolean(action.payload);
     },
-    setMeshBrushPaintAllEdges: (state, action) => {
-      state.meshBrushPaintAllEdges = Boolean(action.payload);
+    setEdgeScopeMode: (state, action) => {
+      state.edgeScopeMode = normalizeEdgeScopeMode(action.payload);
     },
     setTemplateBrushDuplicateTarget: (state, action) => {
       state.templateBrushDuplicateTarget = Boolean(action.payload);
@@ -1197,7 +1205,7 @@ export const {
   setSurfaceLayoutCorner,
   setSurfaceLayoutRotated,
   setMeshBrushPaintAllFaces,
-  setMeshBrushPaintAllEdges,
+  setEdgeScopeMode,
   setTemplateBrushDuplicateTarget,
   setTemplateBrushTargetMode,
   setTemplateBrushPartMode,

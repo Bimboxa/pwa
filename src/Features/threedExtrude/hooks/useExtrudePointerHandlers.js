@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Matrix4, Raycaster, Vector2, Vector3 } from "three";
 
 import db from "App/db/db";
+import { withUndoGroup } from "App/db/undoManager";
 import store from "App/store";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import {
@@ -53,6 +54,10 @@ import getEditableMesh3d, {
 } from "Features/annotationMesh3d/services/getEditableMesh3d";
 import { isDisplayedShrunk } from "Features/meshPaint/services/ensureUnshrunkHostObject";
 import writeMesh3dService from "Features/annotationMesh3d/services/writeMesh3dService";
+import getInnerZoneFaceRegion, {
+  getInnerZoneHit,
+} from "Features/innerLines/js/getInnerZoneFaceRegion";
+import updateInnerZoneFaceService from "Features/innerLines/services/updateInnerZoneFaceService";
 import locateHitFaceOnMesh3d from "Features/annotationMesh3d/services/locateHitFaceOnMesh3d";
 import getPushPullRange from "Features/annotationMesh3d/utils/getPushPullRange";
 import isAnnotationConvertibleToMesh3d from "Features/annotationMesh3d/utils/isAnnotationConvertibleToMesh3d";
@@ -80,6 +85,7 @@ import {
   clearExtrudeOverlay,
 } from "../services/extrudeOverlayStore";
 import getAxisDragValue from "../utils/getAxisDragValue";
+import resolveZoneExtrusion from "../utils/resolveZoneExtrusion";
 import isAnnotationExtrudable from "../utils/isAnnotationExtrudable";
 import isExtrudableFaceHit from "../utils/isExtrudableFaceHit";
 import parseExtrudeValueBuffer, {
@@ -200,6 +206,14 @@ function disposeObject(obj) {
 //     normal and the annotation is stored as a face mesh (converted on
 //     commit, see annotationMesh3d). A prism face may go through the
 //     opposite one (see resolvePushPull).
+//   · ZONE — the top face of a surface cut into inner zones by its inner
+//     lines (annotation.innerLineZones — a loop offset inside a surface, a
+//     line drawn across it): only the zone under the cursor is stippled and
+//     moves, as a block closed by risers (« Décaissé » of the 2D zone
+//     toolbar: the value adds to the zone's delta, updateInnerZoneFaceService).
+//     Pulled up from a flat sheet, the zone rises as a solid: the surface
+//     gets a height and its other zones are dug back (resolveZoneExtrusion).
+//     The whole-surface HEIGHT push/pull is then left to the properties.
 //   · LINE — a flat POLYLINE (its fat line): the line is swept into a
 //     SURFACE, one quad per segment. The axis is the normal of the plane
 //     its vertices lie on (resolveLineExtrusionAxis; a 2-point / collinear
@@ -289,6 +303,7 @@ export default function useExtrudePointerHandlers() {
     //   { kind, annotationId, axis, anchor, object, parent, ghost, downPos,
     //     tracking, snapVerts, snap,
     //     HEIGHT: snapshot, baseHeight, dig — MESH3D: ctx, faceIndex, range
+    //     ZONE: zone, source, metrics
     //     LINE: ctx, localPoints, closeLine, naturalAxis, axisKey, snapshot,
     //           wallAllowed, baseMapNormal }
     let armed = null;
@@ -470,8 +485,38 @@ export default function useExtrudePointerHandlers() {
       }
     }
 
+    // Stipple of the hovered zone only (ZONE kind).
+    function applyZoneStipple(pick) {
+      clearLineHover();
+      const object = pick.hitObject;
+      const angleDeg = faceSelectionAngleDegRef.current;
+      const region = getInnerZoneFaceRegion(
+        object,
+        getFaceRegion(object.geometry, pick.intersect.faceIndex, {
+          plane: !!object.userData?.hasSubtraction,
+          angleDeg,
+        }),
+        pick.zoneHit
+      );
+      const key = region
+        ? `${object.uuid}:${angleDeg}:${region.regionId}`
+        : null;
+      if (key === hover.key) return;
+      disposeFaceHoverOverlay(hover.overlay);
+      hover.overlay = null;
+      if (region) {
+        const overlay = buildFaceHoverOverlay(object, region.tris);
+        if (overlay) {
+          object.add(overlay);
+          hover.overlay = overlay;
+        }
+      }
+      hover.key = key;
+      sceneManager.renderScene?.();
+    }
+
     // Which push/pull the face under the cursor gets: "HEIGHT", "MESH3D",
-    // "LINE" or null (not extrudable / eligibility still resolving).
+    // "ZONE", "LINE" or null (not extrudable / eligibility still resolving).
     function getPickKind(pick) {
       if (!pick?.nodeId) return null;
       if (pending.has(pick.nodeId)) return null; // commit still landing
@@ -486,7 +531,13 @@ export default function useExtrudePointerHandlers() {
           ? "MESH3D"
           : null;
       }
-      if (pick.isTopFace) return el.height ? "HEIGHT" : null;
+      if (pick.isTopFace) {
+        pick.zoneHit = el.isMesh3d
+          ? null
+          : getInnerZoneHit({ intersect: pick.intersect, sceneManager });
+        if (pick.zoneHit) return "ZONE";
+        return el.height ? "HEIGHT" : null;
+      }
       return el.mesh ? "MESH3D" : null;
     }
 
@@ -544,12 +595,26 @@ export default function useExtrudePointerHandlers() {
 
     // What the armed annotation becomes for a value:
     //   { applied, ctx, mesh } — a face mesh (written by writeMesh3dService);
-    //   { applied, height, offsetZ? } — a regular annotation of that height.
+    //   { applied, height, offsetZ? } — a regular annotation of that height;
+    //   { applied, zoneLayout } — ZONE: the zone deltas (and the height of a
+    //   flat sheet) to write, see resolveZoneExtrusion.
     function resolveArmed(v) {
       if (armed.kind === "LINE") return resolveLine(v);
       if (armed.kind === "MESH3D") {
         const { ctx, faceIndex, range } = armed;
         return { ctx, ...resolvePushPull(ctx.mesh, faceIndex, v, range) };
+      }
+      if (armed.kind === "ZONE") {
+        return {
+          applied: v,
+          zoneLayout: resolveZoneExtrusion({
+            zones: armed.source.innerLineZones,
+            zoneKey: armed.zone.key,
+            value: roundTenthMm(v),
+            height: armed.source.height,
+            canSetHeight: armed.canSetHeight,
+          }),
+        };
       }
       const total = armed.baseHeight + v;
       const { dig } = armed;
@@ -587,6 +652,23 @@ export default function useExtrudePointerHandlers() {
             offsetZ,
           },
           ctx.metrics
+        );
+      }
+      if (result.zoneLayout) {
+        const { source, metrics } = armed;
+        const { height, deltas } = result.zoneLayout;
+        const deltaByKey = new Map(deltas.map((d) => [d.key, d.delta]));
+        return createAnnotationObject3D(
+          {
+            ...source,
+            ...(height != null ? { height } : {}),
+            innerLineZones: source.innerLineZones.map((item) =>
+              deltaByKey.has(item.key)
+                ? { ...item, delta: deltaByKey.get(item.key) }
+                : item
+            ),
+          },
+          metrics
         );
       }
       if (result.height == null || !armed.snapshot) return null;
@@ -878,6 +960,39 @@ export default function useExtrudePointerHandlers() {
       dispatch(setExtrudeTargetAnnotationId(annotationId));
     }
 
+    // ZONE arm: the zone under the cursor moves as a block along the base
+    // map normal; the ghost is the surface rebuilt with that zone's delta.
+    function armZone(e, pick) {
+      const annotationId = pick.nodeId;
+      const { zone, source, metrics } = pick.zoneHit;
+      const object =
+        annotationsManager?.annotationsObjectsMap?.[annotationId] ??
+        pick.annotationObject;
+      if (!object?.parent) return;
+      clearStipple();
+      armed = {
+        kind: "ZONE",
+        annotationId,
+        zone,
+        source,
+        metrics,
+        // A flat sheet may get a height (a zone pulled up rises as a solid).
+        canSetHeight: Boolean(eligibility.get(annotationId)?.height),
+        axis: pick.axis.clone(),
+        anchor: pick.intersect.point.clone(),
+        object,
+        parent: object.parent,
+        ghost: null,
+        downPos: { x: e.clientX, y: e.clientY },
+        tracking: false,
+        snapVerts: buildSnapVerts(),
+        snap: null,
+      };
+      deepHide(object);
+      rebuildGhost(valueRef.current);
+      dispatch(setExtrudeTargetAnnotationId(annotationId));
+    }
+
     async function arm(e, pick, kind) {
       if (arming || armed) return;
       arming = true;
@@ -888,6 +1003,10 @@ export default function useExtrudePointerHandlers() {
         }
         if (kind === "LINE") {
           await armLine(e, pick);
+          return;
+        }
+        if (kind === "ZONE") {
+          armZone(e, pick);
           return;
         }
         const annotationId = pick.nodeId;
@@ -963,7 +1082,11 @@ export default function useExtrudePointerHandlers() {
       // A zero push changes nothing — in particular it must not convert a
       // regular annotation into a mesh.
       let unchanged;
-      if (kind === "LINE") unchanged = !result.mesh && result.height == null;
+      const armedZone = kind === "ZONE" ? armed : null;
+      if (kind === "ZONE") {
+        unchanged = !result.zoneLayout?.deltas.length;
+      } else if (kind === "LINE")
+        unchanged = !result.mesh && result.height == null;
       else if (result.mesh) unchanged = result.mesh === result.ctx.mesh;
       else unchanged = kind === "HEIGHT" && result.height === baseHeight;
 
@@ -981,7 +1104,28 @@ export default function useExtrudePointerHandlers() {
       // another way from now on.
       eligibility.delete(annotationId);
       try {
-        if (result.mesh) {
+        if (armedZone) {
+          const { height, deltas } = result.zoneLayout;
+          const zoneByKey = new Map(
+            armedZone.source.innerLineZones.map((item) => [item.key, item])
+          );
+          await withUndoGroup(async () => {
+            if (height != null) {
+              await updateAnnotationRef.current({ id: annotationId, height });
+            }
+            for (const { key, delta } of deltas) {
+              await updateInnerZoneFaceService({
+                annotationId,
+                zone: zoneByKey.get(key),
+                patch: { delta },
+                imageSize: {
+                  width: armedZone.metrics.imageWidth,
+                  height: armedZone.metrics.imageHeight,
+                },
+              });
+            }
+          });
+        } else if (result.mesh) {
           const { ctx } = result;
           const written = await writeMesh3dService({
             annotation: ctx.annotation,
@@ -1138,12 +1282,18 @@ export default function useExtrudePointerHandlers() {
 
       if (kind) {
         if (kind === "LINE") applyLineHover(pick.annotationObject);
+        else if (kind === "ZONE") applyZoneStipple(pick);
         else applyStipple(pick.hitObject, pick.intersect.faceIndex);
         setExtrudeOverlay({
           cursor: {
             x: e.clientX - pick.rect.left,
             y: e.clientY - pick.rect.top,
-            label: kind === "LINE" ? "Extruder la ligne" : "Extruder",
+            label:
+              kind === "LINE"
+                ? "Extruder la ligne"
+                : kind === "ZONE"
+                  ? "Extruder la zone"
+                  : "Extruder",
           },
           snap: null,
           axis: null,

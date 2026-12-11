@@ -19,7 +19,11 @@ const MAX_FACES = 2000;
 // the conversion WYSIWYG: template overrides, thick-wall outlines and arc
 // sampling are already applied to it. The faces a break point separates
 // (geometry.userData.triParts) stay apart even when coplanar, so the face
-// selection matches the face hover (getFaceRegion).
+// selection matches the face hover (getFaceRegion). So do the inner zones of
+// a surface cut by its inner lines (object.userData.innerZonesLocal, written
+// by createAnnotationObject3D): the ring around a loop and the loop become
+// two faces, the inner lines the edges between them. An inner line that
+// delimits no zone is not kept.
 //
 // Returns the LOCAL mesh with ABSOLUTE local z (the annotation's offsetZ is
 // baked in the geometry; the caller re-bases it), or null when the solid is
@@ -83,6 +87,10 @@ export default function convertObject3DToMesh3d(
   }
   if (positions.length < 9) return null;
 
+  if (!carved && applyInnerZoneLabels(positions, labels, object)) {
+    hasLabels = true;
+  }
+
   let mesh = carved
     ? buildMesh3dFromCarvedTriangles({ positions })
     : buildMesh3dFromTriangles({
@@ -110,6 +118,63 @@ export default function convertObject3DToMesh3d(
   if (mesh.faces.length === 1) return mesh;
   if (!allowOpen) return null;
   return isMesh3dOriented(mesh) ? orientAwayFromCentroid(mesh) : mesh;
+}
+
+// |normal.z| (unit) above which a triangle belongs to a cap of the surface.
+const ZONE_CAP_MIN_NZ = 0.5;
+
+function isInRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (
+      a.y > y !== b.y > y &&
+      x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+    ) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+// Inner zones of a surface → face labels: a cap triangle gets the zone its
+// centre lies in, combined with its break-point label. Returns whether any
+// label was written (`labels` is edited in place).
+function applyInnerZoneLabels(positions, labels, object) {
+  const zones = object.userData?.innerZonesLocal;
+  if (!(zones?.length >= 2)) return false;
+  const base = zones.length + 1;
+  let applied = false;
+  for (let t = 0; t < labels.length; t++) {
+    const o = 9 * t;
+    const ux = positions[o + 3] - positions[o];
+    const uy = positions[o + 4] - positions[o + 1];
+    const uz = positions[o + 5] - positions[o + 2];
+    const vx = positions[o + 6] - positions[o];
+    const vy = positions[o + 7] - positions[o + 1];
+    const vz = positions[o + 8] - positions[o + 2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const norm = Math.hypot(nx, ny, nz);
+    let zoneId = 0;
+    if (norm > 0 && Math.abs(nz) / norm >= ZONE_CAP_MIN_NZ) {
+      const x = (positions[o] + positions[o + 3] + positions[o + 6]) / 3;
+      const y = (positions[o + 1] + positions[o + 4] + positions[o + 7]) / 3;
+      const index = zones.findIndex((polygons) =>
+        polygons.some(
+          (polygon) =>
+            isInRing(x, y, polygon.points) &&
+            !polygon.holes.some((hole) => isInRing(x, y, hole))
+        )
+      );
+      zoneId = index + 1;
+    }
+    if (zoneId) applied = true;
+    labels[t] = labels[t] * base + zoneId;
+  }
+  return applied;
 }
 
 // Consistently oriented open mesh wound away from its centroid: the faces

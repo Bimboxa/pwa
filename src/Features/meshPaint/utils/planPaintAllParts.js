@@ -53,6 +53,9 @@ const FACE = MESH_PAINT_PART_TYPES.FACE;
  * @param {{imageWidth, imageHeight, meterByPx}} args.metrics
  * @param {string} args.templateId - the armed template
  * @param {number} [args.maxParts]
+ * @param {boolean} [args.removeListedOnly] - REMOVED only removes the paints
+ *   of the armed template on the LISTED parts (edge scope « continuous »:
+ *   the loop), not on the whole host
  * @returns {{action: "ADDED"|"REPLACED"|"REMOVED"|null,
  *   add: Array<{localGeometry: object, geometry: object}>,
  *   deleteIds: string[], removeRows: object[], clickedIndex: number,
@@ -72,6 +75,7 @@ export default function planPaintAllParts({
   metrics,
   templateId,
   maxParts = BRUSH_MAX_ALL_PARTS,
+  removeListedOnly = false,
 }) {
   const none = {
     action: null,
@@ -108,14 +112,20 @@ export default function planPaintAllParts({
 
   if (toggle.action === "REMOVED") {
     const ids = new Set(toggle.deleteIds);
-    for (const row of liveRows) {
-      if (
+    const hostRows = liveRows.filter(
+      (row) =>
         row.partType === partType &&
         row.hostAnnotationId === hostId &&
         row.annotationTemplateId === templateId
-      ) {
-        ids.add(row.id);
+    );
+    if (removeListedOnly) {
+      for (const part of list) {
+        matchesOf(toCandidate(part), hostRows).forEach((row) =>
+          ids.add(row.id)
+        );
       }
+    } else {
+      hostRows.forEach((row) => ids.add(row.id));
     }
     return {
       ...none,

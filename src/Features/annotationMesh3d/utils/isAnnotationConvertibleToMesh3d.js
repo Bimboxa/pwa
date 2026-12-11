@@ -13,6 +13,20 @@
 // (convertObject3DToMesh3d MAX_FACES) still refuses a densely sampled sweep.
 const CONVERTIBLE_TYPES = ["POLYGON", "POLYLINE", "STRIP"];
 
+// Inner lines lying in the face of the surface: no height on an inner point,
+// no zone moved as a block (innerLineFaces, « Décaissé »).
+function hasFlatInnerLines(annotation) {
+  const isRaised = (point) =>
+    (Number(point?.offsetTop) || 0) !== 0 ||
+    (Number(point?.offsetBottom) || 0) !== 0;
+  return (
+    !(annotation.innerPoints ?? []).some(isRaised) &&
+    !(annotation.innerLineFaces ?? []).some(
+      (face) => (Number(face?.delta) || 0) !== 0
+    )
+  );
+}
+
 export default function isAnnotationConvertibleToMesh3d(
   annotation,
   { allowInlineExtrusion = false } = {}
@@ -28,8 +42,10 @@ export default function isAnnotationConvertibleToMesh3d(
     hasLines(annotation.isoHeightLines) ||
     // height cuts: the stepped faces are parametric (computeHeightFaces)
     hasLines(annotation.heightCuts) ||
-    // inner lines: the faces are parametric (heights per vertex)
-    hasLines(annotation.innerLines) ||
+    // inner lines carrying heights: the faces are parametric (heights per
+    // vertex, zones moved as blocks). FLAT inner lines qualify: the zones
+    // they delimit become faces of the mesh (convertObject3DToMesh3d).
+    (hasLines(annotation.innerLines) && !hasFlatInnerLines(annotation)) ||
     hasLines(annotation.guideLines)
   ) {
     return false;

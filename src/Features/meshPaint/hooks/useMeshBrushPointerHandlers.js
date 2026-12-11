@@ -31,6 +31,7 @@ import {
   clearMeshBrushOverlay,
   setMeshBrushOverlay,
 } from "Features/meshPaint/js/meshBrushOverlayStore";
+import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
 import { subscribeMeshPaintObjects } from "Features/meshPaint/js/meshPaintObjectsStore";
 import commitMeshBrushAllPartsService from "Features/meshPaint/services/commitMeshBrushAllPartsService";
 import commitMeshBrushTargetService from "Features/meshPaint/services/commitMeshBrushTargetService";
@@ -121,9 +122,14 @@ function disposeObject(object) {
 // - GLB scene of a scan base map (target.sceneHost, no host annotation):
 //   same as a dense host — its facets always become an annotation of the
 //   base map, one by one (SCENE_ONE_BY_ONE), no edges (SCENE_FACES_ONLY);
-// - « Peindre toutes les faces de l'annotation » / « Peindre toutes les
-//   arêtes de l'annotation » (mapEditor.meshBrushPaintAllFaces /
-//   .meshBrushPaintAllEdges, the switch of the brush's part type): the click
+// - edge scope (mapEditor.edgeScopeMode, ToggleEdgeScope — edge mode only):
+//   « segment » picks straight edges only (no curve, whatever the
+//   « Sélection de face » angle); « continu » paints the whole loop (outer
+//   contour or hole) of the flat surface the edge lies on, like « Peindre
+//   tout » limited to that loop — on a 3D mesh or an edge off such a loop,
+//   the picked curve alone; « annotation » = every edge, see below;
+// - « Peindre toutes les faces de l'annotation » / edge scope « annotation »
+//   (mapEditor.meshBrushPaintAllFaces / .edgeScopeMode): the click
 //   paints every bare part of that type of the host at once
 //   (getMeshBrushAllPartsPlan: one side per face, parts already painted left
 //   alone) — « Peindre tout », the preview covers them all — and a click on
@@ -143,9 +149,16 @@ export default function useMeshBrushPointerHandlers() {
   const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   // « Sélection de face »: below this fold, neighboring facets are one
   // (curved) surface and neighboring edges one curve.
-  const smoothAngleDeg = useSelector(
+  const faceSelectionAngleDeg = useSelector(
     (s) => s.threedEditor.faceSelectionAngleDeg
   );
+  // Edge scope « segment »: straight edges only.
+  const isSegmentScope = useSelector(
+    (s) =>
+      selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE &&
+      s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
+  );
+  const smoothAngleDeg = isSegmentScope ? 0 : faceSelectionAngleDeg;
   const linkedListingSourceByListingId = useSelector(
     selectLinkedListingSourceForSelectedScope
   );
@@ -160,11 +173,17 @@ export default function useMeshBrushPointerHandlers() {
   );
   // « Peindre toutes les faces / arêtes de l'annotation » (drawing helper
   // switch of the brush's part type).
-  const paintAllParts = useSelector((s) =>
-    partType === MESH_PAINT_PART_TYPES.EDGE
-      ? s.mapEditor.meshBrushPaintAllEdges
-      : s.mapEditor.meshBrushPaintAllFaces
-  );
+  const isEdgeBrush = partType === MESH_PAINT_PART_TYPES.EDGE;
+  const edgeScopeMode = useSelector((s) => s.mapEditor.edgeScopeMode);
+  const paintAllFaces = useSelector((s) => s.mapEditor.meshBrushPaintAllFaces);
+  const paintAllParts = isEdgeBrush
+    ? edgeScopeMode !== EDGE_SCOPE_MODES.SEGMENT
+    : paintAllFaces;
+  // Edges: the whole host, or the loop of the clicked edge (« continu »).
+  const allPartsScope =
+    isEdgeBrush && edgeScopeMode === EDGE_SCOPE_MODES.CONTINUOUS
+      ? "LOOP"
+      : "ANNOTATION";
   const templateProps = useSelector((s) => s.annotations.newAnnotation);
   const baseMaps = useBaseMaps()?.value;
   const createAnnotation = useCreateAnnotation();
@@ -228,6 +247,7 @@ export default function useMeshBrushPointerHandlers() {
       smoothAngleDeg,
       createAsAnnotation,
       paintAllParts,
+      allPartsScope,
       templateProps,
       baseMaps,
       createAnnotation,
@@ -243,6 +263,7 @@ export default function useMeshBrushPointerHandlers() {
     smoothAngleDeg,
     createAsAnnotation,
     paintAllParts,
+    allPartsScope,
     templateProps,
     baseMaps,
     createAnnotation,
@@ -259,6 +280,7 @@ export default function useMeshBrushPointerHandlers() {
     smoothAngleDeg,
     createAsAnnotation,
     paintAllParts,
+    allPartsScope,
   ]);
 
   useEffect(() => {
@@ -305,7 +327,12 @@ export default function useMeshBrushPointerHandlers() {
     // plain click stands).
     function getAllPartsPlan(target) {
       const data = dataRef.current;
-      const key = `${target.previewKey}|${data.smoothAngleDeg}`;
+      // The loop of the edge scope « continuous » follows the hovered face.
+      const n = data.allPartsScope === "LOOP" ? target.hitNormal : null;
+      const faceKey = n
+        ? [n.x, n.y, n.z].map((value) => value.toFixed(2)).join(",")
+        : "";
+      const key = `${target.previewKey}|${data.smoothAngleDeg}|${data.allPartsScope}|${faceKey}`;
       const rows = data.matchRows ?? [];
       if (allPartsCache.key !== key || allPartsCache.rows !== rows) {
         allPartsCache.key = key;
@@ -321,6 +348,8 @@ export default function useMeshBrushPointerHandlers() {
           rows,
           templateId,
           smoothAngleDeg: data.smoothAngleDeg,
+          edgeScope: data.allPartsScope,
+          hitNormal: target.hitNormal ?? null,
         });
       }
       const plan = allPartsCache.plan;
@@ -386,7 +415,7 @@ export default function useMeshBrushPointerHandlers() {
         : null;
 
       // A dense host has no part index: nothing lists all its parts.
-      if (target.dense && data.paintAllParts) {
+      if (target.dense && data.paintAllParts && data.allPartsScope !== "LOOP") {
         const reason = target.sceneHost
           ? PAINT_REFUSAL.SCENE_ONE_BY_ONE
           : PAINT_REFUSAL.TOO_DENSE;
@@ -625,6 +654,7 @@ export default function useMeshBrushPointerHandlers() {
               projectId: data.projectId,
               scopeId: data.scopeId,
               smoothAngleDeg: data.smoothAngleDeg,
+              edgeScope: data.allPartsScope,
               createAsAnnotation: Boolean(data.createAsAnnotation),
               templateProps: data.templateProps,
               baseMaps: data.baseMaps || [],

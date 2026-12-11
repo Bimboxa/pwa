@@ -103,6 +103,9 @@ import {
   disposeFaceHoverOverlay,
   setFaceHoverClippingPlanes,
 } from "Features/threedEditor/js/utilsAnnotationsManager/faceHoverHighlight";
+import getInnerZoneFaceRegion, {
+  getInnerZoneHit,
+} from "Features/innerLines/js/getInnerZoneFaceRegion";
 import getFaceRegionQties, {
   countDisplayedTriangles,
 } from "Features/threedEditor/js/utilsAnnotationsManager/getFaceRegionQties";
@@ -139,6 +142,8 @@ import useSectionBaseMapPlacement from "Features/baseMapLinks/hooks/useSectionBa
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import BlankBaseMapPlacementOverlayThreed from "Features/threedBaseMapCreate/components/BlankBaseMapPlacementOverlayThreed";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
+import OffsetOverlayThreed from "Features/offset/components/OffsetOverlayThreed";
+import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
 import getBaseMapLinkNavTargetId from "Features/baseMapLinks/utils/getBaseMapLinkNavTargetId";
 import PopperBaseMapsList from "Features/popperMapListings/components/PopperBaseMapsList";
@@ -711,13 +716,26 @@ export default function MainThreedEditor() {
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
   );
+  // « Offset » too (OffsetOverlayThreed): its clicks pick an edge and
+  // validate the offset.
+  const offsetActive = useSelector(
+    (s) => s.mapEditor.enabledDrawingMode === OFFSET_MODE
+  );
   const sectionBaseMapPlacementActiveRef = useRef(
-    sectionBaseMapPlacementActive || blankBaseMapPlacementActive
+    sectionBaseMapPlacementActive ||
+      blankBaseMapPlacementActive ||
+      offsetActive
   );
   useEffect(() => {
     sectionBaseMapPlacementActiveRef.current =
-      sectionBaseMapPlacementActive || blankBaseMapPlacementActive;
-  }, [sectionBaseMapPlacementActive, blankBaseMapPlacementActive]);
+      sectionBaseMapPlacementActive ||
+      blankBaseMapPlacementActive ||
+      offsetActive;
+  }, [
+    sectionBaseMapPlacementActive,
+    blankBaseMapPlacementActive,
+    offsetActive,
+  ]);
   const sectionLineThreedHelperActive = useSelector(
     selectIsSectionLineThreedHelperActive
   );
@@ -3374,10 +3392,19 @@ export default function MainThreedEditor() {
     let facePart = null; // { key, qties: { surface, perimeter } }
     if (hit && hitIntersect?.object?.isMesh && !meshPart && !isLineHit) {
       const faceMesh = hitIntersect.object;
-      const region = getFaceRegion(faceMesh.geometry, hitIntersect.faceIndex, {
-        plane: !!faceMesh.userData?.hasSubtraction,
-        angleDeg: faceAngleDeg,
-      });
+      // A surface cut by its inner lines: the face is the ZONE under the
+      // cursor (the ring around a loop, the loop), not the whole surface.
+      const region = getInnerZoneFaceRegion(
+        faceMesh,
+        getFaceRegion(faceMesh.geometry, hitIntersect.faceIndex, {
+          plane: !!faceMesh.userData?.hasSubtraction,
+          angleDeg: faceAngleDeg,
+        }),
+        getInnerZoneHit({
+          intersect: hitIntersect,
+          sceneManager: threedEditor.sceneManager,
+        })
+      );
       if (region) {
         const key = `${faceMesh.uuid}:${faceAngleDeg}:${region.regionId}`;
         if (hoveredFaceQtiesRef.current.key !== key) {
@@ -3568,15 +3595,20 @@ export default function MainThreedEditor() {
       const angleDeg = faceAngleDeg;
       // A GLB scene highlights the planar face — the one the « Pinceau »
       // paints (meshBrushPick).
-      const region = getFaceRegion(
-        hitObject.geometry,
-        overlayIntersect.faceIndex,
-        {
+      // Narrowed to the inner zone under the cursor on a surface cut by
+      // its inner lines (same region as the « Face » measures above).
+      const region = getInnerZoneFaceRegion(
+        hitObject,
+        getFaceRegion(hitObject.geometry, overlayIntersect.faceIndex, {
           plane:
             !!hitObject.userData?.hasSubtraction ||
             !!hitObject.userData?.isScene3dGlb,
           angleDeg,
-        }
+        }),
+        getInnerZoneHit({
+          intersect: overlayIntersect,
+          sceneManager: threedEditor.sceneManager,
+        })
       );
       const key = region
         ? `${hitObject.uuid}:${angleDeg}:${region.regionId}`
@@ -4142,6 +4174,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
       {isThreedViewer && <BaseMapPointHeightOverlayThreed />}
       {isThreedViewer && <BlankBaseMapPlacementOverlayThreed />}
+      {isThreedViewer && <OffsetOverlayThreed />}
       {isThreedViewer && <MoveAnnotationOverlayThreed />}
       {isThreedViewer && <RotateAnnotationOverlayThreed />}
       {isThreedViewer && rendererIsReady && <ThreedMeshes />}
