@@ -51,6 +51,14 @@ après un déplacement simple d'une ligne de coupe.
    `Maj` : verrou sur l'axe utilisateur X / Y / Z du gizmo le plus proche du
    curseur (`computeAxisLockSnap`, snap `kind: "AXIS"`, ligne et badge dans
    la couleur de l'axe) ; un verrou Z change l'altitude (`offsetZ`).
+   **Flèches** `↑` `→` `↓` : verrou sur UN axe utilisateur, celui de la
+   flèche (`drawingMode.arrowAxes`, publié par l'overlay depuis la caméra —
+   même correspondance que le verrou d'axe du dessin 3D), `←` le relâche ;
+   état `moveAnnotationMode.axisLock`, relâché à chaque dépôt et à la fin
+   du transport. Il prime sur `Maj`. Un sommet sous le curseur compte
+   encore : la destination est sa projection orthogonale sur l'axe (trait
+   pointillé depuis le sommet). Carte « Verrou d'axe » du helper
+   (`SectionThreedAxisLockHelper`, `lockSelector`).
 3. **Drop** : `commitAnnotationsTransformFrom3d({ kind: "MOVE", deltaLocal })`
    convertit le delta local (mètres, y vers le haut) en pixels (y vers le
    bas) et écrit `db.points` via `commitWrapperTransform` ; `offsetZ` et

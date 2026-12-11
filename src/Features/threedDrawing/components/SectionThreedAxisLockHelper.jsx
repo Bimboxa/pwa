@@ -11,6 +11,10 @@ import { AXIS_COLORS } from "Features/threedEditor/constants/axesDisplay";
 // → the most horizontal, ↓ the third (drawingMode.arrowAxes, which follows
 // the camera) — the locked axis filled in its colour; one row for ←, which
 // releases the lock. The letters take the gizmo colours (AXIS_COLORS).
+// `lockSelector` reads the lock of another tool sharing the arrows (3D
+// « Déplacer »: moveAnnotationMode.axisLock); default = the drawing lock.
+
+const selectDrawingAxisLock = (s) => s.threedEditor.drawingMode.axisLock;
 
 const ARROWS = [
   { dir: "up", glyph: "↑" },
@@ -18,7 +22,9 @@ const ARROWS = [
   { dir: "down", glyph: "↓" },
 ];
 
-export default function SectionThreedAxisLockHelper() {
+export default function SectionThreedAxisLockHelper({
+  lockSelector = selectDrawingAxisLock,
+}) {
   // strings
 
   const titleS = "Verrou d'axe";
@@ -26,7 +32,7 @@ export default function SectionThreedAxisLockHelper() {
 
   // data
 
-  const axisLock = useSelector((s) => s.threedEditor.drawingMode.axisLock);
+  const axisLock = useSelector(lockSelector);
   const arrowAxes = useSelector((s) => s.threedEditor.drawingMode.arrowAxes);
 
   // render

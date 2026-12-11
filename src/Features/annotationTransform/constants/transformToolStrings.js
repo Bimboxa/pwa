@@ -60,7 +60,8 @@ export function getRotateToolHint({
 
 // Same keys in 2D (image axes) and 3D (user axes X / Y / Z of the gizmo).
 // The typed distance / copies keys live in the « Distance - Copies
-// multiples » card (SectionTypedConstraint).
+// multiples » card (SectionTypedConstraint). In 3D the arrow-key axis lock
+// has its own card (SectionThreedAxisLockHelper).
 export const MOVE_TOOL_SHORTCUTS = [
   { key: "⇧", label: "Déplacement orthogonal" },
   { key: "Esc", label: "Annuler la saisie / Quitter" },
