@@ -159,6 +159,11 @@ Ces deux transformations sont produites par
 
 ### 6.3 « Lier à un bloc » depuis un fond de plan normal
 
+Le chip n'est proposé sur un fond de plan normal que si le scope atteint au
+moins un **fond de plan de blocs** (un `isBlocksBaseMap` qui n'est pas dans un
+dossier masqué du scope, `scope.baseMapsSettings.disabledListingIds`) : un
+scope qui ne travaille pas avec des blocs n'affiche pas le chip.
+
 `linkAnnotationsToBlockService` fait tout en **une transaction et un seul pas
 d'undo** :
 
