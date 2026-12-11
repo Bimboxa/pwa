@@ -23,7 +23,6 @@ import RowTemplatePaintedPart from "Features/panelDrawing/components/RowTemplate
 import RowHostBrushAnnotation from "./RowHostBrushAnnotation";
 
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
-import useHostPaintedParts from "Features/meshPaint/hooks/useHostPaintedParts";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import useSelectAnnotationFromPanel from "Features/panelDrawing/hooks/useSelectAnnotationFromPanel";
 
@@ -47,13 +46,20 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // The zones / segments painted with the 2D brush (« Partie » target,
 // Features/hostParts) are listed the same way — linked annotations that
 // follow the host; « Tout retirer » removes them too.
-// Self-hiding without part.
+// Shown in the « Parties peintes » tab of the panel
+// (SectionAnnotationPropertiesBody), which owns the useHostPaintedParts query
+// and only offers the tab when the host has parts. Self-hiding without part.
 // ---------------------------------------------------------------------------
 
 const plural = (n, word, pluralWord = `${word}s`) =>
   `${n} ${n > 1 ? pluralWord : word}`;
 
-export default function SectionAnnotationPaintedParts({ annotation }) {
+const NO_PARTS = Object.freeze({ groups: Object.freeze([]), count: 0 });
+
+export default function SectionAnnotationPaintedParts({
+  // useHostPaintedParts result of the host: { groups, count }.
+  paintedParts,
+}) {
   const dispatch = useDispatch();
 
   // strings
@@ -67,7 +73,7 @@ export default function SectionAnnotationPaintedParts({ annotation }) {
 
   // data
 
-  const { groups, count } = useHostPaintedParts(annotation);
+  const { groups, count } = paintedParts ?? NO_PARTS;
   const spriteImage = useAnnotationSpriteImage();
   const isThreedEditor = useSelector((s) =>
     isThreedFamilyViewerKey(selectEffectiveViewerKey(s))

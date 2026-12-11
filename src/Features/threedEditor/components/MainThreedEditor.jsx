@@ -60,6 +60,7 @@ import {
   setSelectedItem,
   setSelectedItems,
   setShowAnnotationsProperties,
+  setAnnotationPropertiesTab,
   toggleItemSelection,
 } from "Features/selection/selectionSlice";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
@@ -1766,6 +1767,8 @@ export default function MainThreedEditor() {
         dispatch(setShowAnnotationsProperties(true));
         dispatch(clearSubSelection());
         dispatch(setHighlightedMeshPaintId(paintHit.paintId));
+        // The highlighted row lives in the host's « Parties peintes » tab.
+        dispatch(setAnnotationPropertiesTab("PAINTED_PARTS"));
         dispatch(setAnnotationToolbarPosition(position));
         dispatch(setAnnotationsToolbarPosition(position));
         return;

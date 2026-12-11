@@ -7,6 +7,7 @@ import { setAnnotationPropertiesTab } from "Features/selection/selectionSlice";
 import useSelectedAnnotation from "Features/annotations/hooks/useSelectedAnnotation";
 import useSelectedAnnotationPart from "Features/annotations/hooks/useSelectedAnnotationPart";
 import useAnnotationPluginObject from "Features/plugins/hooks/useAnnotationPluginObject";
+import useHostPaintedParts from "Features/meshPaint/hooks/useHostPaintedParts";
 
 import { Box, Typography, Tabs, Tab } from "@mui/material";
 
@@ -37,11 +38,18 @@ import BoxPluginObjectProperties from "Features/plugins/components/BoxPluginObje
 // An annotation drawn with a plugin's template (Features/plugins) is the
 // drawing of a plugin object ("Zone de calcul"...): its plugin-defined
 // properties get their own tab, named after the object, beside "Annotation".
-function getTabs(annotation, pluginObject) {
+//
+// A host with painted parts (« Pinceau », Features/meshPaint) lists them in
+// its own "Parties peintes" tab; without part the tab does not exist and the
+// stored tab falls back to "PROPERTIES" (effectiveTab).
+function getTabs(annotation, pluginObject, hasPaintedParts) {
   return [
     { id: "PROPERTIES", label: pluginObject ? "Annotation" : "Propriété" },
     ...(pluginObject ? [{ id: "PLUGIN", label: pluginObject.label }] : []),
     ...(annotation?.type === "DETAIL" ? [{ id: "FOLIO", label: "Folio" }] : []),
+    ...(hasPaintedParts
+      ? [{ id: "PAINTED_PARTS", label: "Parties peintes" }]
+      : []),
   ];
 }
 
@@ -74,10 +82,11 @@ export default function SectionAnnotationPropertiesBody({
   const hasPart = partApplies && part && part.kind && part.kind !== "NONE";
   const tab = useSelector((s) => s.selection.annotationPropertiesTab);
   const pluginObject = useAnnotationPluginObject(annotation);
+  const paintedParts = useHostPaintedParts(annotation);
 
   // helpers
 
-  const tabs = getTabs(annotation, pluginObject);
+  const tabs = getTabs(annotation, pluginObject, paintedParts.count > 0);
   const tabIds = tabs.map(({ id }) => id);
   // Selected tab may not exist for this annotation (e.g. "FOLIO" then a
   // POLYGON gets selected, or a stale "LABEL") — fall back to the first tab.
@@ -177,10 +186,6 @@ export default function SectionAnnotationPropertiesBody({
             {/* Mesh 3D — annotation converted to a mesh: revert to its
                 original 2D geometry. Self-hiding otherwise. */}
             <SectionAnnotationMesh3d annotation={annotation} />
-            {/* Parties peintes (« Pinceau » 3D): the paints and the brush-made
-                2D annotations hosted by this annotation, grouped by painting
-                template. Self-hiding otherwise. */}
-            <SectionAnnotationPaintedParts annotation={annotation} />
             {/* Zone / segment painted on a host with the 2D brush (« Partie »
                 target): its link to the host. Self-hiding otherwise. */}
             <SectionAnnotationHostPart annotation={annotation} />
@@ -199,6 +204,13 @@ export default function SectionAnnotationPropertiesBody({
                 plugin's template asks for one. */}
             <SectionAnnotationLocalFrame annotation={annotation} />
           </BoxPluginObjectProperties>
+        )}
+
+        {/* Parties peintes (« Pinceau »): the paints and the brush-made 2D
+            annotations hosted by this annotation, grouped by painting
+            template. The tab only exists when the host has some. */}
+        {!hasPart && effectiveTab === "PAINTED_PARTS" && (
+          <SectionAnnotationPaintedParts paintedParts={paintedParts} />
         )}
 
         {!hasPart && effectiveTab === "FOLIO" && (
