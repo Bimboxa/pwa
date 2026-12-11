@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import buildOffsetPlan from "./buildOffsetPlan.js";
 import getOffsetPieces, {
   getOffsetScopePaths,
+  getSignedDistanceToPiece,
   pickOffsetPiece,
 } from "./getOffsetPieces.js";
 import {
@@ -83,4 +85,47 @@ test("buffer", () => {
   assert.equal(parseOffsetDistance(""), null);
   assert.equal(parseOffsetDistance("0"), null);
   assert.equal(formatOffsetDistance(1.23456), "1.235 m");
+});
+
+test("the distance to an arc piece is radial, and gives an offset under the cursor", () => {
+  // circle of radius 200 around (500, 500)
+  const disc = {
+    type: "POLYGON",
+    points: [
+      { x: 700, y: 500, type: "square" },
+      { x: 500, y: 300, type: "circle" },
+      { x: 300, y: 500, type: "square" },
+      { x: 500, y: 700, type: "circle" },
+    ],
+  };
+  const pieces = getOffsetPieces(disc);
+  assert.equal(pieces.length, 2);
+  for (const piece of pieces) {
+    for (const radius of [150, 260]) {
+      // a cursor at 45°, far from the perpendicular of the chord
+      const cursor = {
+        x: 500 + radius * Math.SQRT1_2,
+        y: 500 + radius * Math.SQRT1_2,
+      };
+      const signed = getSignedDistanceToPiece(cursor, piece);
+      assert.ok(Math.abs(Math.abs(signed) - Math.abs(radius - 200)) < 1e-6);
+      const plan = buildOffsetPlan({
+        annotation: disc,
+        target: { source: piece.source, segmentIndex: piece.segmentIndex },
+        scope: "CONTINUOUS",
+        signedDistance: signed,
+      });
+      assert.equal(plan.refused, undefined);
+      assert.equal(plan.kind, radius < 200 ? "INNER_LINE" : "CONTOUR_REPLACE");
+      for (const p of plan.loops[0].ring) {
+        assert.ok(Math.abs(Math.hypot(p.x - 500, p.y - 500) - radius) < 1e-6);
+      }
+    }
+  }
+});
+
+test("the distance to a straight piece is signed on the left of travel", () => {
+  const piece = getOffsetPieces(surface)[0]; // (0, 0) → (100, 0)
+  assert.equal(getSignedDistanceToPiece({ x: 30, y: 12 }, piece), 12);
+  assert.equal(getSignedDistanceToPiece({ x: 30, y: -5 }, piece), -5);
 });

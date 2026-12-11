@@ -30,8 +30,9 @@ import {
 //   innerPoints (same db.points rows, never moved: a corner may be shared
 //   with a neighbor), so the inner lines, faces and painted parts already
 //   attached to them stay valid. Per-segment flags and vertex heights follow
-//   their segment onto the new ring. An arc of the former ring stays as its
-//   two chords.
+//   their segment onto the new ring. An arc of the former ring is kept as
+//   its chords (inner lines are straight): its control points plus new inner
+//   points along the arc.
 //
 // Positions are normalized against `imageSize` (the size the editor resolved
 // the annotation with — see docs/annotations/POINTS_STORAGE.md).
@@ -49,6 +50,8 @@ const LINE_COPY_DROPPED_FIELDS = [
 
 // Segments of an arc flattened into inner lines.
 const INNER_LINE_ARC_SAMPLES = 8;
+// Pixels under which a sample of a former arc IS one of its control points.
+const FORMER_POINT_EPS_PX = 1e-6;
 // Pixels under which an offset end counts as ON the contour.
 const INNER_LINE_TOLERANCE_PX = 0.5;
 
@@ -274,11 +277,31 @@ async function commitContourReplace({ raw, resolved, plan, imageSize }) {
         idMap.get(id)
       );
       writeRing(ring, nextRefs, flags);
-      // the former ring: inner points + one inner line per edge
-      resolvedRing.forEach((point, i) => {
-        addInnerPoint(rawRefById.get(point.id));
-        addInnerLine(point.id, resolvedRing[(i + 1) % resolvedRing.length].id);
+      // the former ring: inner points + one inner line per edge, the arcs
+      // flattened (same chords as an offset toward the matter)
+      const former = expandArcsInPath(
+        resolvedRing,
+        INNER_LINE_ARC_SAMPLES,
+        true
+      );
+      const formerIds = former.map((point) => {
+        const known = resolvedRing.find(
+          (p) =>
+            p.id === point.id ||
+            Math.hypot(p.x - point.x, p.y - point.y) < FORMER_POINT_EPS_PX
+        );
+        if (known) {
+          addInnerPoint(rawRefById.get(known.id));
+          return known.id;
+        }
+        const id = nanoid();
+        pointRows.push(toRow(point, id, raw, imageSize));
+        addInnerPoint({ id });
+        return id;
       });
+      formerIds.forEach((id, i) =>
+        addInnerLine(id, formerIds[(i + 1) % formerIds.length])
+      );
     }
   }
 
