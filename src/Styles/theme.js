@@ -105,7 +105,7 @@ let theme = createTheme(
         //main: "#e85426",
       },
       secondary: {
-        main: "#e85426", // Etandex orange
+        main: "#423188", // Purple
         // Saturated "fluo" variant: the unselected cut lines of the 3D editor
         // (Features/threedCutLines) — neon orange, reads on top of any face
         // colour.
