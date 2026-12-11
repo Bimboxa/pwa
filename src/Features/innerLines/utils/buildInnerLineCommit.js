@@ -2,8 +2,12 @@ import {
   SEGMENT_FLAG_FIELDS,
   segmentIdxToPointIds,
 } from "Features/annotations/utils/segmentFlags";
+import { expandArcsInPath } from "Features/geometry/utils/arcSampling";
 
 import { getValidInnerLines } from "./getInnerLineEdges";
+
+// Chords per half arc of the rings the « inside the surface » tests run on.
+const ARC_SAMPLES = 16;
 
 // Pure core of the « Ligne intérieure » commit: turns a drawn polyline into
 // inner lines of a POLYGON (see getInnerLineEdges for the storage model).
@@ -32,6 +36,8 @@ import { getValidInnerLines } from "./getInnerLineEdges";
 // Each pair of consecutive vertices becomes one inner line, split where it
 // crosses an existing one (shared new inner point); a segment leaving the
 // polygon is dropped.
+// « Inside » is read on the REAL contour / openings: their arcs (S-C-S) are
+// expanded, the chords between their control points are no limit.
 //
 // Returns null when no line results, else:
 //   { pointRows: [{id, x, y}] (pixels, rows to add to db.points),
@@ -60,11 +66,26 @@ export default function buildInnerLineCommit({
   const at = (id) => pos.get(id);
   if (contour.some((ref) => !at(ref.id))) return null;
   innerPoints = innerPoints.filter((ref) => at(ref.id));
+  // Ring of refs → its positions, arcs expanded.
+  const expandRing = (refs) => {
+    const ring = refs
+      .map((ref) => {
+        const p = at(ref?.id);
+        return p ? { x: p.x, y: p.y, type: ref.type } : null;
+      })
+      .filter(Boolean);
+    return ring.some((p) => p.type === "circle")
+      ? expandArcsInPath(ring, ARC_SAMPLES, true)
+      : ring;
+  };
+  const isArcEdge = (i) =>
+    contour[i].type === "circle" ||
+    contour[(i + 1) % contour.length].type === "circle";
   const cutRings = (annotation.cuts || [])
-    .map((cut) => (cut?.points || []).map((ref) => at(ref.id)).filter(Boolean))
+    .map((cut) => expandRing(cut?.points || []))
     .filter((ring) => ring.length >= 3);
 
-  const contourRing = () => contour.map((ref) => at(ref.id));
+  const contourRing = () => expandRing(contour);
   const isInside = (p) =>
     pointInRing(p, contourRing()) &&
     !cutRings.some((ring) => pointInRing(p, ring));
@@ -195,6 +216,8 @@ export default function buildInnerLineCommit({
     }
     let nearest = null;
     contour.forEach((ref, i) => {
+      // the chord of an arc is not an edge of the contour
+      if (isArcEdge(i)) return;
       const proj = projectOnSegment(
         p,
         at(ref.id),

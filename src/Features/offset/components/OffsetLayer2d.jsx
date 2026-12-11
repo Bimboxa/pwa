@@ -28,10 +28,9 @@ import {
   setOffsetClickHandler,
   subscribeOffsetSession,
 } from "../services/offsetSessionStore";
-import buildOffsetPlan, {
-  getSignedDistanceToSegment,
-} from "../utils/buildOffsetPlan";
+import buildOffsetPlan from "../utils/buildOffsetPlan";
 import getOffsetPieces, {
+  getSignedDistanceToPiece,
   getOffsetScopePaths,
   pickOffsetPiece,
 } from "../utils/getOffsetPieces";
@@ -233,7 +232,7 @@ function Layer({ annotations, meterByPx, imageSize }) {
         return;
       }
       const { piece } = picked;
-      let signed = getSignedDistanceToSegment(cursor.point, piece.a, piece.b);
+      let signed = getSignedDistanceToPiece(cursor.point, piece);
       const typedM = parseOffsetDistance(getOffsetSession().buffer);
       const locked = typedM != null && data.meterByPx > 0;
       if (locked) {

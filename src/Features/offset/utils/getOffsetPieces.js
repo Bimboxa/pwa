@@ -5,7 +5,10 @@
 // A piece is a straight segment, or a whole S-C-S arc (flattened): what one
 // click picks. Pure: node-testable, relative imports only.
 
-import { expandArcsInPath } from "../../geometry/utils/arcSampling.js";
+import {
+  circleFromThreePoints,
+  expandArcsInPath,
+} from "../../geometry/utils/arcSampling.js";
 import { EDGE_SCOPE_MODES } from "../../meshPaint/constants/edgeScopeModes.js";
 
 import { OFFSET_SOURCES } from "../constants/offsetConstants.js";
@@ -51,6 +54,15 @@ export function getOffsetRings(annotation) {
   return [];
 }
 
+// Circle of an S-C-S arc traveled a → mid → b ({center, r, isCenterOnLeft}),
+// null when the three points are aligned.
+function getPieceArc(a, mid, b) {
+  const circle = circleFromThreePoints(a, mid, b);
+  if (!circle || !Number.isFinite(circle.r) || !(circle.r > 0)) return null;
+  const turn = (mid.x - a.x) * (b.y - mid.y) - (mid.y - a.y) * (b.x - mid.x);
+  return { center: circle.center, r: circle.r, isCenterOnLeft: turn > 0 };
+}
+
 function getRingPieces(ring) {
   const { points, closed } = ring;
   const n = points.length;
@@ -75,6 +87,7 @@ function getRingPieces(ring) {
       span,
       a: xy(a),
       b: xy(b),
+      arc: isArc ? getPieceArc(a, at(i + 1), b) : null,
       path: isArc
         ? expandArcsInPath([a, at(i + 1), b], ARC_SAMPLES, false).map(xy)
         : [xy(a), xy(b)],
@@ -89,9 +102,10 @@ function getRingPieces(ring) {
  * Contour / opening / line pieces first, then the inner lines of a surface.
  *
  * @returns {Array<{source, cutIndex?, segmentIndex: number, span: number,
- *   a: {x, y}, b: {x, y}, path: Array<{x, y}>}>} segmentIndex: index of the
- *   start point in its ring; a → b: the chord (reference of the signed
- *   distance); path: the displayed polyline.
+ *   a: {x, y}, b: {x, y}, arc: object|null, path: Array<{x, y}>}>}
+ *   segmentIndex: index of the start point in its ring; a → b: the chord;
+ *   arc: the circle of an arc piece (see getSignedDistanceToPiece); path:
+ *   the displayed polyline.
  */
 export default function getOffsetPieces(annotation) {
   return [
@@ -123,6 +137,23 @@ function distanceToSegment(p, a, b) {
       ? Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / len2))
       : 0;
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
+}
+
+// Signed distance (left of travel positive, the convention of
+// buildOffsetPlan) of a point to a piece: to the LINE of a straight piece, to
+// the CIRCLE of an arc — the offset of an arc is concentric, so the offset
+// line passes under the point.
+export function getSignedDistanceToPiece(point, piece) {
+  if (piece.arc) {
+    const { center, r, isCenterOnLeft } = piece.arc;
+    const radial = Math.hypot(point.x - center.x, point.y - center.y) - r;
+    return isCenterOnLeft ? -radial : radial;
+  }
+  const dx = piece.b.x - piece.a.x;
+  const dy = piece.b.y - piece.a.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-9) return 0;
+  return ((point.y - piece.a.y) * dx - (point.x - piece.a.x) * dy) / length;
 }
 
 // Nearest piece within `tolerance` of `point` ({piece, distance} | null).

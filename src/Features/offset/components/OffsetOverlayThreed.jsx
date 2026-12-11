@@ -40,14 +40,15 @@ import {
   setOffsetBadge,
   subscribeOffsetSession,
 } from "../services/offsetSessionStore";
-import buildOffsetPlan, {
-  getSignedDistanceToSegment,
-} from "../utils/buildOffsetPlan";
+import buildOffsetPlan from "../utils/buildOffsetPlan";
 import buildOffsetWorkFrame, {
   OFFSET_FRAME_KINDS,
   buildPlanFrame,
 } from "../utils/buildOffsetWorkFrame";
-import getOffsetPieces, { getOffsetScopePaths } from "../utils/getOffsetPieces";
+import getOffsetPieces, {
+  getOffsetScopePaths,
+  getSignedDistanceToPiece,
+} from "../utils/getOffsetPieces";
 import { isOffsetLineHost, isOffsetSurfaceHost } from "../utils/isOffsetHost";
 import {
   appendToOffsetBuffer,
@@ -375,11 +376,7 @@ function Overlay() {
         return;
       }
       const { frame } = picked;
-      let signed = getSignedDistanceToSegment(
-        cursor,
-        frame.piece.a,
-        frame.piece.b
-      );
+      let signed = getSignedDistanceToPiece(cursor, frame.piece);
       const typedM = parseOffsetDistance(getOffsetSession().buffer);
       const locked = typedM != null;
       if (locked) signed = (signed < 0 ? -1 : 1) * (typedM / frame.unit);

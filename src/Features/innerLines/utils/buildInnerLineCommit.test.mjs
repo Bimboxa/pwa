@@ -14,6 +14,7 @@ const bundle = await build({
   stdin: {
     contents: `
       export { default as buildInnerLineCommit } from "Features/innerLines/utils/buildInnerLineCommit";
+      export { default as computeInnerLineZones } from "Features/innerLines/utils/computeInnerLineZones";
     `,
     resolveDir: root,
     loader: "js",
@@ -25,7 +26,7 @@ const bundle = await build({
   alias: { Features: path.join(root, "src/Features") },
   logLevel: "silent",
 });
-const { buildInnerLineCommit } = await import(
+const { buildInnerLineCommit, computeInnerLineZones } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`
 );
 
@@ -252,4 +253,72 @@ test("dangling lines of the row are pruned on write", () => {
     makeId: idMaker(),
   });
   assert.deepEqual(res.updates.innerLines.map(ends), [["A", "C"]]);
+});
+
+// Circle of radius 200 around (500, 500): two S-C-S arcs.
+const circlePositions = new Map([
+  ["E", { x: 700, y: 500 }],
+  ["N", { x: 500, y: 300 }],
+  ["W", { x: 300, y: 500 }],
+  ["S", { x: 500, y: 700 }],
+]);
+const circle = {
+  id: "circle",
+  type: "POLYGON",
+  points: [
+    { id: "E", type: "square" },
+    { id: "N", type: "circle" },
+    { id: "W", type: "square" },
+    { id: "S", type: "circle" },
+  ],
+};
+const ringAround = (radius, count) =>
+  Array.from({ length: count + 1 }, (_, i) => {
+    const angle = (2 * Math.PI * (i % count)) / count;
+    return {
+      x: 500 + radius * Math.cos(angle),
+      y: 500 + radius * Math.sin(angle),
+    };
+  });
+
+test("a loop inside a circle is kept whole (outside its control points)", () => {
+  // radius 160: outside the E-N-W-S diamond (inradius ~141), inside the arcs
+  const res = buildInnerLineCommit({
+    annotation: circle,
+    positions: circlePositions,
+    drawnPoints: ringAround(160, 32),
+    makeId: idMaker(),
+    tolerance: 0.5,
+  });
+  assert.ok(res);
+  assert.equal(res.lineIds.length, 32);
+  assert.equal(res.updates.innerPoints.length, 32);
+  assert.equal(res.updates.points, undefined);
+
+  const at = new Map(circlePositions);
+  for (const row of res.pointRows) at.set(row.id, row);
+  const resolve = (ref) => ({ ...ref, ...at.get(ref.id) });
+  const zones = computeInnerLineZones({
+    contour: circle.points.map(resolve),
+    innerPoints: res.updates.innerPoints.map(resolve),
+    innerLines: res.updates.innerLines,
+  });
+  // the disc and the ring around it
+  assert.equal(zones.length, 2);
+  assert.equal(zones.filter((zone) => zone.holes.length === 1).length, 1);
+});
+
+test("a point outside the arc is still dropped", () => {
+  assert.equal(
+    buildInnerLineCommit({
+      annotation: circle,
+      positions: circlePositions,
+      drawnPoints: [
+        { x: 500, y: 500 },
+        { x: 720, y: 500 },
+      ],
+      makeId: idMaker(),
+    }),
+    null
+  );
 });
