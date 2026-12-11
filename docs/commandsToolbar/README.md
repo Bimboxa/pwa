@@ -499,6 +499,19 @@ which take it (the seed is the first selected annotation carrying it). The
 former `templateIds.size !== 1` gate refused template-less selections.
 Details and limits: `src/Features/threedMergeFaces/README.md`.
 
+### « Couper » (`CUT_BY_ANNOTATION`)
+
+`commands/cutByAnnotation/` (3D editor only, « Coupes » section, hotkey
+« C »): the selected annotation cuts every annotation displayed in the 3D
+scene that it intercepts (`annotationCut/services/cutAnnotationsByAnnotationService`).
+A planar cutter going through an annotation leaves two annotations, a volume
+cutter splits what is inside it from what is outside; each piece is an
+`isMesh3d` annotation, the cutter is kept, one undo step. A plane whose
+footprint stops inside an annotation does not cut it (toast). « C » used to
+be « Coupe face » (`FACE_CUT`), which has no hotkey any more; the command
+yields the letter to « Copier » of the 3D « Déplacer » and to « Ligne de
+coupe » in the Maillage module. Details: `src/Features/annotationCut/README.md`.
+
 ## Command contract
 
 `commands/<name>/<name>Command.js` — pure metadata, no hook:

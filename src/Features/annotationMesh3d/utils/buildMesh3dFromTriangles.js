@@ -100,9 +100,33 @@ export function buildMesh3dFromPlanarFaces(rawFaces) {
   const vertices = [];
   const idByKey = new Map();
   const q = (v) => Math.round(v / WELD_PRECISION_M);
+  // A grid rounding alone tears a vertex whose coordinate sits on a cell
+  // boundary: the float32 noise of a CSG soup (a few 1e-5 m) sends its copies
+  // to either side. A position without a vertex in its own cell therefore
+  // takes one of a neighbor cell when it is within half the weld precision.
+  const nearSq = (WELD_PRECISION_M / 2) ** 2;
+  const findNear = (p, cx, cy, cz) => {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          if (!dx && !dy && !dz) continue;
+          const id = idByKey.get(`${cx + dx},${cy + dy},${cz + dz}`);
+          if (id === undefined) continue;
+          const v = vertices[id];
+          if ((v.x - p.x) ** 2 + (v.y - p.y) ** 2 + (v.z - p.z) ** 2 <= nearSq)
+            return id;
+        }
+      }
+    }
+    return undefined;
+  };
   const weld = (p) => {
-    const key = `${q(p.x)},${q(p.y)},${q(p.z)}`;
+    const cx = q(p.x);
+    const cy = q(p.y);
+    const cz = q(p.z);
+    const key = `${cx},${cy},${cz}`;
     let id = idByKey.get(key);
+    if (id === undefined) id = findNear(p, cx, cy, cz);
     if (id === undefined) {
       id = vertices.length;
       idByKey.set(key, id);
@@ -110,11 +134,20 @@ export function buildMesh3dFromPlanarFaces(rawFaces) {
     }
     return id;
   };
-  let faces = rawFaces.map((face) => ({
-    loop: face.contour.map(weld),
-    holes: (face.holes || []).map((hole) => hole.map(weld)),
-    normal: face.normal,
-  }));
+  // Two consecutive corners welded into one vertex leave a repeated id.
+  const weldLoop = (points) => {
+    const loop = points.map(weld);
+    return loop.filter((id, i) => id !== loop[(i + 1) % loop.length]);
+  };
+  let faces = rawFaces
+    .map((face) => ({
+      loop: weldLoop(face.contour),
+      holes: (face.holes || [])
+        .map(weldLoop)
+        .filter((hole) => hole.length >= 3),
+      normal: face.normal,
+    }))
+    .filter((face) => face.loop.length >= 3);
 
   // 2. Cancel coincident opposite faces (same vertex set, opposite normal).
   const signature = (face) =>

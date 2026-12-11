@@ -15,8 +15,8 @@ import {
 // faces of the annotations it lies on. A second click on the armed button
 // disarms it. The draft belongs to the scope (no listing), like the
 // « Dessin » annotations. « C » only arms it (command hotkeys are inert
-// while a draw is armed — Escape disarms); « Coupe face » shares the letter
-// but is disabled in the Maillage module.
+// while a draw is armed — Escape disarms); « Couper » (CUT_BY_ANNOTATION)
+// shares the letter and yields it in the Maillage module.
 const CUT_LINE_SHAPE = "CUT_LINE";
 
 export default {

@@ -50,7 +50,7 @@ export default function ToolbarEditSurfacePieces({ onDragStart }) {
   const captionS = "Sélection";
   const titleS = (n) => (n > 1 ? `${n} pièces de surface` : "Pièce de surface");
   const backS = "Revenir à l'annotation entière";
-  const cutHintS = "Coupe face (C) : découpe horizontale (H) / verticale (V)";
+  const cutHintS = "Coupe face : découpe horizontale (H) / verticale (V)";
   const deleteS = (n) =>
     n > 1 ? "Supprimer les pièces (Suppr)" : "Supprimer la pièce (Suppr)";
   const deleteLockedS =

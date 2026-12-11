@@ -114,7 +114,7 @@ export function isAnnotationSubtractionBakeable(annotation) {
 // removed volume to 1 % (2.00 vs 2.01 m³), closed result. The live carve
 // (AnnotationsManager) keeps the shell as drawn. A degenerate closed contour
 // falls back to the open shell inside buildRevolutionMesh.
-function asClosedCutter(target) {
+export function asClosedCutter(target) {
   if (getShape3DKey(target?.shape3D) !== "REVOLUTION") return target;
   return { ...target, shape3D: { ...target.shape3D, solid: true } };
 }
