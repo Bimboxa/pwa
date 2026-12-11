@@ -19,7 +19,8 @@ const getGeometryKey = (solids) =>
 // from its DISPLAYED 3D object: what lets a face of a plain extrusion be
 // selected like a mesh face, without writing anything.
 //
-//   { mesh, baseMapGroup, baseOffsetZ: 0, object, carved, isMeshHost }
+//   { mesh, baseMapGroup, baseOffsetZ: 0, object, carved, isMeshHost,
+//     hasRaisedInnerLines }
 //
 // Same shape as getEditableMesh3d (worldToMesh3dLocal / mesh3dLocalToWorld
 // take it), but synchronous and never rebuilding the object: the mesh is the
@@ -49,6 +50,12 @@ const getGeometryKey = (solids) =>
 // (getEditableMesh3d keeps refusing: « Soustraire définitivement » is the
 // way to a mesh). `carved` is returned so the callers gate their writes.
 //
+// A host whose inner lines carry heights (a raised inner point, a « Décaissé »
+// zone: innerLineFaces) is read too, `hasRaisedInnerLines`: the steps and
+// risers of its displayed solid are selectable faces. Its heights are
+// parametric, so only the part deletion converts it (getEditableMesh3d
+// allowRaisedInnerLines); the other writes keep refusing.
+//
 // A MESH host carved live is read the same way: the CSG collapsed its face
 // meshes into one solid (collapseMesh3dHost), so no displayed face maps to a
 // stored one any more — its faces are those of the carved-soup conversion,
@@ -68,10 +75,16 @@ export default function getDisplayedMesh3d(
   if (isMeshHost && !carved) return null;
 
   const source = annotationsManager.getAnnotationSource?.(annotationId);
-  if (
-    isMeshHost ? !source?.isMesh3d : !isAnnotationConvertibleToMesh3d(source)
-  ) {
-    return null;
+  let hasRaisedInnerLines = false;
+  if (isMeshHost) {
+    if (!source?.isMesh3d) return null;
+  } else if (!isAnnotationConvertibleToMesh3d(source)) {
+    if (
+      !isAnnotationConvertibleToMesh3d(source, { allowRaisedInnerLines: true })
+    ) {
+      return null;
+    }
+    hasRaisedInnerLines = true;
   }
   const baseMapGroup = sceneManager.imagesManager?.getGroup?.(source.baseMapId);
   if (!baseMapGroup) return null;
@@ -92,7 +105,15 @@ export default function getDisplayedMesh3d(
   const { mesh } = entry;
   if (!mesh) return null;
   if (mesh.faces.length < 2 && !allowSingleFace) return null;
-  return { mesh, baseMapGroup, baseOffsetZ: 0, object, carved, isMeshHost };
+  return {
+    mesh,
+    baseMapGroup,
+    baseOffsetZ: 0,
+    object,
+    carved,
+    isMeshHost,
+    hasRaisedInnerLines,
+  };
 }
 
 // Geometry fingerprint of a displayed mesh (vertices to the mm + face loops):

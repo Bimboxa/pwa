@@ -53,12 +53,18 @@ import convertObject3DToMesh3d from "./convertObject3DToMesh3d";
 // allowInlineExtrusion (default false): the swept sheet of a POLYLINE with an
 // inline profile is converted too (isAnnotationConvertibleToMesh3d) — the
 // « Crayon » opts in, with allowOpen (the sheet is an open surface).
+//
+// allowRaisedInnerLines (default false): a surface whose inner lines carry
+// heights (a raised inner point, a « Décaissé » zone) is converted too — the
+// part deletion opts in: the displayed steps and risers are frozen in the
+// mesh, the parametric heights are kept in mesh3dSource (« Réinitialiser »).
 export default async function getEditableMesh3d({
   editor,
   annotationId,
   unshrink = true,
   allowOpen = false,
   allowInlineExtrusion = false,
+  allowRaisedInnerLines = false,
 }) {
   const sceneManager = editor?.sceneManager;
   const annotation = await db.annotations.get(annotationId);
@@ -96,7 +102,12 @@ export default async function getEditableMesh3d({
     };
   }
 
-  if (!isAnnotationConvertibleToMesh3d(annotation, { allowInlineExtrusion })) {
+  if (
+    !isAnnotationConvertibleToMesh3d(annotation, {
+      allowInlineExtrusion,
+      allowRaisedInnerLines,
+    })
+  ) {
     return null;
   }
   const ready = await ensureUnshrunkHostObject({

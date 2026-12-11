@@ -54,7 +54,7 @@ function carvedSlabGeometry() {
 
 // A regular annotation's displayed object: a Group holding the SOLID mesh,
 // parented in its base map group, as the builders do.
-function scene({ carved }) {
+function scene({ carved, source = {} }) {
   const baseMapGroup = new Group();
   const solid = new Mesh(
     carved
@@ -77,6 +77,7 @@ function scene({ carved }) {
           id: "a1",
           type: "POLYGON",
           baseMapId: "bm",
+          ...source,
         }),
       },
       imagesManager: { getGroup: () => baseMapGroup },
@@ -104,6 +105,26 @@ test("an uncarved host keeps the plain conversion", () => {
   assert.ok(displayed);
   assert.equal(displayed.carved, false);
   assert.equal(displayed.mesh.faces.length, 6);
+});
+
+test("a host with a recessed inner zone has selectable faces", () => {
+  const line = { points: [{ pointId: "a" }, { pointId: "b" }] };
+  const { editor } = scene({
+    carved: false,
+    source: {
+      innerLines: [line],
+      innerLineFaces: [{ id: "f", delta: -0.3 }],
+    },
+  });
+  const displayed = getDisplayedMesh3d(editor, "a1");
+  assert.ok(displayed);
+  assert.equal(displayed.hasRaisedInnerLines, true);
+  assert.equal(displayed.mesh.faces.length, 6);
+  assert.equal(
+    getDisplayedMesh3d(scene({ carved: false }).editor, "a1")
+      .hasRaisedInnerLines,
+    false
+  );
 });
 
 test("the cache follows a geometry swapped in place by the carve", () => {
