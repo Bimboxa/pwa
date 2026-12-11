@@ -42,7 +42,8 @@ export function getRememberedTemplatelessShapeKey(ctx) {
 // Dessin module the annotation has no listing either; in a business-objects
 // module with an active object of a located listing (locate mode) it is
 // written in that listing and LOCATES the object (ctx.locateBusinessObject).
-// They carry no hotkey: « D » is the « Crayon » command's (DRAW_PENCIL).
+// They carry no hotkey by default: « D » is the « Crayon » command's
+// (DRAW_PENCIL); `hotkey` declares one (« Q » = Cote, 3D editor).
 // `Icon` (a component) replaces the shape's icon
 // element in the toolbar only (the shape pickers keep their own icon).
 //
@@ -54,7 +55,7 @@ export function getRememberedTemplatelessShapeKey(ctx) {
 // « D » shape of the Dessin module.
 export default function createTemplatelessDrawCommand(
   shapeKey,
-  { Icon, usesSelection, tags, meshes = false } = {}
+  { Icon, usesSelection, tags, hotkey, meshes = false } = {}
 ) {
   const shape = TEMPLATELESS_DRAWING_SHAPES.find((s) => s.key === shapeKey);
   if (!shape) throw new Error(`Unknown templateless shape ${shapeKey}`);
@@ -83,6 +84,7 @@ export default function createTemplatelessDrawCommand(
     key: `DRAW_${shapeKey}`,
     usesSelection,
     tags,
+    hotkey,
     label: `Dessiner — ${shape.label}`,
     Icon,
     icon: Icon ? undefined : shape.icon,

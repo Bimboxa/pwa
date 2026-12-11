@@ -561,7 +561,10 @@ not the one to fire and badges the letter only then (`showBadgeWhen`).
 
 « D » is the « Crayon » command's (`commands/drawPencil/`, `DRAW_PENCIL`, 2D
 and 3D editors, first button of the « Dessin » section); the « Dessiner — … »
-commands (`utils/createTemplatelessDrawCommand.js`) carry no hotkey.
+commands (`utils/createTemplatelessDrawCommand.js`) carry no hotkey, except
+« Q » on « Dessiner — Cote » (`DRAW_COTE`, 3D editor): the letter belongs to
+the bottom-left « Cote » button (`ButtonQuickCoteThreed`, which shows it) and
+is never badged on the toolbar button (`showBadgeWhen: () => false`).
 
 ### « Crayon » (`Features/pencil`)
 

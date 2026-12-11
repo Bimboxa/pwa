@@ -1,10 +1,4 @@
-import {
-  useRef,
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-} from "react";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { Box3, Raycaster, Vector2, Vector3 } from "three";
 
@@ -199,7 +193,6 @@ import {
   toggleSubSelectionItem,
 } from "Features/threedEditor/threedEditorSlice";
 import useSubSelectionPanelMirror from "Features/threedEditor/hooks/useSubSelectionPanelMirror";
-import CoteToolbarThreed from "Features/threedDimensions/components/CoteToolbarThreed";
 import ThreedCoteAnnotations from "Features/threedDimensions/components/ThreedCoteAnnotations";
 import ThreedRulerAnnotations from "Features/threedDimensions/components/ThreedRulerAnnotations";
 import ThreedAnnotationLabels from "Features/threedAnnotationLabels/components/ThreedAnnotationLabels";
@@ -561,8 +554,9 @@ export default function MainThreedEditor() {
   }, [drawingActive]);
 
   // Cote armed (COTE template row in PopperMapListings, or the "Dessin" tool
-  // on its cote type): it rides the 3D drawing mode (useDrawingPointerHandlers)
-  // and swaps the bottom toolbar for CoteToolbarThreed.
+  // on its cote type): it rides the 3D drawing mode (useDrawingPointerHandlers).
+  // No bottom toolbar: the drawing helper panel (SectionDrawingHelperContent)
+  // carries the message, the axis locks, the typed length and Esc.
   const coteDrawActive = useSelector(selectIsTemplateCoteDrawActive);
   // Cut line armed (Features/threedCutLines): its own bottom toolbar
   // (trace mode Libre / X / Y / Z, « Décalage »).
@@ -1584,8 +1578,7 @@ export default function MainThreedEditor() {
       }
 
       // Maille label sprite hit-test — same reason as the cote sprites above.
-      const mesh3dSprites =
-        hideMode || copyStyleMode ? [] : getMesh3dSprites();
+      const mesh3dSprites = hideMode || copyStyleMode ? [] : getMesh3dSprites();
       if (mesh3dSprites.length > 0) {
         mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         mouseRef.current.y =
@@ -4042,9 +4035,9 @@ export default function MainThreedEditor() {
           <ClippingToolbarThreed />
         ) : dessinToolHelperShown ? null : extrudeActive ? (
           <ExtrudeToolbarThreed />
-        ) : coteDrawActive ? (
-          <CoteToolbarThreed />
-        ) : cutLineDrawActive || rulerDrawActive ? null : moveBaseMapActive ? (
+        ) : coteDrawActive ||
+          cutLineDrawActive ||
+          rulerDrawActive ? null : moveBaseMapActive ? (
           <MoveBaseMapToolbarThreed />
         ) : rotateBaseMapActive ? (
           <RotateBaseMapToolbarThreed />
