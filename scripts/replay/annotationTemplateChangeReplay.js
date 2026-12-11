@@ -290,4 +290,32 @@ check(
 );
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall checks passed");
+
+// --- polyline swept into a surface (extrusion along a line) -----------------
+
+console.log("swept polyline (surface) under a surface template");
+{
+  const swept = {
+    id: "sw1",
+    type: "POLYLINE",
+    points: [{ id: "a" }, { id: "b" }, { id: "c" }],
+    profileLines: [{ id: "pl1", points: [] }],
+    sweepSources: { guideAnnotationId: "g", profileAnnotationId: "p" },
+  };
+  const surfaceTemplate = { id: "ts", drawingShape: "POLYGON" };
+  check(
+    "swept polyline keeps type POLYLINE",
+    getAnnotationTypeOnTemplateChange(swept, surfaceTemplate) === "POLYLINE"
+  );
+  const updates = getAnnotationTemplateChangeUpdates({
+    annotation: swept,
+    template: surfaceTemplate,
+  });
+  check(
+    "patch: template id set, no type written",
+    updates.annotationTemplateId === "ts" && !("type" in updates),
+    updates
+  );
+}
+
 process.exit(failures ? 1 : 0);
