@@ -5,6 +5,7 @@ import { useDispatch, useSelector, useStore } from "react-redux";
 import {
   setMoveAnnotationModeActive,
   setMoveAnnotationCarriedIds,
+  setMoveAnnotationAxisLock,
   setMoveAnnotationCopyBuffer,
   setMoveAnnotationRepeat,
   bumpSnapIndexEpoch,
@@ -69,6 +70,15 @@ import {
 const DRAG_THRESHOLD_PX = 4;
 
 const ZERO_DELTA = { x: 0, y: 0, z: 0 };
+
+// Arrow keys of the axis lock while carrying: the drawingMode.arrowAxes
+// entry each one locks, ← releases (same keys as the 3D drawing lock).
+const ARROW_KEY_DIRECTIONS = {
+  ArrowUp: "up",
+  ArrowRight: "right",
+  ArrowDown: "down",
+  ArrowLeft: "release",
+};
 
 const isEditableTarget = (el) => {
   if (!el) return false;
@@ -416,6 +426,8 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       // copies, posed at the last delta until the pointer moves.
       const repeat = isRepeatOn();
       if (repeat) {
+        // The arrow-key axis lock is released at every drop.
+        dispatch(setMoveAnnotationAxisLock(null));
         buildCopyGhosts(editor, grab, grab.carriedAnnotations);
         poseCopyGhosts(grab, grab.lastDelta ?? delta);
       } else {
@@ -618,6 +630,25 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       }
 
       if (isEditableTarget(e.target)) return;
+
+      // Arrow-key axis lock while carrying: ↑ → ↓ lock the destination on a
+      // user axis through the grabbed point (drawingMode.arrowAxes, which
+      // follows the camera), ← releases.
+      const arrowDir = e.shiftKey ? null : ARROW_KEY_DIRECTIONS[e.key];
+      if (arrowDir && grab) {
+        consume();
+        if (e.repeat) return;
+        const s = store.getState().threedEditor;
+        const axis =
+          arrowDir === "release"
+            ? null
+            : (s.drawingMode.arrowAxes?.[arrowDir] ?? null);
+        if (s.moveAnnotationMode.axisLock !== axis) {
+          dispatch(setMoveAnnotationAxisLock(axis));
+          replayMoveOverlay();
+        }
+        return;
+      }
 
       // « Recommencer à chaque clic » (R) / « Copier » (C), armed or
       // carrying.

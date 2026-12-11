@@ -478,6 +478,11 @@ const threedEditorInitialState = {
     // same copies again, or the moved annotations grabbed again at the
     // destination. Dropped with the mode.
     repeat: false,
+    // Arrow-key axis lock while carrying (null | "X" | "Y" | "Z"): the
+    // destination stays on that user axis through the grabbed point. ↑ → ↓
+    // follow drawingMode.arrowAxes, ← releases; released when the carry
+    // ends and at every drop.
+    axisLock: null,
   },
   // "Tourner" mode for ANNOTATIONS (Dessin/MAP module), CAD-style 3 clicks:
   // 1st snapped click sets the pivot on an annotation (and picks the carried
@@ -1504,6 +1509,7 @@ export const threedEditorSlice = createSlice({
       state.moveAnnotationMode.carriedAnnotationIds = [];
       state.moveAnnotationMode.copyBuffer = "";
       state.moveAnnotationMode.repeat = false;
+      state.moveAnnotationMode.axisLock = null;
       if (action.payload) {
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
@@ -1615,6 +1621,14 @@ export const threedEditorSlice = createSlice({
     // explicitly (setMoveAnnotationCopyBuffer("")) when the carry ends.
     setMoveAnnotationCarriedIds: (state, action) => {
       state.moveAnnotationMode.carriedAnnotationIds = action.payload ?? [];
+      // No carry, no lock.
+      if (!state.moveAnnotationMode.carriedAnnotationIds.length) {
+        state.moveAnnotationMode.axisLock = null;
+      }
+    },
+    setMoveAnnotationAxisLock: (state, action) => {
+      if (!state.moveAnnotationMode.active) return;
+      state.moveAnnotationMode.axisLock = action.payload ?? null;
     },
     setMoveAnnotationCopyBuffer: (state, action) => {
       if (!state.moveAnnotationMode.active) return;
@@ -1921,6 +1935,7 @@ export const {
   setRotateAngleBuffer,
   setMoveAnnotationModeActive,
   setMoveAnnotationCarriedIds,
+  setMoveAnnotationAxisLock,
   setMoveAnnotationCopyBuffer,
   setMoveAnnotationRepeat,
   setIsolateFaceModeActive,

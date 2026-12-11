@@ -30,6 +30,10 @@ import {
 import getVertexOffsetFieldLabel from "Features/threedVertexOffset/utils/getVertexOffsetFieldLabel";
 import { parseCopyCount } from "Features/annotationTransform/utils/copyBuffer";
 
+import SectionThreedAxisLockHelper from "./SectionThreedAxisLockHelper";
+
+const selectMoveAxisLock = (s) => s.threedEditor.moveAnnotationMode.axisLock;
+
 // Shortcuts of the 3D « Extruder » (useExtrudePointerHandlers).
 const EXTRUDE_SHORTCUTS = [
   { key: "0-9", label: "Saisir la valeur" },
@@ -263,6 +267,7 @@ export default function SectionThreedToolHelperContent({ tool }) {
           onCopy={handleMoveCopy}
           copyDisabled={Boolean(moveGrab?.isRevolutionAxis)}
         />
+        <SectionThreedAxisLockHelper lockSelector={selectMoveAxisLock} />
       </SectionTransformToolHelper>
     );
   }

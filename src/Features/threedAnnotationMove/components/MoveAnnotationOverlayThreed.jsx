@@ -1,13 +1,18 @@
 import { useEffect, useRef } from "react";
 
-import { useSelector, useStore } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { Plane, Raycaster, Vector2, Vector3 } from "three";
+
+import { setDrawingArrowAxes } from "Features/threedEditor/threedEditorSlice";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import { AXIS_COLORS } from "Features/threedEditor/constants/axesDisplay";
 import getUserAxesWorldDirections from "Features/threedEditor/utils/getUserAxesWorldDirections";
 
 import DrawingLengthBadge from "Features/mapEditorGeneric/components/DrawingLengthBadge";
+import computeArrowAxisMapping, {
+  isSameArrowAxisMapping,
+} from "Features/threedDrawing/utils/computeArrowAxisMapping";
 import findNearestEdgeSnap from "Features/threedDimensions/utils/findNearestEdgeSnap";
 import findNearestVertexInVerts from "Features/threedBaseMapMove/utils/findNearestVertexInVerts";
 import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBaseMapPlane";
@@ -62,6 +67,11 @@ const SNAP_CIRCLE_STROKE_PX = 2;
 // of the gizmo frame) through the grabbed point closest to the cursor, the
 // snaps are ignored (2D parity), the axis line is drawn in its colour with
 // the travelled length.
+// Arrow keys (moveAnnotationMode.axisLock, set by the pointer handlers): the
+// destination is locked on ONE user axis, the one of the pressed arrow
+// (drawingMode.arrowAxes, published here from the camera). Unlike Shift, a
+// vertex under the cursor still counts: the destination is its orthogonal
+// projection on the axis (dashed leader from the vertex), as in 3D drawing.
 // Typed buffer (grab.copyBuffer, `<distance>[*<copies>]`): a distance
 // rescales the move along the current direction; « copie multiple » keeps
 // the originals at their grab pose, the copy ghosts (moveCopyGhostsThreed)
@@ -70,6 +80,7 @@ const SNAP_CIRCLE_STROKE_PX = 2;
 // chaque clic » (slice `repeat`).
 export default function MoveAnnotationOverlayThreed() {
   const store = useStore();
+  const dispatch = useDispatch();
   const active = useSelector((s) => s.threedEditor.moveAnnotationMode.active);
   const yawDeg = useSelector((s) => s.threedEditor.axesSettings.yawDeg);
 
@@ -83,6 +94,27 @@ export default function MoveAnnotationOverlayThreed() {
   // Read inside the pointer handlers without re-attaching them.
   const yawDegRef = useRef(yawDeg);
   yawDegRef.current = yawDeg;
+
+  // Arrow keys → user axes (computeArrowAxisMapping), from the camera
+  // orientation: published to the store after each render, only when a
+  // letter changes — same source as the 3D drawing lock, read by the pointer
+  // handlers and the « Verrou d'axe » helper card.
+  useEffect(() => {
+    if (!active) return;
+    const sceneManager = getActiveThreedEditor()?.sceneManager;
+    if (!sceneManager?.addRenderListener) return;
+    const userAxes = getUserAxesWorldDirections(yawDeg);
+    let published = null;
+    const publish = () => {
+      const mapping = computeArrowAxisMapping(sceneManager.camera, userAxes);
+      if (!mapping || isSameArrowAxisMapping(mapping, published)) return;
+      published = mapping;
+      dispatch(setDrawingArrowAxes(mapping));
+    };
+    publish();
+    sceneManager.addRenderListener(publish);
+    return () => sceneManager.removeRenderListener?.(publish);
+  }, [active, yawDeg, dispatch]);
 
   // pointer-move: snap detection + hover marker + live annotations move
   useEffect(() => {
@@ -129,18 +161,21 @@ export default function MoveAnnotationOverlayThreed() {
       }
       circle.setAttribute("cx", screen.sx);
       circle.setAttribute("cy", screen.sy);
-      circle.style.stroke = colorOfSnap(snap);
+      circle.style.stroke = snap.alignFrom ? COLOR_VERTEX : colorOfSnap(snap);
       circle.style.display = "block";
     }
 
     // Cross helper of a PLANE hit: the two dashed lines through the point,
     // parallel to the plane's edges, ending on its borders.
+    // Under an arrow-key lock: the leader from the vertex under the cursor
+    // to its projection on the axis.
     function updateCross(snap, rect) {
       const show = snap?.kind === "PLANE" && snap.axisA && snap.axisB;
+      const leader = snap?.alignFrom ? [snap.alignFrom, snap.position] : null;
       [
-        [crossARef, snap?.axisA],
-        [crossBRef, snap?.axisB],
-      ].forEach(([ref, axis]) => {
+        [crossARef, leader ?? snap?.axisA, show || Boolean(leader)],
+        [crossBRef, snap?.axisB, show],
+      ].forEach(([ref, axis, show]) => {
         const el = ref.current;
         if (!el) return;
         const a = show ? toScreen(axis[0], rect) : null;
@@ -221,6 +256,44 @@ export default function MoveAnnotationOverlayThreed() {
           findNearestSnap(ndc, camera, canvasSize, 12) ??
           findScaleFigureGrabSnap(editor, ndc, camera, raycaster)
         );
+      }
+      const arrowAxis =
+        store.getState().threedEditor.moveAnnotationMode.axisLock;
+      const lockedAxis = arrowAxis
+        ? getUserAxesWorldDirections(yawDegRef.current).find(
+            (a) => a.key === arrowAxis
+          )
+        : null;
+      if (lockedAxis) {
+        // A vertex under the cursor: its orthogonal projection on the axis.
+        const vertex = findNearestVertexInVerts(
+          grab.targetVerts,
+          ndc,
+          camera,
+          canvasSize,
+          12
+        )?.position;
+        if (vertex) {
+          const t = vertex.clone().sub(grab.startWorld).dot(lockedAxis.dir);
+          return {
+            position: grab.startWorld
+              .clone()
+              .addScaledVector(lockedAxis.dir, t),
+            kind: "AXIS",
+            axis: arrowAxis,
+            alignFrom: vertex.clone(),
+          };
+        }
+        const lock = computeAxisLockSnap({
+          mouseNdc: ndc,
+          camera,
+          canvasSize,
+          origin: grab.startWorld,
+          axes: [lockedAxis],
+          raycaster,
+        });
+        if (lock)
+          return { position: lock.position, kind: "AXIS", axis: lock.axis };
       }
       if (shiftKey) {
         const lock = computeAxisLockSnap({

@@ -17,7 +17,9 @@ Le geste est le même en 2D et en 3D :
   l'image (le point cliqué reste une cible d'alignement du réticule), en 3D
   l'axe utilisateur X / Y / Z du gizmo le plus proche du curseur
   (`computeAxisLockSnap`, ligne et longueur dans la couleur de l'axe ; un
-  verrou Z change l'altitude, persistée en `offsetZ`).
+  verrou Z change l'altitude, persistée en `offsetZ`). En 3D, les flèches
+  `↑` `→` `↓` verrouillent en plus un axe précis (`←` le relâche, carte
+  « Verrou d'axe » du helper) — voir `threedAnnotationMove/README.md`.
   **Saisie clavier** `<distance>[*<total>]` pendant le déplacement (le
   nombre tapé après `*` est le **total** d'annotations à la fin, originale
   comprise : `*N` écrit N − 1 copies, `*1` = déplacement simple) :
