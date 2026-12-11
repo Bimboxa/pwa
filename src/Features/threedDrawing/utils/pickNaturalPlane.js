@@ -18,13 +18,22 @@ const PARALLEL_DOT = 0.9962;
 //     vertex when placing the 3rd) — candidates containing them all are
 //     preferred, every candidate is considered when none does;
 //   - a tie goes to the support plane (a horizontal plan seen from above
-//     stays the plan: bounded, image axes, baseMapId).
+//     stays the plan: bounded, image axes, baseMapId);
+//   - `normalAxis` ("X" | "Y" | "Z"): the plane is forced normal to that user
+//     axis, whatever the view and `mustContain` — the support plane when it
+//     is that plane. Any other value (null, "AUTO") leaves the view decide.
 //
 // Returns { normal: Vector3 (unit), axisKey: "X"|"Y"|"Z"|null, isSupport }
 // or null without candidates.
 export default function pickNaturalPlane(
   camForward,
-  { through, userAxes = [], supportNormal = null, mustContain = [] } = {}
+  {
+    through,
+    userAxes = [],
+    supportNormal = null,
+    mustContain = [],
+    normalAxis = null,
+  } = {}
 ) {
   if (!camForward || !through) return null;
   const forward = new Vector3(camForward.x, camForward.y, camForward.z);
@@ -57,6 +66,9 @@ export default function pickNaturalPlane(
     }
   }
   if (!candidates.length) return null;
+
+  const forced = candidates.filter((c) => c.axisKey === normalAxis);
+  if (forced.length) return forced.find((c) => c.isSupport) ?? forced[0];
 
   const origin = new Vector3(through.x, through.y, through.z);
   const contains = (c) =>

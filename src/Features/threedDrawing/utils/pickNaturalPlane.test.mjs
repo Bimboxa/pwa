@@ -93,3 +93,34 @@ test("without a view or point: null", () => {
   assert.equal(pickNaturalPlane(null, { through: origin }), null);
   assert.equal(pickNaturalPlane(new Vector3(0, -1, 0), {}), null);
 });
+
+test("a forced normal axis wins over the view", () => {
+  const plane = pickNaturalPlane(new Vector3(0, -1, 0), {
+    through: origin,
+    userAxes: axesAt(),
+    normalAxis: "X",
+  });
+  assert.equal(plane.axisKey, "X");
+  assert.equal(plane.isSupport, false);
+  near(Math.abs(plane.normal.x), 1);
+});
+
+test("a forced normal axis keeps the support plane normal to it", () => {
+  const plane = pickNaturalPlane(new Vector3(1, 0, 0), {
+    through: origin,
+    userAxes: axesAt(),
+    supportNormal: { x: 0, y: 1, z: 0 },
+    normalAxis: "Z",
+  });
+  assert.equal(plane.axisKey, "Z");
+  assert.equal(plane.isSupport, true);
+});
+
+test("AUTO leaves the view decide", () => {
+  const plane = pickNaturalPlane(new Vector3(0, -1, 0), {
+    through: origin,
+    userAxes: axesAt(),
+    normalAxis: "AUTO",
+  });
+  assert.equal(plane.axisKey, "Z");
+});
