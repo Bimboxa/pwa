@@ -866,10 +866,14 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
           </Box>
         )}
 
-        {/* Row 2c - swept along a line (sweepSources): sources + refresh */}
-        {!hasPart && selectedAnnotation?.sweepSources && (
-          <RowSweepSourcesRefresh annotation={selectedAnnotation} />
-        )}
+        {/* Row 2c - swept along a line (sweepSources): sources + refresh.
+            Not once frozen into a mesh (isMesh3d): the refresh would rebuild
+            the parametric sweep under it. */}
+        {!hasPart &&
+          selectedAnnotation?.sweepSources &&
+          !selectedAnnotation.isMesh3d && (
+            <RowSweepSourcesRefresh annotation={selectedAnnotation} />
+          )}
 
         {/* Row 2d: inline profiles of a POLYLINE (« Ajouter un profil ») —
             « Inverser » swaps each one to the other side of the guide. */}

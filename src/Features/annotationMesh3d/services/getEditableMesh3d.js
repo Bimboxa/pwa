@@ -49,11 +49,16 @@ import convertObject3DToMesh3d from "./convertObject3DToMesh3d";
 // consistently oriented (isMesh3dOriented) — the face cut and the part
 // deletion opt in, the tools that need a solid (merge, push/pull) keep the
 // default and get null for it.
+//
+// allowInlineExtrusion (default false): the swept sheet of a POLYLINE with an
+// inline profile is converted too (isAnnotationConvertibleToMesh3d) — the
+// « Crayon » opts in, with allowOpen (the sheet is an open surface).
 export default async function getEditableMesh3d({
   editor,
   annotationId,
   unshrink = true,
   allowOpen = false,
+  allowInlineExtrusion = false,
 }) {
   const sceneManager = editor?.sceneManager;
   const annotation = await db.annotations.get(annotationId);
@@ -91,7 +96,9 @@ export default async function getEditableMesh3d({
     };
   }
 
-  if (!isAnnotationConvertibleToMesh3d(annotation)) return null;
+  if (!isAnnotationConvertibleToMesh3d(annotation, { allowInlineExtrusion })) {
+    return null;
+  }
   const ready = await ensureUnshrunkHostObject({
     editor,
     annotationId,

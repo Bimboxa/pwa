@@ -540,7 +540,11 @@ function mirrorInPlaceProfileRecords(built, geometry, frames) {
 export async function refreshSweepAlongLineService({ annotationId, dispatch }) {
   const ann = await db.annotations.get(annotationId);
   const sources = ann?.sweepSources;
-  if (!sources?.guideAnnotationId) return { error: "NOT_A_SWEEP" };
+  // Frozen into a mesh (« Crayon » edge, permanent subtraction): no longer
+  // a parametric sweep.
+  if (!sources?.guideAnnotationId || ann.isMesh3d) {
+    return { error: "NOT_A_SWEEP" };
+  }
   const { profile, guide } = await loadSources(
     sources.profileAnnotationId,
     sources.guideAnnotationId
