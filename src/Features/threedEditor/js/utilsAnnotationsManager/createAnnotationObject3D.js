@@ -1599,6 +1599,8 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
       // (`vertexSnap3d`, panel switch « Accroche sur les sommets (3D) »):
       // buildIndex walks every vertex and edge, a heavy GLB freezes the
       // drawing tools. Read by buildIndex / findBaseMapGroupsAtVertex.
+      // The « Déplacer » tool still grabs it, by a ray cast
+      // (threedAnnotationMove/utils/findObject3DGrabSnap).
       placeholder.userData.noVertexSnap = !annotation.vertexSnap3d;
       createObject3DAnnotation(annotation, baseMap, options)
         .then((sub) => {

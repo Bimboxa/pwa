@@ -576,12 +576,17 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       if (wasDrag) return;
 
       const snap = getLastMoveAnnotationSnap();
+      const grab = getMoveAnnotationGrab();
+      if (!grab && snap?.kind !== "VERTEX") {
+        // Grab click off any annotation: say so instead of doing nothing.
+        dispatch(setToaster({ message: "Cliquez un point d'une annotation" }));
+        return;
+      }
       if (!snap?.position) return;
 
-      const grab = getMoveAnnotationGrab();
       if (!grab) {
-        // Grab click: an annotation vertex only.
-        if (snap.kind !== "VERTEX") return;
+        // Grab click: an annotation vertex only (or a point of an imported
+        // 3D object, see findObject3DGrabSnap).
         if (snap.isScaleFigure) grabScaleFigure();
         else grabAtSnap(snap);
       } else {

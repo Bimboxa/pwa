@@ -21,6 +21,7 @@ import { selectIsScaleFigureSelected } from "Features/scaleFigure/utils/scaleFig
 
 import useAnnotationsOnlyVertexSnap from "../hooks/useAnnotationsOnlyVertexSnap";
 import computeAxisLockSnap from "../utils/computeAxisLockSnap";
+import findObject3DGrabSnap from "../utils/findObject3DGrabSnap";
 import {
   computeScaleFigureDelta,
   findScaleFigureGrabSnap,
@@ -245,7 +246,10 @@ export default function MoveAnnotationOverlayThreed() {
     function computeSnap(grab, shiftKey, canvasSize) {
       if (!grab) {
         // Grab phase: annotation vertices only — no base map plane
-        // fallback, the first click must land on an annotation. The scale
+        // fallback, the first click must land on an annotation. An imported
+        // 3D object out of the snap index (no « Accroche sur les sommets
+        // (3D) ») is grabbed by a ray cast: a vertex of the hit triangle when
+        // one is close, else the point under the cursor. The scale
         // figure (« Personnage ») is grabbed too, anywhere on its card.
         // Selected, it is what the tool carries, whatever the cursor is on.
         if (selectIsScaleFigureSelected(store.getState())) {
@@ -254,6 +258,14 @@ export default function MoveAnnotationOverlayThreed() {
         }
         return (
           findNearestSnap(ndc, camera, canvasSize, 12) ??
+          findObject3DGrabSnap(
+            editor,
+            ndc,
+            camera,
+            raycaster,
+            canvasSize,
+            12
+          ) ??
           findScaleFigureGrabSnap(editor, ndc, camera, raycaster)
         );
       }
