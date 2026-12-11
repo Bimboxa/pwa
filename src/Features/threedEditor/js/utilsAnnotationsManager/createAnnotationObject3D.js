@@ -74,7 +74,10 @@ import attachFatLineRaycast from "./attachFatLineRaycast";
 import createPointSprite from "./createPointSprite";
 import buildInlineExtrusionMesh from "./buildInlineExtrusionMesh";
 import buildInlineExtrusion3dMesh from "./buildInlineExtrusion3dMesh";
-import { hasVerticalGuideOffsets } from "./sweepGeometry3d";
+import {
+  hasVerticalGuideOffsets,
+  isSkewedSweepProfile,
+} from "./sweepGeometry3d";
 import buildMesh3dAnnotationObject from "./buildMesh3dAnnotationObject";
 import expandProfileSectionArcs from "Features/geometry/utils/expandProfileSectionArcs";
 import getInlineExtrusionSetup from "Features/annotations/utils/getInlineExtrusionSetup";
@@ -1136,7 +1139,14 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
         // drawn in 3D) is swept as a true 3D chain: the vertical runs have
         // no plan length and the plan-only sweep below would drop them and
         // flatten the section. Falls through when degenerate.
-        if (hasVerticalGuideOffsets(annotation.points)) {
+        // A sweep « in place » (sweepSources, profile kept where it was
+        // drawn — no sourceAnnotationId) also takes the 3D sweep on a flat
+        // guide when its profile plane is skewed to the guide: the plan
+        // sweep below would straighten it into a perpendicular section.
+        const keepProfilePlane =
+          Boolean(annotation.sweepSources) && !line.sourceAnnotationId;
+        const isClimbingGuide = hasVerticalGuideOffsets(annotation.points);
+        if (isClimbingGuide || keepProfilePlane) {
           const { points: pts3d, hiddenSegmentsIdx: hidden3d } =
             expandRingWithOffsetsAndHiddenMap(
               annotation.points || [],
@@ -1162,16 +1172,27 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
             y: q.y,
             z: verticalLift + q.height,
           }));
-          object = buildInlineExtrusion3dMesh({
-            guidePointsLocal3d: guide3d,
-            profilePointsLocal3d: profile3d,
-            material,
-            hiddenSegmentsIdx: hidden3d,
-            flatSegmentsIdx,
-            closeLine: !!annotation.closeLine,
-            gridEdgeThresholdDeg: options?.gridEdgeThresholdDeg,
-          });
-          if (object) break;
+          if (
+            isClimbingGuide ||
+            isSkewedSweepProfile({
+              guidePoints: guide3d,
+              profilePoints: profile3d,
+              hidden: new Set(hidden3d ?? []),
+              closeLine: !!annotation.closeLine,
+            })
+          ) {
+            object = buildInlineExtrusion3dMesh({
+              guidePointsLocal3d: guide3d,
+              profilePointsLocal3d: profile3d,
+              material,
+              hiddenSegmentsIdx: hidden3d,
+              flatSegmentsIdx,
+              closeLine: !!annotation.closeLine,
+              keepProfilePlane,
+              gridEdgeThresholdDeg: options?.gridEdgeThresholdDeg,
+            });
+            if (object) break;
+          }
         }
         const { points: expandedPts, hiddenSegmentsIdx: expandedHidden } =
           expandArcsInPathWithHiddenMap(

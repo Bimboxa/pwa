@@ -2,15 +2,19 @@ import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { setSweepProfileAnnotationId } from "Features/mapEditor/mapEditorSlice";
+import {
+  setSweepCreateNewAnnotation,
+  setSweepProfileAnnotationId,
+} from "Features/mapEditor/mapEditorSlice";
 
-import { Paper, Box, Typography, Button } from "@mui/material";
+import { Paper, Box, Typography, Button, Switch } from "@mui/material";
 
 import IconExtrudeAlongLine from "Features/icons/IconExtrudeAlongLine";
 
 import db from "App/db/db";
 import {
   getSweepMode,
+  isReusableSweepProfile,
   SWEEP_MODE_ELEVATION,
 } from "Features/annotations/services/sweepAlongLineService";
 import getBaseMapDisplayName from "Features/baseMaps/utils/getBaseMapDisplayName";
@@ -18,7 +22,10 @@ import getBaseMapDisplayName from "Features/baseMaps/utils/getBaseMapDisplayName
 // Floating helper shown while the « Extruder le long d'une ligne » pick mode
 // is armed (mapEditor.sweepProfileAnnotationId): the armed profile, the
 // instruction to click the guide, how the profile will be registered, the
-// base map the result is created on, and the Escape shortcut. Mirrors
+// switch « Créer une nouvelle annotation pour l'extrusion » (off by default:
+// the extrusion replaces the drawn profile; forced on for a reusable
+// « Profil », never replaced), the base map the result is created on, and
+// the Escape shortcut. Mirrors
 // PopperSubtractHelper (same mount points: the PopperMapListings chain, the
 // docked Dessin panel, the 3D viewers).
 //
@@ -32,6 +39,9 @@ export default function PopperSweepAlongLineHelper({ targetBaseMapId = null }) {
 
   const profileAnnotationId = useSelector(
     (s) => s.mapEditor.sweepProfileAnnotationId
+  );
+  const createNewAnnotation = useSelector(
+    (s) => s.mapEditor.sweepCreateNewAnnotation
   );
   const mainBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
   const resolvedTargetBaseMapId = targetBaseMapId ?? mainBaseMapId ?? null;
@@ -53,11 +63,24 @@ export default function PopperSweepAlongLineHelper({ targetBaseMapId = null }) {
     [profile?.annotationTemplateId]
   );
 
+  // helpers
+
+  // A reusable « Profil » is never replaced by its extrusion.
+  const isReusableProfile = isReusableSweepProfile(profile, template);
+  const createsNewAnnotation = isReusableProfile || createNewAnnotation;
+
   // strings
 
   const title = "Extruder le long d'une ligne";
-  const instruction =
-    "Cliquez sur la ligne ou la surface qui servira de guide : une nouvelle annotation est créée, le profil sélectionné balayé le long de ce guide.";
+  const instruction = createsNewAnnotation
+    ? "Cliquez sur la ligne ou la surface qui servira de guide : une nouvelle annotation est créée, le profil sélectionné balayé le long de ce guide."
+    : "Cliquez sur la ligne ou la surface qui servira de guide : la ligne sélectionnée est remplacée par son extrusion le long de ce guide.";
+  const createNewS = "Créer une nouvelle annotation pour l'extrusion";
+  const createNewHelpS = isReusableProfile
+    ? "La ligne sélectionnée est un « Profil » : elle est toujours conservée."
+    : createNewAnnotation
+      ? "La ligne sélectionnée est conservée."
+      : "La ligne sélectionnée est supprimée après l'extrusion.";
   const profileLabel = profile?.label || template?.label || "Ligne sans nom";
   const modeS =
     profile && getSweepMode(profile) === SWEEP_MODE_ELEVATION
@@ -129,6 +152,26 @@ export default function PopperSweepAlongLineHelper({ targetBaseMapId = null }) {
         <Typography variant="caption" color="text.secondary">
           {modeS}
         </Typography>
+
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <Switch
+              size="small"
+              checked={createsNewAnnotation}
+              disabled={isReusableProfile}
+              onChange={(e) =>
+                dispatch(setSweepCreateNewAnnotation(e.target.checked))
+              }
+              sx={{ ml: -0.75 }}
+            />
+            <Typography variant="body2" sx={{ flex: 1 }}>
+              {createNewS}
+            </Typography>
+          </Box>
+          <Typography variant="caption" color="text.secondary">
+            {createNewHelpS}
+          </Typography>
+        </Box>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>
           <Typography

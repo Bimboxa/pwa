@@ -45,6 +45,7 @@ import {
   getSweep3dSetup,
   getSweepArea3d,
   hasVerticalGuideOffsets,
+  isSkewedSweepProfile,
 } from "Features/threedEditor/js/utilsAnnotationsManager/sweepGeometry3d";
 import getGuideLineStairsLayout, {
   findStairsGuideLine,
@@ -361,7 +362,8 @@ function computeInlineExtrusionSurface(
   annotation,
   guidePoints,
   profilePoints,
-  meterByPx
+  meterByPx,
+  keepProfilePlane = false
 ) {
   try {
     const closeLine = !!annotation.closeLine;
@@ -379,7 +381,10 @@ function computeInlineExtrusionSurface(
     // Climbing guide (vertex offsets): mirror the 3D sweep of
     // buildInlineExtrusion3dMesh (z = offsetBottom / inline height, both
     // relative to the annotation's offsetZ).
-    if (hasVerticalGuideOffsets(guidePoints)) {
+    // Same routing as createAnnotationObject3D: a sweep « in place » whose
+    // profile plane is skewed to a flat guide also takes the 3D sweep.
+    const isClimbingGuide = hasVerticalGuideOffsets(guidePoints);
+    if (isClimbingGuide || keepProfilePlane) {
       const { points: pts3d, hiddenSegmentsIdx: hidden3d } =
         expandRingWithOffsetsAndHiddenMap(
           guidePoints,
@@ -403,30 +408,33 @@ function computeInlineExtrusionSurface(
         }))
       ).map((p) => ({ x: p.x, y: p.y, z: p.height }));
       const hidden = new Set(hidden3d ?? []);
-      const setup = getSweep3dSetup({
+      const sweepArgs = {
         guidePoints: guide3d,
         profilePoints: profile3d,
         hidden,
         closeLine,
-      });
-      if (!setup) return null;
-      const frames = computeSegmentFrames3d(
-        guide3d,
-        hidden,
-        closeLine,
-        setup.segIndex,
-        setup.frame
-      );
-      const arrays = buildSweepArrays3d(
-        guide3d,
-        frames,
-        hidden,
-        setup.section,
-        closeLine,
-        flat
-      );
-      const area = getSweepArea3d(arrays);
-      return area > 0 && Number.isFinite(area) ? area : null;
+      };
+      if (isClimbingGuide || isSkewedSweepProfile(sweepArgs)) {
+        const setup = getSweep3dSetup({ ...sweepArgs, keepProfilePlane });
+        if (!setup) return null;
+        const frames = computeSegmentFrames3d(
+          guide3d,
+          hidden,
+          closeLine,
+          setup.segIndex,
+          setup.frame
+        );
+        const arrays = buildSweepArrays3d(
+          guide3d,
+          frames,
+          hidden,
+          setup.section,
+          closeLine,
+          flat
+        );
+        const area = getSweepArea3d(arrays);
+        return area > 0 && Number.isFinite(area) ? area : null;
+      }
     }
     const { points: expandedPts, hiddenSegmentsIdx: expandedHidden } =
       expandArcsInPathWithHiddenMap(
@@ -928,7 +936,9 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
             annotation,
             points,
             pts,
-            meterByPx
+            meterByPx,
+            Boolean(annotation.sweepSources) &&
+              !inlineProfile.sourceAnnotationId
           );
           if (sweptM2 != null && guideLengthM > 0) {
             return {

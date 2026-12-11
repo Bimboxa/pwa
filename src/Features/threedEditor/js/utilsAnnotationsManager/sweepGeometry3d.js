@@ -14,12 +14,25 @@
 //   - frames: the registering segment's (n, b) frame is parallel-transported
 //     along the chain (rotation taking one tangent to the next), both ways;
 //   - joints: mitered rings in the bisector plane (projection of the incoming
-//     ring along the incoming tangent), shared by both segments.
+//     ring along the incoming tangent), shared by both segments;
+//   - `keepProfilePlane` (sweep « in place », see getSweep3dSetup): a planar
+//     profile whose plane is skewed to the tangent is NOT rotated — the sheet
+//     is the drawn profile translated along each segment (free ends stay in
+//     the profile plane, joints are mitered as usual).
 // No app imports — node-testable (sweepGeometry3d.test.mjs).
 
 import { buildJunctionCap, getFlatSection } from "./sweepFlatJunction.js";
 
 const EPS = 1e-9;
+// A profile plane closer than this to the tangent (|normal · t|, ≈ 6°) has
+// no usable translation sweep (the sheet folds flat on itself): the profile
+// is rotated onto the tangent instead.
+const SKEW_MIN_NORMAL_DOT = 0.1;
+// Newell normal shorter than this × extent² = cancelled out (see
+// polylineNormal).
+const NEWELL_MIN_RATIO = 1e-6;
+// Coplanarity tolerance of the profile vertices, × the profile extent.
+const PLANAR_TOL = 1e-4;
 
 const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -91,15 +104,53 @@ function projectOnSegment(P, seg) {
   return { s, d2: dot(d, d) };
 }
 
-// Newell normal of a 3D polyline (null when collinear / too short).
+// Plane normal of a 3D polyline (null when collinear / too short): Newell
+// normal, which averages a slightly warped chain. An OPEN zigzag can cancel
+// it out entirely (lobes of opposite signed areas on each side of the fan
+// from the first vertex — e.g. a crenel) although the chain is perfectly
+// planar: falls back to the widest triangle (first vertex, farthest vertex,
+// vertex farthest from that line).
 function polylineNormal(pts) {
   if (pts.length < 3) return null;
   const o = pts[0];
   let n = { x: 0, y: 0, z: 0 };
-  for (let i = 1; i < pts.length - 1; i += 1) {
-    n = add(n, cross(sub(pts[i], o), sub(pts[i + 1], o)));
+  let far = null;
+  let extent = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const d = sub(pts[i], o);
+    if (i < pts.length - 1) n = add(n, cross(d, sub(pts[i + 1], o)));
+    const l = length(d);
+    if (l > extent) {
+      extent = l;
+      far = d;
+    }
   }
-  return normalize(n);
+  if (extent < EPS) return null;
+  if (length(n) > extent * extent * NEWELL_MIN_RATIO) return normalize(n);
+  let best = null;
+  let bestLen = extent * extent * NEWELL_MIN_RATIO;
+  for (let i = 1; i < pts.length; i += 1) {
+    const c = cross(far, sub(pts[i], o));
+    const l = length(c);
+    if (l > bestLen) {
+      bestLen = l;
+      best = c;
+    }
+  }
+  return best ? normalize(best) : null;
+}
+
+// True when every vertex lies in the plane through pts[0] of unit `normal`.
+function isCoplanar(pts, normal) {
+  const o = pts[0];
+  let extent = 0;
+  let off = 0;
+  for (const p of pts) {
+    const d = sub(p, o);
+    extent = Math.max(extent, length(d));
+    off = Math.max(off, Math.abs(dot(d, normal)));
+  }
+  return off <= extent * PLANAR_TOL;
 }
 
 // Segment-local frame (n, b) perpendicular to unit tangent t: n = world Z
@@ -118,14 +169,20 @@ function frameFromTangent(t) {
 //
 // Inputs: guidePoints / profilePoints as [{x, y, z}] in one consistent unit,
 // hidden = Set of hidden guide segment indices, closeLine.
+// `keepProfilePlane`: a profile that defines a plane (coplanar, not
+// collinear) which is neither ⟂ to the registering tangent nor (nearly)
+// containing it keeps its orientation — no rotation; the section gains the
+// along-tangent component `v` of each vertex and `skewed` is true.
 // Returns null when degenerate, else
-// { segIndex, frame: {t, n, b}, section: [{u, w}] } — the cross-section in
-// the registering segment's frame (ring vertex = P + u·n + w·b).
+// { segIndex, frame: {t, n, b}, section: [{u, w, v?}], skewed } — the
+// cross-section in the registering segment's frame (ring vertex =
+// P + u·n + w·b + v·t; mitered joints project `v` away).
 export function getSweep3dSetup({
   guidePoints,
   profilePoints,
   hidden = new Set(),
   closeLine = false,
+  keepProfilePlane = false,
 }) {
   const guide = (guidePoints || []).filter(
     (p) =>
@@ -157,6 +214,7 @@ export function getSweep3dSetup({
   // (two points, straight cut) takes the plane containing it and the
   // tangent, so the rotation is a pure swing around the cut line.
   let normal = polylineNormal(profile);
+  const definesPlane = Boolean(normal) && isCoplanar(profile, normal);
   if (!normal) {
     const d =
       normalize(sub(profile[profile.length - 1], profile[0])) ??
@@ -179,13 +237,37 @@ export function getSweep3dSetup({
   const foot = add(seg.a, scale(t, s));
   const cOffset = sub(C, foot);
   const frame = frameFromTangent(t);
+
+  // Skewed plane kept as drawn: offsets straight from the segment line, the
+  // along-tangent part carried as `v` (a plane ⟂ t gives v = 0 everywhere).
+  const normalDot = dot(normal, t);
+  if (
+    keepProfilePlane &&
+    definesPlane &&
+    normalDot >= SKEW_MIN_NORMAL_DOT &&
+    normalDot < 1 - 1e-9
+  ) {
+    const section = profile.map((p) => {
+      const off = sub(p, foot);
+      return { u: dot(off, frame.n), w: dot(off, frame.b), v: dot(off, t) };
+    });
+    return { segIndex: seg.index, frame, section, skewed: true };
+  }
+
   const section = profile.map((p) => {
     const rotated = rotateBetween(sub(p, C), normal, t, fallbackAxis);
     const off = add(cOffset, rotated);
     return { u: dot(off, frame.n), w: dot(off, frame.b) };
   });
 
-  return { segIndex: seg.index, frame, section };
+  return { segIndex: seg.index, frame, section, skewed: false };
+}
+
+// True when the « in place » sweep of this profile keeps a skewed plane
+// (see getSweep3dSetup) — lets the callers route a flat guide, normally
+// swept in plan, to the 3D sweep.
+export function isSkewedSweepProfile(args) {
+  return getSweep3dSetup({ ...args, keepProfilePlane: true })?.skewed === true;
 }
 
 // Per-segment frames [{t, n, b} | null] by parallel transport from the seed
@@ -240,6 +322,25 @@ export function computeSegmentFrames3d(
   return frames;
 }
 
+// Flat section of a skewed profile: the chord's inner points take the
+// along-tangent `v` interpolated between its ends, so the free end of a flat
+// sheet stays a straight edge. No-op without `v`.
+function withChordSkew(flatSection) {
+  if (!flatSection || flatSection.length < 3) return flatSection;
+  const first = flatSection[0];
+  const last = flatSection[flatSection.length - 1];
+  if (!first.v && !last.v) return flatSection;
+  const v0 = first.v ?? 0;
+  const v1 = last.v ?? 0;
+  const chord = Math.hypot(last.u - first.u, last.w - first.w);
+  if (chord < EPS) return flatSection;
+  return flatSection.map((c, i) => {
+    if (i === 0 || i === flatSection.length - 1) return c;
+    const k = Math.hypot(c.u - first.u, c.w - first.w) / chord;
+    return { u: c.u, w: c.w, v: v0 + (v1 - v0) * k };
+  });
+}
+
 // Quad-strip arrays of the 3D sweep: each visible segment connects the rings
 // at its endpoints; interior joints get one mitered ring shared by both
 // segments (continuous surface). Fold-backs (tangents nearly opposite) fall
@@ -266,13 +367,20 @@ export function buildSweepArrays3d(
   let v = 0;
 
   const hasFlat = (flat?.size ?? 0) > 0;
-  const flatSection = hasFlat ? getFlatSection(section, ["u", "w"]) : null;
+  const flatSection = hasFlat
+    ? withChordSkew(getFlatSection(section, ["u", "w"]))
+    : null;
   const isFlat = (i) => hasFlat && flat.has(i);
   const isSwept = (i) => i >= 0 && !hidden.has(i) && Boolean(segFrames[i]);
   const prevIndexOf = (i) => (i > 0 ? i - 1 : closeLine ? segCount - 1 : -1);
   const nextIndexOf = (i) => (i + 1 < segCount ? i + 1 : closeLine ? 0 : -1);
 
-  const offsetIn = (frame, c) => add(scale(frame.n, c.u), scale(frame.b, c.w));
+  // `v` (skewed profile plane) only shows on unmitered rings: the miter
+  // projects along the tangent.
+  const offsetIn = (frame, c) => {
+    const d = add(scale(frame.n, c.u), scale(frame.b, c.w));
+    return c.v ? add(d, scale(frame.t, c.v)) : d;
+  };
   const pushRing = (P, offsets) => {
     const base = v;
     for (const off of offsets) {

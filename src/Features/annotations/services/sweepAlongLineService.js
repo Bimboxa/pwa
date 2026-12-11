@@ -55,6 +55,14 @@ import {
 // vertical elevation lands upright on the plan. Cross-base-map conversion
 // needs every base map involved scaled (`meterByPx`).
 //
+// Replacement (`replaceProfile`, the default of the helper — its switch
+// « Créer une nouvelle annotation pour l'extrusion » turns it off): the swept
+// annotation takes the place of the drawn profile, which is soft-deleted in
+// the same undo group. Never applied to a reusable « Profil » (annotation or
+// template flagged `isProfile`, see isReusableSweepProfile). The result keeps
+// `sweepSources`: the refresh then only recopies the guide ring and keeps the
+// profile line as is.
+//
 // Template: the profile's annotationTemplate props (getNewAnnotationProps…),
 // forced to POLYLINE; a templateless profile gives a templateless result that
 // copies the profile's style props. The result is never `isProfile` itself.
@@ -81,6 +89,12 @@ export const SWEEP_ERROR_MESSAGES = {
     "Pour extruder entre fonds de plan, le profil, le guide et le fond de plan sélectionné doivent être mis à l'échelle.",
   NOT_A_SWEEP: "Cette annotation n'est pas une extrusion le long d'une ligne.",
 };
+
+// A « Profil » meant to be reused (annotation.isProfile, or a template
+// flagged isProfile): never replaced by its extrusion.
+export function isReusableSweepProfile(profile, template) {
+  return Boolean(profile?.isProfile || template?.isProfile);
+}
 
 export function getSweepMode(profile) {
   const hasBasePoint = (profile?.points ?? []).some((r) => r?.isBasePoint);
@@ -375,6 +389,7 @@ export async function createSweepAlongLineService({
   profileAnnotationId,
   guideAnnotationId,
   targetBaseMapId = null,
+  replaceProfile = false,
   dispatch,
 }) {
   if (!profileAnnotationId || !guideAnnotationId) {
@@ -440,7 +455,14 @@ export async function createSweepAlongLineService({
       ? await getSeedSegmentIndex(guide, profile, frames)
       : 0;
 
+  const profileTemplate = profile.annotationTemplateId
+    ? await db.annotationTemplates.get(profile.annotationTemplateId)
+    : null;
+  const shouldReplaceProfile =
+    replaceProfile && !isReusableSweepProfile(profile, profileTemplate);
+
   let profileApplied = mode === SWEEP_MODE_IN_PLACE;
+  let profileReplaced = false;
   await withUndoGroup(async () => {
     await db.transaction(
       "rw",
@@ -468,10 +490,17 @@ export async function createSweepAlongLineService({
       });
       profileApplied = Number.isInteger(idx);
     }
+    // The extrusion replaces the drawn profile — only once the profile made
+    // it onto the result. Soft delete (middleware); its points stay so the
+    // undo restores it whole.
+    if (shouldReplaceProfile && profileApplied) {
+      await db.annotations.delete(profileAnnotationId);
+      profileReplaced = true;
+    }
   });
 
   if (dispatch) dispatch(triggerAnnotationsUpdate());
-  return { annotationId: id, mode, profileApplied };
+  return { annotationId: id, mode, profileApplied, profileReplaced };
 }
 
 // IN_PLACE refresh of a mirrored line: the fresh copy of the profile's

@@ -672,6 +672,7 @@ const InteractionLayer = forwardRef(({
   const subtractPermanently = useSelector((s) => s.mapEditor.subtractPermanently);
   // « Extruder le long d'une ligne » pick mode (this polyline is the profile; the clicked annotation is the guide)
   const sweepProfileAnnotationId = useSelector((s) => s.mapEditor.sweepProfileAnnotationId);
+  const sweepCreateNewAnnotation = useSelector((s) => s.mapEditor.sweepCreateNewAnnotation);
   // Business-object link mode (clicks toggle links to this "Ouvrages" object)
   const linkingBusinessObjectId = useSelector((s) => s.businessObjects.linkingBusinessObjectId);
   const linkingMode = useSelector((s) => s.businessObjects.linkingMode);
@@ -6844,6 +6845,9 @@ const InteractionLayer = forwardRef(({
         // Created on the base map selected in the Dessin module (the main
         // one in 2D), whatever base maps the profile and the guide live on.
         targetBaseMapId: calibrationBaseMap?.id ?? null,
+        // Helper switch « Créer une nouvelle annotation pour l'extrusion »
+        // off (default): the extrusion replaces the drawn profile.
+        replaceProfile: !sweepCreateNewAnnotation,
         dispatch,
       });
       if (result?.error) {
