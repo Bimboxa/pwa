@@ -1966,6 +1966,11 @@ export default function MainThreedEditor() {
                 profileAnnotationId: sweepProfileId,
                 guideAnnotationId: nodeId,
                 targetBaseMapId: sweepTargetBaseMapIdRef.current,
+                // Helper switch « Créer une nouvelle annotation pour
+                // l'extrusion » off (default): the extrusion replaces the
+                // drawn profile.
+                replaceProfile:
+                  !store.getState().mapEditor.sweepCreateNewAnnotation,
                 dispatch,
               }).then(async (result) => {
                 if (result?.error) {

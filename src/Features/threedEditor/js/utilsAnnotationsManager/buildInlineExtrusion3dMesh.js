@@ -26,6 +26,9 @@ export default function buildInlineExtrusion3dMesh({
   hiddenSegmentsIdx = [],
   flatSegmentsIdx = [],
   closeLine = false,
+  // Sweep « in place »: a skewed planar profile keeps its plane (see
+  // getSweep3dSetup).
+  keepProfilePlane = false,
   gridEdgeThresholdDeg = 1,
 }) {
   const hidden = new Set(hiddenSegmentsIdx ?? []);
@@ -34,6 +37,7 @@ export default function buildInlineExtrusion3dMesh({
     profilePoints: profilePointsLocal3d,
     hidden,
     closeLine,
+    keepProfilePlane,
   });
   if (!setup) return null;
   const frames = computeSegmentFrames3d(

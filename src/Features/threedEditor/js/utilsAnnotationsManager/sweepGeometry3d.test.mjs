@@ -8,6 +8,7 @@ import {
   getSweep3dSetup,
   getSweepArea3d,
   hasVerticalGuideOffsets,
+  isSkewedSweepProfile,
 } from "./sweepGeometry3d.js";
 
 const near = (a, b, eps = 1e-6) =>
@@ -297,4 +298,175 @@ test("oblique vertical profile on a flat guide is swung perpendicular, chord kep
     ),
     1
   );
+});
+
+// Sweep « in place » with a skewed profile plane: flat L guide (+x then +y),
+// profile in the vertical plane x − y = 2 (45° to the first segment).
+const flatGuide = [
+  { x: 0, y: 0, z: 0 },
+  { x: 10, y: 0, z: 0 },
+  { x: 10, y: 10, z: 0 },
+];
+const skewedProfile = [
+  { x: 2, y: 0, z: 0 },
+  { x: 3, y: 1, z: 0 },
+  { x: 3, y: 1, z: 2 },
+];
+
+test("skewed planar profile: rotated by default, kept with keepProfilePlane", () => {
+  const args = { guidePoints: flatGuide, profilePoints: skewedProfile };
+  const rotated = getSweep3dSetup(args);
+  assert.equal(rotated.skewed, false);
+  assert.ok(rotated.section.every((c) => c.v === undefined));
+  // Rotated onto the tangent: true width √2 across the guide.
+  near(Math.hypot(rotated.section[1].u, rotated.section[1].w), Math.SQRT2);
+
+  const kept = getSweep3dSetup({ ...args, keepProfilePlane: true });
+  assert.equal(kept.skewed, true);
+  assert.equal(kept.segIndex, 0);
+  assert.deepEqual(
+    kept.section.map((c) => Math.round(c.v * 1e6) / 1e6),
+    [0, 1, 1]
+  );
+  assert.equal(isSkewedSweepProfile(args), true);
+});
+
+test("skewed profile is translated along the guide, joints mitered", () => {
+  const setup = getSweep3dSetup({
+    guidePoints: flatGuide,
+    profilePoints: skewedProfile,
+    keepProfilePlane: true,
+  });
+  const hidden = new Set();
+  const frames = computeSegmentFrames3d(
+    flatGuide,
+    hidden,
+    false,
+    setup.segIndex,
+    setup.frame
+  );
+  const { positions } = buildSweepArrays3d(
+    flatGuide,
+    frames,
+    hidden,
+    setup.section,
+    false
+  );
+  const expected = [
+    // Start ring: the drawn profile translated by −2 along x.
+    [0, 0, 0],
+    [1, 1, 0],
+    [1, 1, 2],
+    // Joint: mitered in the bisector plane x + y = 10.
+    [10, 0, 0],
+    [9, 1, 0],
+    [9, 1, 2],
+    // End ring: the skew turned with the guide.
+    [10, 10, 0],
+    [9, 11, 0],
+    [9, 11, 2],
+  ];
+  assert.equal(positions.length, expected.length * 3);
+  expected.forEach(([x, y, z], i) => {
+    const q = vertexAt(positions, i);
+    near(q.x, x);
+    near(q.y, y);
+    near(q.z, z);
+  });
+});
+
+test("keepProfilePlane leaves ⟂, parallel, collinear and warped profiles alone", () => {
+  const skewed = (profilePoints) =>
+    isSkewedSweepProfile({ guidePoints: flatGuide, profilePoints });
+  // Plane ⟂ to the guide.
+  assert.equal(
+    skewed([
+      { x: 2, y: 0, z: 0 },
+      { x: 2, y: 1, z: 0 },
+      { x: 2, y: 1, z: 2 },
+    ]),
+    false
+  );
+  // Plane containing the tangent (drawn flat on the guide's plane).
+  assert.equal(
+    skewed([
+      { x: 2, y: 0, z: 0 },
+      { x: 3, y: 1, z: 0 },
+      { x: 4, y: 1, z: 0 },
+    ]),
+    false
+  );
+  // Collinear: no plane.
+  assert.equal(
+    skewed([
+      { x: 2, y: 0, z: 0 },
+      { x: 3, y: 1, z: 0 },
+    ]),
+    false
+  );
+  // Not coplanar.
+  assert.equal(
+    skewed([
+      { x: 2, y: 0, z: 0 },
+      { x: 3, y: 1, z: 0 },
+      { x: 3, y: 1, z: 2 },
+      { x: 5, y: 1, z: 2 },
+    ]),
+    false
+  );
+});
+
+// The user's case: crenel profile drawn on a vertical base map (plane
+// x = const), guide starting ON its last-but-one vertex and going down
+// obliquely. The crenel's Newell normal cancels out exactly — it must still
+// read as a plane, and the sweep must pass through the drawn profile.
+test("crenel profile (cancelled Newell normal) keeps its skewed plane", () => {
+  const k = 0.008466666666666666;
+  const crenelGuide = [
+    { x: 649.449 * k, y: 1467.551 * k, z: 2 + 5 },
+    { x: 1287.873 * k, y: 1577.607 * k, z: 2 },
+  ];
+  const crenel = [
+    [1231.331, 5],
+    [1231.331, 4.000000000000001],
+    [1349.441, 4.000000000000001],
+    [1349.441, 4.999999999999998],
+    [1467.551, 4.999999999999998],
+    [1467.551, 4.000000000000001],
+  ].map(([y, h]) => ({ x: 649.449 * k, y: y * k, z: 2 + h }));
+  const args = { guidePoints: crenelGuide, profilePoints: crenel };
+  assert.equal(isSkewedSweepProfile(args), true);
+
+  const setup = getSweep3dSetup({ ...args, keepProfilePlane: true });
+  const hidden = new Set();
+  const frames = computeSegmentFrames3d(
+    crenelGuide,
+    hidden,
+    false,
+    setup.segIndex,
+    setup.frame
+  );
+  const { positions } = buildSweepArrays3d(
+    crenelGuide,
+    frames,
+    hidden,
+    setup.section,
+    false
+  );
+  const move = {
+    x: crenelGuide[1].x - crenelGuide[0].x,
+    y: crenelGuide[1].y - crenelGuide[0].y,
+    z: crenelGuide[1].z - crenelGuide[0].z,
+  };
+  crenel.forEach((p, i) => {
+    // Start ring = the drawn profile, end ring = its translation.
+    const a = vertexAt(positions, i);
+    const b = vertexAt(positions, crenel.length + i);
+    near(a.x, p.x);
+    near(a.y, p.y);
+    near(a.z, p.z);
+    near(b.x, p.x + move.x);
+    near(b.y, p.y + move.y);
+    near(b.z, p.z + move.z);
+  });
 });

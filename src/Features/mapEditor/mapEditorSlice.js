@@ -340,6 +340,7 @@ const mapEditorInitialState = {
   anchorSourceAnnotationId: null, // annotation ID whose extremities will be anchored
   subtractSourceAnnotationId: null, // POLYGON ID being carved; next clicked annotation becomes a subtraction
   subtractTargetAnnotationId: null, // annotation being SUBTRACTED; clicked annotations become the carved sources
+  sweepCreateNewAnnotation: false, // « Extruder le long d'une ligne »: false = the extrusion replaces the drawn profile, true = a new annotation is created and the profile kept
   sweepProfileAnnotationId: null, // POLYLINE used as PROFILE by « Extruder le long d'une ligne »; next clicked annotation is the guide
   subtractPermanently: false, // « Soustraire définitivement » (S): the picks are baked into the host mesh, no relation is kept
 
@@ -999,6 +1000,9 @@ export const mapEditorSlice = createSlice({
     // « Extruder le long d'une ligne » pick mode — the armed annotation is
     // the PROFILE, the next clicked annotation the guide (one shot). Exclusive
     // with the subtraction pick modes.
+    setSweepCreateNewAnnotation: (state, action) => {
+      state.sweepCreateNewAnnotation = Boolean(action.payload);
+    },
     setSweepProfileAnnotationId: (state, action) => {
       state.sweepProfileAnnotationId = action.payload;
       state.showLayerScreenCursor = Boolean(action.payload);
@@ -1339,6 +1343,7 @@ export const {
   setAnchorSourceAnnotationId,
   setSubtractSourceAnnotationId,
   setSubtractTargetAnnotationId,
+  setSweepCreateNewAnnotation,
   setSweepProfileAnnotationId,
   setSubtractPermanently,
   toggleSubtractPermanently,
