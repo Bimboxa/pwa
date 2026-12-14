@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setSelectedListingId } from "Features/businessObjects/businessObjectsSlice";
@@ -18,7 +18,9 @@ import activeListingCardSx from "../utils/activeListingCardSx";
 // side: the module's listings block on top (BandActiveBusinessObjectListing
 // — header, listings as rows, active listing band: create / rename / delete
 // / reorder) and the objects tree of the active listing below in a white
-// accent card (BusinessObjectsTree — add, edit, move, link…). Same content
+// accent card (BusinessObjectsTree — add, edit, move, link…). The tree's
+// search + mode toggle row is hosted in the grey area between both
+// (`toolbarContainer` portal), outside the scroll. Same content
 // as the module's left panel (PanelBusinessObjects), reachable while that
 // panel is hidden (fullscreen editors). typeKey: the business object type of
 // the module.
@@ -32,6 +34,11 @@ export default function SectionPopperBusinessObjects({ typeKey }) {
   const selectedListingId = useSelector(
     (s) => s.businessObjects.selectedListingId
   );
+
+  // state
+
+  // host element of the tree's search + mode toggle row
+  const [toolbarEl, setToolbarEl] = useState(null);
 
   // helpers
 
@@ -67,6 +74,19 @@ export default function SectionPopperBusinessObjects({ typeKey }) {
         />
       </Box>
 
+      {/* Search + mode toggle row of the tree (portal target), in the grey
+          area between the listing selector and the objects card. */}
+      <Box
+        ref={setToolbarEl}
+        sx={{
+          flexShrink: 0,
+          px: 1,
+          py: 1.5,
+          bgcolor: "background.default",
+          "&:empty": { display: "none" },
+        }}
+      />
+
       {/* Scrollable grey area (the popper Paper is white) holding the
           objects card of the active listing. */}
       <Box
@@ -89,6 +109,7 @@ export default function SectionPopperBusinessObjects({ typeKey }) {
             <BusinessObjectsTree
               listing={activeListing}
               filterByDisplayedBaseMaps
+              toolbarContainer={toolbarEl}
             />
           </Box>
         )}

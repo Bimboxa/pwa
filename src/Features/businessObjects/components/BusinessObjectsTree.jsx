@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
@@ -102,6 +103,12 @@ import compareSortIndex from "../utils/compareSortIndex";
 // `filterByBaseMapIds` (SCOPE / Viewer « Quantités » side): same narrowing
 // on the base maps resolved by the host (the popper's quantities base maps).
 
+// `toolbarContainer` (popper « Objets » side): DOM element of the host
+// receiving the search + mode toggle row (portal, dense variant) instead of
+// the top of the tree — the host shows it in its grey area, between the
+// listing selector and the objects card. null while the host element is not
+// mounted yet; undefined = row inside the tree.
+
 // sortable strategy keeping the non-dragged rows in place
 const noShiftStrategy = () => null;
 
@@ -111,6 +118,7 @@ export default function BusinessObjectsTree({
   expanded = false,
   filterByDisplayedBaseMaps = false,
   filterByBaseMapIds = null,
+  toolbarContainer,
 }) {
   const dispatch = useDispatch();
 
@@ -627,8 +635,43 @@ export default function BusinessObjectsTree({
 
   // render
 
+  const toolbarHosted = toolbarContainer !== undefined;
+
+  const toolbar = (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "stretch",
+        gap: toolbarHosted ? 0.75 : 1,
+        p: toolbarHosted ? 0 : 1,
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <SearchBar
+          value={searchText}
+          onChange={setSearchText}
+          placeholder={searchS}
+          fullWidth
+          dense={toolbarHosted}
+        />
+      </Box>
+      {isTree && (
+        <ToggleBusinessObjectsTreeMode
+          mode={effectiveMode}
+          onModeChange={handleModeChange}
+          dense={toolbarHosted}
+        />
+      )}
+    </Box>
+  );
+
   return (
     <Box>
+      {!expanded &&
+        toolbarHosted &&
+        toolbarContainer &&
+        createPortal(toolbar, toolbarContainer)}
+
       {/* Search, filter chips and level band stick to the top of the host's
           scroll area (the host card clips without scrolling). */}
       {!expanded && (
@@ -641,22 +684,7 @@ export default function BusinessObjectsTree({
             bgcolor: "background.paper",
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "stretch", gap: 1, p: 1 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <SearchBar
-                value={searchText}
-                onChange={setSearchText}
-                placeholder={searchS}
-                fullWidth
-              />
-            </Box>
-            {isTree && (
-              <ToggleBusinessObjectsTreeMode
-                mode={effectiveMode}
-                onModeChange={handleModeChange}
-              />
-            )}
-          </Box>
+          {!toolbarHosted && toolbar}
 
           {showStateFilter && (
             <ChipsBusinessObjectsStateFilter

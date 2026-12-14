@@ -14,6 +14,7 @@ export default function SearchBar({
   color,
   placeholder = "Recherche...",
   fullWidth = false,
+  dense = false,
 }) {
   const [focused, setFocused] = useState(false);
   const blurTimeout = useRef(null);
@@ -58,13 +59,17 @@ export default function SearchBar({
         InputProps={{
           startAdornment: !focused && (
             <InputAdornment position="start">
-              <SearchIcon />
+              <SearchIcon sx={dense ? { fontSize: 16 } : undefined} />
             </InputAdornment>
           ),
           endAdornment: value && (
             <InputAdornment position="end">
-              <IconButton onClick={handleClear} size="small">
-                <CloseIcon />
+              <IconButton
+                onClick={handleClear}
+                size="small"
+                sx={dense ? { p: 0.25 } : undefined}
+              >
+                <CloseIcon sx={dense ? { fontSize: 16 } : undefined} />
               </IconButton>
             </InputAdornment>
           ),
@@ -72,6 +77,11 @@ export default function SearchBar({
         sx={{
           transition: "width 0.3s ease",
           minWidth: focused || fullWidth ? "100%" : "200px",
+          // dense: 28px high bare field — no border, no fill
+          ...(dense && {
+            "& .MuiOutlinedInput-root": { height: 28, fontSize: 13 },
+            "& .MuiOutlinedInput-notchedOutline": { border: "none" },
+          }),
         }}
       />
       {onCreateClick && (

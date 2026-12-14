@@ -61,6 +61,8 @@ export default function PanelBusinessObjects({
 
   // quick text edition of the whole tree (replaces the tree view)
   const [quickEditOpen, setQuickEditOpen] = useState(false);
+  // host element of the tree's search + mode toggle row
+  const [toolbarEl, setToolbarEl] = useState(null);
 
   // helpers
 
@@ -166,7 +168,19 @@ export default function PanelBusinessObjects({
       )}
 
       {activeListing && !showWorkPackages && (
-        <Box sx={{ display: "flex", justifyContent: "flex-end", px: 1 }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.75,
+            px: 1,
+            py: 1.5,
+          }}
+        >
+          {/* Search + mode toggle row of the tree (portal target), in the
+              grey area between the listings and the objects card; empty
+              while the quick editor replaces the tree. */}
+          <Box ref={setToolbarEl} sx={{ flex: 1, minWidth: 0 }} />
           <Tooltip
             title={
               quickEditOpen ? "Retour à l'arbre" : "Édition rapide (texte)"
@@ -230,6 +244,7 @@ export default function PanelBusinessObjects({
               <BusinessObjectsTree
                 listing={activeListing}
                 filterByDisplayedBaseMaps
+                toolbarContainer={toolbarEl}
               />
             </Box>
           )}
