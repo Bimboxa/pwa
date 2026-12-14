@@ -146,8 +146,6 @@ const STANDARD_FEATURES = {
 // annotationLinks: the rows offer the "link annotations" picking mode
 // (relsBusinessObjectAnnotation). false for the phases, linked through
 // db.relsPhaseAnnotation by the phases strip.
-// defaultPropertiesTab: tab of the object properties panel opened when an
-// object of the type is selected ("PROPS" = Infos | "QTY" = Quantités).
 const FEATURE_DEFAULTS = {
   hoursBudget: false,
   color: false,
@@ -167,7 +165,6 @@ const FEATURE_DEFAULTS = {
   flat: false,
   phaseSelection: false,
   annotationLinks: true,
-  defaultPropertiesTab: "PROPS",
 };
 
 const BUSINESS_OBJECT_TYPES = [
@@ -237,7 +234,6 @@ const BUSINESS_OBJECT_TYPES = [
       legendStyle: true,
       code: false,
       autoNumbering: true,
-      defaultPropertiesTab: "QTY",
       locate: false,
       assignByGeometry: false,
       status: false,
