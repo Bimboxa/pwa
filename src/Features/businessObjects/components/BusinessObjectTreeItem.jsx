@@ -280,15 +280,20 @@ export default function BusinessObjectTreeItem({
     : "";
   // Articles: quantity computed from the linked annotations, else the
   // reference quantity (refQty, greyed), else the bare unit (greyed). A
-  // unit-less row (a title, typically) shows nothing.
+  // unit-less row (a title, typically) shows a greyed dash, so its action
+  // buttons replace it on hover like on the other rows.
   const unitText = getBusinessObjectUnitText(businessObject.unit);
   const hasRefQty = Number.isFinite(businessObject.refQty);
   const articleQtyLabel =
     qtyLabel ??
-    (hasQuantities && unitText
-      ? `${
-          hasRefQty ? formatBusinessObjectNumber(businessObject.refQty, 1) : "–"
-        } ${unitText}`
+    (hasQuantities
+      ? unitText
+        ? `${
+            hasRefQty
+              ? formatBusinessObjectNumber(businessObject.refQty, 1)
+              : "–"
+          } ${unitText}`
+        : "–"
       : null);
   const rightLabel = hasHoursBudget ? hoursLabel : articleQtyLabel;
   const rightLabelMuted = !hasHoursBudget && !qtyLabel;
