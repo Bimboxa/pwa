@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import db from "App/db/db";
 
 import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
+import { useBusinessObjectSoloAnnotations } from "./useBusinessObjectSoloAnnotationIdSet";
 
 import blendLegendLayers from "Features/legend/utils/blendLegendLayers";
 
@@ -23,6 +24,9 @@ const DEFAULT_COLOR = "#7b1fa2";
 //   (viewers.legendListingId);
 // - the parts of the object armed in the picking mode, whatever the legend —
 //   what the link brush toggles.
+// While an object is SOLO (businessObjects.soloBusinessObjectId), only its
+// parts and its descendants' are drawn — the parts of the other objects
+// leave the view like their annotations do (the armed object's stay).
 // => [{...part (useBusinessObjectPartLinks), color, isExcluded, legend}]
 // An included part takes the colour of its object, an excluded one is grey.
 // legend: the object's legend style (blendLegendLayers of its colour +
@@ -41,6 +45,12 @@ export default function useDisplayedBusinessObjectPartLinks({
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
+  const soloBusinessObjectId = useSelector(
+    (s) => s.businessObjects.soloBusinessObjectId ?? null
+  );
+  const { objectIdSet: soloObjectIdSet } = useBusinessObjectSoloAnnotations(
+    enabled ? soloBusinessObjectId : null
+  );
   const isOn = enabled && Boolean(legendListingId || linkingBusinessObjectId);
 
   const parts = useBusinessObjectPartLinks({ enabled: isOn });
@@ -51,10 +61,20 @@ export default function useDisplayedBusinessObjectPartLinks({
         ? parts.filter(
             (part) =>
               part.businessObjectId === linkingBusinessObjectId ||
-              (legendListingId && part.listingId === legendListingId)
+              (legendListingId &&
+                part.listingId === legendListingId &&
+                (!soloBusinessObjectId ||
+                  soloObjectIdSet.has(part.businessObjectId)))
           )
         : EMPTY,
-    [isOn, parts, legendListingId, linkingBusinessObjectId]
+    [
+      isOn,
+      parts,
+      legendListingId,
+      linkingBusinessObjectId,
+      soloBusinessObjectId,
+      soloObjectIdSet,
+    ]
   );
 
   const objectIdsKey = [...new Set(shown.map((part) => part.businessObjectId))]
