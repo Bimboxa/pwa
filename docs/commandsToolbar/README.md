@@ -172,11 +172,18 @@ editor grid (metric grid over the current base map, snap target while drawing
 / moving), its small arrow opening the cell size and « Grille dynamique »
 options — see `docs/editorGrid/README.md`.
 
-The « Repère » group (3D only, `PLACE_AXES` / `TOGGLE_AXES` / `RESET_AXES`)
-drives the user frame of the 3D editor (`threedEditor.axesSettings`, a device
-preference): « Orienter le repère » is a 2-click tool
+The « Repère » section (3D only) drives the user frame of the 3D editor
+(`threedEditor.axesSettings`, a device preference). « Afficher le repère »
+(`TOGGLE_AXES`) toggles the in-scene axes: it stands alone before the group,
+always visible (`keepOnSelection`). The group holds `PLACE_AXES` /
+`GEOLOCATE_AXES` / `RESET_AXES`: « Orienter le repère » is a 2-click tool
 (`Features/threedAxesPlacement`: origin, then X axis direction, the in-scene
-axes rotating live), « Afficher le repère » toggles the in-scene axes and
+axes rotating live), « Géolocaliser le repère » opens a dialog
+(`Features/geolocation`: GPS position of the frame origin + compass bearing of
+its X axis, typed in or deduced from a geolocated base map; stored on the
+project as the geolocation of the world frame, `project.geolocation = { lat,
+lng, northYawDeg }`, so the values of the user frame follow it when it moves;
+a satellite capture is placed from it, and the first one sets it) and
 « Réinitialiser le repère » puts the frame back to the world origin with no
 rotation. The frame origin is a snappable point of every 3D tool while the
 axes are shown.

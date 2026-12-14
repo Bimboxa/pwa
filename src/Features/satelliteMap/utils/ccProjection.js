@@ -82,6 +82,26 @@ export function primeVerticalRadius(latDeg) {
   return A / Math.sqrt(1 - E2 * s * s);
 }
 
+/** Meridional radius of curvature M(φ) on GRS80. */
+export function meridionalRadius(latDeg) {
+  const s = Math.sin((latDeg * Math.PI) / 180);
+  return (A * (1 - E2)) / Math.pow(1 - E2 * s * s, 1.5);
+}
+
+/**
+ * Grid convergence at { lat, lng }: angle (degrees) from CC grid north to
+ * true north, positive counter-clockwise seen from above (true north leans
+ * to the left of an image oriented to grid north, east of the 3° central
+ * meridian). Computed numerically from a small step along the meridian;
+ * ≈ (λ − 3°)·sin(φ0).
+ */
+export function getCcGridConvergenceDeg(epsg, { lat, lng }) {
+  const dDeg = 1e-4;
+  const p0 = projectToCc(epsg, { lat: lat - dDeg / 2, lng });
+  const p1 = projectToCc(epsg, { lat: lat + dDeg / 2, lng });
+  return (Math.atan2(-(p1.x - p0.x), p1.y - p0.y) * 180) / Math.PI;
+}
+
 /**
  * Point scale factor k = (grid length) / (ground length) at { lat, lng },
  * computed numerically along a parallel (conformal → same in all

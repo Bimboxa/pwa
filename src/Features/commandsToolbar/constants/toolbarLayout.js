@@ -37,16 +37,19 @@ const GRID_SECTION = {
   ],
 };
 
-// user frame (3D editor): orient / show / reset the axes
+// user frame (3D editor): show / hide the axes — stands alone, always
+// visible (never behind the last-used primary slot of the group) — then
+// orient / geolocate / reset
 const AXES_SECTION = {
   key: "AXES",
   label: "Repère",
   entries: [
+    "TOGGLE_AXES",
     {
       type: "group",
       key: "AXES",
       label: "Repère",
-      commandKeys: ["PLACE_AXES", "TOGGLE_AXES", "RESET_AXES"],
+      commandKeys: ["PLACE_AXES", "GEOLOCATE_AXES", "RESET_AXES"],
     },
   ],
 };

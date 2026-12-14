@@ -19,6 +19,8 @@ import {
 } from "@mui/material";
 
 import useSelectedBaseMap from "Features/baseMaps/hooks/useSelectedBaseMap";
+import useProjectGeolocation from "Features/geolocation/hooks/useProjectGeolocation";
+import { getFrameGeolocation } from "Features/geolocation/utils/frameGeolocation";
 import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import {
   AXIS_COLORS,
@@ -56,6 +58,8 @@ export default function SectionAxes3d() {
   const originHelperS =
     "Placé avec la commande « Orienter le repère » de la barre de commandes (1er clic : centre, 2ème clic : direction de l'axe X). Le centre est accrochable comme un sommet.";
   const resetS = "Réinitialiser le repère";
+  const geolocationS = "Géolocalisation";
+  const azimuthS = "azimut X";
 
   // data
 
@@ -64,6 +68,13 @@ export default function SectionAxes3d() {
   const [ox, oy, oz] = origin ?? [0, 0, 0];
   const userOrigin = toUserCoords({ x: ox, y: oy, z: oz });
   const frameIsDefault = isAxesFrameDefault(axesSettings);
+
+  // derived from the geolocation of the world frame (project): follows the
+  // frame when it is moved or turned
+  const { value: geolocation } = useProjectGeolocation();
+  const frameGeolocation = geolocation
+    ? getFrameGeolocation(geolocation, { origin, yawDeg })
+    : null;
 
   const selectedBaseMap = useSelectedBaseMap();
   const baseMapAngleDeg = selectedBaseMap
@@ -239,6 +250,15 @@ export default function SectionAxes3d() {
         </Box>
         {` ${formatM(userOrigin.z)}`}
       </Typography>
+      {frameGeolocation && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block", mb: 1 }}
+        >
+          {`${geolocationS} : ${frameGeolocation.lat.toFixed(6)}, ${frameGeolocation.lng.toFixed(6)} · ${azimuthS} ${frameGeolocation.azimuthXDeg.toFixed(1)}°`}
+        </Typography>
+      )}
       <Button
         size="small"
         variant="outlined"
