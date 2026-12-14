@@ -52,6 +52,8 @@ export default async function pickHostPartForBusinessObjectLinkService({
           : PART_LINK_MODE.INCLUDE,
       projectId: state.projects.selectedProjectId,
       scopeId: state.scopes.selectedScopeId,
+      // edges: segment / continuous edges / whole annotation
+      edgeScopeMode: state.mapEditor.edgeScopeMode,
     });
     if (!result.action) {
       warn(

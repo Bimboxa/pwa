@@ -6,8 +6,13 @@ import { withUndoGroup } from "App/db/undoManager";
 import { MESH_PAINT_SYNC_STATES } from "Features/meshPaint/constants/meshPaintConstants";
 import { loadHostPartsContext } from "Features/hostParts/services/hostPartRows";
 
+import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
+import { HOST_PART_KIND_SEGMENT } from "Features/hostParts/constants/hostPartConstants";
+import getHostPartScopeSegments from "Features/hostParts/utils/getHostPartScopeSegments";
+
 import {
   PART_LINK_MODE,
+  planBusinessObjectPartScope,
   planBusinessObjectPartToggle,
 } from "../utils/businessObjectPartLinks";
 import {
@@ -34,6 +39,10 @@ import {
  * @param {string} params.partKey getZoneKey / getSegmentKey of the part.
  * @param {string} params.businessObjectId
  * @param {"INCLUDE"|"EXCLUDE"} params.mode
+ * @param {string} [params.edgeScopeMode] segments only (EDGE_SCOPE_MODES):
+ *   « continuous » / « annotation » — the click covers the segments of
+ *   getHostPartScopeSegments; the clicked one decides for all
+ *   (planBusinessObjectPartScope).
  * @returns {Promise<{action: "ADDED"|"REMOVED"|"REPLACED"|null, id, reason?}>}
  */
 export default async function toggleBusinessObjectHostPartLinkService({
@@ -45,6 +54,7 @@ export default async function toggleBusinessObjectHostPartLinkService({
   projectId,
   scopeId,
   ensure = false,
+  edgeScopeMode = EDGE_SCOPE_MODES.SEGMENT,
 }) {
   const refuse = (reason) => ({ action: null, id: null, reason });
   if (!hostId || !partKey) return refuse("NO_CANDIDATE");
@@ -82,6 +92,65 @@ export default async function toggleBusinessObjectHostPartLinkService({
     businessObject,
   });
 
+  const now = new Date().toISOString();
+  const toRow = (rowKind, rowPart) => ({
+    id: nanoid(),
+    projectId: projectId ?? host.projectId ?? null,
+    scopeId: scopeId ?? null,
+    listingId: businessObject.listingId,
+    annotationTemplateId: null,
+    businessObjectId: businessObject.id,
+    linkMode,
+    hostAnnotationId: host.id,
+    baseMapId: host.baseMapId,
+    ...buildHostPartLinkFields({
+      kind: rowKind,
+      part: rowPart,
+      z: Number(host.offsetZ) || 0,
+    }),
+    paintedAt: now,
+    sync: {
+      state: MESH_PAINT_SYNC_STATES.OK,
+      geomHash: null,
+      syncedAt: now,
+    },
+  });
+
+  // edge scope: the click covers several segments of the host
+  if (
+    kind === HOST_PART_KIND_SEGMENT &&
+    !ensure &&
+    edgeScopeMode !== EDGE_SCOPE_MODES.SEGMENT
+  ) {
+    const scopeSegments = getHostPartScopeSegments(
+      [...index.segmentByKey.values()],
+      part.key,
+      edgeScopeMode
+    );
+    const plan = planBusinessObjectPartScope({
+      items: scopeSegments.map((segment) => ({
+        candidate: segment,
+        matches: findHostPartLinkMatches(
+          rows,
+          { hostAnnotationId: host.id, kind, key: segment.key },
+          index
+        ),
+      })),
+      mode: linkMode,
+      hostFeedsObject,
+    });
+    if (!plan.action) return refuse(plan.reason);
+    const newRows = plan.add.map((item) => toRow(kind, item.candidate));
+    await withUndoGroup(() =>
+      db.transaction("rw", db.meshPaints, async () => {
+        if (plan.deleteIds.length > 0)
+          await db.meshPaints.bulkDelete(plan.deleteIds);
+        if (newRows.length > 0) await db.meshPaints.bulkAdd(newRows);
+      })
+    );
+    return { action: plan.action, id: newRows[0]?.id ?? null };
+  }
+
   const { action, deleteIds, add, reason } = planBusinessObjectPartToggle({
     matches,
     mode: linkMode,
@@ -90,31 +159,7 @@ export default async function toggleBusinessObjectHostPartLinkService({
   });
   if (!action) return refuse(reason);
 
-  const now = new Date().toISOString();
-  const row = add
-    ? {
-        id: nanoid(),
-        projectId: projectId ?? host.projectId ?? null,
-        scopeId: scopeId ?? null,
-        listingId: businessObject.listingId,
-        annotationTemplateId: null,
-        businessObjectId: businessObject.id,
-        linkMode,
-        hostAnnotationId: host.id,
-        baseMapId: host.baseMapId,
-        ...buildHostPartLinkFields({
-          kind,
-          part,
-          z: Number(host.offsetZ) || 0,
-        }),
-        paintedAt: now,
-        sync: {
-          state: MESH_PAINT_SYNC_STATES.OK,
-          geomHash: null,
-          syncedAt: now,
-        },
-      }
-    : null;
+  const row = add ? toRow(kind, part) : null;
 
   await withUndoGroup(() =>
     db.transaction("rw", db.meshPaints, async () => {

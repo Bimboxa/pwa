@@ -51,6 +51,8 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
 
   const partType = useSelector(selectLinkBrushPartType);
   const parts = useDisplayedBusinessObjectPartLinks();
+  // edges: what one click covers (ToggleEdgeScope of the link helper)
+  const edgeScopeMode = useSelector((s) => s.mapEditor.edgeScopeMode);
   const patternIdPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
   // helpers
@@ -184,7 +186,14 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
         )}
       </g>
       {/* keyed by kind: the hover layer caches the parts of that kind */}
-      {kind && <HostPartHoverLayer key={kind} hosts={brushHosts} kind={kind} />}
+      {kind && (
+        <HostPartHoverLayer
+          key={kind}
+          hosts={brushHosts}
+          kind={kind}
+          edgeScopeMode={partType === "EDGE" ? edgeScopeMode : null}
+        />
+      )}
     </>
   );
 }
