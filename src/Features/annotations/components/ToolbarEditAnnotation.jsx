@@ -36,6 +36,7 @@ import useNavigateThreedCameraToAnnotation from "Features/threedEditor/hooks/use
 import {
   Box,
   ButtonBase,
+  Chip,
   IconButton,
   Menu,
   Paper,
@@ -902,6 +903,23 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
               borderColor: "divider",
             }}
           >
+            {/* Alert: the annotation is frozen into a 3D mesh (isMesh3d) */}
+            {selectedAnnotation?.isMesh3d && (
+              <Tooltip title="Maille 3D">
+                <Chip
+                  label="3D"
+                  size="small"
+                  color="secondary"
+                  sx={{
+                    mr: "auto",
+                    height: 18,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    "& .MuiChip-label": { px: 0.75 },
+                  }}
+                />
+              </Tooltip>
+            )}
             <AnnotationMeasurements
               annotation={selectedAnnotation}
               part={part}
