@@ -19,8 +19,9 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // ---------------------------------------------------------------------------
 // SectionTemplatePaintedParts — « Parties peintes » of the template detail
 // view (PanelTemplateAnnotations): the faces / edges painted with this
-// template by the 3D brush (MESH_BRUSH). A row click highlights the part and
-// frames it in 3D (meshPaint slice → 3D layer); the hover delete removes the
+// template by the 3D brush (MESH_BRUSH). A row click highlights the part in
+// 3D, the hover « focus » button frames it (meshPaint slice → 3D layer); the
+// hover delete removes the
 // paint (undoable). Counted parts first, then orphans / conflicts.
 // ---------------------------------------------------------------------------
 
@@ -109,6 +110,14 @@ export default function SectionTemplatePaintedParts({
 
   // handlers
 
+  // Row click: highlight only (a second click drops it) — the camera stays.
+  const handleHighlightPaint = (part) => {
+    const isOn = highlightedPaintId !== part.id;
+    ownHighlightRef.current = isOn;
+    dispatch(setHighlightedMeshPaintId(isOn ? part.id : null));
+  };
+
+  // Focus button: highlight + frame the paint in 3D.
   const handleFocus = (part) => {
     ownHighlightRef.current = true;
     dispatch(requestMeshPaintFocus(part.id));
@@ -176,7 +185,8 @@ export default function SectionTemplatePaintedParts({
             canFocus={isThreedEditor}
             canDelete={canDeleteBase && !isLinkedListing(part.listingId)}
             showBaseMapName={isAllScope}
-            onClick={handleFocus}
+            onClick={handleHighlightPaint}
+            onFocus={handleFocus}
             onDelete={handleDelete}
           />
         ))}

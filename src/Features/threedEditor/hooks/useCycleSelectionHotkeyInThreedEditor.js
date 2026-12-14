@@ -11,12 +11,14 @@ import {
   setShowAnnotationsProperties,
 } from "Features/selection/selectionSlice";
 import { clearSubSelection } from "Features/threedEditor/threedEditorSlice";
+import { setHighlightedMeshPaintId } from "Features/meshPaint/meshPaintSlice";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
 import { getNextPickStackItem } from "Features/selection/services/pickStackStore";
 import isEditableTarget from "Features/commandsToolbar/utils/isEditableTarget";
+import { getSelectedMeshPaintId } from "Features/meshPaint/utils/meshPaintPartId";
 
 export const THREED_PICK_STACK_VIEWER = "3D";
 
@@ -25,6 +27,10 @@ export const THREED_PICK_STACK_VIEWER = "3D";
  * last click ray (pickStackStore, recorded by MainThreedEditor's click): the
  * click selects the nearest one, Tab the next one behind it, wrapping. This
  * is how an annotation sharing a face with a bigger one gets selected.
+ *
+ * A click on a painted part (« Pinceau », db.meshPaints) puts the part first
+ * and its host annotation second: Tab toggles part → host → (annotations
+ * behind) → part.
  *
  * Only while the single selected annotation is part of that stack and no
  * drawing tool is armed (Tab then belongs to useDrawingToolHotkeys).
@@ -52,7 +58,11 @@ export default function useCycleSelectionHotkeyInThreedEditor() {
 
       const next = getNextPickStackItem({
         viewer: THREED_PICK_STACK_VIEWER,
-        currentId: current.id,
+        // A selected painted part shares its host's id: its part id is its
+        // key in the stack.
+        currentId: getSelectedMeshPaintId(current)
+          ? current.partId
+          : current.id,
         direction: e.shiftKey ? -1 : 1,
       });
       if (!next) return;
@@ -75,6 +85,7 @@ export default function useCycleSelectionHotkeyInThreedEditor() {
       dispatch(setSelectedItem(item));
       dispatch(setShowAnnotationsProperties(true));
       dispatch(clearSubSelection());
+      dispatch(setHighlightedMeshPaintId(getSelectedMeshPaintId(item)));
       if (position) {
         dispatch(setAnnotationToolbarPosition(position));
         dispatch(setAnnotationsToolbarPosition(position));

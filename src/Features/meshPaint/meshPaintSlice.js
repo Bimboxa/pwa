@@ -5,9 +5,10 @@ import { createSlice } from "@reduxjs/toolkit";
 const meshPaintSlice = createSlice({
   name: "meshPaint",
   initialState: {
-    // Painted part highlighted in 3D from the template detail list (null:
-    // none). Not a selection item on purpose: selection poppers / delete
-    // hotkeys stay untouched.
+    // Painted part highlighted in 3D (null: none): from a row of the
+    // « Parties peintes » lists (highlight only, the selection is untouched),
+    // or the part SELECTED by a 3D click — then it is also the sub-selection
+    // of its host in the selection slice (utils/meshPaintPartId.js).
     highlightedPaintId: null,
     // Bumped by requestMeshPaintFocus: the 3D layer frames the highlighted
     // paint once per bump.
