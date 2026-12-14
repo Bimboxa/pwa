@@ -151,6 +151,8 @@ export default function ButtonBusinessObjectLinkTool({ businessObject }) {
   return (
     <>
       <Box
+        // is-on: armed, or its menu open — the row keeps its actions shown
+        className={isOn ? "business-object-link-tool is-on" : undefined}
         sx={(theme) => ({
           display: "flex",
           alignItems: "center",
