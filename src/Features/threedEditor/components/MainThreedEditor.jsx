@@ -9,6 +9,9 @@ import useAutoLoadMapsInThreedEditor from "../hooks/useAutoLoadMapsInThreedEdito
 import useAutoLoadPhotoPlansInThreedEditor from "../hooks/useAutoLoadPhotoPlansInThreedEditor";
 import useAutoLoadAnnotationsInThreedEditor from "../hooks/useAutoLoadAnnotationsInThreedEditor";
 import useDeleteAnnotationOnKeyboardInThreedEditor from "../hooks/useDeleteAnnotationOnKeyboardInThreedEditor";
+import useCycleSelectionHotkeyInThreedEditor, {
+  THREED_PICK_STACK_VIEWER,
+} from "../hooks/useCycleSelectionHotkeyInThreedEditor";
 import useApplyBaseMapOpacityIn3d from "../hooks/useApplyBaseMapOpacityIn3d";
 import useApplyBaseMapVisibilityIn3d from "../hooks/useApplyBaseMapVisibilityIn3d";
 import useApplyBaseMapsScanModeIn3d from "../hooks/useApplyBaseMapsScanModeIn3d";
@@ -326,6 +329,8 @@ import preferLineHits, {
   getAnnotationNodeId,
   isLineObject,
 } from "Features/threedEditor/js/utilsAnnotationsManager/preferLineHits";
+import collectAnnotationItemsAlongRay from "Features/threedEditor/js/utilsAnnotationsManager/collectAnnotationItemsAlongRay";
+import { setPickStack } from "Features/selection/services/pickStackStore";
 import ThreedAnnotationsVisibility from "./ThreedAnnotationsVisibility";
 import ThreedInitialFitOnLanding from "./ThreedInitialFitOnLanding";
 import ThreedLandingCamera from "./ThreedLandingCamera";
@@ -1348,6 +1353,7 @@ export default function MainThreedEditor() {
   }, [dispatch, isThreedViewer, imagesCount]);
 
   useDeleteAnnotationOnKeyboardInThreedEditor({ annotations });
+  useCycleSelectionHotkeyInThreedEditor();
 
   // Annotations built in the scene per base map: the badges of the sheets
   // of the Dessin module's base maps grid (what the table draws).
@@ -1654,6 +1660,19 @@ export default function MainThreedEditor() {
       const intersects = raycastScene(event, rect, {
         hatchGaps: !isPickMode,
       });
+
+      // Selection click: remember every annotation crossed by the ray, so
+      // Tab can walk the selection through the ones behind the nearest
+      // (useCycleSelectionHotkeyInThreedEditor). Recorded before the
+      // sub-element branches below, which return early when the click lands
+      // on the already-selected annotation. An empty ray clears the stack.
+      if (!isPickMode && !event.shiftKey) {
+        setPickStack({
+          viewer: THREED_PICK_STACK_VIEWER,
+          items: collectAnnotationItemsAlongRay(intersects),
+          position: { x: event.clientX, y: event.clientY },
+        });
+      }
 
       // « Masquer l'annotation »: the nearest annotation along the ray is
       // hidden (base map images and GLB decor are skipped, like the selection

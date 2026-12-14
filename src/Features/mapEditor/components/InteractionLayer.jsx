@@ -138,6 +138,8 @@ import toggleAnnotationWorkPackageLinkService from 'Features/businessObjects/ser
 import { isForeignFootprintId } from 'Features/annotations/constants/foreignFootprint';
 import { createSweepAlongLineService, SWEEP_ERROR_MESSAGES } from 'Features/annotations/services/sweepAlongLineService';
 import buildAnnotationSelectionItem from 'Features/annotations/utils/buildAnnotationSelectionItem';
+import collectAnnotationNodesAtClientPoint from 'Features/mapEditor/utils/collectAnnotationNodesAtClientPoint';
+import { setPickStack, clearPickStack, getNextPickStackItem } from 'Features/selection/services/pickStackStore';
 import updateAnnotationService from 'Features/annotations/services/updateAnnotationService';
 import AnnotationEditingWrapper from './AnnotationEditingWrapper';
 import applyDeltaPosToAnnotation from 'Features/mapEditorGeneric/utils/applyDeltaPosToAnnotation';
@@ -4969,6 +4971,75 @@ const InteractionLayer = forwardRef(({
   }, [updateSmartDetect, stopAutoPan]);
 
 
+  // --- PICK STACK (Tab cycles through the annotations under the click) ---
+  // Identity of this editor instance in pickStackStore (two InteractionLayer
+  // instances can be mounted, and the 3D editor records its own stack).
+  const pickStackViewerRef = useRef({});
+
+  // Plain selection click: remember every annotation stacked under the
+  // cursor, topmost first. Must run BEFORE the selection is dispatched — the
+  // selected annotation then moves to EditedObjectLayer, on top of the DOM.
+  const recordPickStack = (event) => {
+    const anns = annotationsRef.current || [];
+    const items = collectAnnotationNodesAtClientPoint(event?.clientX, event?.clientY)
+      .map((dataset) => {
+        const annotation = anns.find((a) => a.id === dataset.nodeId);
+        return {
+          id: dataset.nodeId,
+          type: "NODE",
+          nodeId: dataset.nodeId,
+          nodeType: dataset.nodeType,
+          annotationType: dataset.annotationType,
+          listingId: dataset.nodeListingId,
+          annotationTemplateId: annotation?.annotationTemplateId,
+          nodeContext: dataset.nodeContext,
+          isMeshCell: annotation?.isMeshCell ?? false,
+          parentAnnotationId: annotation?.parentAnnotationId ?? null,
+          partId: null,
+          partType: null,
+        };
+      });
+    setPickStack({
+      viewer: pickStackViewerRef.current,
+      items,
+      position: { x: event?.clientX, y: event?.clientY },
+    });
+  };
+
+  // Tab / Shift+Tab: select the next annotation of the stack recorded by the
+  // last click, when the single selected annotation is part of it. Returns
+  // whether the key was consumed. Kept in a ref: the keydown listener below
+  // is registered once.
+  const cyclePickStackSelectionRef = useRef(null);
+  cyclePickStackSelectionRef.current = (direction) => {
+    if (selectedItems.length !== 1) return false;
+    const current = selectedItems[0];
+    if (current.type !== "NODE" || current.nodeType !== "ANNOTATION") return false;
+    const next = getNextPickStackItem({
+      viewer: pickStackViewerRef.current,
+      currentId: current.id,
+      direction,
+    });
+    if (!next) return false;
+
+    const { item } = next;
+    dispatch(setSelectedItem(item));
+    dispatch(setShowAnnotationsProperties(true));
+
+    // Toolbar anchored like a click on that annotation (local -> world -> screen).
+    const annotation = (annotationsRef.current || []).find((a) => a.id === item.nodeId);
+    const panelAnchor = annotation ? getAnnotationEditionPanelAnchor(annotation) : null;
+    if (panelAnchor) {
+      const pose = item.nodeContext === "BG_IMAGE" ? bgPose : getTargetPose();
+      const screenPos = viewportRef.current?.worldToScreen(
+        panelAnchor.x * pose.k + pose.x,
+        panelAnchor.y * pose.k + pose.y
+      );
+      dispatch(setAnnotationToolbarPosition({ x: screenPos?.x, y: screenPos?.y }));
+    }
+    return true;
+  };
+
   // --- A. GESTION DES CLAVIERS (Key Listeners) ---
   useEffect(() => {
     const handleKeyDown = async (e) => {
@@ -5828,6 +5899,7 @@ const InteractionLayer = forwardRef(({
           clearRectBuffers();
           dispatch(setEnabledDrawingMode(null));
           dispatch(clearSelection()); // Replaces setSelectedNode(null) etc.
+          clearPickStack();
           // dispatch(setSelectedNode(null)); 
           // dispatch(setSelectedNodes([])); 
 
@@ -6333,7 +6405,19 @@ const InteractionLayer = forwardRef(({
         // is active, Tab is owned by useDrawingToolHotkeys (capture phase).
         case "Tab": {
           const door = getSelectedDoorForHotkey();
-          if (!door) break;
+          if (!door) {
+            // No door: Tab / Shift+Tab walks the selection through the
+            // annotations stacked under the last click (pickStackStore).
+            if (!isActiveViewerRef.current) break;
+            if (e.ctrlKey || e.metaKey || e.altKey) break;
+            if (enabledDrawingModeRef.current) break;
+            if (pasteClipboardRef.current) break;
+            if (selectedPointId) break;
+            if (cyclePickStackSelectionRef.current?.(e.shiftKey ? -1 : 1)) {
+              e.preventDefault();
+            }
+            break;
+          }
           e.preventDefault();
           db.annotations.update(door.id, {
             doorHinge: door.doorHinge === "END" ? "START" : "END",
@@ -8296,6 +8380,9 @@ const InteractionLayer = forwardRef(({
             partType: null
           };
 
+          // Tab then cycles through the annotations under this click.
+          if (!event.shiftKey) recordPickStack(event);
+
           if (event.shiftKey) {
             // Toggle
             dispatch(toggleItemSelection(newItem));
@@ -8370,6 +8457,7 @@ const InteractionLayer = forwardRef(({
 
       else {
         dispatch(clearSelection());
+        clearPickStack();
         // dispatch(setSelectedNode(null));
         // dispatch(setSelectedNodes([]));
         setHiddenAnnotationIds([]);
@@ -10152,6 +10240,8 @@ const InteractionLayer = forwardRef(({
       // Shift from a selected LABEL: replace, never mix a label with
       // annotation nodes in a multi-selection.
       const labelSelected = selectedItems[0]?.type === "ANNOTATION_LABEL";
+      // Tab then cycles through the annotations under this click.
+      if (!event.shiftKey) recordPickStack(event);
       if (event.shiftKey && !labelSelected) {
         dispatch(toggleItemSelection(newItem));
         const exists = _selectedItems.find(i => i.id === newItem.id);
