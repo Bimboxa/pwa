@@ -43,6 +43,7 @@ import useIsMainBaseMapReconstruction3d from "Features/reconstruction3d/hooks/us
 import { RECONSTRUCTION_3D_TOOL_KEY } from "Features/reconstruction3d/constants/reconstruction3dTool";
 
 import usePluginTools from "Features/plugins/hooks/usePluginTools";
+import { BUSINESS_OBJECTS_MODULE_KEYS } from "Features/businessObjects/utils/businessObjectModuleKeys";
 
 import sortToolsByOrder from "../utils/sortToolsByOrder";
 
@@ -318,8 +319,10 @@ export default function useRightPanelTools() {
     // Global capture: same frame as the POV framing (panel-independent). The
     // only capture entry point since the Export tool dropped its "Export
     // rapide" card. Every module with a 2D/3D editor — PORTFOLIO and SCOPE
-    // have no capture host. Plain "V" (smart-detect's in-draw "v" is disjoint:
-    // the hotkey hook is inert while drawing).
+    // have no capture host. The business objects modules (Quantités,
+    // Ouvrages…) included: their capture carries the legend of the selected
+    // listing (useSyncLegendWithModule). Plain "V" (smart-detect's in-draw
+    // "v" is disjoint: the hotkey hook is inert while drawing).
     {
       key: "CAPTURE",
       label: "Capture",
@@ -333,6 +336,7 @@ export default function useRightPanelTools() {
         "POINT_OF_VIEW",
         "THREED",
         "MESHES",
+        ...BUSINESS_OBJECTS_MODULE_KEYS,
       ],
     },
     {

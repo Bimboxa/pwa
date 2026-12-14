@@ -19,6 +19,7 @@ import RightPanelContainer from "Features/rightPanel/components/RightPanelContai
 import VerticalMenuViewers from "Features/viewers/components/VerticalMenuViewers";
 
 import useViewerSwitchHotkeys from "Features/viewers/hooks/useViewerSwitchHotkeys";
+import useSyncLegendWithModule from "Features/legend/hooks/useSyncLegendWithModule";
 import useToggleThreedViewerHotkey from "Features/viewers/hooks/useToggleThreedViewerHotkey";
 import useRightPanelToolHotkeys from "Features/rightPanel/hooks/useRightPanelToolHotkeys";
 import useInitViewerModuleOnScopeOpen from "Features/viewers/hooks/useInitViewerModuleOnScopeOpen";
@@ -38,6 +39,9 @@ export default function LayoutDesktop() {
   // Mounted here (not in VerticalMenuViewers) so they do not depend on the
   // band's rendering.
   useViewerSwitchHotkeys();
+  // default legend of the editors per module (a business objects module
+  // shows the legend of its selected listing)
+  useSyncLegendWithModule();
   // "T" — toggle the 2D/3D editor inside the current module. Mounted here
   // (not in ButtonToggleThreedViewer) since the button is conditional.
   useToggleThreedViewerHotkey();

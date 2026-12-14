@@ -6,7 +6,9 @@ import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useListings from "Features/listings/hooks/useListings";
 import useExtraBaseMapIdsIn3d from "./useExtraBaseMapIdsIn3d";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
+import useBusinessObjectLegendIndex from "Features/businessObjects/hooks/useBusinessObjectLegendIndex";
 
+import buildBusinessObjectLegendItems from "Features/businessObjects/utils/buildBusinessObjectLegendItems";
 import computeAnnotationTemplateQties from "Features/annotations/utils/computeAnnotationTemplateQties";
 import mergePaintedQtiesIntoTemplateQties from "Features/annotations/utils/mergePaintedQtiesIntoTemplateQties";
 import sortAnnotationTemplatesByOrder from "Features/annotations/utils/sortAnnotationTemplatesByOrder";
@@ -96,6 +98,16 @@ export default function useThreedLegendItems(
       hideMainAnnotationsIn3d && mainBaseMapId ? [mainBaseMapId] : null,
   });
 
+  // While a business objects listing is the legend of the editors
+  // (viewers.legendListingId): one row per object of that listing shown in
+  // the scene, under the listing name — like the 2D editor.
+  const legendIndex = useBusinessObjectLegendIndex();
+  const legendListingName = useSelector((s) =>
+    s.viewers.legendListingId
+      ? (s.listings.listingsById?.[s.viewers.legendListingId]?.name ?? null)
+      : null
+  );
+
   // helpers - lookup maps
 
   const annotationTemplateById = useMemo(
@@ -137,6 +149,21 @@ export default function useThreedLegendItems(
   // main - flat legend list
 
   const legendItems = useMemo(() => {
+    if (legendIndex) {
+      return buildBusinessObjectLegendItems({
+        index: legendIndex,
+        annotations,
+        listingName: legendListingName,
+      }).map((item) =>
+        item.id
+          ? {
+              ...item,
+              fillColor: toDisplayColor(item.fillColor),
+              strokeColor: toDisplayColor(item.strokeColor),
+            }
+          : item
+      );
+    }
     const hasAnnotations = Boolean(annotations?.length);
     if (!hasAnnotations && painted.parts.length === 0) return [];
 
@@ -299,6 +326,8 @@ export default function useThreedLegendItems(
     orderRankByTemplateId,
     toDisplayColor,
     includeHiddenInLegend,
+    legendIndex,
+    legendListingName,
   ]);
 
   // qty lookup in the shape NodeLegendStatic reads (qtiesById[id].mainQtyLabel)
