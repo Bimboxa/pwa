@@ -4,6 +4,10 @@ import {
   getDrawingToolsEditor,
 } from "Features/mapEditor/utils/filterDrawingToolsForEditor";
 
+import getGridEdgeThresholdDeg, {
+  CREASE_TIE_EPS_DEG,
+} from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
+
 import {
   getEffectiveMeshBrushPartType,
   isMeshBrushDrawingMode,
@@ -61,4 +65,19 @@ export function selectMeshBrushTemplateId(s) {
   return selectIsMeshBrushActive(s)
     ? s.annotations.newAnnotation.annotationTemplateId
     : null;
+}
+
+// « Ignorer les arêtes de facettes » (mapEditor.meshBrushIgnoreSoftEdges):
+// the fold (degrees) at or below which a host edge is not paintable — the
+// threshold of the black grid-edge lines of the 3D view (wireframe crease
+// angle, 1° while « Afficher le maillage 3D » is on), so the paintable edges
+// are the displayed ones. 0: every edge is paintable.
+export function selectMeshBrushMinFoldDeg(s) {
+  if (!s.mapEditor.meshBrushIgnoreSoftEdges) return 0;
+  return (
+    getGridEdgeThresholdDeg({
+      showTessellation: s.threedEditor.showTessellation,
+      wireframeAngleDeg: s.threedEditor.wireframeAngleDeg,
+    }) + CREASE_TIE_EPS_DEG
+  );
 }

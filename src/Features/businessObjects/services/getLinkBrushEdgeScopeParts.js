@@ -23,6 +23,7 @@ export default function getLinkBrushEdgeScopeParts({
   baseMapId,
   clickedPart,
   smoothAngleDeg = 0,
+  minFoldDeg = 0,
   edgeScopeMode,
   hitNormal = null,
 }) {
@@ -53,6 +54,7 @@ export default function getLinkBrushEdgeScopeParts({
   }
   const { parts, tooMany } = listHostEdgeParts(data.getIndex(), {
     smoothAngleDeg,
+    minFoldDeg,
     maxParts: BRUSH_MAX_ALL_PARTS,
     loop,
   });

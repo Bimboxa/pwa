@@ -29,6 +29,7 @@ import SectionShortcutHelpers from "Features/annotations/components/SectionShort
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
+import SwitchIgnoreSoftEdges from "Features/meshPaint/components/SwitchIgnoreSoftEdges";
 import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
 import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
@@ -339,6 +340,7 @@ export default function PopperLinkBusinessObjectHelper() {
               (same setting): segment / continuous edges / whole annotation */}
           {isBrush && linkingPartType === "EDGE" && <ToggleEdgeScope />}
         </Box>
+        {isBrush && linkingPartType === "EDGE" && <SwitchIgnoreSoftEdges />}
 
         <Typography variant="caption" color="text.secondary">
           {instructionS}

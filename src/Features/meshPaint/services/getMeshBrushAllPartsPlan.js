@@ -61,6 +61,8 @@ export function getScopeLoop({ index, clickedPart, hitNormal, isMesh3d }) {
  * @param {object[]} params.rows - effective paint rows of the base map
  * @param {string} params.templateId - the armed template
  * @param {number} [params.smoothAngleDeg] - « Sélection de face » angle
+ * @param {number} [params.minFoldDeg] - edges: leave out those folding by
+ *   this angle or less (« Ignorer les arêtes de facettes »; 0: none)
  * @param {"ANNOTATION"|"LOOP"} [params.edgeScope] - edges only. "LOOP" (edge
  *   scope « continuous »): the parts are the edges of the loop — outer
  *   contour or hole — the clicked edge lies on, read on the face under the
@@ -85,6 +87,7 @@ export default function getMeshBrushAllPartsPlan({
   rows,
   templateId,
   smoothAngleDeg = 0,
+  minFoldDeg = 0,
   edgeScope = "ANNOTATION",
   hitNormal = null,
 }) {
@@ -133,6 +136,7 @@ export default function getMeshBrushAllPartsPlan({
       ...listed,
       ...listHostEdgeParts(data.getIndex(), {
         smoothAngleDeg,
+        minFoldDeg,
         maxParts: BRUSH_MAX_ALL_PARTS,
         loop,
       }),

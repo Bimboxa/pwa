@@ -6,6 +6,7 @@ import { Vector3 } from "three";
 
 import { setToaster } from "Features/layout/layoutSlice";
 
+import { selectMeshBrushMinFoldDeg } from "Features/meshPaint/utils/meshBrushSelectors";
 import useMeshPaints from "Features/meshPaint/hooks/useMeshPaints";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
@@ -134,6 +135,8 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
     edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
       ? 0
       : faceSelectionAngleDeg;
+  // « Ignorer les arêtes de facettes » (shared with the « Pinceau »).
+  const minFoldDeg = useSelector(selectMeshBrushMinFoldDeg);
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
@@ -182,6 +185,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
       paintRowsById,
       isReadOnly,
       smoothAngleDeg,
+      minFoldDeg,
       edgeScopeMode,
     };
   }, [
@@ -194,6 +198,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
     paintRowsById,
     isReadOnly,
     smoothAngleDeg,
+    minFoldDeg,
     edgeScopeMode,
   ]);
 
@@ -207,6 +212,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
     relAnnotationIdSet,
     linkRows,
     smoothAngleDeg,
+    minFoldDeg,
     edgeScopeMode,
   ]);
 
@@ -268,7 +274,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         : "";
       const key = `${picked.previewKey ?? picked.paintId}|${
         data.smoothAngleDeg
-      }|${data.edgeScopeMode}|${faceKey}`;
+      }|${data.minFoldDeg}|${data.edgeScopeMode}|${faceKey}`;
       if (scopeCache.key !== key) {
         scopeCache.key = key;
         scopeCache.generation += 1;
@@ -278,6 +284,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
           baseMapId: candidate.baseMapId,
           clickedPart: picked.localGeometry,
           smoothAngleDeg: data.smoothAngleDeg,
+          minFoldDeg: data.minFoldDeg,
           edgeScopeMode: data.edgeScopeMode,
           hitNormal: picked.hitNormal ?? null,
         });
@@ -292,6 +299,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         partType,
         armedTemplateId: null,
         smoothAngleDeg: data.smoothAngleDeg,
+        minFoldDeg: data.minFoldDeg,
       });
       if (!picked) return null;
       if (picked.kind === "REFUSED") return refused(picked.reason);

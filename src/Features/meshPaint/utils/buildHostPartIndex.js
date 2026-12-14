@@ -467,9 +467,22 @@ function isFeatureEdge(edge) {
   return edge.tris.some((tri) => Math.abs(dot(n0, tri.group.n)) < COS_FEATURE);
 }
 
+// Fold of an edge (degrees): the largest angle between the planes of the
+// triangles it joins (|dot|, as isFeatureEdge) — 180 for a free border.
+function getEdgeFoldDeg(edge) {
+  if (edge.tris.length === 1) return 180;
+  const n0 = edge.tris[0].group.n;
+  let minCos = 1;
+  for (const tri of edge.tris) {
+    minCos = Math.min(minCos, Math.abs(dot(n0, tri.group.n)));
+  }
+  return (Math.acos(Math.max(-1, Math.min(1, minCos))) * 180) / Math.PI;
+}
+
 // Maximal straight runs of feature edges: from every unvisited edge, both
 // ends walk through vertices with a straight continuation (direction within
-// EDGE_COLLINEAR_DEG of the seed edge).
+// EDGE_COLLINEAR_DEG of the seed edge). `foldDeg`: the sharpest fold of the
+// run's edges.
 function buildChains(featureEdges, positions) {
   const incident = new Map(); // vertex id -> edges
   for (const edge of featureEdges) {
@@ -479,6 +492,7 @@ function buildChains(featureEdges, positions) {
     }
   }
   const visited = new Set();
+  let foldDeg = 0;
   const extend = (startId, dir) => {
     let current = startId;
     for (;;) {
@@ -500,6 +514,7 @@ function buildChains(featureEdges, positions) {
       }
       if (!best) return current;
       visited.add(best);
+      foldDeg = Math.max(foldDeg, getEdgeFoldDeg(best));
       current = bestNext;
     }
   };
@@ -510,12 +525,15 @@ function buildChains(featureEdges, positions) {
     visited.add(edge);
     const dir = normalize(sub(positions[edge.b], positions[edge.a]));
     if (length(dir) === 0) continue;
+    foldDeg = getEdgeFoldDeg(edge);
     const end = extend(edge.b, dir);
     const start = extend(edge.a, scale(dir, -1));
     const a = toV(positions[start]);
     const b = toV(positions[end]);
     const len = length(sub(b, a));
-    if (len > MIN_CHAIN_LENGTH_M) chains.push({ points: [a, b], length: len });
+    if (len > MIN_CHAIN_LENGTH_M) {
+      chains.push({ points: [a, b], length: len, foldDeg });
+    }
   }
   return chains;
 }
@@ -807,11 +825,16 @@ function commonSides(chains) {
   );
 }
 
-function buildCurves(chains, angleDeg) {
+// minFoldDeg > 0: the chains folding by that angle or less (the facet seams
+// of a curved surface) are left out — they join no curve and get none
+// (curveOfChain -1). Chain indexes stay those of `chains`.
+function buildCurves(chains, angleDeg, minFoldDeg = 0) {
   const cosMin = Math.cos(toRad(Math.max(0, Math.min(180, angleDeg))));
+  const isKept = (chain) => !(minFoldDeg > 0) || chain.foldDeg > minFoldDeg;
   // Chain ends meeting at each vertex; `out`: unit direction leaving it.
   const endsByVertex = new Map();
   chains.forEach((chain, index) => {
+    if (!isKept(chain)) return;
     for (const end of [0, 1]) {
       const at = chain.points[end];
       const key = weldKey(at);
@@ -869,8 +892,8 @@ function buildCurves(chains, angleDeg) {
   };
 
   const visited = new Array(chains.length).fill(false);
-  chains.forEach((_, seed) => {
-    if (visited[seed]) return;
+  chains.forEach((seedChain, seed) => {
+    if (visited[seed] || !isKept(seedChain)) return;
     visited[seed] = true;
     // Oriented run: {chain, from} = traveled from points[from].
     const run = [{ chain: seed, from: 0 }];
@@ -970,16 +993,20 @@ export function probeNormalSide(point, normal, isInside) {
  *   cut surface host it belongs to (-1 / absent: none): triangles of two
  *   pieces never share a plane group, an island or a smooth surface
  * @returns {{islands: Array<{polygons, normal, centroid, area}>,
- *   chains: Array<{points: [V, V], length, sides: V[]}>, isClosed: boolean,
+ *   chains: Array<{points: [V, V], length, foldDeg, sides: V[]}>,
+ *   isClosed: boolean,
  *   box: {min: V, max: V}, hash: string,
  *   getSurfaces: (angleDeg) => {surfaces: number[][], surfaceOfIsland:
  *   number[], flipOfIsland: boolean[]},
- *   getCurves: (angleDeg) => {curves: Array<{points: V[], length, sides: V[],
+ *   getCurves: (angleDeg, {minFoldDeg}?) => {curves: Array<{points: V[], length, sides: V[],
  *   chains: number[]}>, curveOfChain: number[]}}} — chain.sides: normals
  *   (same orientation as the islands) of the islands the chain borders;
  *   surfaces: island indexes (flipOfIsland: islands to flip for one
  *   orientation per surface, open hosts); curves: polylines (closed: first
- *   point repeated) with the sides common to all their chains.
+ *   point repeated) with the sides common to all their chains; chain.foldDeg:
+ *   sharpest fold of the chain (180: free border); getCurves' minFoldDeg
+ *   leaves out the chains folding by that angle or less (facet seams of a
+ *   curved surface).
  */
 export default function buildHostPartIndex({
   triangles,
@@ -1087,10 +1114,12 @@ export default function buildHostPartIndex({
     return surfacesByAngle.get(key);
   };
   const curvesByAngle = new Map();
-  const getCurves = (angleDeg) => {
-    const key = angleKey(angleDeg);
+  const getCurves = (angleDeg, { minFoldDeg = 0 } = {}) => {
+    const angle = angleKey(angleDeg);
+    const minFold = Math.max(0, angleKey(minFoldDeg));
+    const key = `${angle}|${minFold}`;
     if (!curvesByAngle.has(key)) {
-      curvesByAngle.set(key, buildCurves(chains, key / 1e3));
+      curvesByAngle.set(key, buildCurves(chains, angle / 1e3, minFold / 1e3));
     }
     return curvesByAngle.get(key);
   };

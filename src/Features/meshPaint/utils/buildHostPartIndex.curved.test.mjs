@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import buildHostPartIndex from "./buildHostPartIndex.js";
+import listHostEdgeParts from "./listHostEdgeParts.js";
 import {
   boxTriangles,
   cylinderTriangles,
@@ -83,6 +84,53 @@ test("closed cylinder: each rim is one closed planar curve", () => {
   assert.ok(
     index.getCurves(10).curves.every((curve) => curve.points.length === 2)
   );
+});
+
+test("minFoldDeg leaves the facet seams of a curved surface out", () => {
+  const index = buildHostPartIndex({
+    triangles: cylinderTriangles({ segments: SEGMENTS, caps: true }),
+  });
+  // Seams fold 360 / 32 = 11.25°, rims 90°.
+  const seams = index.chains.filter((chain) => chain.foldDeg < 45);
+  assert.equal(seams.length, SEGMENTS);
+  for (const seam of seams) near(seam.foldDeg, 360 / SEGMENTS, 1e-6);
+  const { curves, curveOfChain } = index.getCurves(25, { minFoldDeg: 15.01 });
+  assert.equal(curves.length, 2);
+  assert.ok(curves.every((curve) => curve.points.length === SEGMENTS + 1));
+  assert.equal(curveOfChain.filter((id) => id < 0).length, SEGMENTS);
+  // Chain indexes are those of index.chains.
+  for (const curve of curves) {
+    assert.ok(curve.chains.every((i) => index.chains[i].foldDeg > 45));
+  }
+  // Scope « segment » (straight edges): the rim chords only.
+  assert.equal(
+    index.getCurves(0, { minFoldDeg: 15.01 }).curves.length,
+    2 * SEGMENTS
+  );
+  // A threshold below the seams' fold keeps them; so does no threshold.
+  assert.equal(
+    index.getCurves(25, { minFoldDeg: 5 }).curves.length,
+    2 + SEGMENTS
+  );
+  assert.equal(index.getCurves(25).curves.length, 2 + SEGMENTS);
+  const { parts } = listHostEdgeParts(index, {
+    smoothAngleDeg: 25,
+    minFoldDeg: 15.01,
+  });
+  assert.equal(parts.length, 2);
+});
+
+test("minFoldDeg keeps the free borders of an open sheet and a box's edges", () => {
+  const sheet = buildHostPartIndex({
+    triangles: cylinderTriangles({ segments: 8, sweep: Math.PI / 2 }),
+  });
+  // 2 arcs + the 2 end borders; the 7 inner seams (11.25°) are left out.
+  assert.equal(sheet.getCurves(25, { minFoldDeg: 15.01 }).curves.length, 4);
+  assert.equal(sheet.getCurves(25).curves.length, 4 + 7);
+  const box = buildHostPartIndex({
+    triangles: boxTriangles(v(0, 0, 0), v(2, 1, 3)),
+  });
+  assert.equal(box.getCurves(25, { minFoldDeg: 15.01 }).curves.length, 12);
 });
 
 test("open arc sheet: top and bottom arcs are open curves", () => {

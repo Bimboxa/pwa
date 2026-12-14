@@ -49,7 +49,7 @@ import { matchPaintPartToIndex } from "Features/meshPaint/utils/planPaintResync"
 
 // Target picking of the « Pinceau » (MESH_BRUSH) in the 3D editor.
 //
-// pick(event, {partType, armedTemplateId, smoothAngleDeg}) →
+// pick(event, {partType, armedTemplateId, smoothAngleDeg, minFoldDeg}) →
 //   { kind: "PAINT", paintId, partType, hostId, baseMapId, localGeometry,
 //     previewKey }                       an existing paint (toggle / replace)
 //   { kind: "HOST", partType, hostId, baseMapId, metrics, localGeometry,
@@ -555,6 +555,7 @@ export function createMeshBrushPicker(sceneManager) {
     sceneHit,
     armedTemplateId,
     smoothAngleDeg,
+    minFoldDeg = 0,
     camera,
     rect,
     cursor,
@@ -587,7 +588,8 @@ export function createMeshBrushPicker(sceneManager) {
         source: host.source,
         baseMap: host.baseMap,
       });
-      const curves = data?.getIndex().getCurves(smoothAngleDeg).curves ?? [];
+      const curves =
+        data?.getIndex().getCurves(smoothAngleDeg, { minFoldDeg }).curves ?? [];
       if (!curves.length) continue;
       const frame = getFrame(host.group);
       const isHostHit = root === hostHitRoot;
@@ -618,6 +620,7 @@ export function createMeshBrushPicker(sceneManager) {
               curve,
               curveIndex,
               smoothAngleDeg,
+              minFoldDeg,
               clip,
             };
           }
@@ -631,7 +634,8 @@ export function createMeshBrushPicker(sceneManager) {
   // over the void or over another object) — the face whose loop the edge
   // scope « continuous » paints.
   function edgeTarget(best, hitNormal = null) {
-    const { host, data, curve, curveIndex, smoothAngleDeg, clip } = best;
+    const { host, data, curve, curveIndex, smoothAngleDeg, minFoldDeg, clip } =
+      best;
     const metrics = getMeshPaintMetrics(host.baseMap);
     if (!metrics) return refused(PAINT_REFUSAL.NO_SCALE, host.hostId);
     const localGeometry = { points: [...curve.points] };
@@ -658,20 +662,27 @@ export function createMeshBrushPicker(sceneManager) {
       },
       previewKey: `E:${host.hostId}:${data.hash}:${
         isCurve ? smoothAngleDeg : 0
-      }:${curveIndex}:${getClipKey(clip)}`,
+      }:${minFoldDeg || 0}:${curveIndex}:${getClipKey(clip)}`,
     };
   }
 
   /**
    * @param {{clientX: number, clientY: number}} event
    * @param {{partType: "FACE"|"EDGE", armedTemplateId: string|null,
-   *   smoothAngleDeg?: number}} options - smoothAngleDeg: neighbors folding
-   *   (facets) / turning (edges) by less are one surface / one curve; 0 =
-   *   planar facets and straight edges only.
+   *   smoothAngleDeg?: number, minFoldDeg?: number}} options -
+   *   smoothAngleDeg: neighbors folding (facets) / turning (edges) by less
+   *   are one surface / one curve; 0 = planar facets and straight edges
+   *   only. minFoldDeg (edges): host edges folding by that angle or less —
+   *   the facet seams of a curved surface — are not picked (0: all).
    */
   function pick(
     event,
-    { partType, armedTemplateId = null, smoothAngleDeg = 0 } = {}
+    {
+      partType,
+      armedTemplateId = null,
+      smoothAngleDeg = 0,
+      minFoldDeg = 0,
+    } = {}
   ) {
     const smoothAngle = Math.max(0, Number(smoothAngleDeg) || 0);
     const camera = sceneManager?.camera;
@@ -716,6 +727,7 @@ export function createMeshBrushPicker(sceneManager) {
       sceneHit,
       armedTemplateId,
       smoothAngleDeg: smoothAngle,
+      minFoldDeg: Math.max(0, Number(minFoldDeg) || 0),
     });
     if (
       paintEdge &&

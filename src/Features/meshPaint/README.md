@@ -86,6 +86,13 @@ Conséquences de la clé commune : l'outil mémorisé par modèle (`selectedTool
 - **Continu** (défaut) : toute la boucle — contour extérieur ou trou — de la face sur laquelle se trouve l'arête (`utils/findEdgeLoop.js`, `edgeScope: "LOOP"` de `getMeshBrushAllPartsPlan`) ; « Retirer tout » ne retire alors que les peintures de cette boucle. Une arête borde plusieurs faces : c'est la face de l'hôte **sous le curseur** qui donne la boucle (`target.hitNormal`, y compris sur un maillage 3D) ; curseur dans le vide, ou arête qui ne fait que toucher cette face : la face plane parallèle au plan. Sans boucle (maillage 3D survolé depuis le vide) : la courbe de l'angle « Sélection de face », comme un clic simple.
 - **Annotation** : toutes les arêtes de l'hôte, règles ci-dessous.
 
+**Ignorer les arêtes de facettes** (`mapEditor.meshBrushIgnoreSoftEdges`, switch de la section « Options de peinture » en mode Arête, actif par défaut ; même switch dans l'aide du pinceau de liaison des objets métier)
+
+- Les arêtes que la vue 3D ne trace pas ne sont ni survolées ni peintes : les joints entre facettes d'une surface courbe (arc, révolution), dont le pli (`chain.foldDeg`) ne dépasse pas le seuil d'affichage des arêtes (`getGridEdgeThresholdDeg` : l'angle du réglage « Afficher les arêtes », 15° par défaut, 1° quand « Afficher le maillage 3D » est actif). Règle : arêtes peignables = arêtes affichées.
+- Le seuil vient de `selectMeshBrushMinFoldDeg` et descend en `minFoldDeg` jusqu'à `getCurves(angleDeg, { minFoldDeg })` (clic, survol, « toutes les arêtes », portée « continu »). Les bords libres ne sont jamais ignorés.
+- Le filtre agit à la lecture : `index.chains` reste complet, la re-synchro d'une peinture déjà posée sur un joint ne change pas, et cette peinture reste cliquable (retrait). L'Offset n'applique pas ce filtre.
+- Limite : en portée « continu » sur une face courbe, la boucle reste celle d'une face plane (`findEdgeLoop`) ; un clic sur une rive peint la rive.
+
 **Peindre toutes les faces / toutes les arêtes de l'annotation** (`mapEditor.meshBrushPaintAllFaces` en mode Facette : switch de la section « Options de peinture » du DrawingHelper, inactif par défaut ; en mode Arête : portée « Annotation » ci-dessus)
 
 Les règles ci-dessous sont écrites pour les faces ; elles valent à l'identique pour les arêtes (voir « Arêtes » en fin de liste).

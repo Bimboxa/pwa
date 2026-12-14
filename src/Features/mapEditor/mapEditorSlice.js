@@ -81,6 +81,11 @@ const mapEditorInitialState = {
   // edge…) is created as a 2D annotation of the armed template instead of a
   // db.meshPaints row (commitMeshBrush2dService).
   meshBrushCreateAnnotation: false,
+  // « Pinceau » (3D, edges): « Ignorer les arêtes de facettes » — the edges
+  // the 3D view does not draw (facet seams of curved surfaces, folding by
+  // less than the wireframe crease angle) are neither picked nor painted
+  // (selectMeshBrushMinFoldDeg).
+  meshBrushIgnoreSoftEdges: true,
   // « Pinceau » (3D, facets): a click paints EVERY bare face of the host
   // annotation at once (one side per face, faces already painted left
   // alone); a click on a face carrying the armed template removes all of
@@ -544,6 +549,9 @@ export const mapEditorSlice = createSlice({
     },
     setMeshBrushCreateAnnotation: (state, action) => {
       state.meshBrushCreateAnnotation = Boolean(action.payload);
+    },
+    setMeshBrushIgnoreSoftEdges: (state, action) => {
+      state.meshBrushIgnoreSoftEdges = Boolean(action.payload);
     },
     setSurfaceLayoutOverlap: (state, action) => {
       state.surfaceLayoutOverlap = Boolean(action.payload);
@@ -1219,6 +1227,7 @@ export const {
   setCoplanarPoints3d,
   setMeshBrushPartMode,
   setMeshBrushCreateAnnotation,
+  setMeshBrushIgnoreSoftEdges,
   setSurfaceLayoutOverlap,
   setSurfaceLayoutCorner,
   setSurfaceLayoutRotated,

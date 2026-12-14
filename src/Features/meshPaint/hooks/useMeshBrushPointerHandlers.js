@@ -9,6 +9,7 @@ import { setEnabledDrawingMode } from "Features/mapEditor/mapEditorSlice";
 
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 import {
+  selectMeshBrushMinFoldDeg,
   selectMeshBrushPartType,
   selectMeshBrushTemplateId,
 } from "Features/meshPaint/utils/meshBrushSelectors";
@@ -159,6 +160,9 @@ export default function useMeshBrushPointerHandlers() {
       s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
   );
   const smoothAngleDeg = isSegmentScope ? 0 : faceSelectionAngleDeg;
+  // « Ignorer les arêtes de facettes »: edges folding by this angle or less
+  // are not paintable (0: every edge).
+  const minFoldDeg = useSelector(selectMeshBrushMinFoldDeg);
   const linkedListingSourceByListingId = useSelector(
     selectLinkedListingSourceForSelectedScope
   );
@@ -245,6 +249,7 @@ export default function useMeshBrushPointerHandlers() {
       rowsById,
       contextRefusal,
       smoothAngleDeg,
+      minFoldDeg,
       createAsAnnotation,
       paintAllParts,
       allPartsScope,
@@ -261,6 +266,7 @@ export default function useMeshBrushPointerHandlers() {
     rowsById,
     contextRefusal,
     smoothAngleDeg,
+    minFoldDeg,
     createAsAnnotation,
     paintAllParts,
     allPartsScope,
@@ -278,6 +284,7 @@ export default function useMeshBrushPointerHandlers() {
     contextRefusal,
     armedTemplate,
     smoothAngleDeg,
+    minFoldDeg,
     createAsAnnotation,
     paintAllParts,
     allPartsScope,
@@ -332,7 +339,7 @@ export default function useMeshBrushPointerHandlers() {
       const faceKey = n
         ? [n.x, n.y, n.z].map((value) => value.toFixed(2)).join(",")
         : "";
-      const key = `${target.previewKey}|${data.smoothAngleDeg}|${data.allPartsScope}|${faceKey}`;
+      const key = `${target.previewKey}|${data.smoothAngleDeg}|${data.minFoldDeg}|${data.allPartsScope}|${faceKey}`;
       const rows = data.matchRows ?? [];
       if (allPartsCache.key !== key || allPartsCache.rows !== rows) {
         allPartsCache.key = key;
@@ -348,6 +355,7 @@ export default function useMeshBrushPointerHandlers() {
           rows,
           templateId,
           smoothAngleDeg: data.smoothAngleDeg,
+          minFoldDeg: data.minFoldDeg,
           edgeScope: data.allPartsScope,
           hitNormal: target.hitNormal ?? null,
         });
@@ -362,6 +370,7 @@ export default function useMeshBrushPointerHandlers() {
         partType,
         armedTemplateId: templateId,
         smoothAngleDeg: dataRef.current.smoothAngleDeg,
+        minFoldDeg: dataRef.current.minFoldDeg,
       });
       if (!picked || picked.kind === "REFUSED") return picked;
       const data = dataRef.current;
@@ -654,6 +663,7 @@ export default function useMeshBrushPointerHandlers() {
               projectId: data.projectId,
               scopeId: data.scopeId,
               smoothAngleDeg: data.smoothAngleDeg,
+              minFoldDeg: data.minFoldDeg,
               edgeScope: data.allPartsScope,
               createAsAnnotation: Boolean(data.createAsAnnotation),
               templateProps: data.templateProps,
