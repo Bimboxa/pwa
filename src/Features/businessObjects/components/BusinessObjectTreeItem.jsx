@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
-import {
-  setActiveBusinessObjectId,
-  setLinkingBusinessObjectId,
-} from "../businessObjectsSlice";
+import { setActiveBusinessObjectId } from "../businessObjectsSlice";
 import {
   clearSelection,
   setSelectedItem,
@@ -43,8 +40,7 @@ import useOpenBusinessObjectDocumentLink from "../hooks/useOpenBusinessObjectDoc
 
 import SoloIconToggle from "Features/mapEditor/components/SoloIconToggle";
 import LegendFillSwatch from "Features/legend/components/LegendFillSwatch";
-import IconAnnotationLinkAdd from "Features/icons/IconAnnotationLinkAdd";
-import IconAnnotationLinkRemove from "Features/icons/IconAnnotationLinkRemove";
+import ButtonBusinessObjectLinkTool from "./ButtonBusinessObjectLinkTool";
 import PopperBusinessObjectQtyGap from "./PopperBusinessObjectQtyGap";
 import MenuActionsBusinessObject from "./MenuActionsBusinessObject";
 import ChipBusinessObjectState from "./ChipBusinessObjectState";
@@ -56,7 +52,6 @@ import { getBusinessObjectUnitText } from "../utils/getBusinessObjectQtyKind";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
-import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 import {
   BUSINESS_OBJECT_STATUS,
   isBusinessObjectClosed,
@@ -145,10 +140,6 @@ export default function BusinessObjectTreeItem({
   const soloBusinessObjectId = useSelector(
     (s) => s.businessObjects.soloBusinessObjectId
   );
-  const linkingBusinessObjectId = useSelector(
-    (s) => s.businessObjects.linkingBusinessObjectId
-  );
-  const linkingMode = useSelector((s) => s.businessObjects.linkingMode);
   const isPhaseSelected = useSelector((s) =>
     s.phasing.selectedPhaseIds.includes(businessObject.id)
   );
@@ -188,12 +179,6 @@ export default function BusinessObjectTreeItem({
   const isSelected = selectedBusinessObjectId === businessObject.id;
   const isActive = activeBusinessObjectId === businessObject.id;
   const isSolo = soloBusinessObjectId === businessObject.id;
-  const isArmed = linkingBusinessObjectId === businessObject.id;
-  const isLinking = isArmed && linkingMode === "LINK";
-  const isExcluding = isArmed && linkingMode === "EXCLUDE";
-  // "Lien par gabarit" present: the EXCLUDE picking mode ("liaison −") is
-  // offered
-  const hasTemplateLinks = getLinkedTemplateIds(businessObject).length > 0;
   const isTitle = Boolean(businessObject.isTitle);
 
   const linkedCount = linkedAnnotations?.length ?? 0;
@@ -243,14 +228,12 @@ export default function BusinessObjectTreeItem({
     !readOnly &&
     !businessObject.linkingDisabled &&
     type.features?.annotationLinks !== false;
-  const showExcluding = !readOnly && hasTemplateLinks;
   // Phases: "..." menu on the row (Renommer / Supprimer) — the phase is not
   // the module's active object, so its properties panel is not at hand.
   const showRowMenu = hasPhaseSelection && !readOnly;
   const moreS = "Plus d'actions";
   const renameS = "Renommer";
-  const hasActions =
-    showDocuments || showLinking || showExcluding || showRowMenu;
+  const hasActions = showDocuments || showLinking || showRowMenu;
   const soloS = isSolo
     ? "Tout afficher"
     : `Afficher uniquement « ${businessObject.label} »`;
@@ -263,12 +246,6 @@ export default function BusinessObjectTreeItem({
       : documentRels.length === 1
         ? "Voir le passage lié dans le document"
         : `Voir les ${documentRels.length} passages liés dans les documents`;
-  const linkingS = isLinking
-    ? "Quitter le mode liaison"
-    : "Lier des annotations au clic sur la carte";
-  const excludingS = isExcluding
-    ? "Quitter le mode exclusion"
-    : "Exclure des annotations au clic sur la carte (lien par gabarit)";
   const drillS = "Voir le contenu";
   const qtyLabel =
     hasQuantities && linkedCount > 0
@@ -415,26 +392,6 @@ export default function BusinessObjectTreeItem({
   function handleDrillClick(e) {
     e.stopPropagation();
     onDrill?.(businessObject);
-  }
-
-  // Arms / disarms the picking mode on this object: annotation clicks on the
-  // map then link/unlink to it (Escape exits).
-  function handleLinkingClick(e) {
-    e.stopPropagation();
-    dispatch(setLinkingBusinessObjectId(isLinking ? null : businessObject.id));
-  }
-
-  // Same, EXCLUDE flavour: annotation clicks exclude / re-include the
-  // annotation from the object's "Lien par gabarit".
-  function handleExcludingClick(e) {
-    e.stopPropagation();
-    dispatch(
-      setLinkingBusinessObjectId(
-        isExcluding
-          ? null
-          : { id: businessObject.id, mode: "EXCLUDE", tool: "ANNOTATION" }
-      )
-    );
   }
 
   // Opens the linked document at the highlighted zone; several links: the
@@ -599,35 +556,10 @@ export default function BusinessObjectTreeItem({
           </IconButton>
         </Tooltip>
       )}
+      {/* link tool: the tool picked last + the list of the tools (by
+          template, by annotation, brush; inclusion / exclusion) */}
       {showLinking && (
-        <Tooltip title={linkingS}>
-          <IconButton
-            size="small"
-            onClick={handleLinkingClick}
-            onPointerDown={stopPointerDown}
-            sx={{
-              ...actionButtonSx,
-              color: isLinking ? "secondary.main" : "panel.textMuted",
-            }}
-          >
-            <IconAnnotationLinkAdd sx={{ fontSize: 16 }} />
-          </IconButton>
-        </Tooltip>
-      )}
-      {showExcluding && (
-        <Tooltip title={excludingS}>
-          <IconButton
-            size="small"
-            onClick={handleExcludingClick}
-            onPointerDown={stopPointerDown}
-            sx={{
-              ...actionButtonSx,
-              color: isExcluding ? "secondary.main" : "panel.textMuted",
-            }}
-          >
-            <IconAnnotationLinkRemove sx={{ fontSize: 16 }} />
-          </IconButton>
-        </Tooltip>
+        <ButtonBusinessObjectLinkTool businessObject={businessObject} />
       )}
       {showRowMenu && (
         <Tooltip title={moreS}>
