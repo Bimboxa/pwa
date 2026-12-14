@@ -471,48 +471,28 @@ export default function BusinessObjectTreeItem({
   // the SOLO toggle when there is something to isolate. Legend-style types
   // keep their swatch next to the number: two columns shared by every row
   // of the listing — the swatches flush left (an empty cell on a title row),
-  // the numbers flush right.
+  // the numbers flush right — and only the number is the toggle.
   const hasCodeSwatchColumn = showCodes && hasLegendStyle && !card;
   const showCodeSwatch = hasCodeSwatchColumn && !isTitle;
-  const slotWidth = showCodes ? (hasCodeSwatchColumn ? 60 : 44) : 24;
-  const slotContent = showCodes ? (
-    <Box
+  const slotWidth = showCodes ? (hasCodeSwatchColumn ? 64 : 44) : 24;
+  const numberText = showCodes ? (
+    <Typography
+      variant="caption"
       sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 0.5,
-        ...(hasCodeSwatchColumn && { width: slotWidth }),
+        // room around the number inside its toggle button
+        ...(hasCodeSwatchColumn && { px: 0.5 }),
+        fontFamily: "monospace",
+        lineHeight: `${FIRST_LINE_HEIGHT}px`,
+        color: isTitle ? "text.primary" : "text.secondary",
+        fontWeight: labelFontWeight,
+        whiteSpace: "nowrap",
       }}
     >
-      {hasCodeSwatchColumn && (
-        <Box sx={{ width: 12, flexShrink: 0 }}>
-          {showCodeSwatch && (
-            <LegendFillSwatch
-              color={businessObject.color}
-              fillType={businessObject.fillType}
-              size={12}
-            />
-          )}
-        </Box>
-      )}
-      <Typography
-        variant="caption"
-        sx={{
-          ...(hasCodeSwatchColumn && {
-            flex: 1,
-            minWidth: 0,
-            textAlign: "right",
-          }),
-          fontFamily: "monospace",
-          lineHeight: `${FIRST_LINE_HEIGHT}px`,
-          color: isTitle ? "text.primary" : "text.secondary",
-          fontWeight: labelFontWeight,
-          whiteSpace: "nowrap",
-        }}
-      >
-        {hasAutoNumbering ? displayMeta?.number : businessObject.code}
-      </Typography>
-    </Box>
+      {hasAutoNumbering ? displayMeta?.number : businessObject.code}
+    </Typography>
+  ) : null;
+  const slotContent = showCodes ? (
+    numberText
   ) : hasLegendStyle && !isTitle && !card ? (
     <LegendFillSwatch
       color={businessObject.color}
@@ -533,15 +513,46 @@ export default function BusinessObjectTreeItem({
     <Pentagon sx={{ fontSize: 16, color: "text.disabled" }} />
   );
 
-  const slot = canSolo ? (
-    <SoloIconToggle
-      isSolo={isSolo}
-      isRowHovered={isHovered}
-      onToggle={handleSoloClick}
-      title={soloS}
-      size={FIRST_LINE_HEIGHT}
-      width={slotWidth}
+  // Swatch + number: only the number is the SOLO toggle, hugging its text
+  // and flush right; the swatch stays a plain legend sample.
+  const soloProps = {
+    isSolo,
+    isRowHovered: isHovered,
+    onToggle: handleSoloClick,
+    title: soloS,
+    size: FIRST_LINE_HEIGHT,
+  };
+  const slot = hasCodeSwatchColumn ? (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        width: slotWidth,
+        height: FIRST_LINE_HEIGHT,
+        flexShrink: 0,
+      }}
     >
+      <Box sx={{ display: "flex", width: 12, flexShrink: 0 }}>
+        {showCodeSwatch && (
+          <LegendFillSwatch
+            color={businessObject.color}
+            fillType={businessObject.fillType}
+            size={12}
+          />
+        )}
+      </Box>
+      <Box sx={{ display: "flex", ml: "auto" }}>
+        {canSolo ? (
+          <SoloIconToggle {...soloProps} width="fit-content">
+            {numberText}
+          </SoloIconToggle>
+        ) : (
+          numberText
+        )}
+      </Box>
+    </Box>
+  ) : canSolo ? (
+    <SoloIconToggle {...soloProps} width={slotWidth}>
       {slotContent}
     </SoloIconToggle>
   ) : (
