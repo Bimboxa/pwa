@@ -55,6 +55,8 @@ const isLive = (row) => row && !row.deletedAt;
  * @param {string} [params.projectId]
  * @param {string} params.scopeId
  * @param {number} [params.smoothAngleDeg] - « Sélection de face » angle
+ * @param {number} [params.minFoldDeg] - edges folding by this angle or less
+ *   are left out (getMeshBrushAllPartsPlan)
  * @param {"ANNOTATION"|"LOOP"} [params.edgeScope] - edges: every edge of the
  *   host, or the loop of the clicked one (getMeshBrushAllPartsPlan)
  * @param {boolean} [params.createAsAnnotation]
@@ -73,6 +75,7 @@ export default async function commitMeshBrushAllPartsService({
   projectId,
   scopeId,
   smoothAngleDeg = 0,
+  minFoldDeg = 0,
   edgeScope = "ANNOTATION",
   createAsAnnotation = false,
   templateProps = null,
@@ -129,6 +132,7 @@ export default async function commitMeshBrushAllPartsService({
       rows,
       templateId: liveTemplate.id,
       smoothAngleDeg,
+      minFoldDeg,
       edgeScope,
       hitNormal: target.hitNormal ?? null,
     });

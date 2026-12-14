@@ -27,6 +27,7 @@ import {
   setTemplateBrushTargetMode,
 } from "Features/mapEditor/mapEditorSlice";
 import { REPAIR_MODES } from "Features/localizedRepair/constants/repairShortcuts";
+import SwitchIgnoreSoftEdges from "Features/meshPaint/components/SwitchIgnoreSoftEdges";
 import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
 import SectionOffsetHelper from "Features/offset/components/SectionOffsetHelper";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
@@ -825,6 +826,7 @@ export default function SectionDrawingHelperContent() {
                 <ToggleEdgeScope />
               )}
             </Box>
+            {!isMeshBrushFace && <SwitchIgnoreSoftEdges />}
             <Box
               sx={{
                 display: "flex",
