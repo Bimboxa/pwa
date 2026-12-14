@@ -1,4 +1,13 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  RepeatWrapping,
+  SRGBColorSpace,
+} from "three";
 
 import getLegendPatternLines from "Features/legend/utils/getLegendPatternLines";
 import applyWorldBoxUVs from "Features/photorealRender/utils/applyWorldBoxUVs";
@@ -87,6 +96,38 @@ export function applyLegendPatternToMaterial(material, blend) {
   material.userData.legendNeedsBoxUvs = true;
   material.needsUpdate = true;
   return material;
+}
+
+// Overlay of ONE face drawn with a legend texture (a face linked to a
+// business object, ThreedBusinessObjectPartLinks): an unlit mesh over the
+// triangles `positions` (base-map-local meters, already lifted off the
+// host), textured like the annotations of the legend — same tile, same
+// world-scale box UVs. Invisible to raycasts, like the hover overlays.
+// Null without texture (a plain colour: the caller keeps its own overlay).
+// The texture is shared (cache): disposing the material leaves it alone.
+export function buildLegendPatternOverlay(positions, blend, { renderOrder }) {
+  if (!blend?.patterns?.length || !positions || positions.length < 9)
+    return null;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(Float32Array.from(positions), 3)
+  );
+  const material = new MeshBasicMaterial({
+    map: getLegendPatternTexture(blend),
+    side: DoubleSide,
+    toneMapped: false,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const overlay = new Mesh(geometry, material);
+  applyWorldBoxUVs(overlay);
+  overlay.userData.isHoverOverlay = true;
+  overlay.raycast = () => {};
+  if (renderOrder != null) overlay.renderOrder = renderOrder;
+  return overlay;
 }
 
 // Finishing pass (AnnotationsManager finishRoot, re-run after an async load

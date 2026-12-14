@@ -13,6 +13,7 @@ import clipPaintGeometry from "Features/meshPaint/utils/clipPaintGeometry";
 import { paintGeometryToLocal } from "Features/meshPaint/utils/meshPaintFrame";
 import triangulatePaintFace from "Features/meshPaint/utils/triangulatePaintFace";
 import { buildStippleOverlayFromPositions } from "Features/threedEditor/js/utilsAnnotationsManager/faceHoverHighlight";
+import { buildLegendPatternOverlay } from "Features/threedEditor/js/utilsAnnotationsManager/legendPatternMaterial";
 import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
@@ -44,7 +45,8 @@ function disposeObject(object) {
 // 3D layer of the "Lien par partie" (see utils/businessObjectPartLinks): the
 // faces / edges of annotations linked to the business objects of the legend
 // (or of the object armed in the picking mode), drawn over their host in the
-// object's colour — grey for an excluded or lost part
+// object's colour and texture (the legend style of a whole annotation) —
+// plain grey for an excluded or lost part
 // (useDisplayedBusinessObjectPartLinks).
 //
 // One object per part, child of its base map group (imagesManager.getGroup):
@@ -92,10 +94,16 @@ export default function ThreedBusinessObjectPartLinks() {
             lift: FACE_LIFT_M,
           });
           if (positions?.length >= 9) {
-            object = buildStippleOverlayFromPositions(
-              Float32Array.from(positions),
-              { ...FACE_STYLE, color: part.color }
-            );
+            // the object's texture (hatches, grids), like a whole annotation
+            // of the legend; a plain colour keeps the dense colour wash
+            object =
+              buildLegendPatternOverlay(positions, part.legend, {
+                renderOrder: FACE_STYLE.renderOrder,
+              }) ??
+              buildStippleOverlayFromPositions(Float32Array.from(positions), {
+                ...FACE_STYLE,
+                color: part.color,
+              });
           }
         } else {
           const positions = (displayed.segments ?? []).flatMap(([a, b]) => [

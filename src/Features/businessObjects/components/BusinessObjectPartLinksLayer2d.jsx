@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { useSelector } from "react-redux";
 
@@ -14,6 +14,10 @@ import {
   indexHostParts,
 } from "../utils/businessObjectHostPartLinks";
 import { selectLinkBrushPartType } from "../utils/linkToolSelectors";
+import { getLegendPatternPathD } from "Features/legend/utils/getLegendPatternLines";
+
+// Tile of the legend textures, in screen px (NodePolylineStatic's hatching).
+const PATTERN_SPACING = 12;
 
 const toPath = (ring) =>
   ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
@@ -47,6 +51,7 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
 
   const partType = useSelector(selectLinkBrushPartType);
   const parts = useDisplayedBusinessObjectPartLinks();
+  const patternIdPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
   // helpers
 
@@ -77,6 +82,23 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
     return list;
   }, [parts, hostById]);
 
+  // textures of the linked zones: one <pattern> per (texture, colour)
+  const patterns = useMemo(() => {
+    const byKey = new Map();
+    shapes.forEach(({ part, found }) => {
+      if (!found.zone) return;
+      (part.legend?.patterns ?? []).forEach((pattern) => {
+        const key = `${pattern.fillType}:${pattern.color}`;
+        if (!byKey.has(key))
+          byKey.set(key, {
+            ...pattern,
+            id: `${patternIdPrefix}-${byKey.size}`,
+          });
+      });
+    });
+    return byKey;
+  }, [shapes, patternIdPrefix]);
+
   // in draw order: the last one is the topmost
   const brushHosts = useMemo(
     () => (partType ? (annotations ?? []).filter(isVisibleFlatPolygon) : []),
@@ -91,19 +113,60 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
   return (
     <>
       <g style={{ pointerEvents: "none" }}>
+        <defs>
+          {[...patterns.values()].map((pattern) => (
+            <pattern
+              key={pattern.id}
+              id={pattern.id}
+              patternUnits="userSpaceOnUse"
+              width={PATTERN_SPACING}
+              height={PATTERN_SPACING}
+              // fixed size on screen, whatever the zoom
+              style={{ transform: "scale(calc(1 / var(--map-zoom, 1)))" }}
+            >
+              <path
+                d={getLegendPatternPathD(pattern.fillType, PATTERN_SPACING)}
+                stroke={pattern.color}
+                strokeWidth={2}
+                fill="none"
+              />
+            </pattern>
+          ))}
+        </defs>
         {shapes.map(({ part, found }) =>
           found.zone ? (
-            <path
-              key={part.id}
-              d={[found.zone.ring, ...found.zone.holes].map(toPath).join(" ")}
-              fill={part.color}
-              fillOpacity={part.isExcluded ? 0.75 : 0.6}
-              fillRule="evenodd"
-              stroke={part.color}
-              strokeWidth={1.5}
-              strokeDasharray={part.isExcluded ? "4 3" : undefined}
-              vectorEffect="non-scaling-stroke"
-            />
+            <g key={part.id}>
+              {/* colour wash: light under a texture without plain fill */}
+              <path
+                d={[found.zone.ring, ...found.zone.holes].map(toPath).join(" ")}
+                fill={part.color}
+                fillOpacity={
+                  part.isExcluded
+                    ? 0.75
+                    : part.legend?.patterns?.length && !part.legend.hasSolid
+                      ? 0.18
+                      : 0.6
+                }
+                fillRule="evenodd"
+                stroke={part.color}
+                strokeWidth={1.5}
+                strokeDasharray={part.isExcluded ? "4 3" : undefined}
+                vectorEffect="non-scaling-stroke"
+              />
+              {(part.legend?.patterns ?? []).map((pattern) => (
+                <path
+                  key={`${pattern.fillType}:${pattern.color}`}
+                  d={[found.zone.ring, ...found.zone.holes]
+                    .map(toPath)
+                    .join(" ")}
+                  fill={`url(#${
+                    patterns.get(`${pattern.fillType}:${pattern.color}`)?.id
+                  })`}
+                  fillRule="evenodd"
+                  stroke="none"
+                />
+              ))}
+            </g>
           ) : (
             <line
               key={part.id}
