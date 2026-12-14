@@ -4,40 +4,21 @@ import { Box, Chip, IconButton, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import FormatPaint from "@mui/icons-material/FormatPaint";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
+import CenterFocusStrong from "@mui/icons-material/CenterFocusStrong";
 
 import { formatQtyValue } from "Features/annotations/utils/mergePaintedQtiesIntoTemplateQties";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
+import getMeshPaintSideLabel from "Features/meshPaint/utils/getMeshPaintSideLabel";
 
 // ---------------------------------------------------------------------------
 // RowTemplatePaintedPart — one painted part (« Pinceau » 3D) of the template
 // detail view: template color swatch with a brush, host label, "Face · Côté ↗
 // · 12.40 m²" / "Arête · 3.20 ml", status chips (Orpheline / Doublon / À
-// vérifier, quantity struck through when not counted) and a hover delete.
-// Clicking highlights + frames the part in 3D (disabled in 2D).
+// vérifier, quantity struck through when not counted), a hover « focus »
+// button (frames the part in 3D) and a hover delete.
+// Clicking only highlights the part in 3D (disabled in 2D): the camera moves
+// on the focus button alone.
 // ---------------------------------------------------------------------------
-
-// 8-sector arrow of a horizontal direction in the base map plane (x right,
-// y up = image top).
-const SIDE_ARROWS = ["→", "↗", "↑", "↖", "←", "↙", "↓", "↘"];
-// Horizontal sides of an elevation (VERTICAL base map): local x = right,
-// local z = toward the elevation's viewer.
-const ELEVATION_SIDES = ["droit", "avant", "gauche", "arrière"];
-
-// `normal` is base-map-local: on a HORIZONTAL base map local z is up, on a
-// VERTICAL one (elevation) local y is up.
-function getSideLabel(normal, orientation) {
-  if (!normal) return null;
-  if (orientation === "VERTICAL") {
-    if (normal.y > 0.7) return "Dessus";
-    if (normal.y < -0.7) return "Dessous";
-    const step = Math.round(Math.atan2(normal.z, normal.x) / (Math.PI / 2));
-    return `Côté ${ELEVATION_SIDES[((step % 4) + 4) % 4]}`;
-  }
-  if (normal.z > 0.7) return "Dessus";
-  if (normal.z < -0.7) return "Dessous";
-  const step = Math.round(Math.atan2(normal.y, normal.x) / (Math.PI / 4));
-  return `Côté ${SIDE_ARROWS[((step % 8) + 8) % 8]}`;
-}
 
 export default function RowTemplatePaintedPart({
   part,
@@ -48,6 +29,7 @@ export default function RowTemplatePaintedPart({
   canDelete,
   showBaseMapName,
   onClick,
+  onFocus,
   onDelete,
 }) {
   // strings
@@ -66,6 +48,7 @@ export default function RowTemplatePaintedPart({
   const staleTooltipS = "Quantité à vérifier (ouvrir en 3D)";
   const only3dS = "Disponible en 3D";
   const deleteS = "Supprimer la peinture";
+  const focusS = "Zoomer sur la partie peinte";
 
   // state
 
@@ -77,7 +60,7 @@ export default function RowTemplatePaintedPart({
   const prefix = [
     showBaseMapName ? part.baseMapName : null,
     isEdge ? edgeS : faceS,
-    isEdge ? null : getSideLabel(part.normal, part.baseMapOrientation),
+    isEdge ? null : getMeshPaintSideLabel(part.normal, part.baseMapOrientation),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -97,6 +80,11 @@ export default function RowTemplatePaintedPart({
 
   const handleClick = () => {
     if (canFocus) onClick?.(part);
+  };
+
+  const handleFocus = (e) => {
+    e.stopPropagation();
+    onFocus?.(part);
   };
 
   const handleDelete = (e) => {
@@ -203,6 +191,29 @@ export default function RowTemplatePaintedPart({
             </Box>
           </Typography>
         </Box>
+
+        {/* Focus (hover): frame the part in 3D */}
+        {canFocus && onFocus && isHovered && (
+          <Tooltip title={focusS} arrow>
+            <IconButton
+              size="small"
+              onClick={handleFocus}
+              sx={{
+                p: 0.5,
+                flexShrink: 0,
+                color: "panel.textMuted",
+                bgcolor: "action.hover",
+                borderRadius: 1,
+                "&:hover": {
+                  bgcolor: "action.selected",
+                  color: "text.primary",
+                },
+              }}
+            >
+              <CenterFocusStrong sx={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        )}
 
         {/* Delete (hover) */}
         {canDelete && isHovered && (
