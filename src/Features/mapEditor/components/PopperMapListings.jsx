@@ -119,6 +119,7 @@ import SectionRevolutionAxes from "Features/revolutionAxes/components/SectionRev
 import IconButtonCreateBaseMapListing from "Features/baseMapEditor/components/IconButtonCreateBaseMapListing";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
+import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
@@ -1656,6 +1657,9 @@ export default function PopperMapListings() {
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
   );
+  const blockLocalFramePlacementActive = useSelector(
+    selectIsBlockLocalFramePlacementActive
+  );
   // « Ajouter un fond de plan (page blanche) » armed in the 3D editor.
   const blankBaseMapPlacementActive = useSelector(
     selectIsBlankBaseMapPlacementActive
@@ -2602,6 +2606,7 @@ export default function PopperMapListings() {
     sectionLineThreedHelperActive ||
     offsetZoneMoveActive ||
     referencePointPlacementThreedActive ||
+    blockLocalFramePlacementActive ||
     blankBaseMapPlacementActive ||
     revolveActive
   ) {

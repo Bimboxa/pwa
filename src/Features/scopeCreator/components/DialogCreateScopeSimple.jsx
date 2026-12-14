@@ -162,6 +162,9 @@ export default function DialogCreateScopeSimple({ open, onClose, projectId }) {
             dpgf:
               optionalModules.includes("DPGF") &&
               optionKeywords.includes("DPGF"),
+            quantities:
+              optionalModules.includes("QUANTITY") &&
+              optionKeywords.includes("Quantités"),
             carnetDetail:
               optionalModules.includes("CARNET_DETAIL") &&
               optionKeywords.includes("Carnet de détail"),

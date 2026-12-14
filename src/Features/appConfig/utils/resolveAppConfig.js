@@ -247,10 +247,11 @@ export default async function resolveAppConfig(appConfig) {
   //     code,                       // short monospace card label (e.g. "MET.TOIT")
   //     chipLabel,                  // card category chip (e.g. "Métré")
   //     optionalModules,            // creation options the user may toggle in
-  //                                 // the recap ("DPGF" | "CARNET_DETAIL" |
+  //                                 // the recap ("DPGF" | "QUANTITY" |
+  //                                 // "PHASING" | "CARNET_DETAIL" |
   //                                 // "PORTFOLIO" | "COMMENTS" — prechecked
   //                                 // when keywords.options lists its label,
-  //                                 // e.g. "Infos");
+  //                                 // e.g. "Quantités", "Infos");
   //                                 // absent/empty => Modules section hidden
   //     imagePath,                  // card SVG, relative to Data/<orgaCode>/
   //     recapImagePath,             // recap dialog illustration (svg/png/
