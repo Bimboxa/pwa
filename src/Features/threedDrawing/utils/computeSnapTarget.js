@@ -23,7 +23,7 @@ const OCCLUSION_EPS_M = 5e-3;
 const LOCK_PLANE_EPS_M = 5e-3;
 // A surface hit within this distance (m) of the ground grid plane lies in it:
 // the grid nodes are then targets on that surface.
-const GRID_PLANE_EPS_M = 5e-3;
+export const GRID_PLANE_EPS_M = 5e-3;
 
 // Default axis lines (raw world axes) when the caller passes no `axes` —
 // the drawing overlay passes the user axes of the gizmo frame
@@ -165,7 +165,10 @@ function snapToInProgress(
 // Ground grid (`findGridNode(mouseNdc, camera, canvasSize)` → { position } |
 // null — GroundGridManager.findSnap, null while the « Grille » command is
 // off): a grid node under the cursor reads "GRID". It comes after the vertex
-// / edge / scan snaps and before the ortho, axis and plane candidates.
+// / edge / scan snaps and before the ortho, axis and plane candidates. A node
+// flagged `isOnDrawingPlane` was already checked by the caller against the
+// plane the drawing is bound to (a rectangle's second corner): it is a target
+// whatever the altitude of the plane hit.
 //
 // Returns { position, kind, meshKey?, nodeId?, axis?, lockedAxes?, baseMapId?,
 // axisA?, axisB?, axisKeys?, alignFrom?, faceNormal?, isNatural?,
@@ -453,12 +456,14 @@ function computeSnapCandidate({
   // rule, where the grid is the last resort before a free point. A node is
   // only a target where the grid is what the cursor points at: nothing under
   // the cursor, or a surface lying in the grid plane (a plan at another
-  // altitude, a wall or a face keep their own points).
+  // altitude, a wall or a face keep their own points) — or the node lies on
+  // the plane the drawing is bound to (`isOnDrawingPlane`, set by the caller).
   const gridSnap = findGridNode?.(mouseNdc, camera, canvasSize) ?? null;
   if (
     gridSnap?.position &&
     !isOffLockedPlane(gridSnap.position) &&
     (!planeHit ||
+      gridSnap.isOnDrawingPlane ||
       Math.abs(planeHit.position.y - gridSnap.position.y) <= GRID_PLANE_EPS_M)
   ) {
     return withFace({

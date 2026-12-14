@@ -206,3 +206,33 @@ test("without a fallback nor a surface: the camera-facing FREE plane", () => {
   assert.equal(snap.kind, "FREE");
   near(snap.position.y, 2);
 });
+
+// Plane hit 1 m above the ground grid (a vertical rectangle plane, say).
+const liftedHit = (ndc) => {
+  const hit = groundHit(ndc);
+  hit.position.y = 1;
+  return hit;
+};
+const gridNode = (extra) => () => ({
+  position: new Vector3(1, 0, 1),
+  kind: "GRID",
+  ...extra,
+});
+
+test("a grid node is no target under a surface off the grid plane", () => {
+  const snap = snapAt(ndcOf(1.02, 1), {
+    intersectPlane: liftedHit,
+    findGridNode: gridNode(),
+  });
+  assert.notEqual(snap.kind, "GRID");
+});
+
+test("a grid node on the drawing plane wins whatever the plane hit altitude", () => {
+  const snap = snapAt(ndcOf(1.02, 1), {
+    intersectPlane: liftedHit,
+    findGridNode: gridNode({ isOnDrawingPlane: true }),
+  });
+  assert.equal(snap.kind, "GRID");
+  near(snap.position.x, 1);
+  near(snap.position.y, 0);
+});
