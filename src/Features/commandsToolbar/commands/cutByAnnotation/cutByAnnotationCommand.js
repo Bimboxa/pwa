@@ -11,14 +11,14 @@ import { getSingleAnnotationState } from "../../utils/selectionCommandState";
 
 const CUTTER_TYPES = ["POLYGON", "RECTANGLE", "POLYLINE", "STRIP"];
 const CUTTER_TYPES_REASON =
-  "Sélectionnez le plan ou le volume qui sert à couper";
+  "Sélectionnez le plan, la surface ou le volume qui sert à couper";
 
 const plural = (count, one, many) => (count > 1 ? many : one);
 
 function getRefusedMessage(reason) {
   switch (reason) {
     case CUT_REFUSED_REASONS.CUTTER_OPEN:
-      return "Couper : l'annotation sélectionnée doit être un plan ou un volume fermé";
+      return "Couper : l'annotation sélectionnée n'a ni surface ni volume exploitable";
     case CUT_REFUSED_REASONS.CUTTER_NOT_BUILT:
       return "Couper : l'annotation sélectionnée n'est pas affichée en 3D";
     default:
@@ -30,7 +30,7 @@ function getSkippedMessages({ NOT_CROSSED, HOST, FAILED }) {
   const messages = [];
   if (NOT_CROSSED) {
     messages.push(
-      `${NOT_CROSSED} ${plural(NOT_CROSSED, "annotation non coupée", "annotations non coupées")} : le plan ne ${plural(NOT_CROSSED, "la", "les")} traverse pas entièrement (il doit dépasser de chaque côté)`
+      `${NOT_CROSSED} ${plural(NOT_CROSSED, "annotation non coupée", "annotations non coupées")} : la découpe ne ${plural(NOT_CROSSED, "la", "les")} traverse pas entièrement (elle doit dépasser de chaque côté)`
     );
   }
   if (HOST) {
@@ -52,8 +52,8 @@ let isCutting = false;
 
 // « Couper » (C, 3D — Features/annotationCut): the selected annotation cuts
 // every annotation displayed in the 3D scene that it intercepts — a plane
-// going through an annotation leaves two annotations, a volume splits what is
-// inside it from what is outside. The cut is frozen in the geometry (no
+// or any open surface going through an annotation leaves two annotations, a
+// volume splits what is inside it from what is outside. The cut is frozen in the geometry (no
 // relation kept); one Ctrl+Z undoes it. « C » is « Copier » of the 3D
 // « Déplacer » while that mode is active, and « Ligne de coupe » in the
 // Maillage module: the hotkey yields.

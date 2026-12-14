@@ -1,4 +1,4 @@
-import { Box3, Mesh, Sphere } from "three";
+import { Box3, Group, Mesh, Sphere, Vector3 } from "three";
 
 import { nanoid } from "@reduxjs/toolkit";
 
@@ -43,11 +43,15 @@ import { bumpSnapIndexEpoch } from "Features/threedEditor/threedEditorSlice";
 
 import getPlanarSoupPlane from "../utils/getPlanarSoupPlane";
 import getPlaneCrossing, { PLANE_CROSSING } from "../utils/getPlaneCrossing";
+import getSurfaceCrossing from "../utils/getSurfaceCrossing";
 import splitSolidByBrush, {
   buildHalfSpaceGeometry,
   dropZeroThicknessMembranes,
   weldSoupPositions,
 } from "../utils/splitSolidByBrush";
+import splitSolidBySurface, {
+  readOpenSurface,
+} from "../utils/splitSolidBySurface";
 
 // « Couper » (3D): the selected annotation — the CUTTER — cuts every
 // annotation displayed in the 3D scene that it intercepts.
@@ -58,6 +62,10 @@ import splitSolidByBrush, {
 //   side of the plane — only when the plane goes THROUGH it, i.e. the whole
 //   section of the host lies inside the footprint. A host the footprint
 //   stops inside is left alone (skipped: NOT_CROSSED).
+// - An OPEN SURFACE that is not flat (a curved or multi-segment sheet wall,
+//   a swept sheet, an open mesh) cuts like a blade as well: the part of the
+//   host on each side of the surface, only when the surface goes THROUGH it —
+//   its boundary never runs inside the host (splitSolidBySurface).
 // - A VOLUME cutter cuts along its envelope: the part of the host inside the
 //   volume, and the part outside.
 //
@@ -99,6 +107,40 @@ const YIELD_EVERY = 4;
 const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const refused = (reason) => ({ status: "refused", reason });
+
+// A cut piece (WORLD soup) as a face mesh in the frame of its base map. The
+// faces are rebuilt around the centre of the piece: the 2D union of the
+// coplanar triangles snaps on a grid sized on the largest coordinate, and far
+// from the origin of the base map that grid tears the vertices two faces
+// share — the mesh then never reads as closed.
+function convertPieceToMesh3d(geometry, frame, { hollow }) {
+  const piece = new Mesh(geometry, MERGED_SOLID_MATERIAL);
+  piece.userData = { role: "SOLID", hasSubtraction: true };
+  piece.updateMatrixWorld(true);
+  geometry.computeBoundingBox();
+  const center = frame.worldToLocal(
+    geometry.boundingBox.getCenter(new Vector3())
+  );
+  const centered = new Group();
+  centered.position.copy(center);
+  frame.add(centered);
+  centered.updateMatrixWorld(true);
+  const mesh = convertObject3DToMesh3d(piece, centered, {
+    carved: true,
+    allowOpen: hollow,
+    maxFaces: MAX_FACES,
+  });
+  frame.remove(centered);
+  if (!mesh) return null;
+  return {
+    ...mesh,
+    vertices: mesh.vertices.map((vertex) => ({
+      x: vertex.x + center.x,
+      y: vertex.y + center.y,
+      z: vertex.z + center.z,
+    })),
+  };
+}
 
 function disposeTree(object) {
   object?.traverse?.((child) => {
@@ -202,7 +244,8 @@ export default async function cutAnnotationsByAnnotationService({
   };
 
   try {
-    // 1. The cutter: a plane (+ footprint), or closed volume brushes.
+    // 1. The cutter: a plane (+ footprint), an open surface, or closed
+    // volume brushes.
     const cutterSource = manager.getAnnotationSource?.(cutter.id) ?? cutter;
     const cutterBaseMap = getBaseMap(cutterSource.baseMapId);
     const cutterMetrics = getBaseMapForRender(cutterBaseMap);
@@ -224,11 +267,19 @@ export default async function cutAnnotationsByAnnotationService({
 
     let volumeBrushes = null;
     let cutterBox = null;
-    if (!plane) {
-      const closedCutter = asClosedCutter(cutterSource);
-      if (isHollowSubtractionHost(asClosedSolidOperand(closedCutter))) {
+    let surface = null;
+    const closedCutter = plane ? null : asClosedCutter(cutterSource);
+    if (
+      closedCutter &&
+      isHollowSubtractionHost(asClosedSolidOperand(closedCutter))
+    ) {
+      if (!readOpenSurface(footprintPositions)) {
         return refused(CUT_REFUSED_REASONS.CUTTER_OPEN);
       }
+      surface = cutterSolid.geometry;
+      surface.computeBoundingBox();
+      cutterBox = surface.boundingBox.clone();
+    } else if (closedCutter) {
       const objects = (
         await buildAnnotationSolidObjectsAsync(
           { ...closedCutter, _noAntiAliasingShrink: true },
@@ -292,7 +343,24 @@ export default async function cutAnnotationsByAnnotationService({
         const hollow = isHollowSubtractionHost(host);
 
         let brushes = volumeBrushes;
-        if (plane) {
+        if (surface) {
+          const crossing = hollow
+            ? PLANE_CROSSING.THROUGH
+            : getSurfaceCrossing({
+                hostGeometry,
+                surfaceGeometry: surface,
+              });
+          if (
+            crossing === PLANE_CROSSING.NONE ||
+            !hostGeometry.boundingBox.intersectsBox(cutterBox)
+          ) {
+            continue;
+          }
+          if (crossing === PLANE_CROSSING.PARTIAL) {
+            skipped.NOT_CROSSED += 1;
+            continue;
+          }
+        } else if (plane) {
           const crossing = getPlaneCrossing({
             hostPositions: hostGeometry.getAttribute("position").array,
             plane,
@@ -311,9 +379,16 @@ export default async function cutAnnotationsByAnnotationService({
           continue;
         }
 
-        const split = splitSolidByBrush(hostGeometry, brushes, { hollow });
+        const split = surface
+          ? splitSolidBySurface(hostGeometry, surface, { hollow })
+          : splitSolidByBrush(hostGeometry, brushes, { hollow });
         tested += 1;
         if (tested % YIELD_EVERY === 0) await yieldToBrowser();
+        if (split?.notCrossed) {
+          // The surface stops inside the host, or merely touches it.
+          if (split.entered) skipped.NOT_CROSSED += 1;
+          continue;
+        }
         if (!split) {
           skipped.FAILED += 1;
           continue;
@@ -349,16 +424,9 @@ export default async function cutAnnotationsByAnnotationService({
           }
         }
 
-        const meshes = pieces.map(({ geometry }) => {
-          const piece = new Mesh(geometry, MERGED_SOLID_MATERIAL);
-          piece.userData = { role: "SOLID", hasSubtraction: true };
-          piece.updateMatrixWorld(true);
-          return convertObject3DToMesh3d(piece, built.frame, {
-            carved: true,
-            allowOpen: hollow,
-            maxFaces: MAX_FACES,
-          });
-        });
+        const meshes = pieces.map(({ geometry }) =>
+          convertPieceToMesh3d(geometry, built.frame, { hollow })
+        );
         const isValid = (mesh) =>
           mesh?.faces?.length > 0 &&
           (hollow || (isMesh3dClosed(mesh) && getMesh3dSignedVolume(mesh) > 0));

@@ -11,6 +11,7 @@ import {
 } from "three";
 
 import getPlaneCrossing, { PLANE_CROSSING } from "./getPlaneCrossing.js";
+import getSurfaceCrossing from "./getSurfaceCrossing.js";
 import getPlanarSoupPlane from "./getPlanarSoupPlane.js";
 import splitSolidByBrush, {
   buildHalfSpaceGeometry,
@@ -18,6 +19,7 @@ import splitSolidByBrush, {
   sanitizeGeometry,
   weldSoupPositions,
 } from "./splitSolidByBrush.js";
+import splitSolidBySurface, { readOpenSurface } from "./splitSolidBySurface.js";
 import {
   getSoupArea,
   getSoupVolume,
@@ -204,4 +206,182 @@ test("dropZeroThicknessMembranes: the floor of a pit lying on the bottom cap", (
       total * 1e-3
     )
   );
+});
+
+// --- Open surface cutter ---
+
+const soupOf = (positions) => {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(positions), 3)
+  );
+  return sanitizeGeometry(geometry);
+};
+
+// Vertical sheet wall along a plan path [[x, y], ...], from z0 to z1: one
+// quad per segment, as extrudePolylineWall builds it.
+const wall = (path, z0, z1) => {
+  const positions = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [ax, ay] = path[i];
+    const [bx, by] = path[i + 1];
+    positions.push(ax, ay, z0, bx, by, z0, bx, by, z1);
+    positions.push(ax, ay, z0, bx, by, z1, ax, ay, z1);
+  }
+  return positions;
+};
+
+const arcPath = (cx, cy, radius, from, to, segments) =>
+  Array.from({ length: segments + 1 }, (_, i) => {
+    const angle = from + ((to - from) * i) / segments;
+    return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
+  });
+
+// The user case: a 6 m wide staircase (6 steps of 0.2 × 0.2 m, then a
+// landing), cut by a half cylinder of radius 3 m centred on the middle of its
+// first riser — the wall starts and ends on two vertical edges of the
+// staircase, its foot lies on the underside (z = 0).
+function staircase() {
+  const shape = new Shape();
+  shape.moveTo(0, 0);
+  for (let step = 0; step < 6; step++) {
+    shape.lineTo(0.2 * step, 0.2 * (step + 1));
+    shape.lineTo(0.2 * (step + 1), 0.2 * (step + 1));
+  }
+  shape.lineTo(2.975, 1.2);
+  shape.lineTo(2.975, 0);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 6,
+    bevelEnabled: false,
+  });
+  // Profile (x, z), extruded along y.
+  geometry.rotateX(Math.PI / 2);
+  geometry.translate(15.5, 10.425, 0);
+  return soup(geometry);
+}
+const halfCylinder = (segments = 12, z1 = 3) =>
+  soupOf(
+    wall(arcPath(15.5, 7.425, 3, -Math.PI / 2, Math.PI / 2, segments), 0, z1)
+  );
+
+// Sum of the area vectors of a soup: null for a closed surface.
+const openness = (geometry) => {
+  const p = soup(geometry).getAttribute("position").array;
+  const sum = [0, 0, 0];
+  for (let o = 0; o + 8 < p.length; o += 9) {
+    const u = [p[o + 3] - p[o], p[o + 4] - p[o + 1], p[o + 5] - p[o + 2]];
+    const v = [p[o + 6] - p[o], p[o + 7] - p[o + 1], p[o + 8] - p[o + 2]];
+    sum[0] += (u[1] * v[2] - u[2] * v[1]) / 2;
+    sum[1] += (u[2] * v[0] - u[0] * v[2]) / 2;
+    sum[2] += (u[0] * v[1] - u[1] * v[0]) / 2;
+  }
+  return Math.hypot(...sum);
+};
+
+const assertSplitsSolid = (host, result) => {
+  assert.ok(result?.inside && result?.outside, "the host is cut in two");
+  const total = volumeOf(host);
+  const inside = getSoupVolume(soup(result.inside));
+  const outside = getSoupVolume(soup(result.outside));
+  assert.ok(inside > 1e-3 && outside > 1e-3, "two outward wound pieces");
+  assert.ok(near(inside + outside, total, total * 1e-3), "volumes add up");
+  assert.ok(openness(result.inside) < 1e-3, "+ piece closed");
+  assert.ok(openness(result.outside) < 1e-3, "- piece closed");
+  return [inside, outside];
+};
+
+test("readOpenSurface: boundary, flipped faces, closed volume", () => {
+  const flat = sheet(0, 0, 2, 1, 0);
+  assert.equal(readOpenSurface(flat).boundaryEdges.length, 4);
+  // Second triangle wound the other way round: put back.
+  const flipped = [...flat.slice(0, 9), ...flat.slice(15, 18)];
+  flipped.push(...flat.slice(12, 15), ...flat.slice(9, 12));
+  const read = readOpenSurface(flipped);
+  assert.equal(read.boundaryEdges.length, 4);
+  assert.equal(readOpenSurface(positionsOf(new BoxGeometry(1, 1, 1))), null);
+});
+
+test("splitSolidBySurface: the staircase cut by a half cylinder", () => {
+  const host = staircase();
+  for (const segments of [12, 13]) {
+    const cutter = halfCylinder(segments);
+    assert.equal(
+      getSurfaceCrossing({ hostGeometry: host, surfaceGeometry: cutter }),
+      PLANE_CROSSING.THROUGH
+    );
+    const result = splitSolidBySurface(host, cutter);
+    weldSoupPositions(result.inside);
+    weldSoupPositions(result.outside);
+    const [inside, outside] = assertSplitsSolid(host, result);
+    // The corners of the staircase outside the cylinder are the small piece.
+    assert.ok(Math.min(inside, outside) < 0.35 * Math.max(inside, outside));
+  }
+});
+
+test("splitSolidBySurface: an L wall and a tilted folded sheet cut a box", () => {
+  const host = soup(new BoxGeometry(4, 4, 2));
+  const corner = soupOf(
+    wall(
+      [
+        [-3, 0.5],
+        [0.5, 0.5],
+        [0.5, -3],
+      ],
+      -2,
+      2
+    )
+  );
+  const [a, b] = assertSplitsSolid(host, splitSolidBySurface(host, corner));
+  assert.ok(near(Math.min(a, b), 2.5 * 2.5 * 2, 1e-2));
+
+  // Two non vertical planes meeting on a ridge along y.
+  const roof = soupOf([
+    ...[-4, -4, -1.5, 0, -4, 0.5, 0, 4, 0.5],
+    ...[-4, -4, -1.5, 0, 4, 0.5, -4, 4, -1.5],
+    ...[0, -4, 0.5, 4, -4, -1.5, 4, 4, -1.5],
+    ...[0, -4, 0.5, 4, 4, -1.5, 0, 4, 0.5],
+  ]);
+  assertSplitsSolid(host, splitSolidBySurface(host, roof));
+});
+
+test("getSurfaceCrossing / splitSolidBySurface: a surface that stops inside, or aside", () => {
+  const host = staircase();
+  // Lower than the landing: its top edge runs inside the staircase.
+  assert.equal(
+    getSurfaceCrossing({
+      hostGeometry: host,
+      surfaceGeometry: halfCylinder(12, 0.7),
+    }),
+    PLANE_CROSSING.PARTIAL
+  );
+  // A quarter of a smaller cylinder: it ends in the middle of the staircase.
+  const quarter = soupOf(
+    wall(arcPath(15.5, 7.425, 2, -Math.PI / 2, 0, 6), 0, 3)
+  );
+  assert.equal(
+    getSurfaceCrossing({ hostGeometry: host, surfaceGeometry: quarter }),
+    PLANE_CROSSING.PARTIAL
+  );
+  assert.equal(splitSolidBySurface(host, quarter)?.notCrossed, true);
+  // Away from the staircase.
+  const away = soupOf(wall(arcPath(40, 7.425, 3, 0, Math.PI, 8), 0, 3));
+  assert.equal(
+    getSurfaceCrossing({ hostGeometry: host, surfaceGeometry: away }),
+    PLANE_CROSSING.NONE
+  );
+});
+
+test("splitSolidBySurface: a curved wall parts a sheet host (hollow)", () => {
+  const hostSheet = soupOf(sheet(-2, -2, 2, 2, 0));
+  const cutter = soupOf(
+    wall(arcPath(-2, 0, 2.5, -Math.PI / 2, Math.PI / 2, 10), -1, 1)
+  );
+  const result = splitSolidBySurface(hostSheet, cutter, { hollow: true });
+  assert.ok(result?.inside && result?.outside);
+  const inside = areaOf(result.inside);
+  const outside = areaOf(result.outside);
+  assert.ok(near(inside + outside, 16, 1e-2));
+  assert.ok(Math.min(inside, outside) > 1);
 });

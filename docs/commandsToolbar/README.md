@@ -555,10 +555,12 @@ Details and limits: `src/Features/threedMergeFaces/README.md`.
 `commands/cutByAnnotation/` (3D editor only, « Coupes » section, hotkey
 « C »): the selected annotation cuts every annotation displayed in the 3D
 scene that it intercepts (`annotationCut/services/cutAnnotationsByAnnotationService`).
-A planar cutter going through an annotation leaves two annotations, a volume
-cutter splits what is inside it from what is outside; each piece is an
-`isMesh3d` annotation, the cutter is kept, one undo step. A plane whose
-footprint stops inside an annotation does not cut it (toast). « C » used to
+A planar cutter going through an annotation leaves two annotations, and so
+does any other open surface (curved or multi-segment sheet wall, swept
+sheet, open mesh); a volume cutter splits what is inside it from what is
+outside; each piece is an `isMesh3d` annotation, the cutter is kept, one undo
+step. A plane or surface that stops inside an annotation does not cut it
+(toast). « C » used to
 be « Coupe face » (`FACE_CUT`), which has no hotkey any more; the command
 yields the letter to « Copier » of the 3D « Déplacer » and to « Ligne de
 coupe » in the Maillage module. Details: `src/Features/annotationCut/README.md`.
