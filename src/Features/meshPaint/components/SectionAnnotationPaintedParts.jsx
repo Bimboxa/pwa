@@ -38,8 +38,9 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // (its properties panel): the faces / edges the « Pinceau » painted on it
 // (db.meshPaints) and the 2D annotations the brush created on it instead,
 // grouped by painting template (icon, label, "2 facettes · 12,40 m² · 1 arête
-// · 3,20 ml"). A paint row click highlights + frames the paint in 3D (and a
-// 3D click on a paint highlights its row here); the hover delete removes the
+// · 3,20 ml"). A paint row click only highlights the paint in 3D (the host
+// stays selected, the camera stays put); the hover « focus » button frames
+// it; the hover delete removes the
 // paint, and the header's « Tout retirer » removes every paint of the host
 // at once (one undo step; the 2D annotations the 3D brush created are regular
 // annotations and stay). An annotation row click selects that annotation.
@@ -162,6 +163,14 @@ export default function SectionAnnotationPaintedParts({
 
   // handlers
 
+  // Row click: highlight only (a second click drops it) — the camera stays.
+  const handleHighlightPaint = (part) => {
+    const isOn = highlightedPaintId !== part.id;
+    ownHighlightRef.current = isOn;
+    dispatch(setHighlightedMeshPaintId(isOn ? part.id : null));
+  };
+
+  // Focus button: highlight + frame the paint in 3D.
   const handleFocusPaint = (part) => {
     ownHighlightRef.current = true;
     dispatch(requestMeshPaintFocus(part.id));
@@ -367,7 +376,8 @@ export default function SectionAnnotationPaintedParts({
                     canFocus={isThreedEditor}
                     canDelete={canDelete(part)}
                     showBaseMapName={false}
-                    onClick={handleFocusPaint}
+                    onClick={handleHighlightPaint}
+                    onFocus={handleFocusPaint}
                     onDelete={handleDeletePaint}
                   />
                 </Box>

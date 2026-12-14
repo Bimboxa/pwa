@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -13,6 +13,7 @@ import {
 } from "three";
 
 import { setHighlightedMeshPaintId } from "Features/meshPaint/meshPaintSlice";
+import { setSubSelection } from "Features/selection/selectionSlice";
 
 import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
 import { selectUserHiddenAnnotationIdSet } from "Features/hiddenAnnotations/hiddenAnnotationsSlice";
@@ -58,6 +59,7 @@ import clipPaintGeometry, {
   getClipKey,
 } from "Features/meshPaint/utils/clipPaintGeometry";
 import getMeshPaintMetrics from "Features/meshPaint/utils/getMeshPaintMetrics";
+import { getSelectedMeshPaintId } from "Features/meshPaint/utils/meshPaintPartId";
 import getMeshPaintPartQties from "Features/meshPaint/utils/getMeshPaintPartQties";
 import getMeshPaintVisibility, {
   MESH_PAINT_VISIBILITY,
@@ -186,6 +188,12 @@ export default function ThreedMeshPaints() {
   const { parentIdSet: meshCellParentIds } = useMeshCellRelations();
 
   const highlightedPaintId = useSelector((s) => s.meshPaint.highlightedPaintId);
+  // Paint selected on its own (sub-selection of its host, meshPaintPartId).
+  const selectedPaintId = useSelector((s) =>
+    getSelectedMeshPaintId(s.selection.selectedItems[0])
+  );
+  const lastSelectedPaintIdRef = useRef(null);
+  const store = useStore();
   const focusNonce = useSelector((s) => s.meshPaint.focusNonce);
 
   // groups re-attach (loadMaps drops the base map groups without disposing
@@ -898,6 +906,25 @@ export default function ThreedMeshPaints() {
     if (rows.some((row) => row.id === highlightedPaintId)) return;
     dispatch(setHighlightedMeshPaintId(null));
   }, [loaded, rows, highlightedPaintId]);
+
+  // Same for the SELECTED paint (sub-selection of its host): back to the
+  // host annotation.
+  useEffect(() => {
+    if (!loaded || !selectedPaintId) return;
+    if (rows.some((row) => row.id === selectedPaintId)) return;
+    dispatch(setSubSelection({ partId: null, partType: null }));
+  }, [loaded, rows, selectedPaintId]);
+
+  // The paint selection was left (panel back arrow, Escape, another
+  // selection…): its highlight goes with it.
+  useEffect(() => {
+    const previousId = lastSelectedPaintIdRef.current;
+    lastSelectedPaintIdRef.current = selectedPaintId;
+    if (!previousId || selectedPaintId) return;
+    if (store.getState().meshPaint.highlightedPaintId === previousId) {
+      dispatch(setHighlightedMeshPaintId(null));
+    }
+  }, [selectedPaintId]);
 
   // render
 

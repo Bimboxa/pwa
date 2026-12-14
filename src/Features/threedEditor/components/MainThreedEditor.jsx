@@ -243,6 +243,7 @@ import { selectIsMeshBrushActive } from "Features/meshPaint/utils/meshBrushSelec
 import SurfaceLayoutThreed from "Features/surfaceLayout/components/SurfaceLayoutThreed";
 import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfaceLayoutSelectors";
 import { setHighlightedMeshPaintId } from "Features/meshPaint/meshPaintSlice";
+import { buildMeshPaintSelectionItem } from "Features/meshPaint/utils/meshPaintPartId";
 import { hideAnnotations } from "Features/hiddenAnnotations/hiddenAnnotationsSlice";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
@@ -1771,10 +1772,12 @@ export default function MainThreedEditor() {
         }
       }
 
-      // Painted part (« Pinceau », db.meshPaints) clicked: a paint has no
-      // panel of its own — its HOST is selected and the paint highlighted
-      // (3D stipple / line + its row in the host's « Parties peintes »
-      // section). Shift / right click are plain clicks here.
+      // Painted part (« Pinceau », db.meshPaints) clicked: the PART is
+      // selected, as a sub-selection of its host (meshPaintPartId) — own
+      // toolbar + properties panel, 3D stipple / line highlight. Tab then
+      // toggles to the host annotation (the pick stack is re-recorded with
+      // the part first, the host second). Shift / right click are plain
+      // clicks here.
       const paintHit = isPickMode
         ? null
         : pickPaintUnderCursor(event, rect, intersects);
@@ -1799,21 +1802,35 @@ export default function MainThreedEditor() {
             listingId,
           })
         );
-        dispatch(
-          setSelectedItem({
-            id: hostId,
-            nodeId: hostId,
-            type: "NODE",
-            nodeType: "ANNOTATION",
-            annotationType,
-            listingId,
-            annotationTemplateId,
-          })
+        const hostItem = {
+          id: hostId,
+          nodeId: hostId,
+          type: "NODE",
+          nodeType: "ANNOTATION",
+          annotationType,
+          listingId,
+          annotationTemplateId,
+        };
+        const paintItem = buildMeshPaintSelectionItem(
+          hostItem,
+          paintHit.paintId
         );
+        setPickStack({
+          viewer: THREED_PICK_STACK_VIEWER,
+          items: [
+            paintItem,
+            hostItem,
+            ...collectAnnotationItemsAlongRay(intersects).filter(
+              (item) => item.id !== hostId
+            ),
+          ],
+          position,
+        });
+        dispatch(setSelectedItem(paintItem));
         dispatch(setShowAnnotationsProperties(true));
         dispatch(clearSubSelection());
         dispatch(setHighlightedMeshPaintId(paintHit.paintId));
-        // The highlighted row lives in the host's « Parties peintes » tab.
+        // Back / Tab to the host lands on its « Parties peintes » tab.
         dispatch(setAnnotationPropertiesTab("PAINTED_PARTS"));
         dispatch(setAnnotationToolbarPosition(position));
         dispatch(setAnnotationsToolbarPosition(position));

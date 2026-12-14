@@ -53,6 +53,8 @@ import PanelProcedureProperties from "Features/annotationsAuto/components/PanelP
 import PanelPropertiesMesh3dParts from "Features/annotationMesh3d/components/PanelPropertiesMesh3dParts";
 import { getSelectedMesh3dParts } from "Features/annotationMesh3d/utils/mesh3dPartIds";
 import PanelPropertiesSurfacePieces from "Features/threedFaceCut/components/PanelPropertiesSurfacePieces";
+import PanelPropertiesMeshPaint from "Features/meshPaint/components/PanelPropertiesMeshPaint";
+import { getSelectedMeshPaintId } from "Features/meshPaint/utils/meshPaintPartId";
 import { getSelectedSurfacePieces } from "Features/threedFaceCut/utils/surfacePieceParts";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import getModuleRootPanelType from "../utils/getModuleRootPanelType";
@@ -123,6 +125,14 @@ export default function PanelSelectionProperties() {
     // Pieces of a cut surface host (lathe, shell…) sub-selected in the 3D
     // editor: area + deletion.
     type = "SURFACE_PIECES";
+  } else if (
+    selectedItems.length === 1 &&
+    getSelectedMeshPaintId(selectedItem)
+  ) {
+    // A painted part (« Pinceau », db.meshPaints) sub-selected on its host
+    // annotation (3D click on the paint): its own panel (host, quantity,
+    // deletion).
+    type = "MESH_PAINT";
   } else if (selectedItem?.type === "PROCEDURE") {
     // Automated procedure opened from a listing's "Dessin auto" section or
     // from the listing properties: description, templates, parameters.
@@ -367,6 +377,7 @@ export default function PanelSelectionProperties() {
       {type === "MESH3D_PARTS" && <PanelPropertiesMesh3dParts />}
 
       {type === "SURFACE_PIECES" && <PanelPropertiesSurfacePieces />}
+      {type === "MESH_PAINT" && <PanelPropertiesMeshPaint />}
 
       {type === "ANNOTATION_LABEL" && <PanelAnnotationLabelProperties />}
 

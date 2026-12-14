@@ -93,6 +93,8 @@ import { CUT_LINE_LABEL } from "Features/threedCutLines/constants/cutLineStyle";
 import ToolbarEditMesh3dParts from "Features/annotationMesh3d/components/ToolbarEditMesh3dParts";
 import ToolbarEditSurfacePieces from "Features/threedFaceCut/components/ToolbarEditSurfacePieces";
 import useSelectedSurfacePieces from "Features/threedFaceCut/hooks/useSelectedSurfacePieces";
+import ToolbarEditMeshPaint from "Features/meshPaint/components/ToolbarEditMeshPaint";
+import useSelectedMeshPaint from "Features/meshPaint/hooks/useSelectedMeshPaint";
 import useSelectedMesh3dParts from "Features/annotationMesh3d/hooks/useSelectedMesh3dParts";
 
 import getAnnotationColor from "../utils/getAnnotationColor";
@@ -125,6 +127,7 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   const hasPart = part && part.kind && part.kind !== "NONE";
   const mesh3dParts = useSelectedMesh3dParts();
   const surfacePieces = useSelectedSurfacePieces();
+  const selectedMeshPaint = useSelectedMeshPaint();
   const deleteAnnotation = useDeleteAnnotation();
   const updateAnnotation = useUpdateAnnotation();
   const changeAnnotationTemplate = useChangeAnnotationTemplate();
@@ -373,9 +376,15 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
     await updateAnnotation(updates);
   }
 
+  // A painted part (« Pinceau », db.meshPaints) selected on its host: the
+  // toolbar shows the part, not the host. First: the paint stays selectable
+  // while its host is hidden (no resolved annotation then).
+  // (All hooks above have already run.)
+  if (selectedMeshPaint.paintId) {
+    return <ToolbarEditMeshPaint onDragStart={onDragStart} />;
+  }
   // Revolution helpers are standalone, template-less annotations — render a
   // dedicated compact toolbar instead of the full template-centric UI below.
-  // (All hooks above have already run.)
   if (selectedAnnotation?.type === "REVOLUTION_AXIS") {
     return <ToolbarEditRevolutionAxis onDragStart={onDragStart} />;
   }
