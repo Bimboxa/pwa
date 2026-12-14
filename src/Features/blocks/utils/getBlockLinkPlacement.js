@@ -1,4 +1,5 @@
 import { hostPxToBlockPoint } from "./blockInstanceGeometry.js";
+import { blockPointToOriginPx } from "./blockLocalFrame.js";
 
 // Where the annotations of a « Lier à un bloc » move land on the blocks base
 // map, and where the instance that replaces them sits on the host.
@@ -11,6 +12,8 @@ import { hostPxToBlockPoint } from "./blockInstanceGeometry.js";
 //   hostMeterByPx / blockMeterByPx: scales of the host / blocks base map
 //   originPx: the block insertion point in blocks-base-map pixels, or null
 //     when the block has none yet
+//   originRotationDeg: rotation of the block's local frame
+//     (utils/blockLocalFrame.js), 0 when the block has no origin yet
 //   slotCenterPx: free spot on the blocks base map (blocks-base-map pixels),
 //     used when the block has no origin yet
 //   referenceInstance: {anchorPx, rotation, offsetZ} of the instance of this
@@ -32,7 +35,8 @@ import { hostPxToBlockPoint } from "./blockInstanceGeometry.js";
 //    instance's frame (inverse rotation, inverse altitude); no new instance —
 //    every instance of the block shows them, the reference one in place.
 // 3. origin, no instance on this base map: the selection center is mapped
-//    onto the origin and an instance is created at the selection center.
+//    onto the origin and an instance is created at the selection center,
+//    turned like the block's local frame so the members keep their direction.
 //
 // Pure: node-testable.
 export default function getBlockLinkPlacement({
@@ -40,9 +44,11 @@ export default function getBlockLinkPlacement({
   hostMeterByPx,
   blockMeterByPx,
   originPx,
+  originRotationDeg,
   slotCenterPx,
   referenceInstance,
 }) {
+  const frameRotation = Number(originRotationDeg) || 0;
   if (!sourceCenterPx || !(hostMeterByPx > 0) || !(blockMeterByPx > 0))
     return null;
 
@@ -69,11 +75,13 @@ export default function getBlockLinkPlacement({
       hostMeterByPx,
     });
     return {
-      targetCenterPx: {
-        x: originPx.x + centerM.x / blockMeterByPx,
-        y: originPx.y + centerM.y / blockMeterByPx,
-      },
-      rotationDeg: -rotation,
+      targetCenterPx: blockPointToOriginPx({
+        pointM: centerM,
+        originPx,
+        originRotationDeg: frameRotation,
+        meterByPx: blockMeterByPx,
+      }),
+      rotationDeg: frameRotation - rotation,
       originPx: { ...originPx },
       setsOrigin: false,
       instance: null,
@@ -87,7 +95,7 @@ export default function getBlockLinkPlacement({
     rotationDeg: 0,
     originPx: { ...originPx },
     setsOrigin: false,
-    instance: { anchorPx: { ...sourceCenterPx }, rotation: 0 },
+    instance: { anchorPx: { ...sourceCenterPx }, rotation: frameRotation },
     offsetZDelta: 0,
   };
 }

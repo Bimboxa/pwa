@@ -10,14 +10,17 @@ import pixelToWorld from "../utilsAnnotationsManager/pixelToWorld";
 // of a painted instance is compared between the two).
 //
 // Block frame: the frame of the ORIGIN blocks base map, translated to the
-// block's insertion point. A member drawn on another blocks base map (an
-// elevation) keeps its pose relative to the origin base map.
+// block's insertion point and turned about its normal by the rotation of the
+// block's local frame (blocks/utils/blockLocalFrame.js). A member drawn on
+// another blocks base map (an elevation) keeps its pose relative to the
+// origin base map.
 // ---------------------------------------------------------------------------
 
 export const BLOCK_CONTENT_FLAG = "isBlockContent";
 
 /**
- * World (the scene the prototypes are built in) → block frame.
+ * Block frame → world (the scene the prototypes are built in);
+ * getBlockInverseMatrix is the way back.
  *
  * @param {object} args
  * @param {import("three").Object3D} args.frame frame group of the ORIGIN
@@ -27,9 +30,18 @@ export const BLOCK_CONTENT_FLAG = "isBlockContent";
  * @param {{x:number, y:number}} args.originPx insertion point, pixels of the
  *   origin base map
  * @param {number} [args.originZ] insertion altitude, meters
+ * @param {number} [args.originRotationDeg] rotation of the local frame,
+ *   degrees clockwise on the image (negated: pixelToWorld mirrors y, like the
+ *   `rotation` of an instance)
  * @returns {Matrix4|null}
  */
-export function getBlockInverseMatrix({ frame, baseMap, originPx, originZ }) {
+export function getBlockFrameMatrix({
+  frame,
+  baseMap,
+  originPx,
+  originZ,
+  originRotationDeg,
+}) {
   if (!frame || !baseMap || !originPx) return null;
   const origin = pixelToWorld(originPx, baseMap);
   return frame.matrixWorld
@@ -37,7 +49,15 @@ export function getBlockInverseMatrix({ frame, baseMap, originPx, originZ }) {
     .multiply(
       new Matrix4().makeTranslation(origin.x, origin.y, Number(originZ) || 0)
     )
-    .invert();
+    .multiply(
+      new Matrix4().makeRotationZ(
+        -((Number(originRotationDeg) || 0) * Math.PI) / 180
+      )
+    );
+}
+
+export function getBlockInverseMatrix(args) {
+  return getBlockFrameMatrix(args)?.invert() ?? null;
 }
 
 /**

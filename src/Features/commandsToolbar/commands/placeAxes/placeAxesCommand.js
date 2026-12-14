@@ -12,6 +12,10 @@ import { DRAW_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
 // owns its mutual exclusion with the other 3D tools); the mode exits by
 // itself on commit. A device preference, not a model edit: no read-only
 // gating.
+function isPlacingUserFrame(ctx) {
+  return Boolean(ctx.axesPlacementModeActive) && !ctx.axesPlacementBlockId;
+}
+
 export default {
   key: "PLACE_AXES",
   usesSelection: false,
@@ -22,9 +26,11 @@ export default {
     if (ctx.enabledDrawingMode) {
       return { enabled: false, reason: DRAW_IN_PROGRESS_REASON };
     }
-    return { enabled: true, active: Boolean(ctx.axesPlacementModeActive) };
+    // The same tool also places the local frame of a block (« Repère
+    // local », BLOCK_LOCAL_FRAME): that run is not this command's.
+    return { enabled: true, active: isPlacingUserFrame(ctx) };
   },
   run(ctx, { dispatch }) {
-    dispatch(setAxesPlacementModeActive(!ctx.axesPlacementModeActive));
+    dispatch(setAxesPlacementModeActive(!isPlacingUserFrame(ctx)));
   },
 };

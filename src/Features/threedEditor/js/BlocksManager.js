@@ -34,7 +34,7 @@ import {
 // touched.
 //
 // Block frame: the frame of the ORIGIN blocks base map, translated to the
-// block's insertion point. A member drawn on another blocks base map (an
+// block's insertion point and turned by the rotation of its local frame. A member drawn on another blocks base map (an
 // elevation) keeps its pose relative to the origin base map. The frame math
 // lives in utilsBlocksManager/blockFrame.js, shared with the headless build
 // of an instance (procedure-driven metering).
@@ -71,6 +71,10 @@ export default class BlocksManager {
         imagesManager: {
           baseMapsMap: this.baseMapsMap,
           getGroup: (baseMapId) => this.frames[baseMapId] ?? null,
+          // members are built in the frame of their blocks base map (offset
+          // zones are not replicated in the prototype scene)
+          getAnnotationParentGroup: (annotation) =>
+            this.frames[annotation?.baseMapId] ?? null,
         },
       },
     });
@@ -128,6 +132,7 @@ export default class BlocksManager {
           originBaseMapId,
           originPx: d.originPx,
           originZ: Number(d.block.origin.z) || 0,
+          originRotationDeg: Number(d.block.origin.rotation) || 0,
           memberIds: members.map((m) => m.id),
         };
       });
@@ -212,6 +217,7 @@ export default class BlocksManager {
           d.originPx?.x,
           d.originPx?.y,
           d.originZ,
+          d.originRotationDeg,
           d.memberIds.join(","),
         ].join(":")
     );
@@ -239,6 +245,7 @@ export default class BlocksManager {
       ),
       originPx: definition.originPx,
       originZ: definition.originZ,
+      originRotationDeg: definition.originRotationDeg,
     });
   }
 

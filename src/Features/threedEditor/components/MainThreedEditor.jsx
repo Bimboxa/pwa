@@ -320,6 +320,10 @@ import useObject3DPlacementHandlers from "Features/threedEditor/hooks/useObject3
 import useObject3DFileDropHandlers from "Features/threedEditor/hooks/useObject3DFileDropHandlers";
 import { selectIsObject3DPlacementActive } from "Features/threedEditor/utils/object3DPlacementSelectors";
 import useBlockInstancePlacementHandlers from "Features/blocks/hooks/useBlockInstancePlacementHandlers";
+import BannerBlockEdition from "Features/blocks/components/BannerBlockEdition";
+import ThreedBlockLocalFrames from "Features/blocks/components/ThreedBlockLocalFrames";
+import ThreedBlockInstancePlacementSnapOverlay from "Features/blocks/components/ThreedBlockInstancePlacementSnapOverlay";
+import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import getGridEdgeThresholdDeg from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
 import {
   getMesh3dSprites,
@@ -796,6 +800,13 @@ export default function MainThreedEditor() {
   const baseMapPointHeightActive = useSelector(
     (s) => s.threedEditor.baseMapPointHeightMode.active
   );
+  // « Déplacer le repère local » of a block rides the same tool, with the
+  // drawing helper instead of the bottom toolbar.
+  const blockLocalFramePlacementActive = useSelector(
+    selectIsBlockLocalFramePlacementActive
+  );
+  const axesPlacementToolbarShown =
+    axesPlacementActive && !blockLocalFramePlacementActive;
   const pointerOwnedByPlacement =
     axesPlacementActive ||
     referencePointPlacementActive ||
@@ -3963,6 +3974,7 @@ export default function MainThreedEditor() {
         (sectionLineThreedHelperActive ||
           offsetZoneMoveActive ||
           referencePointPlacementActive ||
+          blockLocalFramePlacementActive ||
           blankBaseMapPlacementActive ||
           revolveActive) && (
           <PortalEditorFloatingPanels hidden={walkActive}>
@@ -4117,7 +4129,7 @@ export default function MainThreedEditor() {
           <MoveBaseMapToolbarThreed />
         ) : rotateBaseMapActive ? (
           <RotateBaseMapToolbarThreed />
-        ) : axesPlacementActive ? (
+        ) : axesPlacementToolbarShown ? (
           <AxesPlacementToolbarThreed />
         ) : null)}
       {/* Bottom-left stack, mirror of the 2D editors' (UILayerDesktop):
@@ -4175,6 +4187,22 @@ export default function MainThreedEditor() {
           </Box>
         </Box>
       )}
+      {isThreedViewer && !captureFramingActive && !walkActive && (
+        <BannerBlockEdition
+          // lifted above the bottom toolbar of an armed 3D tool
+          bottomInset={
+            planningBottomInset +
+            (clippingEditing ||
+            extrudeActive ||
+            moveBaseMapActive ||
+            rotateBaseMapActive ||
+            axesPlacementToolbarShown
+              ? 44
+              : 0)
+          }
+        />
+      )}
+      <ThreedBlockLocalFrames enabled={isThreedViewer && rendererIsReady} />
       {isThreedViewer && <DrawingOverlayThreed />}
       {isThreedViewer && <FaceCutAxisOverlayThreed />}
       {isThreedViewer && <CutLineAxisOverlayThreed />}
@@ -4211,6 +4239,7 @@ export default function MainThreedEditor() {
       {isThreedViewer && <RotateBaseMapOverlayThreed />}
       {isThreedViewer && <AxesPlacementOverlayThreed />}
       {isThreedViewer && <ReferencePointPlacementOverlayThreed />}
+      {isThreedViewer && <ThreedBlockInstancePlacementSnapOverlay />}
       {isThreedViewer && <BaseMapPointHeightOverlayThreed />}
       {isThreedViewer && <BlankBaseMapPlacementOverlayThreed />}
       {isThreedViewer && <RevolveOverlayThreed />}

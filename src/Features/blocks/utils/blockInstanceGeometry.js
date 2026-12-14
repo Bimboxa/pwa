@@ -75,9 +75,17 @@ export function getBlockInstanceBoundsPx(args) {
 }
 
 // SVG transform of the <defs> definition group: member pixels (origin base
-// map) → block frame in meters, insertion point at (0, 0).
-export function getBlockDefinitionTransform({ originPx, meterByPx }) {
-  return `scale(${meterByPx}) translate(${-originPx.x} ${-originPx.y})`;
+// map) → block frame in meters, insertion point at (0, 0), turned back by the
+// rotation of the block's local frame (utils/blockLocalFrame.js).
+export function getBlockDefinitionTransform({
+  originPx,
+  meterByPx,
+  originRotationDeg,
+}) {
+  const rotation = Number(originRotationDeg) || 0;
+  return `scale(${meterByPx})${
+    rotation ? ` rotate(${-rotation})` : ""
+  } translate(${-originPx.x} ${-originPx.y})`;
 }
 
 // SVG transform of one instance: block frame (meters) → host pixels.

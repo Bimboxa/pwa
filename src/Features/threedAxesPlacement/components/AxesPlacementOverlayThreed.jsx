@@ -12,6 +12,7 @@ import findNearestEdgeSnap from "Features/threedDimensions/utils/findNearestEdge
 import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBaseMapPlane";
 
 import computeAxesYawFromPoints from "../utils/computeAxesYawFromPoints";
+import getAxesPlacementHelper from "../utils/getAxesPlacementHelper";
 import {
   setLastAxesPlacementSnap,
   getAxesPlacementGrab,
@@ -48,6 +49,8 @@ const ORIGIN_CIRCLE_RADIUS_PX = 4;
 // published here through the session store).
 export default function AxesPlacementOverlayThreed() {
   const active = useSelector((s) => s.threedEditor.axesPlacementMode.active);
+  // Block whose local frame is placed (« Repère local »), null = user frame.
+  const blockId = useSelector((s) => s.threedEditor.axesPlacementMode.blockId);
   // Yaw of the committed frame: the cross arms of a plane hit follow it.
   const yawDeg = useSelector((s) => s.threedEditor.axesSettings.yawDeg);
   const yawDegRef = useRef(yawDeg);
@@ -229,7 +232,7 @@ export default function AxesPlacementOverlayThreed() {
       ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       const canvasSize = { width: rect.width, height: rect.height };
 
-      const axes = editor?.sceneManager?.axes;
+      const axes = getAxesPlacementHelper(editor, blockId);
       const grab = getAxesPlacementGrab();
 
       // Phase 1 — origin pick.
@@ -310,7 +313,7 @@ export default function AxesPlacementOverlayThreed() {
       dom.removeEventListener("pointerleave", onPointerLeave);
       setLastAxesPlacementSnap(null);
     };
-  }, [active, findNearestSnap]);
+  }, [active, blockId, findNearestSnap]);
 
   if (!active) return null;
   return (

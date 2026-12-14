@@ -94,6 +94,7 @@ import setBaseMapPointHeightCommand from "./setBaseMapPointHeight/setBaseMapPoin
 import toggleReferencePointsCommand from "./toggleReferencePoints/toggleReferencePointsCommand";
 import resetAxesCommand from "./resetAxes/resetAxesCommand";
 import geolocateAxesCommand from "./geolocateAxes/geolocateAxesCommand";
+import blockLocalFrameCommand from "./blockLocalFrame/blockLocalFrameCommand";
 import drawCutLineCommand from "./drawCutLine/drawCutLineCommand";
 import drawCutSegmentCommand from "./drawCutSegment/drawCutSegmentCommand";
 import drawCutPlaneCommand from "./drawCutPlane/drawCutPlaneCommand";
@@ -240,6 +241,7 @@ export const COMMANDS = [
   setBaseMapPointHeightCommand,
   resetAxesCommand,
   geolocateAxesCommand,
+  blockLocalFrameCommand,
   // cut lines (3D, Maillage module)
   drawCutLineCommand,
   drawCutSegmentCommand,

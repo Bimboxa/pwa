@@ -546,3 +546,84 @@ test("a virtual quantity row selects its instance", async () => {
     y: 34,
   });
 });
+
+// --- local frame (utils/blockLocalFrame.js) ---
+
+test("a turned local frame: origin px <-> block point round trip", async () => {
+  const { originPxToBlockPoint, blockPointToOriginPx } = await import(
+    "./blockLocalFrame.js"
+  );
+  const args = {
+    originPx: { x: 100, y: 200 },
+    originRotationDeg: 90,
+    meterByPx: 0.02,
+  };
+  // 90° clockwise on screen: the frame X axis points down the image
+  const pointM = originPxToBlockPoint({ pointPx: { x: 100, y: 250 }, ...args });
+  assert.ok(Math.abs(pointM.x - 1) < 1e-9);
+  assert.ok(Math.abs(pointM.y) < 1e-9);
+  const back = blockPointToOriginPx({ pointM, ...args });
+  assert.ok(Math.abs(back.x - 100) < 1e-9);
+  assert.ok(Math.abs(back.y - 250) < 1e-9);
+});
+
+test("moving the local frame keeps a placed instance where it was drawn", async () => {
+  const { originPxToBlockPoint, getInstancePoseAfterFrameChange } =
+    await import("./blockLocalFrame.js");
+  const { blockPointToHostPx } = await import("./blockInstanceGeometry.js");
+  const blockMeterByPx = 0.02;
+  const hostMeterByPx = 0.05;
+  const previous = { originPx: { x: 300, y: 300 }, rotationDeg: 20, z: 0 };
+  const next = { originPx: { x: 340, y: 270 }, rotationDeg: -35, z: 0.4 };
+  const instance = { anchorPx: { x: 800, y: 500 }, rotation: 65, offsetZ: 1 };
+
+  const draw = (frame, pose, memberPx) =>
+    blockPointToHostPx({
+      pointM: originPxToBlockPoint({
+        pointPx: memberPx,
+        originPx: frame.originPx,
+        originRotationDeg: frame.rotationDeg,
+        meterByPx: blockMeterByPx,
+      }),
+      anchorPx: pose.anchorPx,
+      rotationDeg: pose.rotation,
+      hostMeterByPx,
+    });
+
+  const pose = getInstancePoseAfterFrameChange({
+    instance,
+    previous,
+    next,
+    blockMeterByPx,
+    hostMeterByPx,
+  });
+  for (const memberPx of [
+    { x: 300, y: 300 },
+    { x: 410, y: 255 },
+    { x: 120, y: 480 },
+  ]) {
+    const before = draw(previous, instance, memberPx);
+    const after = draw(next, pose, memberPx);
+    assert.ok(Math.abs(before.x - after.x) < 1e-6);
+    assert.ok(Math.abs(before.y - after.y) < 1e-6);
+  }
+  // altitude of a member at z in the base map: z - frame.z + offsetZ
+  assert.ok(Math.abs(pose.offsetZ - 1.4) < 1e-9);
+});
+
+test("a link without instance turns the new instance like the local frame", async () => {
+  const { default: getBlockLinkPlacement } = await import(
+    "./getBlockLinkPlacement.js"
+  );
+  const placement = getBlockLinkPlacement({
+    sourceCenterPx: { x: 10, y: 20 },
+    hostMeterByPx: 0.05,
+    blockMeterByPx: 0.02,
+    originPx: { x: 500, y: 600 },
+    originRotationDeg: 30,
+    slotCenterPx: null,
+    referenceInstance: null,
+  });
+  assert.equal(placement.instance.rotation, 30);
+  assert.equal(placement.rotationDeg, 0);
+});

@@ -111,6 +111,7 @@ export function buildIndex(scene, options = {}) {
       if (parent.visible === false) return; // hidden by an ancestor
       if (excludeSet.has(parent)) return;
       if (parent.userData?.isCopyGhost) return; // « copie multiple » preview
+      if (parent.userData?.isPlacementPreview) return; // one-click placement preview
       // Imported model without « Accroche sur les sommets (3D) »: its meshes
       // are never walked (a heavy GLB = millions of entries). Snap-only
       // anchors stay. So does the content of a block instance in the grab

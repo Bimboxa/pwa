@@ -3,9 +3,11 @@
 // instantiated many times (AutoCAD-like block).
 //
 // - BLOCK row (db.blocks): {id, projectId, scopeId, label, origin}.
-//   `origin = {baseMapId, x, y, z}` is the insertion point: x, y normalized
-//   like db.points on the origin blocks base map, z in meters. null until the
-//   first member is linked.
+//   `origin = {baseMapId, x, y, z, rotation?}` is the block's local frame
+//   (utils/blockLocalFrame.js): the insertion point — x, y normalized like
+//   db.points on the origin blocks base map, z in meters — and the rotation
+//   of the frame about it, degrees clockwise on screen. null until the first
+//   member is linked.
 // - MEMBER: an annotation drawn on a blocks base map (baseMap.isBlocksBaseMap)
 //   carrying `blockId`.
 // - INSTANCE: an annotation of type BLOCK_INSTANCE on a regular base map,

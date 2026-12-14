@@ -116,6 +116,7 @@ export default function createHeadlessBlockPrototypes({
       y: origin.y * originMetrics.imageHeight,
     },
     originZ: origin.z,
+    originRotationDeg: origin.rotation,
   });
   if (!inverse) {
     dispose();

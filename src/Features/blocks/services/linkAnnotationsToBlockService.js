@@ -17,6 +17,7 @@ import getBlockLinkRefusal, {
   getBlockLinkRefusalMessage,
 } from "../utils/getBlockLinkRefusal";
 import { getBlockInstanceAnchorPx } from "../utils/blockInstanceGeometry";
+import { getBlockOriginRotationDeg } from "../utils/blockLocalFrame";
 
 // Clearance (meters) around a block on its blocks base map.
 const SLOT_MARGIN_M = 0.5;
@@ -259,6 +260,7 @@ export default async function linkAnnotationsToBlockService({
     hostMeterByPx: host.meterByPx,
     blockMeterByPx: blocksBaseMap.meterByPx,
     originPx,
+    originRotationDeg: getBlockOriginRotationDeg(block?.origin),
     slotCenterPx,
     referenceInstance,
   });
@@ -272,6 +274,10 @@ export default async function linkAnnotationsToBlockService({
     x: placement.originPx.x / blocksBaseMap.imageSize.width,
     y: placement.originPx.y / blocksBaseMap.imageSize.height,
     z: block?.origin?.z ?? 0,
+    // the rotation of the local frame is kept (utils/blockLocalFrame.js)
+    ...(getBlockOriginRotationDeg(block?.origin)
+      ? { rotation: getBlockOriginRotationDeg(block.origin) }
+      : {}),
   };
   const targetBaseMap = {
     id: blocksBaseMap.record.id,

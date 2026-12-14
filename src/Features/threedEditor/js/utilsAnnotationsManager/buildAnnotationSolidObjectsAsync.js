@@ -75,6 +75,7 @@ async function buildBlockInstanceSolidObjectsAsync(
     baseMap: cutters.originBaseMapForRender,
     originPx: cutters.originPx,
     originZ: cutters.originZ,
+    originRotationDeg: cutters.originRotationDeg,
   });
   if (!inverse) return [];
 

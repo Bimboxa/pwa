@@ -443,6 +443,16 @@ const threedEditorInitialState = {
     active: false,
     // Origin click done — drives the toolbar hint.
     originSet: false,
+    // Target of the placement: null = the user frame (axesSettings), a block
+    // id = the local frame of that block (« Repère local », Features/blocks —
+    // the commit then writes block.origin instead of the settings). Only
+    // meaningful while active.
+    blockId: null,
+  },
+  // « Repère local » of the blocks (Features/blocks): the local frames of the
+  // blocks of the main blocks base map are drawn in the scene.
+  blockLocalFrame: {
+    visible: true,
   },
   // « Point de repère » placement mode (Features/referencePoints): each
   // snapped click creates a reference point of the scope at the hit world
@@ -1381,9 +1391,12 @@ export const threedEditorSlice = createSlice({
     setRotateAngleBuffer: (state, action) => {
       state.rotateBaseMapMode.angleBuffer = action.payload ?? "";
     },
+    // payload: boolean, or {blockId} to place the local frame of a block
+    // (« Repère local ») instead of the user frame.
     setAxesPlacementModeActive: (state, action) => {
       state.axesPlacementMode.active = !!action.payload;
       state.axesPlacementMode.originSet = false;
+      state.axesPlacementMode.blockId = action.payload?.blockId ?? null;
       if (action.payload) {
         // Mutually exclusive with every other 3D tool mode.
         state.referencePointPlacementMode.active = false;
@@ -1414,6 +1427,9 @@ export const threedEditorSlice = createSlice({
         state.rotateAnnotationMode.referenceSet = false;
         state.rotateAnnotationMode.angleBuffer = "";
       }
+    },
+    setBlockLocalFrameVisible: (state, action) => {
+      state.blockLocalFrame.visible = !!action.payload;
     },
     setAxesPlacementOriginSet: (state, action) => {
       state.axesPlacementMode.originSet = !!action.payload;
@@ -1841,6 +1857,7 @@ export const {
   resetAxesFrame,
   setAxesPlacementModeActive,
   setAxesPlacementOriginSet,
+  setBlockLocalFrameVisible,
   setReferencePointPlacementModeActive,
   setBaseMapPointHeightModeActive,
   setReferencePointCoordAxis,

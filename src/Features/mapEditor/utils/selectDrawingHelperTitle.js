@@ -1,5 +1,6 @@
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectBaseMapPointHeightPickingActive } from "Features/baseMapPointHeight/utils/baseMapPointHeightPicking";
+import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import selectTransformToolTitle from "Features/annotationTransform/utils/selectTransformToolTitle";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
@@ -31,6 +32,8 @@ import {
 export default function selectDrawingHelperTitle(s) {
   // « Ajouter un point de repère » (2D drawing mode / 3D tool mode).
   if (selectReferencePointPlacementActive(s)) return "Point de repère";
+  // « Déplacer le repère local » of a block (3D editor).
+  if (selectIsBlockLocalFramePlacementActive(s)) return "Repère local du bloc";
   // « Altitude d'un point du fond de plan » (2D drawing mode / 3D tool mode).
   if (selectBaseMapPointHeightPickingActive(s)) return "Altitude d'un point";
   if (selectIsSectionBaseMapPlacementActive(s)) {

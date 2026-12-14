@@ -17,6 +17,7 @@ import SelectorDrawingPanel from "./SelectorDrawingPanel";
 import DialogCalibration2D from "./DialogCalibration2D";
 import ButtonToggleThreedViewer from "Features/viewers/components/ButtonToggleThreedViewer";
 import ButtonZoomOutMap from "./ButtonZoomOutMap";
+import BannerBlockEdition from "Features/blocks/components/BannerBlockEdition";
 
 
 export default function UILayerDesktop({
@@ -142,6 +143,8 @@ export default function UILayerDesktop({
                     historical reference. */}
                 {/* <SelectorMapEditorMode /> */}
             </Box>
+
+            <BannerBlockEdition />
 
         </>
     );

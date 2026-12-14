@@ -179,6 +179,7 @@ export default async function getBlockCuttersByInstanceId(
       block.origin.x,
       block.origin.y,
       block.origin.z ?? 0,
+      block.origin.rotation ?? 0,
       getPoseKey(originBaseMap),
     ];
     for (const row of flaggedRows) {
@@ -220,6 +221,7 @@ export default async function getBlockCuttersByInstanceId(
           y: block.origin.y * originBaseMapForRender.imageHeight,
         },
         originZ: Number(block.origin.z) || 0,
+        originRotationDeg: Number(block.origin.rotation) || 0,
         members,
       },
       key: keyParts.join("|"),

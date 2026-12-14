@@ -188,6 +188,16 @@ a satellite capture is placed from it, and the first one sets it) and
 rotation. The frame origin is a snappable point of every 3D tool while the
 axes are shown.
 
+« Repère local » (`BLOCK_LOCAL_FRAME`, 3D editor, last entry of the « Repère »
+section) is only offered while the main base map is a blocks base map
+(`NOT_OFFERED_STATE` otherwise). Its button opens a menu on the local frame
+of the blocks drawn there (`block.origin`, `blocks/utils/blockLocalFrame.js`):
+show / hide the in-scene helpers (`threedEditor.blockLocalFrame.visible`),
+move the frame of a block — the 2-click tool of « Orienter le repère », armed
+with `setAxesPlacementModeActive({ blockId })`, so `PLACE_AXES` is only
+`active` when no block is targeted — or reset it on the bounding box of the
+block. Spec: `specs/blocks/annotation-blocks/spec.md` § 6.10.
+
 The « Nettoyage » group (`CLEAN` / `REPAIR`, « Nettoyer » as default slot):
 « Nettoyer » purges the deleted annotations of the current scope (soft-deleted
 tombstones, orphan points, dead mesh paints — `purgeDeletedAnnotationsService`,

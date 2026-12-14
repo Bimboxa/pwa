@@ -19,6 +19,7 @@ import createObject3DPlacementController from "Features/threedEditor/services/ob
 import { selectIsBlockInstancePlacementActive } from "Features/threedEditor/utils/object3DPlacementSelectors";
 
 import createBlockInstanceService from "../services/createBlockInstanceService";
+import { getBlockInstancePlacementSnap } from "../services/blockInstancePlacementSnapStore";
 
 // Heights below this (meters) are treated as "on the baseMap plane".
 const MIN_OFFSET_Z_M = 0.005;
@@ -27,8 +28,10 @@ const FALLBACK_FOOTPRINT_RADIUS_M = 0.25;
 // Placement of block instances in the 3D editor. Same derived mode and same
 // imperative controller as the imported 3D objects
 // (useObject3DPlacementHandlers): the block follows the cursor on the plane
-// under it (base map or horizontal face), arrows turn it, each click drops
-// one instance, Escape exits. The preview is a clone of the block's
+// under it (base map or horizontal face) — or lands on the vertex / edge /
+// grid node snapped under the cursor, like the first point of a drawing
+// (ThreedBlockInstancePlacementSnapOverlay) —, arrows turn it, each click
+// drops one instance, Escape exits. The preview is a clone of the block's
 // prototypes (BlocksManager — shared geometry).
 export default function useBlockInstancePlacementHandlers() {
   const dispatch = useDispatch();
@@ -140,6 +143,8 @@ export default function useBlockInstancePlacementHandlers() {
           FALLBACK_FOOTPRINT_RADIUS_M,
         build: () => blocksManager?.createBlockContent(blockId) ?? null,
       },
+      // vertex / edge / grid snaps (ThreedBlockInstancePlacementSnapOverlay)
+      getSnap: getBlockInstancePlacementSnap,
       onCommit: handleCommit,
       onCancel: cancel,
     });

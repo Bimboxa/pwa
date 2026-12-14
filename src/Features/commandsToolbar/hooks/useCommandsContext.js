@@ -168,6 +168,15 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const axesPlacementModeActive = useSelector(
     (s) => s.threedEditor.axesPlacementMode.active
   );
+  // « Repère local » (Features/blocks): the block whose local frame the
+  // placement tool is moving (null = the user frame), and whether the local
+  // frames are drawn in the scene.
+  const axesPlacementBlockId = useSelector(
+    (s) => s.threedEditor.axesPlacementMode.blockId
+  );
+  const blockLocalFrameVisible = useSelector(
+    (s) => s.threedEditor.blockLocalFrame.visible
+  );
   // « Point de repère » placement armed in the displayed editor.
   const referencePointPlacementActive = useSelector((s) =>
     selectReferencePointPlacementActive(s)
@@ -369,6 +378,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       revolveActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
+      axesPlacementBlockId,
+      blockLocalFrameVisible,
       referencePointPlacementActive,
       baseMapPointHeightPickingActive,
       showSceneAxes,
@@ -449,6 +460,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       revolveActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
+      axesPlacementBlockId,
+      blockLocalFrameVisible,
       referencePointPlacementActive,
       baseMapPointHeightPickingActive,
       showSceneAxes,

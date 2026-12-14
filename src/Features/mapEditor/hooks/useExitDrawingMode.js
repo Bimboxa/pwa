@@ -10,6 +10,7 @@ import {
 } from "Features/annotations/annotationsSlice";
 import {
   cancelInProgressPolyline,
+  setAxesPlacementModeActive,
   setExtrudeModeActive,
   setIsolateFaceModeActive,
   setMergeFacesModeActive,
@@ -79,6 +80,14 @@ export default function useExitDrawingMode() {
     // « Ajouter un point de repère » armed in the 3D editor.
     if (state.threedEditor.referencePointPlacementMode.active) {
       dispatch(setReferencePointPlacementModeActive(false));
+    }
+    // « Déplacer le repère local » of a block (the frame placement tool
+    // puts the helper back).
+    if (
+      state.threedEditor.axesPlacementMode.active &&
+      state.threedEditor.axesPlacementMode.blockId
+    ) {
+      dispatch(setAxesPlacementModeActive(false));
     }
     // « Altitude d'un point du fond de plan » armed in the 3D editor.
     if (state.threedEditor.baseMapPointHeightMode.active) {

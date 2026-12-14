@@ -7,6 +7,7 @@ import useBlocksBaseMaps from "./useBlocksBaseMaps";
 import getAnnotationQties from "Features/annotations/utils/getAnnotationQties";
 
 import getBlockBoundsM from "../utils/getBlockBoundsM";
+import { getBlockOriginRotationDeg } from "../utils/blockLocalFrame";
 import sumBlockQties from "../utils/sumBlockQties";
 import { isBlockInstanceAnnotation } from "../utils/blockTypes";
 
@@ -22,6 +23,8 @@ import { isBlockInstanceAnnotation } from "../utils/blockTypes";
 //     (an elevation…), each resolved in its own base map's pixels — what the
 //     3D editor builds;
 //   originPx: the insertion point in the same pixel frame;
+//   originRotationDeg: rotation of the block's local frame about it
+//     (utils/blockLocalFrame.js);
 //   meterByPx: scale of the origin base map;
 //   boundsM: see getBlockBoundsM;
 //   totals: {surface, length, membersCount} of ONE instance (see
@@ -78,6 +81,7 @@ export default function useBlockDefinitions() {
       if (!(width > 0) || !(height > 0) || !(meterByPx > 0)) return;
 
       const originPx = { x: origin.x * width, y: origin.y * height };
+      const originRotationDeg = getBlockOriginRotationDeg(origin);
       const allMembers = membersByBlockId[block.id] ?? [];
       const members = allMembers.filter(
         (a) => a.baseMapId === origin.baseMapId
@@ -87,8 +91,14 @@ export default function useBlockDefinitions() {
         members,
         allMembers,
         originPx,
+        originRotationDeg,
         meterByPx,
-        boundsM: getBlockBoundsM({ members, originPx, meterByPx }),
+        boundsM: getBlockBoundsM({
+          members,
+          originPx,
+          meterByPx,
+          originRotationDeg,
+        }),
         // what ONE instance of the block counts for
         totals: sumBlockQties(
           members.map((annotation) =>

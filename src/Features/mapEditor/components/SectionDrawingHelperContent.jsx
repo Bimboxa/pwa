@@ -103,6 +103,8 @@ import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/Section
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import SectionReferencePointPlacementHelper from "Features/referencePoints/components/SectionReferencePointPlacementHelper";
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
+import SectionBlockLocalFramePlacementHelper from "Features/blocks/components/SectionBlockLocalFramePlacementHelper";
+import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import SectionCutAngleDrawHelperContent from "Features/threedCutLines/components/SectionCutAngleDrawHelperContent";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import SectionThreedAxisLockHelper from "Features/threedDrawing/components/SectionThreedAxisLockHelper";
@@ -401,6 +403,9 @@ export default function SectionDrawingHelperContent() {
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
   );
+  const blockLocalFramePlacementActive = useSelector(
+    selectIsBlockLocalFramePlacementActive
+  );
   const smartDetectEnabled = useSelector((s) => s.mapEditor.smartDetectEnabled);
   // Configuration > Dessin > Loupe: false hides the loupe card (2D only).
   const loupeEnabled = useSelector(selectIsLoupeEnabled);
@@ -644,6 +649,10 @@ export default function SectionDrawingHelperContent() {
   // (hint, typed X / Y / Z, shortcuts).
   if (referencePointPlacementThreedActive) {
     return <SectionReferencePointPlacementHelper />;
+  }
+  // « Déplacer le repère local » of a block, armed in the 3D editor.
+  if (blockLocalFramePlacementActive) {
+    return <SectionBlockLocalFramePlacementHelper />;
   }
 
   if (meshHelperTool === "CREATE") {

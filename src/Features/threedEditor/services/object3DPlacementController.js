@@ -44,6 +44,10 @@ export default function createObject3DPlacementController({
   // plane normal) }. Objects flagged `userData.sharedBlockResources` are
   // never disposed here.
   preview,
+  // Optional point snap (block instances): () → { position: Vector3 } | null,
+  // the vertex / edge / grid node under the cursor. The landing spot is then
+  // that point, on the base map of the plane under the cursor.
+  getSnap,
   onCommit,
   onCancel,
 }) {
@@ -97,6 +101,7 @@ export default function createObject3DPlacementController({
   // host change) so it inherits the baseMap/version transform exactly like a
   // committed annotation. Local frame: Z = plane normal.
   const previewGroup = new Group();
+  // also keeps it out of the vertex snap index (useVertexSnap buildIndex)
   previewGroup.userData.isPlacementPreview = true;
   previewGroup.add(ring);
   previewGroup.add(disc);
@@ -133,10 +138,20 @@ export default function createObject3DPlacementController({
 
   // ── landing-spot resolution ──────────────────────────────────────────────
 
-  const resolveTarget = createObject3DPlacementTargetResolver({
+  const resolvePlaneTarget = createObject3DPlacementTargetResolver({
     sceneManager,
     dom,
   });
+
+  function resolveTarget(e) {
+    const planeTarget = resolvePlaneTarget(e);
+    const snap = getSnap?.();
+    if (!snap?.position) return planeTarget;
+    return (
+      resolvePlaneTarget.atWorldPoint(snap.position, planeTarget?.host) ??
+      planeTarget
+    );
+  }
 
   function updatePreviewPose() {
     const pose = target && getObject3DPlacementLocalPose(target, imagesManager);

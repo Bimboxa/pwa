@@ -259,6 +259,17 @@ calculés par `useBlockDefinitions` (`sumBlockQties`).
   les deux : une instance construite hors scène a le même hash de géométrie
   que l'instance affichée.
 
+**Accrochage à la pose (3D)** : le point d'insertion s'accroche comme le
+premier point d'un dessin 3D (`computeSnapTarget`) — sommet existant, arête /
+milieu d'arête, nœud de la grille au sol ; les sommets cachés derrière la
+surface sous le curseur ne sont pas des cibles.
+`ThreedBlockInstancePlacementSnapOverlay` dessine l'anneau d'accroche et
+publie le point (`blockInstancePlacementSnapStore`), que
+`object3DPlacementController` (`getSnap`) transforme en point de pose sur le
+fond de plan du plan survolé. Hors accroche, le bloc suit le plan sous le
+curseur comme avant. L'aperçu (`isPlacementPreview`) est exclu de l'index
+d'accroche.
+
 ### 6.6 Blocs créés par une procédure
 
 Une procédure auto peut créer un bloc et ses instances (première utilisation :
@@ -371,6 +382,45 @@ modèle) creuse **partout où son bloc est instancié**.
   la quantité d'un hôte surfacique situé sur un autre fond de plan que
   l'instance n'est pas réduite (limite générale des soustractions entre fonds
   de plan).
+
+### 6.10 Repère local du bloc
+
+Le repère local d'un bloc est ce qu'une instance pose sur son point
+d'insertion : l'origine du repère tombe sous le curseur, son axe X sur l'axe X
+de l'instance.
+
+- **Modèle** : `block.origin = {baseMapId, x, y, z, rotation?}`. `rotation` =
+  degrés, sens horaire à l'écran sur le fond de plan d'origine (même
+  convention que `rotation` d'une instance), absent = 0. Maths pures dans
+  `blocks/utils/blockLocalFrame.js`, passage 3D dans
+  `blocks/utils/blockLocalFrameWorld.js`.
+- **Consommateurs de la rotation** : `getBlockDefinitionTransform` /
+  `getBlockBoundsM` (2D), `getBlockFrameMatrix` de `blockFrame.js` (3D :
+  `BlocksManager`, prototypes headless, solides de « soustraire au contact »),
+  `getBlockLinkPlacement` (« Lier à un bloc »).
+- **Bandeau** : « Edition d'un bloc » (`BannerBlockEdition`), en bas au centre
+  des éditeurs 2D et 3D tant que le fond de plan principal est un fond de plan
+  de blocs.
+- **Commande « Repère local »** (`BLOCK_LOCAL_FRAME`, éditeur 3D, section
+  « Repère », offerte seulement en contexte bloc). Son bouton ouvre un menu :
+  - *Afficher / Masquer* : `threedEditor.blockLocalFrame.visible`, helpers
+    `ThreedBlockLocalFrames` (un `AxesHelper` de 1 m par bloc dont l'origine
+    est sur le fond de plan principal, origine accrochable) ;
+  - *Déplacer* : l'outil 2 clics de « Orienter le repère »
+    (`axesPlacementMode.blockId`) — origine puis direction de X —, commit par
+    `placeBlockLocalFrameService`. L'aide s'affiche dans le « Drawing helper »
+    (`SectionBlockLocalFramePlacementHelper`, titre « Repère local du bloc »,
+    gate `selectIsBlockLocalFramePlacementActive`), pas dans une barre en bas ;
+  - *Initialiser* : `resetBlockLocalFrameService` — centre de la boîte
+    englobante des membres du fond de plan d'origine, z = 0, sans rotation
+    (le repère par défaut d'un bloc à sa première liaison).
+  Avec plusieurs blocs sur le fond de plan, le menu liste les blocs ; la
+  cible par défaut est le bloc de l'annotation sélectionnée.
+- **Instances existantes** : `setBlockLocalFrameService` réécrit l'ancre, la
+  rotation et l'altitude de chaque instance pour qu'elle reste dessinée au
+  même endroit (`getInstancePoseAfterFrameChange`) ; seules les instances
+  posées ensuite se placent différemment sous le curseur. Une transaction, un
+  pas d'annulation.
 
 ## 7. Exemple de référence
 

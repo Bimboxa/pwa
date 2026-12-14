@@ -124,6 +124,15 @@ export default function createObject3DPlacementTargetResolver({
     };
   }
 
+  // Landing spot at a given world point (a vertex / edge snap of the
+  // placement): `host` = the base map of the plane under the cursor, else
+  // the one the point lies on.
+  resolveTarget.atWorldPoint = (worldPoint, host) => {
+    const baseMaps = getLoadedBaseMaps();
+    const finalHost = host ?? pickHostBaseMap([worldPoint], baseMaps);
+    return finalHost ? buildTarget(finalHost, worldPoint) : null;
+  };
+
   return resolveTarget;
 }
 

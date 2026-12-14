@@ -41,6 +41,7 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
 import { selectIsReferencePointPlacementThreedActive } from "Features/referencePoints/utils/referencePointPlacement";
+import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
@@ -86,6 +87,9 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   const revolveActive = useSelector(selectIsRevolveActive);
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
+  );
+  const blockLocalFramePlacementActive = useSelector(
+    selectIsBlockLocalFramePlacementActive
   );
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   // « Détection des doublons » run displayed (status !== idle): the panel
@@ -373,7 +377,8 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
           offsetZoneMoveActive ||
           blankBaseMapPlacementActive ||
           revolveActive ||
-          referencePointPlacementThreedActive) &&
+          referencePointPlacementThreedActive ||
+          blockLocalFramePlacementActive) &&
         helpersDocked ? (
         <>
           <LeftDrawerPanelHeader title="Dessin d'annotations" />

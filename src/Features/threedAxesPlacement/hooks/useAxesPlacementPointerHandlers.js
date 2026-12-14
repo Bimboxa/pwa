@@ -10,7 +10,10 @@ import {
 } from "Features/threedEditor/threedEditorSlice";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
+import placeBlockLocalFrameService from "Features/blocks/services/placeBlockLocalFrameService";
+import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import computeAxesYawFromPoints from "../utils/computeAxesYawFromPoints";
+import getAxesPlacementHelper from "../utils/getAxesPlacementHelper";
 
 import {
   getLastAxesPlacementSnap,
@@ -25,11 +28,11 @@ const DRAG_THRESHOLD_PX = 4;
 
 // Puts the axes helper back to its origin-click pose (Escape / mode exit
 // before the commit).
-function restoreAxesPose() {
+function restoreAxesPose(blockId) {
   const grab = getAxesPlacementGrab();
   if (!grab) return;
   const editor = getActiveThreedEditor();
-  const axes = editor?.sceneManager?.axes;
+  const axes = getAxesPlacementHelper(editor, blockId);
   if (axes) {
     axes.position.copy(grab.startPosition);
     axes.rotation.y = grab.startRotationY;
@@ -47,10 +50,16 @@ function restoreAxesPose() {
 // threedEditor.axesSettings (device preference) and the mode exits. Esc
 // cancels the in-progress placement (helper put back), or exits the mode
 // when no origin is set yet.
+//
+// With `axesPlacementMode.blockId` the same 2 clicks place the LOCAL FRAME OF
+// A BLOCK (« Repère local », Features/blocks): the helper posed live is that
+// block's, and the commit writes block.origin (placeBlockLocalFrameService)
+// instead of the settings.
 export default function useAxesPlacementPointerHandlers() {
   const dispatch = useDispatch();
 
   const active = useSelector((s) => s.threedEditor.axesPlacementMode.active);
+  const blockId = useSelector((s) => s.threedEditor.axesPlacementMode.blockId);
 
   useEffect(() => {
     if (!active) return;
@@ -77,7 +86,7 @@ export default function useAxesPlacementPointerHandlers() {
     // 1st click: the frame origin. The helper is posed there right away so
     // the rotation phase shows the real frame turning.
     function setOriginAtSnap(snap) {
-      const axes = editor?.sceneManager?.axes;
+      const axes = getAxesPlacementHelper(editor, blockId);
       if (!axes) return;
       setAxesPlacementGrab({
         origin: snap.position.clone(),
@@ -99,6 +108,29 @@ export default function useAxesPlacementPointerHandlers() {
       const yawDeg = computeAxesYawFromPoints(grab.origin, target.position);
       if (yawDeg == null) return;
       const { origin } = grab;
+      if (blockId) {
+        // The helper keeps its live pose: ThreedBlockLocalFrames re-poses it
+        // from the written block. A refused write puts it back.
+        placeBlockLocalFrameService({
+          blockId,
+          originWorld: origin,
+          targetWorld: target.position,
+        })
+          .then((result) => {
+            if (!result?.ok) {
+              restoreAxesPose(blockId);
+              return;
+            }
+            clearAxesPlacementGrab();
+            if (result.instancesCount > 0) dispatch(triggerAnnotationsUpdate());
+          })
+          .catch((e) => {
+            console.error("[axesPlacement] block local frame write failed", e);
+            restoreAxesPose(blockId);
+          })
+          .finally(() => dispatch(setAxesPlacementModeActive(false)));
+        return;
+      }
       clearAxesPlacementGrab();
       dispatch(setAxesOrigin([origin.x, origin.y, origin.z]));
       dispatch(setAxesYawDeg(yawDeg));
@@ -128,7 +160,7 @@ export default function useAxesPlacementPointerHandlers() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key !== "Escape") return;
       if (getAxesPlacementGrab()) {
-        restoreAxesPose();
+        restoreAxesPose(blockId);
         dispatch(setAxesPlacementOriginSet(false));
       } else {
         dispatch(setAxesPlacementModeActive(false));
@@ -149,7 +181,7 @@ export default function useAxesPlacementPointerHandlers() {
       dom.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("keydown", onKeyDown, true);
       // Leaving the mode mid-placement: put the helper back.
-      restoreAxesPose();
+      restoreAxesPose(blockId);
     };
-  }, [active, dispatch]);
+  }, [active, blockId, dispatch]);
 }
