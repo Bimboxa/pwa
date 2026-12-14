@@ -13,7 +13,6 @@ import {
   getFaceLoops,
   getFaceNormal,
 } from "Features/annotationMesh3d/utils/mesh3dTopology";
-import { loadHostPartsContext } from "Features/hostParts/services/hostPartRows";
 import getPolygonSegments, {
   getSegmentKey,
 } from "Features/hostParts/utils/getPolygonSegments";
@@ -23,6 +22,7 @@ import { localGeometryToPaint } from "Features/meshPaint/utils/meshPaintFrame";
 import { hasCarvedSolid } from "Features/threedEditor/js/utilsAnnotationsManager/getSolidMeshFromObject3D";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
+import loadLinkHostContext from "./loadLinkHostContext";
 import linkAnnotationsToBusinessObjectService from "./linkAnnotationsToBusinessObjectService";
 import setBusinessObjectAnnotationExclusionsService from "./setBusinessObjectAnnotationExclusionsService";
 import toggleBusinessObjectHostPartLinkService from "./toggleBusinessObjectHostPartLinkService";
@@ -186,7 +186,7 @@ async function applyMeshParts({ meshParts, common }) {
 }
 
 // Selected segments / inner lines of a 2D annotation → part links by point
-// ids (like the 2D link brush: flat POLYGON hosts only).
+// ids (like the 2D link brush: flat POLYGON or POLYLINE hosts).
 async function applySegments({ segments, innerLineIds, common }) {
   const out = { done: 0, skipped: 0 };
   const keysByHostId = new Map();
@@ -204,7 +204,7 @@ async function applySegments({ segments, innerLineIds, common }) {
     else add(annotationId, getSegmentKey(a, b));
   }
   for (const { annotationId, innerLineId } of innerLineIds) {
-    const { model } = await loadHostPartsContext(annotationId);
+    const { model } = await loadLinkHostContext(annotationId);
     const keys = getPolygonSegments(model)
       .filter((segment) => segment.innerLineId === innerLineId)
       .map((segment) => segment.key);

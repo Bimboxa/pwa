@@ -4,7 +4,6 @@ import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
 
 import { MESH_PAINT_SYNC_STATES } from "Features/meshPaint/constants/meshPaintConstants";
-import { loadHostPartsContext } from "Features/hostParts/services/hostPartRows";
 
 import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
 import { HOST_PART_KIND_SEGMENT } from "Features/hostParts/constants/hostPartConstants";
@@ -21,6 +20,7 @@ import {
   findHostPartLinkMatches,
   indexHostParts,
 } from "../utils/businessObjectHostPartLinks";
+import loadLinkHostContext from "./loadLinkHostContext";
 import {
   getBusinessObjectPartLinkRows,
   getHostFeedsBusinessObject,
@@ -29,7 +29,7 @@ import {
 /**
  * Commit of one click of the link brush in the 2D editor ("Lien par partie",
  * see utils/businessObjectHostPartLinks): links the zone / segment of a flat
- * POLYGON to the business object — INCLUDE: the part feeds it, EXCLUDE: the
+ * POLYGON — or the segment of a POLYLINE — to the business object — INCLUDE: the part feeds it, EXCLUDE: the
  * part is taken out of an annotation that feeds it — or toggles / replaces
  * the object's link already on that part. One undo step.
  *
@@ -61,7 +61,7 @@ export default async function toggleBusinessObjectHostPartLinkService({
 
   const [businessObject, { host, model }] = await Promise.all([
     db.businessObjects.get(businessObjectId),
-    loadHostPartsContext(hostId),
+    loadLinkHostContext(hostId),
   ]);
   if (!businessObject || businessObject.deletedAt)
     return refuse("OBJECT_DELETED");

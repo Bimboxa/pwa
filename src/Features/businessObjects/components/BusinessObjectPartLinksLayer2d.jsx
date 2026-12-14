@@ -6,11 +6,15 @@ import { HostPartHoverLayer } from "Features/hostParts/components/HostPartBrushH
 
 import useDisplayedBusinessObjectPartLinks from "../hooks/useDisplayedBusinessObjectPartLinks";
 
-import buildHostPartsModel from "Features/hostParts/utils/buildHostPartsModel";
 import isVisibleFlatPolygon from "Features/hostParts/utils/isVisibleFlatPolygon";
+import buildLinkHostModel, {
+  isLinkHostAnnotation,
+  isVisibleLinkHost,
+} from "../utils/buildLinkHostModel";
 import {
   findHostPart,
   getHostPartKindOfPartType,
+  getHostSegmentPathD,
   indexHostParts,
 } from "../utils/businessObjectHostPartLinks";
 import { selectLinkBrushPartType } from "../utils/linkToolSelectors";
@@ -27,7 +31,7 @@ const indexCache = new WeakMap();
 function getHostIndex(host) {
   let index = indexCache.get(host);
   if (!index) {
-    index = indexHostParts(buildHostPartsModel(host));
+    index = indexHostParts(buildLinkHostModel(host));
     indexCache.set(host, index);
   }
   return index;
@@ -62,8 +66,7 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
     if (!hasParts) return null;
     const byId = new Map();
     (annotations ?? []).forEach((annotation) => {
-      if (annotation?.type === "POLYGON" && !annotation.isMesh3d)
-        byId.set(annotation.id, annotation);
+      if (isLinkHostAnnotation(annotation)) byId.set(annotation.id, annotation);
     });
     return byId;
   }, [annotations, hasParts]);
@@ -102,8 +105,14 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
   }, [shapes, patternIdPrefix]);
 
   // in draw order: the last one is the topmost
+  // faces: flat polygons; edges: polylines too
   const brushHosts = useMemo(
-    () => (partType ? (annotations ?? []).filter(isVisibleFlatPolygon) : []),
+    () =>
+      partType
+        ? (annotations ?? []).filter(
+            partType === "EDGE" ? isVisibleLinkHost : isVisibleFlatPolygon
+          )
+        : [],
     [annotations, partType]
   );
 
@@ -170,12 +179,11 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
               ))}
             </g>
           ) : (
-            <line
+            <path
               key={part.id}
-              x1={found.segment.a.x}
-              y1={found.segment.a.y}
-              x2={found.segment.b.x}
-              y2={found.segment.b.y}
+              // a piece of an arc follows the arc
+              d={getHostSegmentPathD(found.segment)}
+              fill="none"
               stroke={part.color}
               strokeWidth={5}
               strokeLinecap="round"
@@ -191,6 +199,7 @@ export default function BusinessObjectPartLinksLayer2d({ annotations }) {
           key={kind}
           hosts={brushHosts}
           kind={kind}
+          buildModel={buildLinkHostModel}
           edgeScopeMode={partType === "EDGE" ? edgeScopeMode : null}
         />
       )}

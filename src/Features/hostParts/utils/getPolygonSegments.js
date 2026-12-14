@@ -38,9 +38,11 @@ export default function getPolygonSegments(model) {
   };
 
   const { contour, cuts, innerPoints, lines } = model;
-  contour.forEach((a, i) =>
-    push(HOST_PART_SOURCE_CONTOUR, a, contour[(i + 1) % contour.length])
-  );
+  // model.isOpen: an open polyline (buildLinkHostModel) — no closing edge
+  contour.forEach((a, i) => {
+    if (model.isOpen && i === contour.length - 1) return;
+    push(HOST_PART_SOURCE_CONTOUR, a, contour[(i + 1) % contour.length]);
+  });
 
   const tolerance = getBboxDiagonal(contour) * 1e-6;
   cuts.forEach((cut, cutIndex) => {

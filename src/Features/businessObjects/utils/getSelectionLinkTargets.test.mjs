@@ -9,6 +9,13 @@ import {
   PART_LINK_MODE,
   planBusinessObjectPartToggle,
 } from "./businessObjectPartLinks.js";
+import {
+  findHostPart,
+  getHostSegmentPathD,
+  indexHostParts,
+  measureHostPart,
+} from "./businessObjectHostPartLinks.js";
+import buildLinkHostModel from "./buildLinkHostModel.js";
 
 const node = (nodeId, extra) => ({
   id: nodeId,
@@ -85,5 +92,70 @@ test("part plan with ensure: a part already set is left, never removed", () => {
       ensure: true,
     }).action,
     "REPLACED"
+  );
+});
+
+test("link host: a polyline has its segments, no zone, no closing edge", () => {
+  const points = [
+    { id: "a", x: 0, y: 0 },
+    { id: "b", x: 1, y: 0 },
+    { id: "c", x: 1, y: 1 },
+  ];
+  const open = indexHostParts(buildLinkHostModel({ type: "POLYLINE", points }));
+  assert.equal(open.zoneByKey.size, 0);
+  assert.deepEqual([...open.segmentByKey.keys()], ["a|b", "b|c"]);
+  const closed = indexHostParts(
+    buildLinkHostModel({ type: "POLYLINE", points, closeLine: true })
+  );
+  assert.equal(closed.segmentByKey.size, 3);
+  assert.equal(
+    buildLinkHostModel({ type: "POLYLINE", points: [points[0]] }),
+    null
+  );
+});
+
+test("link host: a piece of an arc is measured along the arc", () => {
+  // half circle of radius 1 through (1,0) → (0,1) → (-1,0), then a straight
+  const points = [
+    { id: "a", x: 1, y: 0 },
+    { id: "b", x: 0, y: 1, type: "circle" },
+    { id: "c", x: -1, y: 0 },
+    { id: "d", x: -1, y: -2 },
+  ];
+  const metrics = { imageWidth: 1, imageHeight: 1, meterByPx: 1 };
+  const index = indexHostParts(
+    buildLinkHostModel({ type: "POLYLINE", points })
+  );
+  const length = (key) =>
+    measureHostPart(findHostPart(index, { kind: "SEGMENT", key }), metrics)
+      .length;
+  assert.ok(Math.abs(length("a|b") - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(length("b|c") - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(length("c|d") - 2) < 1e-9);
+
+  // through point off the middle, arc over a half turn: 3/4 of a circle
+  const wide = indexHostParts(
+    buildLinkHostModel({
+      type: "POLYLINE",
+      points: [
+        { id: "a", x: 1, y: 0 },
+        { id: "b", x: -1, y: 0, type: "circle" },
+        { id: "c", x: 0, y: -1 },
+      ],
+    })
+  );
+  const wideLength = (key) =>
+    measureHostPart(findHostPart(wide, { kind: "SEGMENT", key }), metrics)
+      .length;
+  assert.ok(Math.abs(wideLength("a|b") - Math.PI) < 1e-9);
+  assert.ok(Math.abs(wideLength("b|c") - Math.PI / 2) < 1e-9);
+  // drawn as arcs: angles grow from a to b (sweep 1), a half turn is not "large"
+  assert.equal(
+    getHostSegmentPathD(wide.segmentByKey.get("a|b")),
+    "M1 0 A1 1 0 0 1 -1 0"
+  );
+  assert.equal(
+    getHostSegmentPathD(index.segmentByKey.get("c|d")),
+    "M-1 0 L-1 -2"
   );
 });
