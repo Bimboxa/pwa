@@ -66,6 +66,12 @@ const viewersInitialState = {
   // wireframe / translucent), same in the 2D editors and the 3D scene. Same
   // per-scope lifecycle as baseMapsImageMode (bottom bar ButtonSoloDimStyle).
   soloDimStyle: DEFAULT_SOLO_DIM_STYLE,
+  // Legend of the editors (2D and 3D): null = the annotations are drawn with
+  // their own colors / materials; a business objects listing id = they are
+  // drawn with the legend style (color + texture) of the objects of that
+  // listing they feed, the others get the solo dim look (soloDimStyle). Same
+  // per-scope lifecycle as baseMapsImageMode (bottom bar SelectorLegendMode).
+  legendListingId: null,
   // Dessin module (2D and 3D editors): the content of the OTHER displayed
   // base maps (image + annotations) is greyed, so the active base map
   // stands out — or left as is. Same per-scope lifecycle as
@@ -161,6 +167,9 @@ export const viewersSlice = createSlice({
         ? action.payload
         : DEFAULT_SOLO_DIM_STYLE;
     },
+    setLegendListingId: (state, action) => {
+      state.legendListingId = action.payload || null;
+    },
     setOtherBaseMapsGreyed: (state, action) => {
       state.otherBaseMapsGreyed = Boolean(action.payload);
     },
@@ -194,6 +203,7 @@ export const viewersSlice = createSlice({
         visibility?.baseMapsImageMode ?? BASE_MAPS_IMAGE_MODE.FULL;
       state.baseMapsScanMode = visibility?.baseMapsScanMode ?? null;
       state.soloDimStyle = visibility?.soloDimStyle ?? DEFAULT_SOLO_DIM_STYLE;
+      state.legendListingId = visibility?.legendListingId ?? null;
       state.otherBaseMapsGreyed = visibility?.otherBaseMapsGreyed ?? true;
       state.baseMapsZMapVisible = Boolean(visibility?.baseMapsZMapVisible);
       state.baseMapsSceneWireframe = Boolean(
@@ -224,6 +234,7 @@ export const {
   setBaseMapsImageMode,
   setBaseMapsScanMode,
   setSoloDimStyle,
+  setLegendListingId,
   setOtherBaseMapsGreyed,
   setBaseMapsZMapVisible,
   setBaseMapsSceneWireframe,

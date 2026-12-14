@@ -90,6 +90,9 @@ const scopeVisibilityPersistMiddleware = (store) => (next) => (action) => {
   if (prev.viewers?.soloDimStyle !== state.viewers?.soloDimStyle) {
     patch.soloDimStyle = state.viewers?.soloDimStyle ?? null;
   }
+  if (prev.viewers?.legendListingId !== state.viewers?.legendListingId) {
+    patch.legendListingId = state.viewers?.legendListingId ?? null;
+  }
   if (
     prev.viewers?.otherBaseMapsGreyed !== state.viewers?.otherBaseMapsGreyed
   ) {

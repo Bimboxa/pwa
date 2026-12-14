@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 
 import FieldColorV2 from "Features/form/components/FieldColorV2";
+import FieldLegendFillType from "Features/legend/components/FieldLegendFillType";
 import FieldBusinessObjectUnit from "./FieldBusinessObjectUnit";
 import FieldHoursRatioCompact from "./FieldHoursRatioCompact";
 import FieldTaskGlobalLayer from "./FieldTaskGlobalLayer";
@@ -30,6 +31,8 @@ import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfList
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 import { getBusinessObjectUnitText } from "../utils/getBusinessObjectQtyKind";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
+import { normalizeLegendFillType } from "Features/legend/constants/legendFillTypes";
+import { SPECTRE } from "Features/colors/constants/colorPalettes";
 import {
   getHoursRatioFromDisplayed,
   getHoursRatioInputText,
@@ -61,6 +64,7 @@ export default function DialogBusinessObjectForm({
   const type = useBusinessObjectTypeOfListing(listing);
   const hasHoursBudget = Boolean(type.features?.hoursBudget);
   const hasColor = Boolean(type.features?.color);
+  const hasLegendStyle = hasColor && Boolean(type.features?.legendStyle);
   const hasQuantities = Boolean(type.features?.quantities);
   const hasCode = Boolean(type.features?.code);
   const hasTitleRows = Boolean(type.features?.titleRows);
@@ -70,10 +74,22 @@ export default function DialogBusinessObjectForm({
   const isEdit = Boolean(businessObject);
   const [label, setLabel] = useState(businessObject?.label ?? "");
   const [code, setCode] = useState(businessObject?.code ?? "");
+  // A new root object of a legend-style type starts with a random palette
+  // color, so the objects of a listing are told apart in the legend without
+  // picking every color by hand.
   const [color, setColor] = useState(
-    businessObject?.color ??
+    () =>
+      businessObject?.color ??
       parentBusinessObject?.color ??
-      DEFAULT_BUSINESS_OBJECT_COLOR
+      (hasLegendStyle
+        ? SPECTRE[Math.floor(Math.random() * SPECTRE.length)]
+        : DEFAULT_BUSINESS_OBJECT_COLOR)
+  );
+  // legend texture: a new sub-object starts with its parent's one
+  const [fillType, setFillType] = useState(
+    normalizeLegendFillType(
+      businessObject?.fillType ?? parentBusinessObject?.fillType
+    )
   );
   const [description, setDescription] = useState(
     businessObject?.description ?? ""
@@ -150,6 +166,7 @@ export default function DialogBusinessObjectForm({
         label,
         ...codeProp,
         ...(hasColor ? { color } : {}),
+        ...(hasLegendStyle ? { fillType } : {}),
         description,
         unit: unitProp,
         ...refQtyProp,
@@ -163,6 +180,7 @@ export default function DialogBusinessObjectForm({
         label,
         ...codeProp,
         ...(hasColor ? { color } : {}),
+        ...(hasLegendStyle ? { fillType } : {}),
         description,
         unit: unitProp,
         ...refQtyProp,
@@ -293,6 +311,15 @@ export default function DialogBusinessObjectForm({
               value={color}
               onChange={setColor}
               options={{ showAsSection: true }}
+            />
+          </Box>
+        )}
+        {hasLegendStyle && (
+          <Box sx={{ mt: 1 }}>
+            <FieldLegendFillType
+              value={fillType}
+              onChange={setFillType}
+              color={color}
             />
           </Box>
         )}

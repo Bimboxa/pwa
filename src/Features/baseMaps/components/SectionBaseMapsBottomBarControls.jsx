@@ -5,6 +5,7 @@ import { Box } from "@mui/material";
 import ButtonSoloDimStyle from "Features/annotations/components/ButtonSoloDimStyle";
 import ToggleButtonPrintView from "./ToggleButtonPrintView";
 import SelectorBaseMapsImageMode from "./SelectorBaseMapsImageMode";
+import SelectorLegendMode from "Features/legend/components/SelectorLegendMode";
 import ButtonToggleOtherBaseMapsGreyed from "./ButtonToggleOtherBaseMapsGreyed";
 import SelectorBaseMapsScanMode from "./SelectorBaseMapsScanMode";
 import ButtonOpenBaseMapsGrid from "Features/baseMapsGrid/components/ButtonOpenBaseMapsGrid";
@@ -22,7 +23,9 @@ import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloAct
 
 // Bottom bar controls of the displayed editor: the look of the annotations
 // left out of a solo (while a solo is active: hidden / wireframe /
-// translucent, ButtonSoloDimStyle), the base map image display
+// translucent, ButtonSoloDimStyle), the legend of the annotations (own
+// colors / styles of a business objects listing, SelectorLegendMode — only
+// when the scope has such a listing), the base map image display
 // mode (hidden / faded / as is), the « other base maps greyed / as is »
 // toggle (Dessin module only), the scans display mode (3D editor, project
 // with scan base maps: hidden / points / realistic), the « Séparer les surfaces en contact »
@@ -43,6 +46,8 @@ export default function SectionBaseMapsBottomBarControls() {
   const captureFramingActive = useSelector(selectCaptureFramingActive);
   const hasScanBaseMaps = useHasScanBaseMaps();
   const isAnySoloActive = useSelector(selectIsAnySoloActive);
+  // an active legend dims the annotations it does not cover the same way
+  const isLegendActive = useSelector((s) => Boolean(s.viewers.legendListingId));
 
   // helpers
 
@@ -72,7 +77,8 @@ export default function SectionBaseMapsBottomBarControls() {
       }}
     >
       {is2dEditor && <ToggleButtonPrintView />}
-      {isAnySoloActive && <ButtonSoloDimStyle />}
+      {(isAnySoloActive || isLegendActive) && <ButtonSoloDimStyle />}
+      <SelectorLegendMode />
       <SelectorBaseMapsImageMode />
       {isDessinModule && <ButtonToggleOtherBaseMapsGreyed />}
       {is3dEditor && hasScanBaseMaps && <SelectorBaseMapsScanMode />}

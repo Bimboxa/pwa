@@ -42,6 +42,7 @@ import useUpdateBusinessObject from "../hooks/useUpdateBusinessObject";
 import useOpenBusinessObjectDocumentLink from "../hooks/useOpenBusinessObjectDocumentLink";
 
 import SoloIconToggle from "Features/mapEditor/components/SoloIconToggle";
+import LegendFillSwatch from "Features/legend/components/LegendFillSwatch";
 import IconAnnotationLinkAdd from "Features/icons/IconAnnotationLinkAdd";
 import IconAnnotationLinkRemove from "Features/icons/IconAnnotationLinkRemove";
 import PopperBusinessObjectQtyGap from "./PopperBusinessObjectQtyGap";
@@ -213,6 +214,7 @@ export default function BusinessObjectTreeItem({
   const type = getBusinessObjectTypeOfListing(listing);
   const hasHoursBudget = Boolean(type.features?.hoursBudget);
   const hasColor = Boolean(type.features?.color);
+  const hasLegendStyle = hasColor && Boolean(type.features?.legendStyle);
   const hasQuantities = Boolean(type.features?.quantities);
   // numbering computed from the tree position (feature autoNumbering):
   // column 1 shows displayMeta.number instead of the stored code
@@ -498,21 +500,38 @@ export default function BusinessObjectTreeItem({
 
   // Left slot content: the number (listings with codes), else the color chip
   // (colored types, object rows), else a grey annotation glyph. The slot is
-  // the SOLO toggle when there is something to isolate.
-  const slotWidth = showCodes ? 44 : 24;
+  // the SOLO toggle when there is something to isolate. Legend-style types
+  // keep their swatch next to the number.
+  const showCodeSwatch = showCodes && hasLegendStyle && !isTitle && !card;
+  const slotWidth = showCodes ? (showCodeSwatch ? 60 : 44) : 24;
   const slotContent = showCodes ? (
-    <Typography
-      variant="caption"
-      sx={{
-        fontFamily: "monospace",
-        lineHeight: `${FIRST_LINE_HEIGHT}px`,
-        color: isTitle ? "text.primary" : "text.secondary",
-        fontWeight: labelFontWeight,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {hasAutoNumbering ? displayMeta?.number : businessObject.code}
-    </Typography>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+      {showCodeSwatch && (
+        <LegendFillSwatch
+          color={businessObject.color}
+          fillType={businessObject.fillType}
+          size={12}
+        />
+      )}
+      <Typography
+        variant="caption"
+        sx={{
+          fontFamily: "monospace",
+          lineHeight: `${FIRST_LINE_HEIGHT}px`,
+          color: isTitle ? "text.primary" : "text.secondary",
+          fontWeight: labelFontWeight,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {hasAutoNumbering ? displayMeta?.number : businessObject.code}
+      </Typography>
+    </Box>
+  ) : hasLegendStyle && !isTitle && !card ? (
+    <LegendFillSwatch
+      color={businessObject.color}
+      fillType={businessObject.fillType}
+      size={12}
+    />
   ) : hasColor && !isTitle && !card ? (
     <Box
       sx={{

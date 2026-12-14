@@ -104,7 +104,15 @@ const LOCATION_STRINGS = {
 // color: the objects carry an editable color (row swatch, pickers in the
 // form / properties panel). false = the color is neither shown nor editable;
 // rows still store DEFAULT_BUSINESS_OBJECT_COLOR (never read).
-const STANDARD_FEATURES = { hoursBudget: false, color: true };
+// legendStyle: the objects carry a legend style (color + texture `fillType`,
+// see Features/legend) and their listing can be picked as the legend of the
+// editors (viewers.legendListingId): the linked annotations are drawn with
+// the objects' styles instead of their own. Goes with `color: true`.
+const STANDARD_FEATURES = {
+  hoursBudget: false,
+  color: true,
+  legendStyle: true,
+};
 
 // Flags every type resolves to when its entry does not set them (the
 // exported entries are normalized, consumers read plain booleans).
@@ -143,6 +151,7 @@ const STANDARD_FEATURES = { hoursBudget: false, color: true };
 const FEATURE_DEFAULTS = {
   hoursBudget: false,
   color: false,
+  legendStyle: false,
   workPackages: false,
   annotationListings: false,
   quantities: true,
@@ -212,9 +221,10 @@ const BUSINESS_OBJECT_TYPES = [
     },
   },
   {
-    // Quantities: a simplified STANDARD — same fields minus the color and
-    // the stored code (the rows are numbered from their tree position at
-    // display time), objects not located, the "Quantités" tab opens first.
+    // Quantities: a simplified STANDARD — same fields minus the stored code
+    // (the rows are numbered from their tree position at display time),
+    // objects not located, the "Quantités" tab opens first. The color +
+    // texture are the legend style of the quantity.
     // Module key BUSINESS_OBJECTS_QUANTITY (knownModuleKeys rule, like
     // NOMENCLATURE), no module hotkey.
     key: "QUANTITY",
@@ -223,7 +233,8 @@ const BUSINESS_OBJECT_TYPES = [
     editors: ["MAP", "THREED"],
     strings: QUANTITY_STRINGS,
     features: {
-      color: false,
+      color: true,
+      legendStyle: true,
       code: false,
       autoNumbering: true,
       defaultPropertiesTab: "QTY",

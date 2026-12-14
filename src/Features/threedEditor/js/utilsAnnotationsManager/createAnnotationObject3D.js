@@ -45,6 +45,7 @@ import {
   createMaterial3dMaterial,
 } from "Features/photorealRender/utils/pbrMaterials";
 import { createAquarelleMaterial } from "../postfx/aquarelleMaterials";
+import { applyLegendPatternToMaterial } from "./legendPatternMaterial";
 
 // Samples per half-arc of the wall / guide paths: 6 at the default arc
 // segmentation (24 chords per circle), scaled with the 3D view setting —
@@ -305,7 +306,17 @@ function normalizeHex(hex) {
   return hex;
 }
 
+// Material of an annotation's solid. An annotation drawn with a legend style
+// (`_legend`, see applyBusinessObjectLegend) gets the legend textures on top
+// of the material of the current render mode.
 export function makeMaterial(annotation, options) {
+  return applyLegendPatternToMaterial(
+    makeBaseMaterial(annotation, options),
+    annotation?._legend
+  );
+}
+
+function makeBaseMaterial(annotation, options) {
   // POLYLINE and STRIP are stroke-driven in the data model (no fill props);
   // POLYGON / RECTANGLE are fill-driven. Opacity must follow the matching
   // prop, otherwise stroke-driven types fall back to fillOpacity = undefined

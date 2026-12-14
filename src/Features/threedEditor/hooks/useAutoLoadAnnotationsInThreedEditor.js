@@ -23,6 +23,10 @@ import usePhaseHiddenAnnotationIdSet from "Features/phasing/hooks/usePhaseHidden
 import filterPhaseHiddenAnnotations from "Features/phasing/utils/filterPhaseHiddenAnnotations";
 import usePhaseNewAnnotationIdSet from "Features/phasing/hooks/usePhaseNewAnnotationIdSet";
 import dimPhaseOldAnnotations from "Features/phasing/utils/dimPhaseOldAnnotations";
+import useBusinessObjectLegendIndex from "Features/businessObjects/hooks/useBusinessObjectLegendIndex";
+import applyBusinessObjectLegend, {
+  LEGEND_UNLINKED_STYLE,
+} from "Features/businessObjects/utils/applyBusinessObjectLegend";
 import useExtraBaseMapIdsIn3d from "./useExtraBaseMapIdsIn3d";
 import useSceneExtraBaseMapIdsIn3d from "./useSceneExtraBaseMapIdsIn3d";
 import useRevolutionAxisLinkedBaseMapIdsIn3d from "Features/revolutionAxes/hooks/useRevolutionAxisLinkedBaseMapIdsIn3d";
@@ -224,6 +228,10 @@ export default function useAutoLoadAnnotationsInThreedEditor({
   // displayed phases — not built either.
   const phaseHiddenIdSet = usePhaseHiddenAnnotationIdSet();
   const phaseNewIdSet = usePhaseNewAnnotationIdSet();
+  // Legend of the editors (bottom bar SelectorLegendMode): the annotations
+  // take the styles of the business objects they feed, the others the look
+  // of the annotations left out of a solo.
+  const legendIndex = useBusinessObjectLegendIndex();
 
   const annotations = useAnnotationsV2({
     caller: "MainThreedEditor",
@@ -351,6 +359,12 @@ export default function useAutoLoadAnnotationsInThreedEditor({
     result = filterPhaseHiddenAnnotations(result, phaseHiddenIdSet);
     // strip toggle: lighter tint for what is not new in the displayed phases
     result = dimPhaseOldAnnotations(result, phaseNewIdSet);
+    result = applyBusinessObjectLegend(result, legendIndex, {
+      unlinkedStyle:
+        soloDimStyle === SOLO_DIM_STYLE.HIDDEN
+          ? LEGEND_UNLINKED_STYLE.HIDDEN
+          : LEGEND_UNLINKED_STYLE.SOLO_DIMMED,
+    });
     result = dropDoubledBaseMapLinks(result, selectedLinkCloneId);
     // Coupe base map loaded only for the axes of the plan view: only what is
     // revolved around one of those axes is built.
@@ -393,6 +407,8 @@ export default function useAutoLoadAnnotationsInThreedEditor({
     userHiddenIdSet,
     phaseHiddenIdSet,
     phaseNewIdSet,
+    legendIndex,
+    soloDimStyle,
     selectedLinkCloneId,
     selectedComponentSourceId,
     axisOnlyBaseMapIdSet,
