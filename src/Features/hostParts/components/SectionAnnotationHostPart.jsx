@@ -22,6 +22,7 @@ export default function SectionAnnotationHostPart({ annotation }) {
   const helperS =
     "Sa géométrie suit l'annotation hôte : elle ne se modifie pas directement.";
   const selectS = "Sélectionner l'hôte";
+  const tabHintS = "Raccourci clavier pour atteindre l'annotation hôte : Tab";
 
   // data
 
@@ -84,6 +85,15 @@ export default function SectionAnnotationHostPart({ annotation }) {
             sx={{ display: "block" }}
           >
             {helperS}
+          </Typography>
+          {/* The host lies under the part: Tab walks the selection to it
+              (pick stack of the last click, InteractionLayer). */}
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block" }}
+          >
+            {tabHintS}
           </Typography>
         </Box>
         <Button

@@ -12,6 +12,11 @@ import { isFaceCutDrawingMode } from "Features/threedFaceCut/utils/faceCutTools"
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
+import {
+  deleteSelectedMeshPaint,
+  selectMeshPaintHost,
+} from "Features/meshPaint/services/meshPaintSelection";
+import { getSelectedMeshPaintId } from "Features/meshPaint/utils/meshPaintPartId";
 import removeSurfacePiecesService from "Features/threedFaceCut/services/removeSurfacePiecesService";
 import resolveSurfaceFaceParts from "Features/threedFaceCut/services/resolveSurfaceFaceParts";
 import { getSelectedSurfacePieces } from "Features/threedFaceCut/utils/surfacePieceParts";
@@ -32,8 +37,9 @@ const isEditableTarget = (el) => {
 };
 
 // Delete / Backspace in the 3D editor while faces / edges of a mesh annotation
-// (or pieces of a cut surface host) are selected: deletes THOSE parts, not
-// the annotation. Escape drops the
+// (or pieces of a cut surface host, or a painted part — « Pinceau »,
+// db.meshPaints) are selected: deletes THOSE parts, not the annotation (a
+// painted part is un-painted, its host stays selected). Escape drops the
 // part selection (back to the whole annotation, like the toolbar's close
 // button) — the step after leaving the vertex offset mode.
 //
@@ -91,9 +97,14 @@ export default function useDeleteMesh3dPartsOnKeyboard() {
           item,
           state.selection.selectedPartIds
         );
-        if (!parts.length && !pieces.length) return;
+        const paintId = getSelectedMeshPaintId(item);
+        if (!parts.length && !pieces.length && !paintId) return;
         e.preventDefault();
         e.stopPropagation();
+        if (paintId) {
+          selectMeshPaintHost(dispatch);
+          return;
+        }
         dispatch(setSelectedPartIds([]));
         dispatch(setSubSelection({ partId: null, partType: null }));
         return;
@@ -116,6 +127,17 @@ export default function useDeleteMesh3dPartsOnKeyboard() {
       }
 
       const selectedItem = state.selection.selectedItems[0];
+      // Painted part: the paint is removed (undoable), back to its host.
+      const selectedPaintId =
+        state.selection.selectedItems.length === 1
+          ? getSelectedMeshPaintId(selectedItem)
+          : null;
+      if (selectedPaintId) {
+        e.preventDefault();
+        e.stopPropagation();
+        deleteSelectedMeshPaint({ dispatch, paintId: selectedPaintId });
+        return;
+      }
       // Pieces of a cut surface host (lathe, shell…): removed from the host.
       const pieces = getSelectedSurfacePieces(
         selectedItem,
