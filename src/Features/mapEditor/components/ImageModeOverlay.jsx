@@ -40,6 +40,8 @@ import {
   selectImagesPhotosHidden,
 } from "Features/popperImages/popperImagesSlice";
 import DialogEditCaptureLegend from "./DialogEditCaptureLegend";
+
+import useBusinessObjectLegendQtiesById from "Features/businessObjects/hooks/useBusinessObjectLegendQtiesById";
 import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
 import applyHardCodedQties from "Features/legend/utils/applyHardCodedQties";
@@ -72,7 +74,7 @@ export default function ImageModeOverlay({
   viewportHeight,
   legendItems,
   spriteImage,
-  qtiesById,
+  qtiesById: templateQtiesById,
   // Photos (IMAGE annotations) displayed by the host, in display order, and
   // the host's anchor projector (client px) — CaptureImagesOverlay draws
   // them as floating tiles when PopperImages is in "Ex situ".
@@ -156,6 +158,12 @@ export default function ImageModeOverlay({
     overlay.x ?? Math.max(0, rect.width - legendWidthPx - DEFAULT_PADDING);
   const resolvedY = overlay.y ?? DEFAULT_PADDING;
 
+  // While a business objects listing is the legend of the editors, the items
+  // are its objects (buildBusinessObjectLegendItems): their quantities
+  // replace the per-template ones.
+  const businessObjectQtiesById = useBusinessObjectLegendQtiesById();
+  const qtiesById = businessObjectQtiesById ?? templateQtiesById;
+
   // The items may carry the templates hidden in the legend
   // (includeHiddenInLegend on the legend hooks): they feed the legend editor
   // dialog through the Redux mirror below, never the rendered legend.
@@ -180,7 +188,7 @@ export default function ImageModeOverlay({
       }
       if (!it.id) return;
       const computedLabel = qtiesById?.[it.id]?.mainQtyLabel ?? "";
-      const { value: computedValue, unit: parsedUnit } =
+      const { value: parsedValue, unit: parsedUnit } =
         parseMainQtyLabel(computedLabel);
       const unit = qtiesById?.[it.id]?.mainQtyUnit ?? parsedUnit;
       rows.push({
@@ -188,9 +196,19 @@ export default function ImageModeOverlay({
         label: it.label,
         listingName,
         hiddenInLegend: Boolean(it.hiddenInLegend),
-        computedValue,
+        // business objects: the raw value (their label is formatted "1 234,5")
+        computedValue: qtiesById?.[it.id]?.mainQtyValue ?? parsedValue,
         unit,
         computedLabel,
+        // business objects legend: style + group title of the row
+        ...(it.isBusinessObject
+          ? {
+              isBusinessObject: true,
+              fillColor: it.fillColor,
+              fillType: it.fillType,
+              groupName: it.groupName ?? "",
+            }
+          : null),
       });
     });
     const json = JSON.stringify(rows);

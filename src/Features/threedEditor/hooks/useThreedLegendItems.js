@@ -154,6 +154,7 @@ export default function useThreedLegendItems(
         index: legendIndex,
         annotations,
         listingName: legendListingName,
+        includeHiddenInLegend,
       }).map((item) =>
         item.id
           ? {
