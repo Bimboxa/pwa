@@ -15,6 +15,8 @@ import {
 import getBaseMapGeolocation from "./getBaseMapGeolocation.js";
 import getWorldGeolocationFromBaseMap from "./getWorldGeolocationFromBaseMap.js";
 import getBaseMapPlacementFromGeolocation from "./getBaseMapPlacementFromGeolocation.js";
+import getLatLngPositionOnBaseMap from "./getLatLngPositionOnBaseMap.js";
+import readExifGpsFromBuffer from "./readExifGpsFromBuffer.js";
 
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -304,6 +306,174 @@ function makeCcCapture(center, halfDeg = 0.0006) {
         orientation: "VERTICAL",
         ...makeCcCapture(PARIS),
       }) === null
+  );
+}
+
+// 7. position of a WGS84 point on a base map
+{
+  const anchored = {
+    latLng: { ...PARIS, x: 0, y: 0 },
+    meterByPx: 0.1,
+    image: { imageSize: { width: 2000, height: 1000 } },
+  };
+  const target = eastNorthToLatLng(PARIS, { east: 50, north: -20 });
+  const p = getLatLngPositionOnBaseMap(anchored, target, null);
+  check(
+    "anchored base map: 50 m east, 20 m south of the top-left corner",
+    near(p.xNorm, 0.25, 1e-6) && near(p.yNorm, 0.2, 1e-6) && p.isInside,
+    `x=${p.xNorm} y=${p.yNorm}`
+  );
+  const outside = getLatLngPositionOnBaseMap(
+    anchored,
+    eastNorthToLatLng(PARIS, { east: -5, north: 0 }),
+    null
+  );
+  check("point west of the image → outside", outside.isInside === false);
+
+  // plain plan placed in a geolocated world frame
+  const world = { ...PARIS, northYawDeg: 30 };
+  const plan = {
+    meterByPx: 0.05,
+    image: { imageSize: { width: 4000, height: 3000 } },
+    position: { x: 10, y: 0, z: 5 },
+    angleDeg: 70,
+  };
+  const xN = 0.8;
+  const yN = 0.3;
+  const right = (xN - 0.5) * 4000 * 0.05;
+  const up = (0.5 - yN) * 3000 * 0.05;
+  const a = (70 * Math.PI) / 180;
+  const point = {
+    x: 10 + right * Math.cos(a) - up * Math.sin(a),
+    z: 5 - right * Math.sin(a) - up * Math.cos(a),
+  };
+  const q = getLatLngPositionOnBaseMap(
+    plan,
+    worldToLatLng(world, point),
+    world
+  );
+  check(
+    "placed plan: world point → image position",
+    near(q.xNorm, xN, 1e-6) && near(q.yNorm, yN, 1e-6) && q.isInside,
+    `x=${q.xNorm} y=${q.yNorm}`
+  );
+  check(
+    "no geolocation at all → null",
+    getLatLngPositionOnBaseMap(plan, PARIS, null) === null &&
+      getLatLngPositionOnBaseMap(
+        { ...plan, orientation: "VERTICAL" },
+        PARIS,
+        world
+      ) === null
+  );
+}
+
+// 8. EXIF GPS reader
+{
+  // JPEG: SOI + APP1 "Exif\0\0" + big-endian TIFF with a GPS IFD.
+  function makeJpegWithGps({ latRef, lat, lngRef, lng }) {
+    const tiff = new DataView(new ArrayBuffer(128));
+    tiff.setUint16(0, 0x4d4d);
+    tiff.setUint16(2, 0x2a);
+    tiff.setUint32(4, 8);
+    // IFD0: 1 entry → GPS IFD pointer at 26
+    tiff.setUint16(8, 1);
+    tiff.setUint16(10, 0x8825);
+    tiff.setUint16(12, 4);
+    tiff.setUint32(14, 1);
+    tiff.setUint32(18, 26);
+    // GPS IFD: 4 entries (2 + 4 * 12 + 4 = 54 bytes) → data at 80
+    tiff.setUint16(26, 4);
+    const entry = (i, tag, type, count, write) => {
+      const e = 28 + 12 * i;
+      tiff.setUint16(e, tag);
+      tiff.setUint16(e + 2, type);
+      tiff.setUint32(e + 4, count);
+      write(e + 8);
+    };
+    const dms = (offset, [d, m, sec]) => {
+      [
+        [d, 1],
+        [m, 1],
+        [Math.round(sec * 1000), 1000],
+      ].forEach(([num, den], i) => {
+        tiff.setUint32(offset + 8 * i, num);
+        tiff.setUint32(offset + 8 * i + 4, den);
+      });
+    };
+    entry(0, 1, 2, 2, (o) => tiff.setUint8(o, latRef.charCodeAt(0)));
+    entry(1, 2, 5, 3, (o) => tiff.setUint32(o, 80));
+    entry(2, 3, 2, 2, (o) => tiff.setUint8(o, lngRef.charCodeAt(0)));
+    entry(3, 4, 5, 3, (o) => tiff.setUint32(o, 104));
+    dms(80, lat);
+    dms(104, lng);
+
+    const bytes = new Uint8Array(4 + 2 + 6 + 128 + 2);
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0, 0xffd8);
+    view.setUint16(2, 0xffe1);
+    view.setUint16(4, 2 + 6 + 128);
+    view.setUint32(6, 0x45786966);
+    view.setUint16(10, 0);
+    bytes.set(new Uint8Array(tiff.buffer), 12);
+    view.setUint16(140, 0xffd9);
+    return bytes.buffer;
+  }
+
+  // Same TIFF block carried by the eXIf chunk of a PNG, after an IHDR.
+  function makePngWithGps(args) {
+    const tiff = new Uint8Array(makeJpegWithGps(args)).slice(12, 140);
+    const bytes = new Uint8Array(8 + 25 + 12 + 128 + 12);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, 0x89504e47);
+    view.setUint32(4, 0x0d0a1a0a);
+    view.setUint32(8, 13);
+    view.setUint32(12, 0x49484452); // IHDR
+    view.setUint32(33, 128);
+    view.setUint32(37, 0x65584966); // eXIf
+    bytes.set(tiff, 41);
+    view.setUint32(177, 0x49454e44); // IEND
+    return bytes.buffer;
+  }
+  const pngGps = readExifGpsFromBuffer(
+    makePngWithGps({
+      latRef: "S",
+      lat: [33, 30, 0],
+      lngRef: "E",
+      lng: [151, 15, 0],
+    })
+  );
+  check(
+    "EXIF GPS: PNG eXIf chunk, S / E",
+    pngGps && near(pngGps.lat, -33.5, 1e-9) && near(pngGps.lng, 151.25, 1e-9),
+    JSON.stringify(pngGps)
+  );
+
+  const gps = readExifGpsFromBuffer(
+    makeJpegWithGps({
+      latRef: "N",
+      lat: [48, 41, 1.028],
+      lngRef: "W",
+      lng: [2, 11, 34.458],
+    })
+  );
+  check(
+    "EXIF GPS: N / W degrees-minutes-seconds",
+    gps &&
+      near(gps.lat, 48 + 41 / 60 + 1.028 / 3600, 1e-9) &&
+      near(gps.lng, -(2 + 11 / 60 + 34.458 / 3600), 1e-9),
+    JSON.stringify(gps)
+  );
+  check(
+    "EXIF GPS: all-zero block and non-JPEG → null",
+    readExifGpsFromBuffer(
+      makeJpegWithGps({
+        latRef: "N",
+        lat: [0, 0, 0],
+        lngRef: "E",
+        lng: [0, 0, 0],
+      })
+    ) === null && readExifGpsFromBuffer(new ArrayBuffer(16)) === null
   );
 }
 

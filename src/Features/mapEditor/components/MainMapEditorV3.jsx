@@ -260,6 +260,7 @@ import getObject3DDropDraftFromFile from "Features/object3D/utils/getObject3DDro
 import usePrepareScene3dHeightMaps from "Features/scene3d/hooks/usePrepareScene3dHeightMaps";
 import imageUrlToPng from "Features/images/utils/imageUrlToPng";
 import getImageDropDraftFromFile from "Features/imageAnnotations/utils/getImageDropDraftFromFile";
+import getImageFileGpsPositionOnBaseMapService from "Features/geolocation/services/getImageFileGpsPositionOnBaseMapService";
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import useUserEmail from "Features/auth/hooks/useUserEmail";
 import useDeferredDrawingCommit from "../hooks/useDeferredDrawingCommit";
@@ -1599,8 +1600,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // Native drop of image files on the 2D editor (InteractionLayer
   // handleNativeDrop): one templateless IMAGE annotation per file, centred on
-  // the drop point (the 1-click → bbox conversion and the db.files write are
-  // the regular IMAGE commit path). Direct _handleCommitDrawing call with the
+  // the drop point — or on the spot where the photo was taken when its EXIF
+  // GPS position falls on the base map (the 1-click → bbox conversion and the
+  // db.files write are the regular IMAGE commit path). Direct _handleCommitDrawing call with the
   // draft as option: the armed tool / newAnnotation in the store are left
   // untouched. Sequential so the commits do not interleave their writes.
   // Images dragged from another web page that could not be downloaded
@@ -1639,10 +1641,24 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         console.error("[handleCommitImageFileDrop] unreadable image", error);
       }
       if (!draft) continue;
-      const result = await _handleCommitDrawing(
-        [{ x: x + i * step, y: y + i * step }],
-        { newAnnotation: draft, skipTemplateCreation: true }
-      );
+      // Geotagged photo (EXIF GPS) shot on this base map: it lands where it
+      // was taken rather than under the cursor.
+      const gpsPosition = await getImageFileGpsPositionOnBaseMapService({
+        file: files[i],
+        baseMap,
+      });
+      const imageSize = baseMap.getImageSize?.();
+      const point =
+        gpsPosition && imageSize?.width && imageSize?.height
+          ? {
+              x: gpsPosition.xNorm * imageSize.width,
+              y: gpsPosition.yNorm * imageSize.height,
+            }
+          : { x: x + i * step, y: y + i * step };
+      const result = await _handleCommitDrawing([point], {
+        newAnnotation: draft,
+        skipTemplateCreation: true,
+      });
       if (result?.annotation) {
         lastCreated = result.annotation;
         createdCount += 1;

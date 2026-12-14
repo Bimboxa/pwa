@@ -1,51 +1,19 @@
 import db from "App/db/db";
 
+import findExifTiffOffset from "Features/images/utils/findExifTiffOffset";
+
 // Minimal EXIF reader for ONE tag: FocalLengthIn35mmFilm (0xA405), as written
-// by phones. JPEG (APP1 Exif segment) and bare TIFF buffers only — PNG, WebP
-// and HEIC return null. Never throws: any malformed structure -> null.
+// by phones. JPEG (APP1 Exif segment), PNG (eXIf chunk) and bare TIFF buffers
+// only — WebP and HEIC return null. Never throws: any malformed structure -> null.
 
 const TAG_EXIF_IFD = 0x8769;
 const TAG_FOCAL_35 = 0xa405;
 const TAG_FOCAL_MM = 0x920a;
 
-function findTiffOffset(view) {
-  // JPEG: SOI then segments; the Exif APP1 payload starts with "Exif\0\0".
-  if (view.byteLength >= 4 && view.getUint16(0) === 0xffd8) {
-    let offset = 2;
-    while (offset + 4 <= view.byteLength) {
-      if (view.getUint8(offset) !== 0xff) return null;
-      const marker = view.getUint8(offset + 1);
-      if (
-        marker === 0xd8 ||
-        marker === 0x01 ||
-        (marker >= 0xd0 && marker <= 0xd7)
-      ) {
-        offset += 2; // standalone markers
-        continue;
-      }
-      if (marker === 0xda || marker === 0xd9) return null; // image data / EOI
-      const length = view.getUint16(offset + 2);
-      if (marker === 0xe1 && offset + 10 <= view.byteLength) {
-        if (
-          view.getUint32(offset + 4) === 0x45786966 && // "Exif"
-          view.getUint16(offset + 8) === 0
-        ) {
-          return offset + 10;
-        }
-      }
-      offset += 2 + length;
-    }
-    return null;
-  }
-  // Bare TIFF.
-  const bo = view.byteLength >= 2 ? view.getUint16(0) : 0;
-  return bo === 0x4949 || bo === 0x4d4d ? 0 : null;
-}
-
 export function readExifFocal35FromBuffer(arrayBuffer) {
   try {
     const view = new DataView(arrayBuffer);
-    const tiff = findTiffOffset(view);
+    const tiff = findExifTiffOffset(view);
     if (tiff == null || tiff + 8 > view.byteLength) return null;
     const bo = view.getUint16(tiff);
     const le = bo === 0x4949;
