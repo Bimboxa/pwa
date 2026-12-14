@@ -4,6 +4,10 @@ import accumulateAnnotationQties, {
 import resolveBusinessObjectAnnotationLinks from "./resolveBusinessObjectAnnotationLinks.js";
 import { getQtyFormulasByTemplateId } from "./qtyFormula.js";
 import { getEffectivePartLinks } from "./businessObjectPartLinks.js";
+import {
+  getPaintedPartQtyAnnotation,
+  getTemplatePaintedPartsByTemplateId,
+} from "./businessObjectTemplatePaintedParts.js";
 
 // Rolls up the quantities of every business object from the annotations
 // feeding it: the rel-linked ones and, for the objects linked to whole
@@ -28,8 +32,14 @@ import { getEffectivePartLinks } from "./businessObjectPartLinks.js";
 // when its host annotation does not already feed the object, an EXCLUDE part
 // subtracts them when it does. A part never counts as a unit; a custom
 // formula of the host's template applies to it (S / L of the part alone).
+// paintedParts (optional): the painted parts in play ("Pinceau",
+// usePaintedPartsQties().parts — the caller filters them like its
+// annotations). A template linked as a whole also brings the faces / edges
+// painted with it (businessObjectTemplatePaintedParts.js): their surface /
+// length, never a unit, the template's custom formula applied.
 // => {qtiesByObjectId, annotationsByObjectId, mainRelsByObjectId,
-//     mainAnnotationsByObjectId, partsByObjectId} — mainRels /
+//     mainAnnotationsByObjectId, partsByObjectId, paintedPartsByObjectId} —
+// paintedPartsByObjectId: the painted parts counted per object; mainRels /
 // mainAnnotations hold the objects' MAIN annotations (rels flagged isMain;
 // one per base map, or several when the listing allows it —
 // allowsMultipleLocationAnnotations); partsByObjectId the part links that
@@ -39,6 +49,7 @@ export default function computeBusinessObjectQties({
   annotations,
   businessObjects,
   partLinks,
+  paintedParts,
 } = {}) {
   const formulasByObjectId = {};
   (businessObjects ?? []).forEach((businessObject) => {
@@ -86,8 +97,9 @@ export default function computeBusinessObjectQties({
 
   // "Lien par partie": faces / edges added to, or taken out of, an object
   const partsByObjectId = {};
-  // hosts of the INCLUDED parts of an object (SOLO target of an object fed
-  // by parts only — not linked annotations: no count, no chip)
+  // hosts of the INCLUDED parts of an object and of its painted parts (SOLO
+  // target of an object fed by parts only — not linked annotations: no
+  // count, no chip)
   const partHostsByObjectId = {};
   if (partLinks?.length) {
     const annotationById = {};
@@ -140,6 +152,40 @@ export default function computeBusinessObjectQties({
     });
   }
 
+  // "Lien par gabarit": the parts painted with a linked template
+  const paintedPartsByObjectId = {};
+  if (paintedParts?.length) {
+    const annotationById = {};
+    (annotations ?? []).forEach((annotation) => {
+      annotationById[annotation.id] = annotation;
+    });
+    (businessObjects ?? []).forEach((businessObject) => {
+      const parts = Object.values(
+        getTemplatePaintedPartsByTemplateId(businessObject, paintedParts)
+      ).flat();
+      if (parts.length === 0) return;
+      const objectId = businessObject.id;
+      paintedPartsByObjectId[objectId] = parts;
+      if (!qtiesByObjectId[objectId]) {
+        qtiesByObjectId[objectId] = createEmptyQties();
+        annotationsByObjectId[objectId] = [];
+      }
+      parts.forEach((part) => {
+        const host = annotationById[part.hostAnnotationId];
+        // SOLO target of an object fed by painted parts only
+        if (host) {
+          const hosts = (partHostsByObjectId[objectId] ??= []);
+          if (!hosts.includes(host)) hosts.push(host);
+        }
+        accumulateAnnotationQties(
+          qtiesByObjectId[objectId],
+          getPaintedPartQtyAnnotation(part, host),
+          formulasByObjectId[objectId]
+        );
+      });
+    });
+  }
+
   return {
     qtiesByObjectId,
     annotationsByObjectId,
@@ -147,6 +193,7 @@ export default function computeBusinessObjectQties({
     mainAnnotationsByObjectId,
     partsByObjectId,
     partHostsByObjectId,
+    paintedPartsByObjectId,
   };
 }
 

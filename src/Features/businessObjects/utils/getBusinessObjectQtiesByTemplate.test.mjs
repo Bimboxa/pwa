@@ -70,3 +70,37 @@ test("custom formula still reported", () => {
   assert.equal(rows[0].formula, "S * 2");
   assert.equal(rows[0].qties.formula.value, 20);
 });
+
+test("painted parts feed the row of their linked template", () => {
+  const part = (id, templateId, partType, value) => ({
+    id,
+    annotationTemplateId: templateId,
+    hostAnnotationId: "a3",
+    partType,
+    surface: partType === "FACE" ? value : null,
+    length: partType === "EDGE" ? value : null,
+    isCounted: true,
+    qtiesEnabled: true,
+  });
+  const rows = getBusinessObjectQtiesByTemplate(
+    [a1],
+    { id: "o1", unit: "ml", linkedTemplateIds: ["t1"] },
+    {
+      paintedParts: [
+        part("p1", "t1", "EDGE", 4),
+        part("p2", "t1", "FACE", 3),
+        part("p3", "t2", "EDGE", 9),
+      ],
+    }
+  );
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.equal(row.annotationsCount, 1);
+  assert.equal(row.annotations.length, 1);
+  assert.equal(row.paintedEdgesCount, 1);
+  assert.equal(row.paintedFacesCount, 1);
+  assert.equal(row.paintedAnnotations.length, 2);
+  assert.equal(row.qties.length, 4);
+  assert.equal(row.qties.surface, 13);
+  assert.equal(row.qties.count, 1);
+});

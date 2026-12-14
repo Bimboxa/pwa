@@ -94,7 +94,10 @@ function isAfterPovFreeze(createdAt, freeze) {
  *   - soloZone: {templateId} | null; zoneSoloAnnotationIds: Set | Array
  *   - soloWorkPackageId: id | null (pass null in planning Play mode);
  *     workPackageSoloAnnotationIds: Set | Array
- *   - soloBusinessObjectId: id | null; businessObjectSoloAnnotationIds: Set | Array
+ *   - soloBusinessObjectId: id | null; businessObjectSoloAnnotationIds: Set | Array;
+ *     businessObjectSoloTemplateIds: Set | Array — templates linked as a whole
+ *     to the soloed object: only the parts painted with them stay VISIBLE; the
+ *     other paints are HIDDEN on a soloed host, DIMMED elsewhere
  * @returns {"HIDDEN" | "DIMMED" | "VISIBLE"}
  */
 export default function getMeshPaintVisibility(item, ctx = {}) {
@@ -154,9 +157,9 @@ export default function getMeshPaintVisibility(item, ctx = {}) {
   )
     return DIMMED;
 
-  // Solos dim (keepSoloDimmed) what they leave out: the template solo reads
-  // the paint's OWN template, the others the host annotation (the zone /
-  // work package / business object links target annotations).
+  // Solos dim (keepSoloDimmed) what they leave out: the template and the
+  // business object solos read the paint's OWN template, the others the host
+  // annotation (the zone / work package links target annotations).
   if (ctx.soloZone) {
     const inZone =
       templateId === ctx.soloZone.templateId ||
@@ -165,11 +168,16 @@ export default function getMeshPaintVisibility(item, ctx = {}) {
   }
   if (ctx.soloWorkPackageId && !has(ctx.workPackageSoloAnnotationIds, host.id))
     return DIMMED;
+  // business object: the paint's OWN template decides — only the parts
+  // painted with a template linked to the object as a whole feed it ("Lien
+  // par gabarit"). The other paints are left out: dimmed with their host,
+  // or HIDDEN when the host itself is in the solo (shown in full colour:
+  // its other finishes must not cover it).
   if (
     ctx.soloBusinessObjectId &&
-    !has(ctx.businessObjectSoloAnnotationIds, host.id)
+    !has(ctx.businessObjectSoloTemplateIds, templateId)
   )
-    return DIMMED;
+    return has(ctx.businessObjectSoloAnnotationIds, host.id) ? HIDDEN : DIMMED;
   if (
     ctx.soloAnnotationTemplateId &&
     templateId !== ctx.soloAnnotationTemplateId

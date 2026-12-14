@@ -168,6 +168,7 @@ export default function BusinessObjectsTree({
     mainRelsByObjectId,
     mainAnnotationsByObjectId,
     partHostsByObjectId,
+    paintedPartsByObjectId,
   } = useBusinessObjectQties({
     listingId: listing.id,
     filterByDisplayedBaseMaps,
@@ -721,6 +722,7 @@ export default function BusinessObjectsTree({
                   displayMeta={displayMetaById[businessObject.id]}
                   qties={qtiesByObjectId[businessObject.id]}
                   linkedAnnotations={annotationsByObjectId[businessObject.id]}
+                  paintedParts={paintedPartsByObjectId?.[businessObject.id]}
                   soloAnnotations={soloAnnotationsByObjectId[businessObject.id]}
                   mainRels={mainRelsByObjectId[businessObject.id]}
                   documentRels={documentRelsByObjectId[businessObject.id]}

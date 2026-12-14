@@ -317,7 +317,8 @@ test("solos dim what they leave out", () => {
     ),
     VISIBLE
   );
-  // work package / business object solos: host linked
+  // work package solo: host linked; business object solo: a paint on a
+  // linked host is hidden unless its own template is linked too
   assert.equal(
     getMeshPaintVisibility(
       makeItem(),
@@ -331,6 +332,41 @@ test("solos dim what they leave out", () => {
       makeCtx({
         soloBusinessObjectId: "bo",
         businessObjectSoloAnnotationIds: new Set(["h1"]),
+      })
+    ),
+    HIDDEN
+  );
+  assert.equal(
+    getMeshPaintVisibility(
+      makeItem(),
+      makeCtx({
+        soloBusinessObjectId: "bo",
+        businessObjectSoloAnnotationIds: new Set(["h1"]),
+        businessObjectSoloTemplateIds: new Set(["tP"]),
+      })
+    ),
+    VISIBLE
+  );
+  // business object solo: host not linked, but the paint's own template is
+  // linked to the object as a whole
+  assert.equal(
+    getMeshPaintVisibility(
+      makeItem(),
+      makeCtx({
+        soloBusinessObjectId: "bo",
+        businessObjectSoloAnnotationIds: new Set(),
+        businessObjectSoloTemplateIds: new Set(["tH"]),
+      })
+    ),
+    DIMMED
+  );
+  assert.equal(
+    getMeshPaintVisibility(
+      makeItem(),
+      makeCtx({
+        soloBusinessObjectId: "bo",
+        businessObjectSoloAnnotationIds: new Set(),
+        businessObjectSoloTemplateIds: new Set(["tP"]),
       })
     ),
     VISIBLE

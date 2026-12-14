@@ -29,6 +29,7 @@ export default function PopperBusinessObjectQtyGap({
   computedQty,
   gap,
   linkedAnnotations,
+  paintedParts,
   onClose,
 }) {
   // strings
@@ -60,11 +61,12 @@ export default function PopperBusinessObjectQtyGap({
   // annotation have nothing to detail
   const rows = useMemo(
     () =>
-      getBusinessObjectQtiesByTemplate(
-        linkedAnnotations,
-        businessObject
-      ).filter((row) => row.annotations.length > 0),
-    [linkedAnnotations, businessObject]
+      getBusinessObjectQtiesByTemplate(linkedAnnotations, businessObject, {
+        paintedParts,
+      }).filter(
+        (row) => row.annotations.length > 0 || row.paintedParts.length > 0
+      ),
+    [linkedAnnotations, paintedParts, businessObject]
   );
 
   const sign = gap.delta > 0 ? "+" : "";

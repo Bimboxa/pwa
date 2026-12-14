@@ -17,6 +17,7 @@ import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
 import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
 import { getDefaultQtyFormula } from "../utils/qtyFormula";
+import { getTemplateRowCountLabel } from "../utils/businessObjectTemplatePaintedParts";
 import {
   DEFAULT_TEMPLATE_VIEW3D,
   normalizeTemplateView3d,
@@ -59,7 +60,8 @@ VIEW3D_OPTIONS_BY_TYPE.RECTANGLE = VIEW3D_OPTIONS_BY_TYPE.POLYGON;
 // tab): template + bulk actions (link / unlink every annotation of the
 // template), the link kinds as chips — "Lien par annotation" (rels) and / or
 // "Lien par gabarit" (whole-template link, every annotation of the template
-// in the scope) —, the annotations line (count, resulting quantity, button
+// in the scope, plus the faces / edges painted with it) —, the annotations
+// line (count, painted parts count, resulting quantity, button
 // to the annotations list) and the editable quantity formula — evaluated
 // per annotation with S = surface, S_VPP = gross surface, L = length, U = unit count, H = height,
 // then summed;
@@ -105,9 +107,7 @@ export default function CardBusinessObjectTemplateQty({
     : "Délier toutes les annotations du gabarit";
   const openS = "Voir les annotations liées";
   const countS =
-    `${row.annotationsCount} annotation${row.annotationsCount > 1 ? "s" : ""}${
-      isByTemplate ? " du gabarit" : ""
-    }` +
+    getTemplateRowCountLabel(row, isByTemplate ? " du gabarit" : "") +
     (excludedCount > 0
       ? ` · ${excludedCount} exclue${excludedCount > 1 ? "s" : ""}`
       : "");

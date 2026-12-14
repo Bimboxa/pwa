@@ -75,7 +75,13 @@ fois) :
 
 - **Lien par annotation** : une rel `relsBusinessObjectAnnotation`.
 - **Lien par modèle** : `businessObject.linkedTemplateIds = [annotationTemplateId]`
-  → toutes les annotations du modèle dans le scope, présentes et futures.
+  → toutes les annotations du modèle dans le scope, présentes et futures, **et
+  les parties peintes avec ce modèle** (pinceau, `db.meshPaints` —
+  `utils/businessObjectTemplatePaintedParts.js`) : leur m² / ml, jamais une
+  unité, formule du modèle appliquée. Seul le lien par modèle les apporte (pas
+  de rel ni d'exclusion sur une partie) ; c'est le modèle peint qui décide, les
+  liens de l'annotation hôte sont ignorés (une face peinte compte en plus de
+  son hôte si les deux modèles sont liés).
 - **Exclusions** : `businessObject.excludedAnnotationIds = [annotationId]`
   (`utils/excludedAnnotationIds.js`) retirent une annotation de l'expansion du
   modèle. Règle : une exclusion ne vaut que si le modèle de l'annotation est lié

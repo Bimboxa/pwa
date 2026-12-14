@@ -6,6 +6,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useRelsBusinessObjectAnnotation from "./useRelsBusinessObjectAnnotation";
 import useBusinessObjects from "./useBusinessObjects";
 import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
+import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
@@ -20,8 +21,10 @@ import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 // The objects are loaded for their custom quantity formulas per annotation
 // template (businessObject.qtyFormulas).
 // Returns {qtiesByObjectId: {count, length, surface}, annotationsByObjectId,
-// mainRelsByObjectId, mainAnnotationsByObjectId} — the last two hold the
-// object's MAIN annotations (rels flagged isMain, one per base map).
+// mainRelsByObjectId, mainAnnotationsByObjectId, paintedPartsByObjectId} —
+// mainRels / mainAnnotations hold the object's MAIN annotations (rels flagged
+// isMain, one per base map), paintedPartsByObjectId the parts painted with
+// the templates linked to the object as a whole.
 // `filterByDisplayedBaseMaps` (trees shown beside the editors): the
 // quantities and the linked annotations are narrowed with the rule of the
 // Dessin popper's annotation counters — the base maps whose annotations
@@ -66,6 +69,14 @@ export default function useBusinessObjectQties({
     filterBySelectedScope: true,
   });
 
+  // parts painted with the templates ("Pinceau"): they feed the objects
+  // linked to those templates as a whole — same scope as the annotations
+  const { parts: paintedParts } = usePaintedPartsQties({
+    enabled,
+    keepHiddenTemplates: true,
+    filterBySelectedScope: true,
+  });
+
   // main
 
   return useMemo(() => {
@@ -74,6 +85,7 @@ export default function useBusinessObjectQties({
       annotations,
       businessObjects,
       partLinks,
+      paintedParts,
     });
     if (!filterByDisplayedBaseMaps && !filterByBaseMapIds) return scopeQties;
     const baseMapIdSet = new Set(filterByBaseMapIds ?? displayedBaseMapIds);
@@ -85,6 +97,9 @@ export default function useBusinessObjectQties({
       ),
       businessObjects,
       partLinks,
+      paintedParts: paintedParts.filter(
+        (part) => part.baseMapId && baseMapIdSet.has(part.baseMapId)
+      ),
     });
     return {
       ...baseMapQties,
@@ -96,6 +111,7 @@ export default function useBusinessObjectQties({
     annotations,
     businessObjects,
     partLinks,
+    paintedParts,
     filterByDisplayedBaseMaps,
     filterByBaseMapIds,
     displayedBaseMapIds,

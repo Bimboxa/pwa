@@ -122,3 +122,84 @@ test("template link: an excluded annotation leaves the sum", () => {
     ["a1"]
   );
 });
+
+// parts painted with a template ("Pinceau", resolvePaintedParts items)
+const painted = (id, templateId, partType, value, extra = {}) => ({
+  id,
+  annotationTemplateId: templateId,
+  hostAnnotationId: "a3",
+  partType,
+  surface: partType === "FACE" ? value : null,
+  length: partType === "EDGE" ? value : null,
+  isCounted: true,
+  qtiesEnabled: true,
+  ...extra,
+});
+const paintedParts = [
+  painted("p1", "t1", "EDGE", 4),
+  painted("p2", "t1", "EDGE", 6),
+  painted("p3", "t1", "FACE", 7),
+  painted("orphan", "t1", "EDGE", 50, { isCounted: false }),
+  painted("unscaled", "t1", "EDGE", 50, { qtiesEnabled: false }),
+  painted("other", "t9", "EDGE", 50),
+];
+
+test("template link: painted parts of the template are counted", () => {
+  const { qtiesByObjectId, annotationsByObjectId, paintedPartsByObjectId } =
+    computeBusinessObjectQties({
+      rels: [],
+      annotations,
+      businessObjects: [{ id: "o1", unit: "ml", linkedTemplateIds: ["t1"] }],
+      paintedParts,
+    });
+  assert.equal(qtiesByObjectId.o1.length, 10);
+  assert.equal(qtiesByObjectId.o1.surface, 37);
+  // a painted part is neither a unit nor a linked annotation
+  assert.equal(qtiesByObjectId.o1.count, 2);
+  assert.equal(annotationsByObjectId.o1.length, 2);
+  assert.deepEqual(
+    paintedPartsByObjectId.o1.map((p) => p.id),
+    ["p1", "p2", "p3"]
+  );
+});
+
+test("painted parts only: the object still gets quantities", () => {
+  const { qtiesByObjectId } = computeBusinessObjectQties({
+    rels: [],
+    annotations: [a3],
+    businessObjects: [{ id: "o1", unit: "ml", linkedTemplateIds: ["t1"] }],
+    paintedParts,
+  });
+  assert.equal(qtiesByObjectId.o1.length, 10);
+  assert.equal(qtiesByObjectId.o1.count, 0);
+});
+
+test("painted parts need the template link (rels do not bring them)", () => {
+  const { qtiesByObjectId, paintedPartsByObjectId } =
+    computeBusinessObjectQties({
+      rels: [{ id: "r1", businessObjectId: "o1", annotationId: "a1" }],
+      annotations,
+      businessObjects: [{ id: "o1", unit: "ml" }],
+      paintedParts,
+    });
+  assert.equal(qtiesByObjectId.o1.length, 0);
+  assert.equal(paintedPartsByObjectId.o1, undefined);
+});
+
+test("painted parts follow the custom formula of their template", () => {
+  const { qtiesByObjectId } = computeBusinessObjectQties({
+    rels: [],
+    annotations: [a3],
+    businessObjects: [
+      {
+        id: "o1",
+        unit: "ml",
+        linkedTemplateIds: ["t1"],
+        qtyFormulas: [{ annotationTemplateId: "t1", formula: "L * 2" }],
+      },
+    ],
+    paintedParts,
+  });
+  assert.equal(qtiesByObjectId.o1.formula.value, 20);
+  assert.equal(qtiesByObjectId.o1.formula.length, 10);
+});
