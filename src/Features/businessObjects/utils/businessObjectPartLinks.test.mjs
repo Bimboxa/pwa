@@ -8,6 +8,7 @@ import {
   getPartLinkMode,
   isAnnotationFeedingBusinessObject,
   isBusinessObjectPartLink,
+  planBusinessObjectPartScope,
   planBusinessObjectPartToggle,
 } from "./businessObjectPartLinks.js";
 import {
@@ -304,5 +305,52 @@ test("2D parts: matches of a click are the rows of the same host part", () => {
       key: "k",
     }).map((row) => row.id),
     ["p1"]
+  );
+});
+
+test("part scope: the clicked part decides for every part of the scope", () => {
+  const { INCLUDE, EXCLUDE } = PART_LINK_MODE;
+  const item = (id, matches = []) => ({ candidate: { id }, matches });
+
+  // bare clicked part: every part is set, the ones already there are left
+  const added = planBusinessObjectPartScope({
+    items: [
+      item("a"),
+      item("b", [{ id: "p1", linkMode: INCLUDE }]),
+      item("c", [{ id: "p2", linkMode: EXCLUDE }]),
+    ],
+    mode: INCLUDE,
+    hostFeedsObject: false,
+  });
+  assert.equal(added.action, "ADDED");
+  assert.deepEqual(
+    added.add.map((entry) => entry.candidate.id),
+    ["a", "c"]
+  );
+  assert.deepEqual(added.deleteIds, ["p2"]);
+
+  // clicked part already linked: the links of that mode go on the scope
+  const removed = planBusinessObjectPartScope({
+    items: [
+      item("a", [{ id: "p0", linkMode: INCLUDE }]),
+      item("b", [{ id: "p1", linkMode: INCLUDE }]),
+      item("c", [{ id: "p2", linkMode: EXCLUDE }]),
+      item("d"),
+    ],
+    mode: INCLUDE,
+    hostFeedsObject: false,
+  });
+  assert.equal(removed.action, "REMOVED");
+  assert.deepEqual(removed.add, []);
+  assert.deepEqual(removed.deleteIds, ["p0", "p1"]);
+
+  // refused like a plain click
+  assert.equal(
+    planBusinessObjectPartScope({
+      items: [item("a"), item("b")],
+      mode: INCLUDE,
+      hostFeedsObject: true,
+    }).reason,
+    "ALREADY_LINKED"
   );
 });

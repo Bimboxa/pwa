@@ -19,7 +19,7 @@ const LOOP_HIT_FACE_MIN_ALIGNMENT = 0.95;
 
 // Loop of the edge scope « continuous » for the clicked edge, or null (the
 // plain click then stands).
-function getScopeLoop({ index, clickedPart, hitNormal, isMesh3d }) {
+export function getScopeLoop({ index, clickedPart, hitNormal, isMesh3d }) {
   const points = clickedPart.points;
   if (hitNormal) {
     const loop =
