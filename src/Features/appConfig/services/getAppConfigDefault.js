@@ -1,4 +1,4 @@
-import yaml from "js-yaml";
+import parseYaml from "Features/files/utils/parseYaml";
 
 const CONFIG_LOADERS = import.meta.glob("../data/appConfig_*.yaml", {
   query: "?raw",
@@ -24,5 +24,5 @@ export default async function getAppConfigDefault({ configCode } = {}) {
     );
   }
 
-  return yaml.load(await loader());
+  return parseYaml(await loader());
 }

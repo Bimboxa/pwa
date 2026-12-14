@@ -1,4 +1,4 @@
-import yaml from "js-yaml";
+import parseYaml from "Features/files/utils/parseYaml";
 
 const FRONTMATTER_RE = /^---\s*\n([\s\S]*?)\n---\s*\n?/;
 
@@ -8,7 +8,7 @@ export default function parseFrontmatter(raw) {
   if (!match) return {data: {}, content: raw};
   let data = {};
   try {
-    data = yaml.load(match[1]) ?? {};
+    data = parseYaml(match[1]) ?? {};
   } catch {
     data = {};
   }
