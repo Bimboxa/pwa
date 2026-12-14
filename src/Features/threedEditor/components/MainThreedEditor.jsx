@@ -235,6 +235,9 @@ import ShootLanceOverlayThreed from "Features/threedMesh/components/ShootLanceOv
 import ThreedMeshes from "Features/threedMesh/components/ThreedMeshes";
 import ThreedMeshPaints from "Features/meshPaint/components/ThreedMeshPaints";
 import MeshBrushThreed from "Features/meshPaint/components/MeshBrushThreed";
+import BusinessObjectLinkBrushThreed from "Features/businessObjects/components/BusinessObjectLinkBrushThreed";
+import ThreedBusinessObjectPartLinks from "Features/businessObjects/components/ThreedBusinessObjectPartLinks";
+import { selectLinkBrushPartType } from "Features/businessObjects/utils/linkToolSelectors";
 import MeshPaintsResyncThreed from "Features/meshPaint/components/MeshPaintsResyncThreed";
 import { selectIsMeshBrushActive } from "Features/meshPaint/utils/meshBrushSelectors";
 import SurfaceLayoutThreed from "Features/surfaceLayout/components/SurfaceLayoutThreed";
@@ -1549,6 +1552,11 @@ export default function MainThreedEditor() {
       if (rect.width === 0 || rect.height === 0) {
         return;
       }
+
+      // Link brush of the business objects armed (face / edge of an
+      // annotation): its own pointer handlers commit the click
+      // (BusinessObjectLinkBrushThreed), nothing is selected meanwhile.
+      if (!isRightClick && selectLinkBrushPartType(store.getState())) return;
 
       // Cote / ruler value card sprite hit-test — runs before the annotation
       // raycast (which filters `.isMesh` and so never sees the label
@@ -4215,6 +4223,10 @@ export default function MainThreedEditor() {
       {isThreedViewer && rendererIsReady && <ThreedMeshPaints />}
       {isThreedViewer && rendererIsReady && <MeshPaintsResyncThreed />}
       {isThreedViewer && rendererIsReady && <MeshBrushThreed />}
+      {/* Business objects « Lien par partie »: linked faces / edges layer,
+          link brush pointer + cursor helper (mounted only while armed). */}
+      {isThreedViewer && rendererIsReady && <ThreedBusinessObjectPartLinks />}
+      {isThreedViewer && rendererIsReady && <BusinessObjectLinkBrushThreed />}
       {/* « Calepinage surface » (RECTANGLE template): pointer + cursor
           helper, mounted only while armed. */}
       {isThreedViewer && rendererIsReady && <SurfaceLayoutThreed />}

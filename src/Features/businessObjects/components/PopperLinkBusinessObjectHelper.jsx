@@ -3,20 +3,23 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import {
   setLinkingBusinessObjectId,
-  setLinkingByTemplate,
+  setLinkingMode,
+  setLinkingPartType,
+  setLinkingTool,
 } from "../businessObjectsSlice";
 
 import {
   Box,
-  FormControlLabel,
   IconButton,
   Paper,
-  Switch,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import CloseIcon from "@mui/icons-material/Close";
+import { Category, FormatPaint, Timeline } from "@mui/icons-material";
 
 import db from "App/db/db";
 
@@ -27,19 +30,32 @@ import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTe
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
+import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
 
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 import { getExcludedAnnotationIds } from "../utils/excludedAnnotationIds";
 import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
+import { LINK_TOOL } from "../utils/linkToolSelectors";
 import { softGradientCardSx } from "Features/dashboard/utils/dashboardStyles";
+
+const TOGGLE_SX = {
+  textTransform: "none",
+  py: 0.25,
+  px: 1,
+  gap: 0.5,
+  fontSize: "0.72rem",
+  lineHeight: 1.4,
+};
 
 // ---------------------------------------------------------------------------
 // PopperLinkBusinessObjectHelper — floating helper shown while the
 // business-object picking mode is armed (LINK: annotation clicks toggle a
 // rel; EXCLUDE: they toggle an exclusion from the "Lien par gabarit").
-// LINK mode carries the "Lien par gabarit" switch: on, a click links the
-// whole template of the clicked annotation and the helper lists the
-// templates already linked (a click on one of them only toasts).
+// It carries the link tools, from the widest to the most precise — Gabarit
+// (a click links the whole template of the clicked annotation; the helper
+// lists the templates already linked), Annotation, Pinceau (a click links one
+// face / edge of an annotation, utils/businessObjectPartLinks) — and their
+// flavour, Inclure / Exclure.
 //
 // Rendered by the helper chain of PopperMapListings IN PLACE of the listings
 // panel — the PopperDrawingHelper pattern (same card, drag handle and exit
@@ -61,7 +77,15 @@ export default function PopperLinkBusinessObjectHelper() {
   const linkingByTemplate = useSelector(
     (s) => s.businessObjects.linkingByTemplate
   );
-  const isByTemplate = linkingByTemplate && !isExcludeMode;
+  const linkingPartType = useSelector((s) => s.businessObjects.linkingPartType);
+  const tool = linkingPartType
+    ? LINK_TOOL.PART
+    : linkingByTemplate
+      ? LINK_TOOL.TEMPLATE
+      : LINK_TOOL.ANNOTATION;
+  const isBrush = tool === LINK_TOOL.PART;
+  const isByTemplate = tool === LINK_TOOL.TEMPLATE;
+  const isEdgeBrush = linkingPartType === "EDGE";
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
@@ -74,6 +98,11 @@ export default function PopperLinkBusinessObjectHelper() {
 
   const { value: rels } = useRelsBusinessObjectAnnotation({
     businessObjectId: linkingBusinessObjectId,
+  });
+  // parts linked with the brush (queried only while the brush is the tool)
+  const partLinks = useBusinessObjectPartLinks({
+    businessObjectId: linkingBusinessObjectId,
+    enabled: isBrush && Boolean(linkingBusinessObjectId),
   });
 
   // templates linked by template (shown while the switch is on), in link
@@ -105,28 +134,50 @@ export default function PopperLinkBusinessObjectHelper() {
 
   // helpers
 
-  const count = isExcludeMode
-    ? getExcludedAnnotationIds(businessObject).length
+  const brushMode = isExcludeMode ? "EXCLUDE" : "INCLUDE";
+  const count = isBrush
+    ? partLinks.filter((part) => part.mode === brushMode).length
     : isByTemplate
       ? (linkedTemplates?.length ?? 0)
-      : (rels?.length ?? 0);
+      : isExcludeMode
+        ? getExcludedAnnotationIds(businessObject).length
+        : (rels?.length ?? 0);
   const plural = count > 1 ? "s" : "";
 
   // strings
 
   const modeS = isExcludeMode ? "Exclusion" : "Liaison";
   const titleS = `${modeS} — ${businessObject?.label ?? ""}`;
-  const instructionS = isExcludeMode
-    ? "Cliquez sur une annotation d'un gabarit lié pour l'exclure du calcul, un second clic la réintègre."
-    : isByTemplate
-      ? "Cliquez sur une annotation pour lier son gabarit à l'ouvrage : toutes ses annotations, présentes et futures."
+  const partS = isEdgeBrush ? "une arête" : "une face";
+  let instructionS;
+  if (isBrush) {
+    instructionS = isExcludeMode
+      ? `Cliquez sur ${partS} d'une annotation liée à l'ouvrage pour la retirer du calcul, un second clic la réintègre.`
+      : `Cliquez sur ${partS} d'une annotation pour la lier seule à l'ouvrage, un second clic la délie.`;
+  } else if (isByTemplate) {
+    instructionS = isExcludeMode
+      ? "Cliquez sur une annotation pour délier son gabarit de l'ouvrage."
+      : "Cliquez sur une annotation pour lier son gabarit à l'ouvrage : toutes ses annotations, présentes et futures.";
+  } else {
+    instructionS = isExcludeMode
+      ? "Cliquez sur une annotation d'un gabarit lié pour l'exclure du calcul, un second clic la réintègre."
       : "Cliquez sur une annotation pour la lier à l'ouvrage, un second clic la délie.";
-  const countS = isExcludeMode
-    ? `${count} annotation${plural} exclue${plural}`
+  }
+  const countS = isBrush
+    ? `${count} partie${plural} ${isExcludeMode ? "exclue" : "liée"}${plural}`
     : isByTemplate
       ? `${count} gabarit${plural} relié${plural}`
-      : `${count} annotation${plural} liée${plural}`;
-  const byTemplateS = "Lien par gabarit";
+      : isExcludeMode
+        ? `${count} annotation${plural} exclue${plural}`
+        : `${count} annotation${plural} liée${plural}`;
+  const toolS = "Outil de liaison";
+  const templateS = "Gabarit";
+  const annotationS = "Annotation";
+  const brushS = "Pinceau";
+  const includeS = "Inclure";
+  const excludeS = "Exclure";
+  const facesS = "Faces";
+  const edgesS = "Arêtes";
   const escapeS = isExcludeMode
     ? "Quitter le mode exclusion"
     : "Quitter le mode liaison";
@@ -135,6 +186,23 @@ export default function PopperLinkBusinessObjectHelper() {
 
   function handleExit() {
     dispatch(setLinkingBusinessObjectId(null));
+  }
+
+  // The toggles are buttons: left focused, they would swallow the editors'
+  // Escape and Space — blurred after each pick.
+  function handleToolChange(e, next) {
+    e.currentTarget?.blur?.();
+    if (next) dispatch(setLinkingTool(next));
+  }
+
+  function handleModeChange(e, next) {
+    e.currentTarget?.blur?.();
+    if (next) dispatch(setLinkingMode(next));
+  }
+
+  function handlePartTypeChange(e, next) {
+    e.currentTarget?.blur?.();
+    if (next) dispatch(setLinkingPartType(next));
   }
 
   // render
@@ -214,6 +282,60 @@ export default function PopperLinkBusinessObjectHelper() {
           gap: 1,
         }}
       >
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            color="secondary"
+            value={tool}
+            onChange={handleToolChange}
+            aria-label={toolS}
+          >
+            <ToggleButton value={LINK_TOOL.TEMPLATE} sx={TOGGLE_SX}>
+              <Category sx={{ fontSize: 14 }} />
+              {templateS}
+            </ToggleButton>
+            <ToggleButton value={LINK_TOOL.ANNOTATION} sx={TOGGLE_SX}>
+              <Timeline sx={{ fontSize: 14 }} />
+              {annotationS}
+            </ToggleButton>
+            <ToggleButton value={LINK_TOOL.PART} sx={TOGGLE_SX}>
+              <FormatPaint sx={{ fontSize: 14 }} />
+              {brushS}
+            </ToggleButton>
+          </ToggleButtonGroup>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            color="secondary"
+            value={isExcludeMode ? "EXCLUDE" : "LINK"}
+            onChange={handleModeChange}
+          >
+            <ToggleButton value="LINK" sx={TOGGLE_SX}>
+              {includeS}
+            </ToggleButton>
+            <ToggleButton value="EXCLUDE" sx={TOGGLE_SX}>
+              {excludeS}
+            </ToggleButton>
+          </ToggleButtonGroup>
+          {isBrush && (
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              color="secondary"
+              value={linkingPartType}
+              onChange={handlePartTypeChange}
+            >
+              <ToggleButton value="FACE" sx={TOGGLE_SX}>
+                {facesS}
+              </ToggleButton>
+              <ToggleButton value="EDGE" sx={TOGGLE_SX}>
+                {edgesS}
+              </ToggleButton>
+            </ToggleButtonGroup>
+          )}
+        </Box>
+
         <Typography variant="caption" color="text.secondary">
           {instructionS}
         </Typography>
@@ -261,26 +383,6 @@ export default function PopperLinkBusinessObjectHelper() {
               </Box>
             ))}
           </Box>
-        )}
-
-        {!isExcludeMode && (
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                color="secondary"
-                checked={isByTemplate}
-                onChange={(e) => {
-                  dispatch(setLinkingByTemplate(e.target.checked));
-                  // the switch is an INPUT: left focused, it would swallow
-                  // the editors' Escape (they ignore keys typed in inputs)
-                  e.target.blur();
-                }}
-              />
-            }
-            label={<Typography variant="caption">{byTemplateS}</Typography>}
-            sx={{ ml: 0, gap: 0.5 }}
-          />
         )}
 
         <SectionShortcutHelpers shortcuts={[{ key: "Esc", label: escapeS }]} />

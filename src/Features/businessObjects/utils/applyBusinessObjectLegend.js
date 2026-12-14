@@ -76,12 +76,20 @@ const cache = new WeakMap();
 // Base map annotations, mesh cells and the non quantified types are left
 // untouched; an annotation already dimmed by a solo stays so.
 //
+// keepPartHosts (2D editor): an annotation feeding no object as a whole but
+// hosting linked PARTS (index.partHostIdSet, "Lien par partie") is never
+// dropped — HIDDEN falls back to WIREFRAME for it — since its parts are drawn
+// on its geometry.
+//
 // index: buildBusinessObjectLegendIndex result (null = no legend: the input
 // array is returned as is). Display only.
 export default function applyBusinessObjectLegend(
   annotations,
   index,
-  { unlinkedStyle = LEGEND_UNLINKED_STYLE.SOLO_DIMMED } = {}
+  {
+    unlinkedStyle = LEGEND_UNLINKED_STYLE.SOLO_DIMMED,
+    keepPartHosts = false,
+  } = {}
 ) {
   if (!annotations || !index) return annotations;
   const result = [];
@@ -99,9 +107,13 @@ export default function applyBusinessObjectLegend(
     const blend = blendLegendLayers(
       getBusinessObjectLegendLayers(index, annotation)
     );
-    if (!blend && unlinkedStyle === LEGEND_UNLINKED_STYLE.HIDDEN) return;
+    let dimStyle = unlinkedStyle;
+    if (!blend && unlinkedStyle === LEGEND_UNLINKED_STYLE.HIDDEN) {
+      if (!keepPartHosts || !index.partHostIdSet?.has(annotation.id)) return;
+      dimStyle = LEGEND_UNLINKED_STYLE.WIREFRAME;
+    }
 
-    const key = blend ? blend.key : `DIM:${unlinkedStyle}`;
+    const key = blend ? blend.key : `DIM:${dimStyle}`;
     const cached = cache.get(annotation);
     if (cached?.key === key) {
       result.push(cached.result);
@@ -118,7 +130,7 @@ export default function applyBusinessObjectLegend(
           material3d: undefined,
           _legend: blend,
         }
-      : restyleUnlinked(annotation, unlinkedStyle);
+      : restyleUnlinked(annotation, dimStyle);
     cache.set(annotation, { key, result: restyled });
     result.push(restyled);
   });

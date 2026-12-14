@@ -18,7 +18,8 @@ import useLinkTemplatesToBusinessObject from "../hooks/useLinkTemplatesToBusines
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import CardBusinessObjectTemplateQty from "./CardBusinessObjectTemplateQty";
 import DialogLinkBusinessObjectAnnotations from "./DialogLinkBusinessObjectAnnotations";
-import SplitButtonLinkBusinessObject from "./SplitButtonLinkBusinessObject";
+import MenuBusinessObjectLinkTools from "./MenuBusinessObjectLinkTools";
+import SectionBusinessObjectPartLinks from "./SectionBusinessObjectPartLinks";
 import SectionBusinessObjectTagLinks from "./SectionBusinessObjectTagLinks";
 
 import getBusinessObjectQtiesByTemplate from "../utils/getBusinessObjectQtiesByTemplate";
@@ -45,7 +46,8 @@ function getRefQtyText(refQty) {
 // reference quantity — editable, saved on blur — and gap — absolute +
 // percentage) then one card per annotation template
 // (CardBusinessObjectTemplateQty). Under the "Annotations liées" heading: the
-// "Relier" split button (SplitButtonLinkBusinessObject — "par gabarit":
+// "Relier" tools button (MenuBusinessObjectLinkTools: by template, by
+// annotation, by face / edge, each in inclusion / exclusion — "par gabarit":
 // DialogLinkBusinessObjectAnnotations, whole-template link,
 // businessObject.linkedTemplateIds; "par annotation": picking mode, rels)
 // then the "Configuration par tag" card (SectionBusinessObjectTagLinks;
@@ -286,8 +288,14 @@ export default function SectionBusinessObjectQuantities({
     }
   }
 
-  function handleLinkByAnnotation() {
-    dispatch(setLinkingBusinessObjectId(businessObject.id));
+  // Link tools: the template picker for "par gabarit" in inclusion, the
+  // picking mode on the plan (armed with the tool and its flavour) otherwise.
+  function handleRunLinkTool(tool, mode) {
+    if (tool === "TEMPLATE" && mode !== "EXCLUDE") {
+      setOpenLinkDialog(true);
+      return;
+    }
+    dispatch(setLinkingBusinessObjectId({ id: businessObject.id, mode, tool }));
   }
 
   async function handleLinkByTemplate(annotationTemplateIds) {
@@ -364,10 +372,8 @@ export default function SectionBusinessObjectQuantities({
       <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
         {templatesS}
       </Typography>
-      <SplitButtonLinkBusinessObject
-        onLinkByTemplate={() => setOpenLinkDialog(true)}
-        onLinkByAnnotation={handleLinkByAnnotation}
-      />
+      <MenuBusinessObjectLinkTools onRun={handleRunLinkTool} />
+      <SectionBusinessObjectPartLinks businessObject={businessObject} />
       <SectionBusinessObjectTagLinks
         businessObject={businessObject}
         onSync={onSyncTagLinks}

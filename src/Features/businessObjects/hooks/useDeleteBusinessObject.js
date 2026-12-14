@@ -73,6 +73,7 @@ export default function useDeleteBusinessObject() {
       db.relsBusinessObjectAnnotation,
       db.relsBusinessObjectResource,
       db.relsPhaseAnnotation,
+      db.meshPaints,
       async () => {
         // Phases: the periods bounded by a deleted phase move to its
         // neighbours (before the delete: the service reads the phases order).
@@ -94,6 +95,18 @@ export default function useDeleteBusinessObject() {
           .map((r) => r.id);
         if (resourceRelIds.length > 0)
           await db.relsBusinessObjectResource.bulkDelete(resourceRelIds);
+        // "Lien par partie" rows of the objects (template-less db.meshPaints
+        // rows of their listings, see utils/businessObjectPartLinks)
+        const listingIds = [
+          ...new Set(objectsToDelete.map((o) => o.listingId).filter(Boolean)),
+        ];
+        const partRows = listingIds.length
+          ? await db.meshPaints.where("listingId").anyOf(listingIds).toArray()
+          : [];
+        const partLinkIds = partRows
+          .filter((r) => !r.deletedAt && objectIdsSet.has(r.businessObjectId))
+          .map((r) => r.id);
+        if (partLinkIds.length > 0) await db.meshPaints.bulkDelete(partLinkIds);
       }
     );
 

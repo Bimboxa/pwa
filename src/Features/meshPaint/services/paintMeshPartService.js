@@ -153,6 +153,9 @@ export async function getScopePaintRowsOfBaseMap({ baseMapId, scopeId }) {
   return rows.filter(
     (r) =>
       isLive(r) &&
+      // part links of business objects (template-less rows, see
+      // businessObjects/utils/businessObjectPartLinks) are not paints
+      !r.businessObjectId &&
       (r.scopeId ?? null) === (scopeId ?? null) &&
       !r.sync?.provisional
   );

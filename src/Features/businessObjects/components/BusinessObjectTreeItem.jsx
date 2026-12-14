@@ -430,7 +430,9 @@ export default function BusinessObjectTreeItem({
     e.stopPropagation();
     dispatch(
       setLinkingBusinessObjectId(
-        isExcluding ? null : { id: businessObject.id, mode: "EXCLUDE" }
+        isExcluding
+          ? null
+          : { id: businessObject.id, mode: "EXCLUDE", tool: "ANNOTATION" }
       )
     );
   }

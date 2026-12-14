@@ -804,7 +804,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               phaseNewIdSet
             ),
             legendIndex,
-            { unlinkedStyle: soloDimStyle }
+            { unlinkedStyle: soloDimStyle, keepPartHosts: true }
           ),
           SYSTEM_DISPLAY_EDITOR_2D
         ),

@@ -25,8 +25,9 @@ const TONE_COLOR = {
 // click does on the part under the cursor — « Peindre », « Retirer »,
 // « Remplacer « X » » — or why it cannot be painted. Driven imperatively by
 // useMeshBrushPointerHandlers through meshBrushOverlayStore;
-// pointer-transparent.
-export default function MeshBrushOverlayThreed() {
+// pointer-transparent. `force`: shown without the template brush (link
+// brush of the business objects, which drives the same store).
+export default function MeshBrushOverlayThreed({ force = false } = {}) {
   // data
 
   const active = useSelector(selectIsMeshBrushActive);
@@ -38,7 +39,7 @@ export default function MeshBrushOverlayThreed() {
 
   // render
 
-  if (!active) return null;
+  if (!active && !force) return null;
   const { cursor } = state;
   if (!cursor?.label) return null;
 

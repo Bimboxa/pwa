@@ -27,21 +27,32 @@ export default function useBusinessObjectLegendIndex({ enabled = true } = {}) {
 
   const data = useLiveQuery(async () => {
     if (!listingId) return null;
-    const [businessObjects, rels] = await Promise.all([
+    const [businessObjects, rels, partRows] = await Promise.all([
       db.businessObjects.where("listingId").equals(listingId).toArray(),
       db.relsBusinessObjectAnnotation
         .where("listingId")
         .equals(listingId)
         .toArray(),
+      // "Lien par partie" rows of the listing's objects
+      db.meshPaints
+        ? db.meshPaints.where("listingId").equals(listingId).toArray()
+        : [],
     ]);
     return {
       businessObjects: businessObjects.filter((o) => !o.deletedAt),
       rels: rels.filter((r) => !r.deletedAt),
+      partHostIds: partRows
+        .filter((row) => !row.deletedAt && row.businessObjectId)
+        .map((row) => row.hostAnnotationId),
     };
   }, [listingId, relsUpdatedAt, businessObjectsUpdatedAt]);
 
-  return useMemo(
-    () => (data ? buildBusinessObjectLegendIndex(data) : null),
-    [data]
-  );
+  return useMemo(() => {
+    if (!data) return null;
+    const index = buildBusinessObjectLegendIndex(data);
+    // annotations hosting linked parts ("Lien par partie"): kept on screen
+    // by the 2D legend pass (applyBusinessObjectLegend, keepPartHosts)
+    index.partHostIdSet = new Set(data.partHostIds);
+    return index;
+  }, [data]);
 }

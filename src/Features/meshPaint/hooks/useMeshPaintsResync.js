@@ -136,6 +136,9 @@ export default function useMeshPaintsResync() {
     const hostRows = allRows.filter(
       (row) =>
         isLive(row) &&
+        // a business object part link picked in 2D refers to its part by
+        // point ids (row.hostPart): nothing to re-sync
+        !row.hostPart &&
         row.hostAnnotationId === hostId &&
         (row.scopeId ?? null) === (currentScopeId ?? null)
     );
