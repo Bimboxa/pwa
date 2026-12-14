@@ -15,6 +15,7 @@ import accumulateAnnotationQties, {
 } from "../utils/accumulateAnnotationQties";
 import { isTemplateLinked } from "../utils/linkedTemplateIds";
 import { isAnnotationExcluded } from "../utils/excludedAnnotationIds";
+import compareSortIndex from "../utils/compareSortIndex";
 
 const EMPTY = [];
 
@@ -70,9 +71,7 @@ export default function useAnnotationLinkedBusinessObjectRows({
     let order = 0;
     [...new Set(fed.map((o) => o.listingId))]
       .sort((a, b) =>
-        String(listingsById?.[a]?.rank ?? "").localeCompare(
-          String(listingsById?.[b]?.rank ?? "")
-        )
+        compareSortIndex(listingsById?.[a]?.rank, listingsById?.[b]?.rank)
       )
       .forEach((listingId) => {
         const type = getBusinessObjectTypeOfListing(listingsById?.[listingId]);

@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import db from "App/db/db";
+import compareSortIndex from "../utils/compareSortIndex";
 
 const EMPTY = [];
 
@@ -24,9 +25,7 @@ export default function useWorkPackages({ listingId } = {}) {
 
   const sorted = useMemo(() => {
     if (!rows?.length) return EMPTY;
-    return [...rows].sort((a, b) =>
-      String(a.sortIndex ?? "").localeCompare(String(b.sortIndex ?? ""))
-    );
+    return [...rows].sort((a, b) => compareSortIndex(a.sortIndex, b.sortIndex));
   }, [rows]);
 
   return { value: sorted, loading: rows === undefined };

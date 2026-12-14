@@ -39,6 +39,7 @@ import {
 
 import useBusinessObjects from "../hooks/useBusinessObjects";
 import useMoveBusinessObject from "../hooks/useMoveBusinessObject";
+import useReorderBusinessObjects from "../hooks/useReorderBusinessObjects";
 import useBusinessObjectQties from "../hooks/useBusinessObjectQties";
 import useBusinessObjectsListCard from "../hooks/useBusinessObjectsListCard";
 import useRelsBusinessObjectResource from "../hooks/useRelsBusinessObjectResource";
@@ -64,6 +65,7 @@ import BandBusinessObjectsTreeScope from "./BandBusinessObjectsTreeScope";
 import ChipsBusinessObjectsStateFilter from "./ChipsBusinessObjectsStateFilter";
 import BusinessObjectTreeItem from "./BusinessObjectTreeItem";
 import DialogBusinessObjectForm from "./DialogBusinessObjectForm";
+import compareSortIndex from "../utils/compareSortIndex";
 
 // Objects of the selected business-objects listing, navigated by level like
 // the Krnet mobile app (notes-app TreeList / EntityListScreen):
@@ -133,6 +135,7 @@ export default function BusinessObjectsTree({
     listingId: listing.id,
   });
   const moveBusinessObject = useMoveBusinessObject();
+  const reorderBusinessObjects = useReorderBusinessObjects();
   const hasStatus = Boolean(type.features?.status);
   // Krnet "Mode arbre" off (Sondages, Prélèvements…): flat list — no level
   // band, no drill-down, no indentation, no sub-object creation.
@@ -565,9 +568,7 @@ export default function BusinessObjectsTree({
       .filter(
         (o) => (o.parentId ?? null) === targetParentId && o.id !== dragged.id
       )
-      .sort((a, b) =>
-        String(a.sortIndex ?? "").localeCompare(String(b.sortIndex ?? ""))
-      );
+      .sort((a, b) => compareSortIndex(a.sortIndex, b.sortIndex));
     const targetIdx = siblings.findIndex((o) => o.id === target.id);
     if (targetIdx === -1) return;
 
@@ -586,8 +587,19 @@ export default function BusinessObjectsTree({
           target.sortIndex ?? null
         );
       }
-    } catch (e) {
-      console.warn("[BusinessObjectsTree] sortIndex generation failed", e);
+    } catch {
+      // the neighbours' keys can't host a key in between (duplicated /
+      // legacy keys): renumber the whole sibling group in the new order
+      const ordered = [...siblings];
+      ordered.splice(
+        position === "AFTER" ? targetIdx + 1 : targetIdx,
+        0,
+        dragged
+      );
+      await reorderBusinessObjects(
+        ordered.map((o) => o.id),
+        { parentId: targetParentId }
+      );
       return;
     }
 

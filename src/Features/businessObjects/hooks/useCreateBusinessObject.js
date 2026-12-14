@@ -12,6 +12,7 @@ import {
   DEFAULT_BUSINESS_OBJECT_UNIT,
 } from "../constants/businessObjectEntityModel";
 import useGetBusinessObjectTypeOfListing from "./useGetBusinessObjectTypeOfListing";
+import compareSortIndex from "../utils/compareSortIndex";
 
 // code: article number (free text); unit: free text; refQty: reference
 // quantity (source document), compared with the quantity rolled up from the
@@ -52,7 +53,7 @@ export default function useCreateBusinessObject() {
     const lastSortIndex = siblings
       .map((o) => o.sortIndex)
       .filter((s) => s != null)
-      .sort((a, b) => String(a).localeCompare(String(b)))
+      .sort(compareSortIndex)
       .pop();
 
     const businessObject = {

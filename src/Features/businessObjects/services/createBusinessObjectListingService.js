@@ -17,6 +17,7 @@ import resolveBusinessObjectsModuleLabel from "../utils/resolveBusinessObjectsMo
 
 import enableScopeModuleService from "Features/scopeConfig/services/enableScopeModuleService";
 import getAnnotationTemplateCode from "Features/annotations/utils/getAnnotationTemplateCode";
+import compareSortIndex from "../utils/compareSortIndex";
 
 // Creates a BUSINESS_OBJECT listing ("Ouvrages" list). Plain service so the
 // Krto creation flow (DPGF option) can call it outside a hook. `typeKey` is
@@ -55,7 +56,7 @@ export default async function createBusinessObjectListingService({
   const lastRank = projectListings
     .map((l) => l.rank)
     .filter((r) => r != null)
-    .sort((a, b) => String(a).localeCompare(String(b)))
+    .sort(compareSortIndex)
     .pop();
   const rank = generateKeyBetween(lastRank ?? null, null);
 

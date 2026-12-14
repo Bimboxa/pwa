@@ -7,6 +7,7 @@ import createBusinessObjectListingService from "./createBusinessObjectListingSer
 
 import buildPromptIaBusinessObjectRows from "../utils/buildPromptIaBusinessObjectRows";
 import { BUSINESS_OBJECT_STATUS } from "../utils/getBusinessObjectStatus";
+import compareSortIndex from "../utils/compareSortIndex";
 
 export const ISSUES_LISTING_NAME = "Points d'attention";
 
@@ -38,7 +39,7 @@ async function appendSortIndexes({ listing, rows }) {
   )
     .filter((o) => !o.deletedAt && !o.parentId && o.sortIndex != null)
     .map((o) => o.sortIndex)
-    .sort((a, b) => String(a).localeCompare(String(b)))
+    .sort(compareSortIndex)
     .pop();
   if (!lastSortIndex) return rows;
   let keys;

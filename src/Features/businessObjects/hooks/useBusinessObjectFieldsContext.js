@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import db from "App/db/db";
 
 import { getFieldsReferencedListingIds } from "../utils/businessObjectFieldValues";
+import compareSortIndex from "../utils/compareSortIndex";
 
 // Resolution context of the listing-model field values
 // (businessObjectFieldValues ctx) for a set of fields: the objects of the
@@ -64,9 +65,7 @@ export default function useBusinessObjectFieldsContext({
       (objectsByListingId[o.listingId] ??= []).push(o);
     }
     for (const list of Object.values(objectsByListingId)) {
-      list.sort((a, b) =>
-        String(a.sortIndex ?? "").localeCompare(String(b.sortIndex ?? ""))
-      );
+      list.sort((a, b) => compareSortIndex(a.sortIndex, b.sortIndex));
     }
     return {
       stateModelById,
