@@ -468,21 +468,40 @@ export default function BusinessObjectTreeItem({
   // Left slot content: the number (listings with codes), else the color chip
   // (colored types, object rows), else a grey annotation glyph. The slot is
   // the SOLO toggle when there is something to isolate. Legend-style types
-  // keep their swatch next to the number.
-  const showCodeSwatch = showCodes && hasLegendStyle && !isTitle && !card;
-  const slotWidth = showCodes ? (showCodeSwatch ? 60 : 44) : 24;
+  // keep their swatch next to the number: two columns shared by every row
+  // of the listing — the swatches flush left (an empty cell on a title row),
+  // the numbers flush right.
+  const hasCodeSwatchColumn = showCodes && hasLegendStyle && !card;
+  const showCodeSwatch = hasCodeSwatchColumn && !isTitle;
+  const slotWidth = showCodes ? (hasCodeSwatchColumn ? 60 : 44) : 24;
   const slotContent = showCodes ? (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-      {showCodeSwatch && (
-        <LegendFillSwatch
-          color={businessObject.color}
-          fillType={businessObject.fillType}
-          size={12}
-        />
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.5,
+        ...(hasCodeSwatchColumn && { width: slotWidth }),
+      }}
+    >
+      {hasCodeSwatchColumn && (
+        <Box sx={{ width: 12, flexShrink: 0 }}>
+          {showCodeSwatch && (
+            <LegendFillSwatch
+              color={businessObject.color}
+              fillType={businessObject.fillType}
+              size={12}
+            />
+          )}
+        </Box>
       )}
       <Typography
         variant="caption"
         sx={{
+          ...(hasCodeSwatchColumn && {
+            flex: 1,
+            minWidth: 0,
+            textAlign: "right",
+          }),
           fontFamily: "monospace",
           lineHeight: `${FIRST_LINE_HEIGHT}px`,
           color: isTitle ? "text.primary" : "text.secondary",
