@@ -2,10 +2,9 @@ import { generateNKeysBetween } from "fractional-indexing";
 
 import { DEFAULT_BUSINESS_OBJECT_COLOR } from "../constants/businessObjectEntityModel.js";
 
-// The tree sorts siblings with localeCompare, which does not follow the
-// base-62 order of the default keys ("aZ" vs "aa"): digit-only keys sort the
-// same way in both, whatever the number of siblings, and stay valid bounds
-// for the later generateKeyBetween calls.
+// Digit-only keys: they sort the same way byte-wise (compareSortIndex, the
+// tree's order) and under a locale comparison, whatever the number of
+// siblings, and stay valid bounds for the later generateKeyBetween calls.
 const SORT_INDEX_DIGITS = "0123456789";
 
 /**

@@ -159,9 +159,6 @@ export default function PanelBusinessObjectProperties() {
   const hasCode = Boolean(type.features?.code);
   const hasTitleRows = Boolean(type.features?.titleRows);
   const hasStatus = Boolean(type.features?.status);
-  // types opening on "Quantités" (feature defaultPropertiesTab)
-  const prefersQtyTab =
-    hasQuantities && type.features?.defaultPropertiesTab === "QTY";
 
   // hours budget of the whole listing (own + descendants per task) — null
   // listingId short-circuits the queries for non-task listings
@@ -278,15 +275,6 @@ export default function PanelBusinessObjectProperties() {
     (tab === "NOTES" && isNotesAppObject)
       ? tab
       : "PROPS";
-
-  // Selecting an object of a type opening on "Quantités" re-arms the QTY
-  // tab (the user may still switch to "Infos" for that object; the next
-  // selection opens "Quantités" again). The flag is in the deps: the listing
-  // (hence the type) resolves after the object.
-  useEffect(() => {
-    if (!businessObject?.id || !prefersQtyTab) return;
-    dispatch(setNotesAppObjectPropertiesTab("QTY"));
-  }, [businessObject?.id, prefersQtyTab, dispatch]);
 
   // state — annotation template whose linked annotations are shown in the
   // sub-panel of the "Quantités" tab (getQtyFormulaKey key, "" = annotations

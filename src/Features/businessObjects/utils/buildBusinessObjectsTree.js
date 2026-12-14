@@ -1,3 +1,5 @@
+import compareSortIndex from "./compareSortIndex.js";
+
 // Builds a flattened tree from flat business-object rows:
 // [{businessObject, depth, parentPath}], siblings ordered by fractional
 // sortIndex, children right after their parent (depth-first). Orphan
@@ -23,9 +25,7 @@ export function buildBusinessObjectsChildrenMap(businessObjects) {
     childrenByParentId[parentKey].push(object);
   });
   Object.values(childrenByParentId).forEach((siblings) =>
-    siblings.sort((a, b) =>
-      String(a.sortIndex ?? "").localeCompare(String(b.sortIndex ?? ""))
-    )
+    siblings.sort((a, b) => compareSortIndex(a.sortIndex, b.sortIndex))
   );
   return childrenByParentId;
 }

@@ -18,7 +18,7 @@ const initialState = {
 
   // Selected tab of the business-object properties panel ("PROPS" | "QTY"
   // | "FICHE" | "NOTES"). In Redux so browsing from object to object keeps
-  // the tab (a type with defaultPropertiesTab "QTY" re-arms it on selection).
+  // the tab, whatever the object type (defaults to "Infos").
   objectPropertiesTab: "PROPS",
 
   // Sub-view stack of the listing configuration ("Avancé" tab of the

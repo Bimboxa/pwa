@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import useListings from "Features/listings/hooks/useListings";
 
 import { DEFAULT_BUSINESS_OBJECT_TYPE_KEY } from "../data/businessObjectTypesCatalog";
+import compareSortIndex from "../utils/compareSortIndex";
 
 // Business-object listings of the selected scope, sorted by rank. `typeKey`
 // restricts them to one business object type (a listing without the field —
@@ -34,9 +35,7 @@ export default function useBusinessObjectListings({ typeKey } = {}) {
   // sort by rank (fractional indexing)
 
   const sorted = filtered
-    ? [...filtered].sort((a, b) =>
-        String(a.rank ?? "").localeCompare(String(b.rank ?? ""))
-      )
+    ? [...filtered].sort((a, b) => compareSortIndex(a.rank, b.rank))
     : listings;
 
   // result

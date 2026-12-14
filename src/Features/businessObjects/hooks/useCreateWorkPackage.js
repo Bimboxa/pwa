@@ -7,6 +7,7 @@ import { triggerWorkPackagesUpdate } from "../businessObjectsSlice";
 import db from "App/db/db";
 
 import { DEFAULT_BUSINESS_OBJECT_COLOR } from "../constants/businessObjectEntityModel";
+import compareSortIndex from "../utils/compareSortIndex";
 
 export const DEFAULT_WORK_PACKAGE_LABEL = "Nouvelle tâche";
 
@@ -23,7 +24,7 @@ export default function useCreateWorkPackage() {
     const lastSortIndex = existing
       .map((z) => z.sortIndex)
       .filter((s) => s != null)
-      .sort((a, b) => String(a).localeCompare(String(b)))
+      .sort(compareSortIndex)
       .pop();
 
     const workPackage = {
