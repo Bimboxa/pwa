@@ -27,10 +27,11 @@ export default function SectionTargetListingInDialogCreateAnnotationTemplate({
   newListingName,
   onNewListingNameChange,
   newListingPlaceholder,
+  label,
 }) {
   // strings
 
-  const listS = "À grouper dans";
+  const listS = label ?? "À grouper dans";
   const newListS = "Nouvelle liste";
 
   // state

@@ -13,6 +13,8 @@
 //
 // Returns { lineKeys, colorByKey }: `lineKeys[i]` is null for a line that is
 // not a template. `colorByKey` only keeps the keys still in the text.
+// lineKind: `kind` of the lines carrying a colour ("TEMPLATE" by default; the
+// business objects quick text reuses these rules with its own kind).
 // ---------------------------------------------------------------------------
 
 export default function reconcileQuickTextColors({
@@ -21,6 +23,7 @@ export default function reconcileQuickTextColors({
   previousLineKeys,
   colorByKey,
   palette,
+  lineKind = "TEMPLATE",
 }) {
   const rawLines = (text ?? "").split("\n");
   const sameLineCount = previousLineKeys?.length === rawLines.length;
@@ -28,7 +31,7 @@ export default function reconcileQuickTextColors({
   const nextColorByKey = {};
 
   const lineKeys = (lines ?? []).map((line) => {
-    if (line.kind !== "TEMPLATE") return null;
+    if (line.kind !== lineKind) return null;
     if (line.ref !== null) return `#${line.ref}`;
     const lineText = rawLines[line.lineIndex].trim();
     const occurrence = occurrences.get(lineText) ?? 0;

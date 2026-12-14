@@ -71,6 +71,26 @@ Maillage), so the commands of every module can be searched and ticked for
 the right-click menu. The last button of the
 toolbar (`ButtonOpenCommandsDialog`, not a command) opens that dialog.
 
+« Nouvel objet » (`CREATE_BUSINESS_OBJECT`, hotkey N, same section) takes the
+place of « Nouveau gabarit » in the business-objects modules: each of the two
+commands returns `NOT_OFFERED_STATE` in the other's modules
+(`isBusinessObjectsModuleKey(ctx.viewerKey)`), so only one claims N. Its
+label follows the module's type through `getLabel(ctx)` (« Nouvelle
+quantité » in Quantités, « Nouvel ouvrage »…; the « Commandes » dialog keeps
+the static « Nouvel objet »). Its `run` opens, through the slice
+(`createBusinessObjectDialogOpen`), `DialogCreateBusinessObjectFromCommand` →
+`businessObjects/components/DialogCreateBusinessObject`: an « À ajouter
+dans » band (listings of the module's type, or a new listing created with
+the object), the object form (`FormBusinessObjectFields`, shared with
+`DialogBusinessObjectForm`; the new object goes under the level the tree is
+opened on) and a « Création rapide » tab. That tab is a multi-line text with
+the grammar of the panel's quick edit (TAB = level, `(unit)`, `[unit]` =
+title) plus a leading `[n]` — the hierarchical number of an existing object
+when the text was generated (`[1.2]`). Objects are matched by that reference
+only, a line without it is created, and nothing is ever deleted: an object
+whose line is removed stays as it is
+(`businessObjects/utils/businessObjectsQuickText.js`).
+
 « Nouveau gabarit » (`CREATE_ANNOTATION_TEMPLATE`, hotkey N — yields to the
 meshing mode, which owns N — section « Gabarits », head of the default
 layout) sits right next to the templates popper toggle — no divider between
@@ -546,6 +566,7 @@ export default {
   usesSelection: true,            // REQUIRED — kept by the context filter on a selection
   tags: ["DRAWING_COMMAND"],      // on every command working on annotations (hidden without base map)
   label: "Évider (…)",            // tooltip + menu text
+  getLabel: (ctx) => string,      // optional: toolbar / shortcuts label following the context
   Icon: IconHollowOut,            // component (or `icon` element on variants)
   editors: ["2D", "3D"],          // default both; elsewhere disabled with a reason
   hotkey: { key: "e", editors: ["2D"], plainOnly, yieldWhen(state, ctx), showBadgeWhen(ctx) },

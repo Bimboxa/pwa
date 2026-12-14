@@ -17,10 +17,12 @@ import CommandGroupButton from "./CommandGroupButton";
 import CommandSlot from "./CommandSlot";
 import DialogCommands from "./DialogCommands";
 import DialogCreateAnnotationTemplateFromCommand from "../commands/createAnnotationTemplate/DialogCreateAnnotationTemplateFromCommand";
+import DialogCreateBusinessObjectFromCommand from "../commands/createBusinessObject/DialogCreateBusinessObjectFromCommand";
 import MenuCommandShortcuts from "./MenuCommandShortcuts";
 import { COMMANDS_BY_KEY } from "../commands";
 import getToolbarLayout, {
   CREATE_ANNOTATION_TEMPLATE_KEY,
+  CREATE_BUSINESS_OBJECT_KEY,
   SMALL_SCREEN_LAYOUT,
 } from "../constants/toolbarLayout";
 import useCommandsContext from "../hooks/useCommandsContext";
@@ -224,10 +226,13 @@ export default function CommandsToolbar({
   }
 
   const entryNodes = renderEntries();
-  // « Nouveau gabarit » leads the row: it sits right next to the templates
-  // popper toggle, without the divider that otherwise follows the toggle.
-  const startsWithCreateTemplate =
-    entryNodes[0]?.key === CREATE_ANNOTATION_TEMPLATE_KEY;
+  // « Nouveau gabarit » (« Nouvel objet » in the business-objects modules)
+  // leads the row: it sits right next to the templates popper toggle,
+  // without the divider that otherwise follows the toggle.
+  const startsWithCreateTemplate = [
+    CREATE_ANNOTATION_TEMPLATE_KEY,
+    CREATE_BUSINESS_OBJECT_KEY,
+  ].includes(entryNodes[0]?.key);
 
   const grip = (
     <Box
@@ -322,6 +327,7 @@ export default function CommandsToolbar({
       {!smallScreen && <MenuCommandShortcuts ctx={ctx} deps={deps} />}
       {!smallScreen && <DialogCommands />}
       {!smallScreen && <DialogCreateAnnotationTemplateFromCommand />}
+      {!smallScreen && <DialogCreateBusinessObjectFromCommand />}
       {/* Dock preview while dragging near an edge */}
       {isDragging && snapDock && (
         <Box

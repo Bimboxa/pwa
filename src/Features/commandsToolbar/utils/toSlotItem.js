@@ -18,7 +18,9 @@ export default function toSlotItem(command, ctx, deps) {
   return {
     key: command.key,
     command,
-    label: command.label,
+    // getLabel: label following the context (« Nouvel objet » → « Nouvelle
+    // quantité » in the Quantités module)
+    label: command.getLabel?.(ctx) ?? command.label,
     Icon: command.Icon,
     icon: command.icon,
     hotkeyLabel: getHotkeyLabel(command, ctx),

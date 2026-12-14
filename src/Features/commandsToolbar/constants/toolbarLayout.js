@@ -85,10 +85,13 @@ const OFFSET_ZONES_SECTION = {
 // « Nouveau gabarit » — head of the toolbar, glued to the templates popper
 // toggle (no divider in between, see CommandsToolbar)
 export const CREATE_ANNOTATION_TEMPLATE_KEY = "CREATE_ANNOTATION_TEMPLATE";
+// « Nouvel objet » takes its place (and its N hotkey) in the business-objects
+// modules: each command hides itself in the other's modules.
+export const CREATE_BUSINESS_OBJECT_KEY = "CREATE_BUSINESS_OBJECT";
 const TEMPLATES_SECTION = {
   key: "TEMPLATES",
   label: "Gabarits",
-  entries: [CREATE_ANNOTATION_TEMPLATE_KEY],
+  entries: [CREATE_ANNOTATION_TEMPLATE_KEY, CREATE_BUSINESS_OBJECT_KEY],
 };
 
 const DEFAULT_SECTIONS = [

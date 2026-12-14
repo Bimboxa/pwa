@@ -61,6 +61,28 @@ export function serializeBusinessObjectsTree(businessObjects) {
     .join("\n");
 }
 
+// Body of a line (indentation removed) → {label, unit|null, isTitle}.
+// Trailing suffix: (unit) → object row, [unit] / [] → title row.
+export function parseBusinessObjectLineBody(body) {
+  let label = body;
+  let unit = null;
+  let isTitle = false;
+  const parenMatch = body.match(PAREN_REGEX);
+  const bracketMatch = body.match(BRACKET_REGEX);
+  const suffixMatch = bracketMatch ?? parenMatch;
+  if (suffixMatch) {
+    label = suffixMatch[1].trim();
+    unit = tokenToUnit(suffixMatch[2]);
+    isTitle = Boolean(bracketMatch);
+  }
+  return { label, unit, isTitle };
+}
+
+// Text of a unit inside its (…) / […] suffix, null when unit-less.
+export function getBusinessObjectUnitToken(unit) {
+  return unitToToken(unit);
+}
+
 // → [{label, unit|null, isTitle, depth, parentIndex|null}] — parentIndex
 // points into the returned array. Depth jumps are clamped to parent+1; empty
 // lines are skipped.
@@ -82,18 +104,7 @@ export function parseBusinessObjectsText(text) {
     const body = rawLine.trim();
     if (!body) continue;
 
-    // trailing suffix: (unit) → object row, [unit] / [] → title row
-    let label = body;
-    let unit = null;
-    let isTitle = false;
-    const parenMatch = body.match(PAREN_REGEX);
-    const bracketMatch = body.match(BRACKET_REGEX);
-    const suffixMatch = bracketMatch ?? parenMatch;
-    if (suffixMatch) {
-      label = suffixMatch[1].trim();
-      unit = tokenToUnit(suffixMatch[2]);
-      isTitle = Boolean(bracketMatch);
-    }
+    const { label, unit, isTitle } = parseBusinessObjectLineBody(body);
     if (!label) continue;
 
     while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
@@ -134,6 +145,48 @@ function getLisPositionSet(values) {
   const set = new Set();
   for (let i = bestEnd; i !== -1; i = prevs[i]) set.add(i);
   return set;
+}
+
+// Sibling order of one parent: `entries` ([{isCandidate, oldSortIndex, ...}],
+// in the wanted order) — the candidates of one longest non-decreasing run of
+// `oldSortIndex` keep their key (stable anchors), every other entry gets a
+// new key between its neighbour anchors, handed to onAssign(entry, sortIndex).
+// startKey: key the first new keys go after when the group has no anchor.
+export function assignSiblingSortIndexes(entries, onAssign, { startKey } = {}) {
+  const candidatePositions = entries
+    .map((e, pos) => (e.isCandidate ? pos : -1))
+    .filter((pos) => pos !== -1);
+  const lisSet = getLisPositionSet(
+    candidatePositions.map((pos) => String(entries[pos].oldSortIndex))
+  );
+  const stablePositions = new Set(
+    candidatePositions.filter((_, k) => lisSet.has(k))
+  );
+
+  let prevKey = stablePositions.size === 0 ? (startKey ?? null) : null;
+  entries.forEach((entry, pos) => {
+    if (stablePositions.has(pos)) {
+      prevKey = String(entry.oldSortIndex);
+      return;
+    }
+    // next stable anchor after pos
+    let nextKey = null;
+    for (let p = pos + 1; p < entries.length; p++) {
+      if (stablePositions.has(p)) {
+        nextKey = String(entries[p].oldSortIndex);
+        break;
+      }
+    }
+    let sortIndex;
+    try {
+      sortIndex = generateKeyBetween(prevKey || null, nextKey || null);
+    } catch {
+      // colliding anchors (legacy data) — regenerate after prev only
+      sortIndex = generateKeyBetween(prevKey || null, null);
+    }
+    prevKey = sortIndex;
+    onAssign(entry, sortIndex);
+  });
 }
 
 /*
@@ -213,9 +266,7 @@ export function buildQuickEditDiff({ listing, businessObjects, text }) {
       if (matchedObjectIdByLine[i]) return;
       const key = lineParentObjectKey(line);
       if (!key) return;
-      const object = oldsByParent
-        .get(key)
-        ?.find((o) => !usedOldIds.has(o.id));
+      const object = oldsByParent.get(key)?.find((o) => !usedOldIds.has(o.id));
       if (object) {
         matchedObjectIdByLine[i] = object.id;
         usedOldIds.add(object.id);
@@ -248,9 +299,7 @@ export function buildQuickEditDiff({ listing, businessObjects, text }) {
   // --- refs & additions (tree order: parents before children) -------------
 
   // ref of each line: matched object id, or a fresh id for an addition
-  const refByLine = lines.map(
-    (_, i) => matchedObjectIdByLine[i] ?? nanoid()
-  );
+  const refByLine = lines.map((_, i) => matchedObjectIdByLine[i] ?? nanoid());
   const additionRowByLine = {}; // lineIndex -> row (color/sortIndex set below)
 
   const parentRefOfLine = (i) =>
@@ -336,8 +385,7 @@ export function buildQuickEditDiff({ listing, businessObjects, text }) {
     const entries = lineIdxs.map((i) => {
       const objectId = matchedObjectIdByLine[i];
       const object = objectId ? objectById[objectId] : null;
-      const keptParent =
-        object && (patchById[objectId]?.parentId === undefined);
+      const keptParent = object && patchById[objectId]?.parentId === undefined;
       return {
         ref: refByLine[i],
         lineIdx: i,
@@ -346,39 +394,7 @@ export function buildQuickEditDiff({ listing, businessObjects, text }) {
       };
     });
 
-    const candidatePositions = entries
-      .map((e, pos) => (e.isCandidate ? pos : -1))
-      .filter((pos) => pos !== -1);
-    const lisSet = getLisPositionSet(
-      candidatePositions.map((pos) => String(entries[pos].oldSortIndex))
-    );
-    const stablePositions = new Set(
-      candidatePositions.filter((_, k) => lisSet.has(k))
-    );
-
-    let prevKey = null;
-    entries.forEach((entry, pos) => {
-      if (stablePositions.has(pos)) {
-        prevKey = String(entry.oldSortIndex);
-        return;
-      }
-      // next stable anchor after pos
-      let nextKey = null;
-      for (let p = pos + 1; p < entries.length; p++) {
-        if (stablePositions.has(p)) {
-          nextKey = String(entries[p].oldSortIndex);
-          break;
-        }
-      }
-      let sortIndex;
-      try {
-        sortIndex = generateKeyBetween(prevKey || null, nextKey || null);
-      } catch {
-        // colliding anchors (legacy data) — regenerate after prev only
-        sortIndex = generateKeyBetween(prevKey || null, null);
-      }
-      prevKey = sortIndex;
-
+    assignSiblingSortIndexes(entries, (entry, sortIndex) => {
       const objectId = matchedObjectIdByLine[entry.lineIdx];
       if (objectId) {
         if (!patchById[objectId]) patchById[objectId] = {};
@@ -394,9 +410,7 @@ export function buildQuickEditDiff({ listing, businessObjects, text }) {
 
   // --- result --------------------------------------------------------------
 
-  const additions = lines
-    .map((_, i) => additionRowByLine[i])
-    .filter(Boolean);
+  const additions = lines.map((_, i) => additionRowByLine[i]).filter(Boolean);
   const updates = Object.entries(patchById).map(([id, patch]) => ({
     id,
     patch,

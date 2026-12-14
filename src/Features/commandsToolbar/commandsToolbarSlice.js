@@ -35,6 +35,9 @@ const initialState = {
   // « Nouveau gabarit » (CREATE_ANNOTATION_TEMPLATE): its dialog is open
   // (DialogCreateAnnotationTemplateFromCommand, mounted by the toolbar).
   createAnnotationTemplateDialogOpen: false,
+  // « Nouvel objet » (CREATE_BUSINESS_OBJECT, business-objects modules):
+  // creation dialog open (DialogCreateBusinessObjectFromCommand).
+  createBusinessObjectDialogOpen: false,
 };
 
 function uniqueKeys(keys) {
@@ -91,6 +94,9 @@ const commandsToolbarSlice = createSlice({
     setCreateAnnotationTemplateDialogOpen: (state, action) => {
       state.createAnnotationTemplateDialogOpen = Boolean(action.payload);
     },
+    setCreateBusinessObjectDialogOpen: (state, action) => {
+      state.createBusinessObjectDialogOpen = Boolean(action.payload);
+    },
   },
 });
 
@@ -103,6 +109,7 @@ export const {
   setHideDisabledCommands,
   setCommandsDialogOpen,
   setCreateAnnotationTemplateDialogOpen,
+  setCreateBusinessObjectDialogOpen,
 } = commandsToolbarSlice.actions;
 
 export const selectCommandsToolbarDock = (s) => s.commandsToolbar.dock;
@@ -118,5 +125,7 @@ export const selectCommandsDialogOpen = (s) =>
 
 export const selectCreateAnnotationTemplateDialogOpen = (s) =>
   s.commandsToolbar.createAnnotationTemplateDialogOpen;
+export const selectCreateBusinessObjectDialogOpen = (s) =>
+  s.commandsToolbar.createBusinessObjectDialogOpen;
 
 export default commandsToolbarSlice.reducer;

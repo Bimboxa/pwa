@@ -1,5 +1,6 @@
 import { TOOLBAR_LAYOUTS } from "../constants/toolbarLayout";
 import createAnnotationTemplateCommand from "./createAnnotationTemplate/createAnnotationTemplateCommand";
+import createBusinessObjectCommand from "./createBusinessObject/createBusinessObjectCommand";
 import { COMMAND_TAGS } from "../constants/commandTags";
 
 import addCommentCommand from "./addComment/addCommentCommand";
@@ -141,6 +142,7 @@ import numberMeshesCommand from "./numberMeshes/numberMeshesCommand";
 export const COMMANDS = [
   // « Nouveau gabarit » — next to the templates popper toggle
   createAnnotationTemplateCommand,
+  createBusinessObjectCommand,
   // « Crayon » (hotkey D), then « Dessin » — one command per templateless
   // annotation type
   drawPencilCommand,
