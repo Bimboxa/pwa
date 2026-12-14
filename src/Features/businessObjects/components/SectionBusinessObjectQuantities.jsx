@@ -15,6 +15,7 @@ import useUpdateBusinessObject from "../hooks/useUpdateBusinessObject";
 import useLinkAnnotationsToBusinessObject from "../hooks/useLinkAnnotationsToBusinessObject";
 import useLinkTemplatesToBusinessObject from "../hooks/useLinkTemplatesToBusinessObject";
 import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
+import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import CardBusinessObjectTemplateQty from "./CardBusinessObjectTemplateQty";
@@ -59,6 +60,9 @@ function getRefQtyText(refQty) {
 //   by one (CardBusinessObjectTemplateQty);
 // - "Faces liées" / "Arêtes liées": the part links
 //   (SectionBusinessObjectPartLinks).
+// A template linked as a whole also brings the faces / edges painted with it
+// (usePaintedPartsQties, businessObjectTemplatePaintedParts): counted in its
+// card and in the computed quantity.
 // The cards cover every annotation feeding the object, the MAIN ones
 // ("Localisation") included — the rollup counts both. The "Configuration par
 // tag" card lives in the "Infos" tab.
@@ -104,6 +108,14 @@ export default function SectionBusinessObjectQuantities({
     enabled: Boolean(businessObject?.id),
   });
 
+  // parts painted with the templates linked as a whole ("Pinceau"), same
+  // scope as `annotations`
+  const { parts: paintedParts } = usePaintedPartsQties({
+    enabled: Boolean(businessObject?.id),
+    keepHiddenTemplates: true,
+    filterBySelectedScope: true,
+  });
+
   // state — reference quantity text ("" = none), committed on blur
 
   const [refQtyText, setRefQtyText] = useState("");
@@ -144,13 +156,19 @@ export default function SectionBusinessObjectQuantities({
       getBusinessObjectQtiesByTemplate(
         (linkedRows ?? []).map(({ annotation }) => annotation),
         businessObject,
-        { relAnnotationIds }
+        { relAnnotationIds, paintedParts }
       ).filter(
         (row) =>
           row.annotations.length > 0 ||
           Boolean(annotationTemplateById?.[row.annotationTemplateId])
       ),
-    [linkedRows, businessObject, relAnnotationIds, annotationTemplateById]
+    [
+      linkedRows,
+      businessObject,
+      relAnnotationIds,
+      annotationTemplateById,
+      paintedParts,
+    ]
   );
 
   // annotations of each linked template EXCLUDED from its expansion (the
@@ -202,8 +220,9 @@ export default function SectionBusinessObjectQuantities({
         annotations,
         businessObjects: [businessObject],
         partLinks,
+        paintedParts,
       }).qtiesByObjectId[businessObject.id] ?? null,
-    [linkedRows, annotations, businessObject, partLinks]
+    [linkedRows, annotations, businessObject, partLinks, paintedParts]
   );
   const total = getBusinessObjectQtyValue(unit, objectQties ?? {});
 

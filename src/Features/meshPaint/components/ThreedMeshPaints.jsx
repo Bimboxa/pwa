@@ -22,7 +22,7 @@ import selectSoloWorkPackageId from "Features/businessObjects/utils/selectSoloWo
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useMeshCellRelations from "Features/annotations/hooks/useMeshCellRelations";
-import useBusinessObjectSoloAnnotationIdSet from "Features/businessObjects/hooks/useBusinessObjectSoloAnnotationIdSet";
+import { useBusinessObjectSoloAnnotations } from "Features/businessObjects/hooks/useBusinessObjectSoloAnnotationIdSet";
 import useWorkPackageSoloAnnotationIdSet from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
 import useZoneSoloAnnotationIdSet from "Features/zonings/hooks/useZoneSoloAnnotationIdSet";
 import useMeshPaints from "Features/meshPaint/hooks/useMeshPaints";
@@ -267,8 +267,10 @@ export default function ThreedMeshPaints() {
   const soloBusinessObjectId = useSelector(
     (s) => s.businessObjects?.soloBusinessObjectId ?? null
   );
-  const businessObjectSoloAnnotationIds =
-    useBusinessObjectSoloAnnotationIdSet(soloBusinessObjectId);
+  const {
+    idSet: businessObjectSoloAnnotationIds,
+    templateIdSet: businessObjectSoloTemplateIds,
+  } = useBusinessObjectSoloAnnotations(soloBusinessObjectId);
 
   // state
 
@@ -325,6 +327,7 @@ export default function ThreedMeshPaints() {
       workPackageSoloAnnotationIds,
       soloBusinessObjectId,
       businessObjectSoloAnnotationIds,
+      businessObjectSoloTemplateIds,
     }),
     [
       mainBaseMapId,
@@ -353,6 +356,7 @@ export default function ThreedMeshPaints() {
       workPackageSoloAnnotationIds,
       soloBusinessObjectId,
       businessObjectSoloAnnotationIds,
+      businessObjectSoloTemplateIds,
     ]
   );
 

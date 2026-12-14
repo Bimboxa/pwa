@@ -117,6 +117,7 @@ export default function BusinessObjectTreeItem({
   displayMeta,
   qties,
   linkedAnnotations,
+  paintedParts,
   soloAnnotations,
   mainRels,
   mainAnnotations,
@@ -869,6 +870,7 @@ export default function BusinessObjectTreeItem({
           computedQty={computedQty}
           gap={qtyGap}
           linkedAnnotations={linkedAnnotations}
+          paintedParts={paintedParts}
           onClose={() => setGapAnchor(null)}
         />
       )}

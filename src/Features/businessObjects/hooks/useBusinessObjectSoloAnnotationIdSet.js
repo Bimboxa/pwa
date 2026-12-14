@@ -16,7 +16,11 @@ import { getTemplateViews3dByTemplateId } from "../utils/templateView3d";
 
 const EMPTY_SET = new Set();
 const EMPTY_MAP = new Map();
-const EMPTY_RESULT = { idSet: EMPTY_SET, view3dByAnnotationId: EMPTY_MAP };
+const EMPTY_RESULT = {
+  idSet: EMPTY_SET,
+  view3dByAnnotationId: EMPTY_MAP,
+  templateIdSet: EMPTY_SET,
+};
 
 // Annotations feeding the given business object OR any of its descendants:
 // the rel-linked ones (relsBusinessObjectAnnotation) and the annotations of
@@ -32,6 +36,12 @@ const EMPTY_RESULT = { idSet: EMPTY_SET, view3dByAnnotationId: EMPTY_MAP };
 // template-linked ids are collected project-wide without scope filtering.
 //
 //   idSet                — Set<annotationId>
+//   templateIdSet        — Set<annotationTemplateId>: the templates linked
+//                          as a whole to one of the objects. The parts
+//                          PAINTED with them ("Pinceau") feed the objects
+//                          too (businessObjectTemplatePaintedParts), so they
+//                          stay in the solo whatever their host
+//                          (getMeshPaintVisibility).
 //   view3dByAnnotationId — Map<annotationId, view> for the annotations whose
 //                          (object, template) pair has a NON-default
 //                          "Affichage 3D" (utils/templateView3d); the 3D
@@ -147,7 +157,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
           result.push(row.hostAnnotationId);
       });
     }
-    return { ids: result, entries };
+    return { ids: result, entries, templateIds };
   }, [
     businessObjectId,
     relsUpdatedAt,
@@ -156,9 +166,13 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   ]);
 
   return useMemo(() => {
-    if (!result?.ids?.length) return EMPTY_RESULT;
+    if (!result?.ids?.length && !result?.templateIds?.length)
+      return EMPTY_RESULT;
     return {
       idSet: new Set(result.ids),
+      templateIdSet: result.templateIds.length
+        ? new Set(result.templateIds)
+        : EMPTY_SET,
       view3dByAnnotationId: result.entries.length
         ? new Map(result.entries)
         : EMPTY_MAP,

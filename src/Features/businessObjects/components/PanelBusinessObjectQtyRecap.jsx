@@ -12,6 +12,7 @@ import db from "App/db/db";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
+import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
 import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfListing";
 
@@ -21,6 +22,7 @@ import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import getItemsByKey from "Features/misc/utils/getItemsByKey";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import getBusinessObjectQtiesByTemplate from "../utils/getBusinessObjectQtiesByTemplate";
+import { getTemplateRowCountLabel } from "../utils/businessObjectTemplatePaintedParts";
 import getBusinessObjectQtyGap from "../utils/getBusinessObjectQtyGap";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
 import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
@@ -115,6 +117,12 @@ export default function PanelBusinessObjectQtyRecap() {
 
   const annotationTemplates = useAnnotationTemplates();
   const spriteImage = useAnnotationSpriteImage();
+  // parts painted with the templates linked as a whole (same scope)
+  const { parts: paintedParts } = usePaintedPartsQties({
+    keepHiddenTemplates: true,
+    filterBySelectedScope: true,
+    annotationTemplates,
+  });
 
   const annotationTemplateById = useMemo(
     () => getItemsByKey(annotationTemplates ?? [], "id"),
@@ -147,13 +155,13 @@ export default function PanelBusinessObjectQtyRecap() {
     return getBusinessObjectQtiesByTemplate(
       linkedRows.map(({ annotation }) => annotation),
       businessObject,
-      { relAnnotationIds }
+      { relAnnotationIds, paintedParts }
     ).filter(
       (row) =>
         row.annotations.length > 0 ||
         Boolean(annotationTemplateById[row.annotationTemplateId])
     );
-  }, [rels, annotations, businessObject, annotationTemplateById]);
+  }, [rels, annotations, businessObject, annotationTemplateById, paintedParts]);
 
   // helpers — summary
 
@@ -197,7 +205,7 @@ export default function PanelBusinessObjectQtyRecap() {
     if (!text) return null;
     const parsed = parseQtyFormula(text);
     const totals = sumAnnotationFormulaVariables(
-      row.annotations,
+      [...row.annotations, ...row.paintedAnnotations],
       parsed.variables
     );
     return {
@@ -308,9 +316,7 @@ export default function PanelBusinessObjectQtyRecap() {
           const formula = getRowFormula(row);
           const value = getBusinessObjectQtyValue(unit, row.qties);
           const hasRelLinks = (row.relLinkedCount ?? 0) > 0;
-          const countS = `${row.annotationsCount} annotation${
-            row.annotationsCount > 1 ? "s" : ""
-          }`;
+          const countS = getTemplateRowCountLabel(row);
           return (
             <WhiteSectionGeneric key={row.annotationTemplateId ?? "none"}>
               {/* template + quantity */}
