@@ -6,6 +6,8 @@ import db from "App/db/db";
 
 import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
 
+import blendLegendLayers from "Features/legend/utils/blendLegendLayers";
+
 import { PART_LINK_MODE } from "../utils/businessObjectPartLinks";
 
 const EMPTY = [];
@@ -21,8 +23,11 @@ const DEFAULT_COLOR = "#7b1fa2";
 //   (viewers.legendListingId);
 // - the parts of the object armed in the picking mode, whatever the legend —
 //   what the link brush toggles.
-// => [{...part (useBusinessObjectPartLinks), color, isExcluded}]
+// => [{...part (useBusinessObjectPartLinks), color, isExcluded, legend}]
 // An included part takes the colour of its object, an excluded one is grey.
+// legend: the object's legend style (blendLegendLayers of its colour +
+// texture: {color, hasSolid, patterns, key}) for an included part that is
+// found — null for an excluded / lost part, drawn plain grey.
 // `enabled: false` skips the queries.
 export default function useDisplayedBusinessObjectPartLinks({
   enabled = true,
@@ -55,12 +60,17 @@ export default function useDisplayedBusinessObjectPartLinks({
   const objectIdsKey = [...new Set(shown.map((part) => part.businessObjectId))]
     .sort()
     .join(",");
-  const colorByObjectId = useLiveQuery(async () => {
+  const styleByObjectId = useLiveQuery(async () => {
     if (!objectIdsKey) return {};
     const objects = await db.businessObjects.bulkGet(objectIdsKey.split(","));
     const byId = {};
     objects.forEach((object) => {
-      if (object && !object.deletedAt) byId[object.id] = object.color ?? null;
+      if (!object || object.deletedAt) return;
+      const color = object.color || DEFAULT_COLOR;
+      byId[object.id] = {
+        color,
+        legend: blendLegendLayers([{ color, fillType: object.fillType }]),
+      };
     });
     return byId;
   }, [objectIdsKey, businessObjectsUpdatedAt]);
@@ -68,19 +78,19 @@ export default function useDisplayedBusinessObjectPartLinks({
   // main
 
   return useMemo(() => {
-    if (shown.length === 0 || !colorByObjectId) return EMPTY;
+    if (shown.length === 0 || !styleByObjectId) return EMPTY;
     return shown
-      .filter((part) => part.businessObjectId in colorByObjectId)
+      .filter((part) => part.businessObjectId in styleByObjectId)
       .map((part) => {
         const isExcluded = part.mode === PART_LINK_MODE.EXCLUDE;
+        const isGrey = isExcluded || part.isOrphan;
+        const style = styleByObjectId[part.businessObjectId];
         return {
           ...part,
           isExcluded,
-          color:
-            isExcluded || part.isOrphan
-              ? PART_LINK_EXCLUDED_COLOR
-              : colorByObjectId[part.businessObjectId] || DEFAULT_COLOR,
+          color: isGrey ? PART_LINK_EXCLUDED_COLOR : style.color,
+          legend: isGrey ? null : style.legend,
         };
       });
-  }, [shown, colorByObjectId]);
+  }, [shown, styleByObjectId]);
 }
