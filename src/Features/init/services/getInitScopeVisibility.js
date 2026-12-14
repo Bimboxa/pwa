@@ -77,6 +77,11 @@ export default function getInitScopeVisibility(scopeId) {
       soloDimStyle: isSoloDimStyle(parsed.soloDimStyle)
         ? parsed.soloDimStyle
         : null,
+      // legend of the editors: business objects listing id (null = own colors)
+      legendListingId:
+        typeof parsed.legendListingId === "string" && parsed.legendListingId
+          ? parsed.legendListingId
+          : null,
       // other base maps greyed in the Dessin module (null = default applies)
       otherBaseMapsGreyed:
         typeof parsed.otherBaseMapsGreyed === "boolean"

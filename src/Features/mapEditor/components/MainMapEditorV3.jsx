@@ -82,6 +82,9 @@ import usePhaseHiddenAnnotationIdSet from "Features/phasing/hooks/usePhaseHidden
 import filterPhaseHiddenAnnotations from "Features/phasing/utils/filterPhaseHiddenAnnotations";
 import usePhaseNewAnnotationIdSet from "Features/phasing/hooks/usePhaseNewAnnotationIdSet";
 import dimPhaseOldAnnotations from "Features/phasing/utils/dimPhaseOldAnnotations";
+import useBusinessObjectLegendIndex from "Features/businessObjects/hooks/useBusinessObjectLegendIndex";
+import applyBusinessObjectLegend from "Features/businessObjects/utils/applyBusinessObjectLegend";
+import buildBusinessObjectLegendItems from "Features/businessObjects/utils/buildBusinessObjectLegendItems";
 import useUpdateAnnotation from "Features/annotations/hooks/useUpdateAnnotation";
 import applyLayerStackingToAnnotations from "Features/annotations/utils/applyLayerStackingToAnnotations";
 import applyOpeningOnPolygon from "Features/annotations/utils/applyOpeningOnPolygon";
@@ -751,6 +754,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // ...and, with the strip's "highlight the new annotations" toggle, the
   // ones that are not new in the displayed phases get a lighter tint.
   const phaseNewIdSet = usePhaseNewAnnotationIdSet();
+  // Legend of the editors (bottom bar SelectorLegendMode): the annotations
+  // take the styles of the business objects they feed. The unlinked ones are
+  // restyled in place (soloDimStyle values) rather than tagged
+  // `_soloDimmed`: they must stay interactive for the link tools.
+  const legendIndex = useBusinessObjectLegendIndex({
+    enabled: isActiveViewer,
+  });
   // System instances (Features/systems): each one shows either its source
   // annotation or its generated detail (per instance, 2D mode).
   // Components (Features/annotationComponents): the children stand for the
@@ -782,15 +792,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     () =>
       applyComponentDisplay(
         applySystemDisplay(
-          dimPhaseOldAnnotations(
-            filterPhaseHiddenAnnotations(
-              filterUserHiddenAnnotations(
-                footprintFilteredAnnotations,
-                userHiddenIdSet
+          applyBusinessObjectLegend(
+            dimPhaseOldAnnotations(
+              filterPhaseHiddenAnnotations(
+                filterUserHiddenAnnotations(
+                  footprintFilteredAnnotations,
+                  userHiddenIdSet
+                ),
+                phaseHiddenIdSet
               ),
-              phaseHiddenIdSet
+              phaseNewIdSet
             ),
-            phaseNewIdSet
+            legendIndex,
+            { unlinkedStyle: soloDimStyle, keepPartHosts: true }
           ),
           SYSTEM_DISPLAY_EDITOR_2D
         ),
@@ -804,6 +818,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       userHiddenIdSet,
       phaseHiddenIdSet,
       phaseNewIdSet,
+      legendIndex,
+      soloDimStyle,
       selectedIdsKey,
     ]
   );
@@ -915,7 +931,25 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // legend
 
-  const legendItems = useLegendItems();
+  // Per-template items, or — while a business objects listing is the legend
+  // of the editor — one item per object of that listing shown on the plan.
+  const templateLegendItems = useLegendItems();
+  const legendListingName = useSelector((s) =>
+    legendIndex
+      ? (s.listings.listingsById?.[s.viewers.legendListingId]?.name ?? null)
+      : null
+  );
+  const legendItems = useMemo(
+    () =>
+      legendIndex
+        ? buildBusinessObjectLegendItems({
+            index: legendIndex,
+            annotations,
+            listingName: legendListingName,
+          })
+        : templateLegendItems,
+    [legendIndex, annotations, legendListingName, templateLegendItems]
+  );
   const legendFormat = useSelector((s) => s.mapEditor.legendFormat);
   const legendQtiesById = useAnnotationTemplateQtiesByIdForBaseMap(baseMap?.id);
 

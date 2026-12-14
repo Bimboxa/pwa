@@ -20,6 +20,7 @@ import applyHatchFill from "./utilsAnnotationsManager/applyHatchFill";
 import applySurfaceCuts from "./utilsAnnotationsManager/applySurfaceCuts";
 
 import applyWorldBoxUVs from "Features/photorealRender/utils/applyWorldBoxUVs";
+import { applyLegendBoxUVs } from "./utilsAnnotationsManager/legendPatternMaterial";
 import ensureMaterial3dMaps from "Features/photorealRender/utils/ensureMaterial3dMaps";
 import { applySketchEdges } from "./postfx/aquarelleMaterials";
 import { DEFAULT_CREASE_THRESHOLD_DEG } from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
@@ -234,6 +235,8 @@ export default class AnnotationsManager {
     const finishRoot = (root, annotation) => {
       applyHatchFill(root, { resolution });
       applyShadowFlags(root, annotation);
+      // legend textures (annotation._legend): world-scale UVs, every mode
+      applyLegendBoxUVs(root);
       if (options?.aquarelleShading) applySketchEdges(root, { resolution });
       applyWireframeSettings(root, this.wireframeSettings);
     };

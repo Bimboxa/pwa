@@ -100,6 +100,7 @@ import getInnerLineFaceSlopes from "Features/innerLines/utils/getInnerLineFaceSl
 import NodeInnerZonesStatic from "Features/innerLines/components/NodeInnerZonesStatic";
 import computeInnerLineZones from "Features/innerLines/utils/computeInnerLineZones";
 import { INNER_ZONE_PART_TYPE } from "Features/innerLines/utils/innerZonePartIds";
+import { getLegendPatternPathD } from "Features/legend/utils/getLegendPatternLines";
 import {
   INNER_LINE_PART_TYPE,
   getInnerLinePartId,
@@ -136,6 +137,9 @@ const SLOPE_TEXT_HALO_PT = 3;
 // screen-space width — polygons have no visible stroke to "grow", so a zoom-
 // independent band is what the user can rely on to click a specific edge.
 const POLYGON_HIT_STROKE_WIDTH_PX = 10;
+// Legend style made of textures only (no plain fill among the superposed
+// styles): the surface keeps a light tint of the mixed color under them.
+const LEGEND_TEXTURE_ONLY_FILL_OPACITY = 0.12;
 
 // layoutLines (lignes de calepinage): half-length of a tick in screen px
 // (counter-scaled like the vertices). The color is per line (`color`).
@@ -371,7 +375,8 @@ function NodePolylineStatic({
       : { transform: `scale(${pagePtScale * factor})` };
 
   const computedStrokeWidth = useMemo(() => {
-    if (type === "POLYGON") return (hasBorder ? borderWidth : 0.5) * pxWidthScale;
+    if (type === "POLYGON")
+      return (hasBorder ? borderWidth : 0.5) * pxWidthScale;
     if (isCmUnit) return (strokeWidth * 0.01) / baseMapMeterByPx;
     // PX mode: raw value, vectorEffect="non-scaling-stroke" keeps it fixed on
     // screen ("PAGE" px sizing: page points, scaling with the plan).
@@ -1400,9 +1405,7 @@ function NodePolylineStatic({
     const lengthPt = Number(mergedAnnotation.arrowLength);
     const length =
       (lengthPt > 0 ? lengthPt : CIRCULATION_ARROW_DEFAULT_LENGTH_PT) *
-      (isScreenPx
-        ? 1 / ((mapZoom || 1) * (containerK || 1))
-        : pagePtScale);
+      (isScreenPx ? 1 / ((mapZoom || 1) * (containerK || 1)) : pagePtScale);
 
     // Thickness (head height) as a share of the band width. A PX band has a
     // screen-fixed width, a share of it means nothing in base map space: the
@@ -2082,6 +2085,13 @@ function NodePolylineStatic({
   // the FILL variant correctly greys out (mismatch on selection).
   const hatchingStroke = mainFillStyle?.fill ?? fillColor;
 
+  // Legend style (annotation._legend, see applyBusinessObjectLegend): the
+  // fill is the mixed color — plain when one of the superposed styles is a
+  // plain fill, transparent otherwise — and every texture of the blend is
+  // drawn on top, each in its own color.
+  const legend = !isEraser && showFill ? mergedAnnotation._legend : null;
+  const legendPatterns = legend?.patterns ?? [];
+
   return (
     <g {...dataProps}>
       {/* HATCHING PATTERN */}
@@ -2107,6 +2117,25 @@ function NodePolylineStatic({
             />
           </pattern>
         )}
+
+        {/* LEGEND TEXTURES (one pattern per superposed style) */}
+        {legendPatterns.map((pattern, index) => (
+          <pattern
+            key={index}
+            id={`${patternIdRef.current}-legend-${index}`}
+            patternUnits="userSpaceOnUse"
+            width={HATCHING_SPACING}
+            height={HATCHING_SPACING}
+            style={patternTransformStyle}
+          >
+            <path
+              d={getLegendPatternPathD(pattern.fillType, HATCHING_SPACING)}
+              stroke={pattern.color}
+              strokeWidth={2}
+              fill="none"
+            />
+          </pattern>
+        ))}
 
         {/* 2. PATTERN HACHURES (Existant) */}
         {!isEraser &&
@@ -2159,7 +2188,11 @@ function NodePolylineStatic({
           d={fullFillD}
           fill={finalFill} // Utilise le pattern calculé
           fillOpacity={
-            isEraser ? 1 : (mainFillStyle.fillOpacity ?? fillOpacity)
+            isEraser
+              ? 1
+              : legend && !legend.hasSolid
+                ? LEGEND_TEXTURE_ONLY_FILL_OPACITY
+                : (mainFillStyle.fillOpacity ?? fillOpacity)
           } // Opacité pleine pour le motif eraser
           fillRule="evenodd"
           stroke="none"
@@ -2175,6 +2208,18 @@ function NodePolylineStatic({
           {...dataProps}
         />
       )}
+
+      {/* LEGEND TEXTURES over the main fill (display only) */}
+      {legendPatterns.map((_, index) => (
+        <path
+          key={"legend-" + index}
+          d={fullFillD}
+          fill={`url(#${patternIdRef.current}-legend-${index})`}
+          fillRule="evenodd"
+          stroke="none"
+          pointerEvents="none"
+        />
+      ))}
 
       {/* INNER ZONES (Hit Areas + Selection Feedback): the zones delimited
           by the inner lines of the selected annotation. Right above the main

@@ -9,12 +9,14 @@ import {
 import toggleAnnotationBusinessObjectLinkService from "./toggleAnnotationBusinessObjectLinkService";
 import toggleAnnotationBusinessObjectExclusionService from "./toggleAnnotationBusinessObjectExclusionService";
 import linkAnnotationTemplateToBusinessObjectService from "./linkAnnotationTemplateToBusinessObjectService";
+import unlinkAnnotationTemplateFromBusinessObjectService from "./unlinkAnnotationTemplateFromBusinessObjectService";
 
 // Picking mode click on an annotation (2D InteractionLayer and 3D
 // MainThreedEditor share it): toggles the annotation's N-N link to the armed
 // business object — or, in the EXCLUDE flavour, its exclusion from the
 // object's "Lien par gabarit"; with linkingByTemplate (LINK flavour), links
-// the whole template of the annotation instead —, refreshes the Dexie mirrors and toasts the
+// the whole template of the annotation instead (EXCLUDE flavour: removes
+// that template link) —, refreshes the Dexie mirrors and toasts the
 // outcome. The caller stays in the mode (only Escape exits it).
 export default async function pickAnnotationForBusinessObjectLinkService({
   annotationId,
@@ -26,6 +28,37 @@ export default async function pickAnnotationForBusinessObjectLinkService({
   if (!annotationId || !linkingBusinessObjectId) return;
   const businessObject = await db.businessObjects.get(linkingBusinessObjectId);
   if (!businessObject || businessObject.deletedAt) return;
+
+  // "Gabarit" tool, exclusion: nothing is wider than a template link, so
+  // excluding a template = removing its link.
+  if (linkingMode === "EXCLUDE" && linkingByTemplate) {
+    const { result, label } =
+      await unlinkAnnotationTemplateFromBusinessObjectService({
+        businessObject,
+        annotationId,
+      });
+    if (result === "skipped") return;
+    if (result === "unlinked") dispatch(triggerBusinessObjectsUpdate());
+    dispatch(
+      setToaster(
+        result === "noTemplate"
+          ? {
+              message: "Cette annotation n'a pas de gabarit",
+              severity: "warning",
+            }
+          : result === "notLinked"
+            ? {
+                message: `Le gabarit "${label ?? "?"}" n'est pas lié par gabarit à "${businessObject.label}"`,
+                severity: "warning",
+              }
+            : {
+                message: `Gabarit "${label ?? "?"}" délié de "${businessObject.label}"`,
+                severity: "info",
+              }
+      )
+    );
+    return;
+  }
 
   if (linkingMode === "EXCLUDE") {
     const result = await toggleAnnotationBusinessObjectExclusionService({

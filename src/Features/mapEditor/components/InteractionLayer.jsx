@@ -134,6 +134,7 @@ import addAnnotationSubtractions from 'Features/annotations/services/addAnnotati
 import bakeSubtractionPickService from 'Features/annotationMesh3d/services/bakeSubtractionPickService';
 import pickAnnotationForBusinessObjectLinkService from 'Features/businessObjects/services/pickAnnotationForBusinessObjectLinkService';
 import { setLinkingBusinessObjectId, setLinkingWorkPackageId, triggerRelsWorkPackageAnnotationUpdate } from 'Features/businessObjects/businessObjectsSlice';
+import pickHostPartForBusinessObjectLinkService from 'Features/businessObjects/services/pickHostPartForBusinessObjectLinkService';
 import toggleAnnotationWorkPackageLinkService from 'Features/businessObjects/services/toggleAnnotationWorkPackageLinkService';
 import { isForeignFootprintId } from 'Features/annotations/constants/foreignFootprint';
 import { createSweepAlongLineService, SWEEP_ERROR_MESSAGES } from 'Features/annotations/services/sweepAlongLineService';
@@ -7087,6 +7088,15 @@ const InteractionLayer = forwardRef(({
     // its exclusion from the object's "Lien par gabarit". Multi-pick:
     // empty-space clicks do nothing, only Escape exits.
     if (linkingBusinessObjectId && !enabledDrawingMode) {
+      // "Pinceau" tool: the click links the zone / segment under the cursor
+      // (outlined by BusinessObjectPartLinksLayer2d), not the annotation.
+      if (store.getState().businessObjects.linkingPartType) {
+        await pickHostPartForBusinessObjectLinkService({
+          getState: store.getState,
+          dispatch,
+        });
+        return;
+      }
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
       // A footprint is a projection, not a linkable annotation.

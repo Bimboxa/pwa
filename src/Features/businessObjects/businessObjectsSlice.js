@@ -70,9 +70,15 @@ const businessObjectsInitialState = {
   // (linkedTemplateIds) instead of the annotation. A user preference of the
   // session: kept when the picking mode is left and armed again.
   linkingByTemplate: false,
-  // main action of the "Relier" split button of the "Quantités" tab —
-  // "TEMPLATE" ("Relier par gabarit", default) | "ANNOTATION" ("Relier par
-  // annotation"): the last mode picked in its menu, for the session.
+  // "Pinceau" tool of the picking mode — null | "FACE" | "EDGE": a click
+  // links ONE face / edge of an annotation (utils/businessObjectPartLinks)
+  // instead of the annotation; wins over linkingByTemplate. Meaningful only
+  // while linkingBusinessObjectId is set (read it through
+  // utils/linkToolSelectors).
+  linkingPartType: null,
+  // main action of the "Relier" button of the "Quantités" tab — "TEMPLATE"
+  // (default) | "ANNOTATION" | "PART" (brush): the last tool picked in its
+  // menu, for the session.
   linkButtonMode: "TEMPLATE",
   // picking mode: work package armed for link/unlink clicks on the map
   // (one live link per annotation and listing — replace rule)
@@ -164,23 +170,48 @@ export const businessObjectsSlice = createSlice({
     setTreeScopeId: (state, action) => {
       state.treeScopeId = action.payload ?? null;
     },
-    // payload: an object id (LINK mode) | {id, mode: "LINK" | "EXCLUDE"} |
-    // null (exit the picking mode)
+    // payload: an object id (LINK mode) | {id, mode: "LINK" | "EXCLUDE",
+    // tool?: "TEMPLATE" | "ANNOTATION" | "PART"} | null (exit the picking
+    // mode). Without `tool` the "Lien par gabarit" preference is kept and the
+    // brush is off.
     setLinkingBusinessObjectId: (state, action) => {
       const payload = action.payload;
       const isObject = payload !== null && typeof payload === "object";
       const id = (isObject ? payload.id : payload) ?? null;
       const mode = isObject && payload.mode === "EXCLUDE" ? "EXCLUDE" : "LINK";
+      const tool = isObject ? payload.tool : null;
       state.linkingBusinessObjectId = id;
       state.linkingMode = id ? mode : "LINK";
+      state.linkingPartType = id && tool === "PART" ? "FACE" : null;
+      if (id && tool) state.linkingByTemplate = tool === "TEMPLATE";
       if (id) state.linkingWorkPackageId = null;
     },
     setLinkingByTemplate: (state, action) => {
       state.linkingByTemplate = Boolean(action.payload);
+      state.linkingPartType = null;
+    },
+    // tool of the armed picking mode: "TEMPLATE" | "ANNOTATION" | "PART"
+    setLinkingTool: (state, action) => {
+      const tool = action.payload;
+      state.linkingByTemplate = tool === "TEMPLATE";
+      state.linkingPartType =
+        tool === "PART" ? (state.linkingPartType ?? "FACE") : null;
+    },
+    // flavour of the armed picking mode: "LINK" (include) | "EXCLUDE"
+    setLinkingMode: (state, action) => {
+      if (!state.linkingBusinessObjectId) return;
+      state.linkingMode = action.payload === "EXCLUDE" ? "EXCLUDE" : "LINK";
+    },
+    // part type of the brush tool: "FACE" | "EDGE" | null (brush off)
+    setLinkingPartType: (state, action) => {
+      const partType = action.payload;
+      state.linkingPartType =
+        partType === "FACE" || partType === "EDGE" ? partType : null;
     },
     setLinkButtonMode: (state, action) => {
-      state.linkButtonMode =
-        action.payload === "ANNOTATION" ? "ANNOTATION" : "TEMPLATE";
+      state.linkButtonMode = ["ANNOTATION", "PART"].includes(action.payload)
+        ? action.payload
+        : "TEMPLATE";
     },
     setTreeStateFilter: (state, action) => {
       state.treeStateFilter = action.payload ?? "ALL";
@@ -222,6 +253,9 @@ export const {
   setTreeScopeId,
   setLinkingBusinessObjectId,
   setLinkingByTemplate,
+  setLinkingTool,
+  setLinkingMode,
+  setLinkingPartType,
   setLinkButtonMode,
   setTreeStateFilter,
   setListingsPanelExpanded,

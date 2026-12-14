@@ -51,6 +51,8 @@ import unsetMainAnnotationService from "../services/unsetMainAnnotationService";
 
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import FieldColorV2 from "Features/form/components/FieldColorV2";
+import FieldLegendFillType from "Features/legend/components/FieldLegendFillType";
+import LegendFillSwatch from "Features/legend/components/LegendFillSwatch";
 import FieldBusinessObjectUnit from "./FieldBusinessObjectUnit";
 import FieldHoursRatioCompact from "./FieldHoursRatioCompact";
 import FieldTaskGlobalLayer from "./FieldTaskGlobalLayer";
@@ -151,6 +153,7 @@ export default function PanelBusinessObjectProperties() {
   const type = useBusinessObjectTypeOfListing(listing);
   const hasHoursBudget = Boolean(type.features?.hoursBudget);
   const hasColor = Boolean(type.features?.color);
+  const hasLegendStyle = hasColor && Boolean(type.features?.legendStyle);
   const hasQuantities = Boolean(type.features?.quantities);
   const hasCode = Boolean(type.features?.code);
   const hasTitleRows = Boolean(type.features?.titleRows);
@@ -444,6 +447,10 @@ export default function PanelBusinessObjectProperties() {
     updateBusinessObject(businessObject.id, { color });
   }
 
+  function handleFillTypeChange(fillType) {
+    updateBusinessObject(businessObject.id, { fillType });
+  }
+
   // Ratio field commits on blur; the stored value is the ratio (hours per
   // unit) whatever the displayed mode.
   function handleHoursRatioBlur() {
@@ -621,7 +628,13 @@ export default function PanelBusinessObjectProperties() {
         <IconButton onClick={handleBack} title="Propriétés de la liste">
           <Back />
         </IconButton>
-        {hasColor && (
+        {hasLegendStyle ? (
+          <LegendFillSwatch
+            color={businessObject.color}
+            fillType={businessObject.fillType}
+            size={14}
+          />
+        ) : hasColor ? (
           <Box
             sx={{
               width: 14,
@@ -631,7 +644,7 @@ export default function PanelBusinessObjectProperties() {
               bgcolor: businessObject.color,
             }}
           />
-        )}
+        ) : null}
         {hasStatus && (
           <Checkbox
             size="small"
@@ -848,6 +861,13 @@ export default function PanelBusinessObjectProperties() {
                 value={businessObject.color}
                 onChange={handleColorChange}
                 options={{ showAsSection: true }}
+              />
+            )}
+            {hasLegendStyle && (
+              <FieldLegendFillType
+                value={businessObject.fillType}
+                onChange={handleFillTypeChange}
+                color={businessObject.color}
               />
             )}
           </Box>

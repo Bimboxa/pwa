@@ -5,6 +5,7 @@ import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useRelsBusinessObjectAnnotation from "./useRelsBusinessObjectAnnotation";
 import useBusinessObjects from "./useBusinessObjects";
+import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
@@ -50,6 +51,8 @@ export default function useBusinessObjectQties({
 
   const { value: rels } = useRelsBusinessObjectAnnotation({ listingId });
   const { value: businessObjects } = useBusinessObjects({ listingId });
+  // "Lien par partie": measured faces / edges linked to the objects
+  const partLinks = useBusinessObjectPartLinks({ listingId });
 
   const annotations = useAnnotationsV2({
     caller: "useBusinessObjectQties",
@@ -66,6 +69,7 @@ export default function useBusinessObjectQties({
       rels,
       annotations,
       businessObjects,
+      partLinks,
     });
     if (!filterByDisplayedBaseMaps && !filterByBaseMapIds) return scopeQties;
     const baseMapIdSet = new Set(filterByBaseMapIds ?? displayedBaseMapIds);
@@ -76,6 +80,7 @@ export default function useBusinessObjectQties({
           annotation.baseMapId && baseMapIdSet.has(annotation.baseMapId)
       ),
       businessObjects,
+      partLinks,
     });
     return {
       ...baseMapQties,
@@ -86,6 +91,7 @@ export default function useBusinessObjectQties({
     rels,
     annotations,
     businessObjects,
+    partLinks,
     filterByDisplayedBaseMaps,
     filterByBaseMapIds,
     displayedBaseMapIds,

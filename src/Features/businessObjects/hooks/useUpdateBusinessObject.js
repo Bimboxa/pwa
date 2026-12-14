@@ -29,6 +29,8 @@ export default function useUpdateBusinessObject() {
       label,
       code,
       color,
+      // legend texture (see Features/legend/constants/legendFillTypes)
+      fillType,
       description,
       unit,
       refQty,
@@ -70,6 +72,7 @@ export default function useUpdateBusinessObject() {
     if (linkingDisabled !== undefined)
       updates.linkingDisabled = Boolean(linkingDisabled);
     if (color != null) updates.color = color;
+    if (fillType != null) updates.fillType = fillType;
     if (description != null) updates.description = description;
     if (code !== undefined) updates.code = code || null;
     if (unit !== undefined) updates.unit = unit;

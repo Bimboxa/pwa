@@ -27,6 +27,7 @@ import {
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
+import BusinessObjectPartLinksLayer2d from "Features/businessObjects/components/BusinessObjectPartLinksLayer2d";
 import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
 import NodeLabelStatic from "Features/mapEditorGeneric/components/NodeLabelStatic";
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
@@ -683,6 +684,10 @@ function StaticMapContent({
 
         {/* part (zone / segment) under the 2D brush, « Partie » target */}
         <HostPartBrushHoverLayer annotations={annotations} />
+
+        {/* business objects « Lien par partie »: linked zones / segments,
+            part under the link brush */}
+        <BusinessObjectPartLinksLayer2d annotations={annotations} />
 
         {/* « Offset » command: hovered line, live offset preview */}
         <OffsetLayer2d

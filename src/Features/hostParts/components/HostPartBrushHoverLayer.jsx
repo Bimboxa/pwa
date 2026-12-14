@@ -25,6 +25,7 @@ import {
 import isBrushHostCandidate, {
   getBrushHostTemplateIds,
 } from "../utils/isBrushHostCandidate";
+import isVisibleFlatPolygon from "../utils/isVisibleFlatPolygon";
 import pickHostPart from "../utils/pickHostPart";
 
 // 2D brush armed with the « Partie » target (see ../README.md): finds the
@@ -70,31 +71,18 @@ export default function HostPartBrushHoverLayer({ annotations }) {
 
   if (!active || !kind) return null;
   return (
-    <HoverLayer annotations={annotations} kind={kind} template={template} />
-  );
-}
-
-function isVisibleFlatPolygon(annotation) {
-  return (
-    annotation?.type === "POLYGON" &&
-    !annotation.hidden &&
-    !annotation.isMesh3d &&
-    !annotation.isForeignFootprint &&
-    !annotation.isMeshCell &&
-    !annotation._layerStacked
+    <TemplateHoverLayer
+      annotations={annotations}
+      kind={kind}
+      template={template}
+    />
   );
 }
 
 const toPath = (ring) =>
   ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
 
-function HoverLayer({ annotations, kind, template }) {
-  // state
-
-  const groupRef = useRef(null);
-  const [hovered, setHovered] = useState(null);
-  const hoveredKeyRef = useRef(null);
-
+function TemplateHoverLayer({ annotations, kind, template }) {
   // helpers
 
   const templateId = template?.id;
@@ -113,6 +101,22 @@ function HoverLayer({ annotations, kind, template }) {
         isBrushHostCandidate(annotation, armed)
     );
   }, [annotations, templateId, hostTemplateIdsKey]);
+
+  // render
+
+  return <HostPartHoverLayer hosts={hosts} kind={kind} />;
+}
+
+// Hover of the part (kind: zone / segment) under the cursor among `hosts` —
+// resolved flat polygons in draw order —, outlined and published to
+// hoveredHostPartStore. Shared with the link brush of the business objects
+// (BusinessObjectPartLinksLayer2d).
+export function HostPartHoverLayer({ hosts, kind }) {
+  // state
+
+  const groupRef = useRef(null);
+  const [hovered, setHovered] = useState(null);
+  const hoveredKeyRef = useRef(null);
 
   // parts of a host, computed once per resolved annotation object
   const partsCache = useMemo(() => new WeakMap(), []);

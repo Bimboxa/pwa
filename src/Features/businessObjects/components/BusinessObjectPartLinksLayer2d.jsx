@@ -1,0 +1,127 @@
+import { useMemo } from "react";
+
+import { useSelector } from "react-redux";
+
+import { HostPartHoverLayer } from "Features/hostParts/components/HostPartBrushHoverLayer";
+
+import useDisplayedBusinessObjectPartLinks from "../hooks/useDisplayedBusinessObjectPartLinks";
+
+import buildHostPartsModel from "Features/hostParts/utils/buildHostPartsModel";
+import isVisibleFlatPolygon from "Features/hostParts/utils/isVisibleFlatPolygon";
+import {
+  findHostPart,
+  getHostPartKindOfPartType,
+  indexHostParts,
+} from "../utils/businessObjectHostPartLinks";
+import { selectLinkBrushPartType } from "../utils/linkToolSelectors";
+
+const toPath = (ring) =>
+  ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
+
+// parts index of a resolved host (pixel frame), per annotation object
+const indexCache = new WeakMap();
+function getHostIndex(host) {
+  let index = indexCache.get(host);
+  if (!index) {
+    index = indexHostParts(buildHostPartsModel(host));
+    indexCache.set(host, index);
+  }
+  return index;
+}
+
+// 2D layer of the "Lien par partie" (see utils/businessObjectHostPartLinks),
+// mounted in the annotations group of StaticMapContent (pixel frame of the
+// resolved annotations):
+// - the zones / segments linked to the business objects of the legend (or of
+//   the object armed in the picking mode), drawn over their host in the
+//   object's colour — grey and dashed for an excluded part
+//   (useDisplayedBusinessObjectPartLinks). A part whose points are gone from
+//   its host is not drawn (listed "à vérifier" in the object's panel);
+// - while the link brush is armed ("Pinceau" tool): the zone (faces) or the
+//   segment (edges) under the cursor, outlined and published for the click
+//   (HostPartHoverLayer → pickHostPartForBusinessObjectLinkService).
+// The parts picked in 3D (geometric snapshots) are drawn by the 3D editor.
+// Pure overlay: no pointer events.
+export default function BusinessObjectPartLinksLayer2d({ annotations }) {
+  // data
+
+  const partType = useSelector(selectLinkBrushPartType);
+  const parts = useDisplayedBusinessObjectPartLinks();
+
+  // helpers
+
+  const hasParts = parts.length > 0;
+  const hostById = useMemo(() => {
+    if (!hasParts) return null;
+    const byId = new Map();
+    (annotations ?? []).forEach((annotation) => {
+      if (annotation?.type === "POLYGON" && !annotation.isMesh3d)
+        byId.set(annotation.id, annotation);
+    });
+    return byId;
+  }, [annotations, hasParts]);
+
+  const shapes = useMemo(() => {
+    if (!hostById) return [];
+    const list = [];
+    parts.forEach((part) => {
+      const hostPart = part.row?.hostPart;
+      const host = hostPart ? hostById.get(part.annotationId) : null;
+      if (!host) return;
+      const found = findHostPart(getHostIndex(host), {
+        kind: hostPart.kind,
+        key: part.hostPartKey,
+      });
+      if (found) list.push({ part, found });
+    });
+    return list;
+  }, [parts, hostById]);
+
+  // in draw order: the last one is the topmost
+  const brushHosts = useMemo(
+    () => (partType ? (annotations ?? []).filter(isVisibleFlatPolygon) : []),
+    [annotations, partType]
+  );
+
+  // render
+
+  if (!partType && shapes.length === 0) return null;
+  const kind = partType ? getHostPartKindOfPartType(partType) : null;
+
+  return (
+    <>
+      <g style={{ pointerEvents: "none" }}>
+        {shapes.map(({ part, found }) =>
+          found.zone ? (
+            <path
+              key={part.id}
+              d={[found.zone.ring, ...found.zone.holes].map(toPath).join(" ")}
+              fill={part.color}
+              fillOpacity={part.isExcluded ? 0.75 : 0.6}
+              fillRule="evenodd"
+              stroke={part.color}
+              strokeWidth={1.5}
+              strokeDasharray={part.isExcluded ? "4 3" : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+          ) : (
+            <line
+              key={part.id}
+              x1={found.segment.a.x}
+              y1={found.segment.a.y}
+              x2={found.segment.b.x}
+              y2={found.segment.b.y}
+              stroke={part.color}
+              strokeWidth={5}
+              strokeLinecap="round"
+              strokeDasharray={part.isExcluded ? "2 7" : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+          )
+        )}
+      </g>
+      {/* keyed by kind: the hover layer caches the parts of that kind */}
+      {kind && <HostPartHoverLayer key={kind} hosts={brushHosts} kind={kind} />}
+    </>
+  );
+}

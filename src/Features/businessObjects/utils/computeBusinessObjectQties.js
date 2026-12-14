@@ -3,6 +3,7 @@ import accumulateAnnotationQties, {
 } from "./accumulateAnnotationQties.js";
 import resolveBusinessObjectAnnotationLinks from "./resolveBusinessObjectAnnotationLinks.js";
 import { getQtyFormulasByTemplateId } from "./qtyFormula.js";
+import { getEffectivePartLinks } from "./businessObjectPartLinks.js";
 
 // Rolls up the quantities of every business object from the annotations
 // feeding it: the rel-linked ones and, for the objects linked to whole
@@ -20,14 +21,24 @@ import { getQtyFormulasByTemplateId } from "./qtyFormula.js";
 // businessObjects (optional): the objects, for their custom quantity formulas
 // per annotation template (businessObject.qtyFormulas) AND their template
 // links — a caller omitting them falls back to the rels and the unit rule.
+// partLinks (optional): the measured "Lien par partie" rows of the objects
+// (useBusinessObjectPartLinks: [{id, businessObjectId, annotationId, mode,
+// partType, surface, length, counted}]). Per object and precedence rule
+// (businessObjectPartLinks.js): an INCLUDE part adds its surface / length
+// when its host annotation does not already feed the object, an EXCLUDE part
+// subtracts them when it does. A part never counts as a unit; a custom
+// formula of the host's template applies to it (S / L of the part alone).
 // => {qtiesByObjectId, annotationsByObjectId, mainRelsByObjectId,
-//     mainAnnotationsByObjectId} — the last two hold the objects' MAIN
-// annotations (rels flagged isMain; one per base map, or several when the
-// listing allows it — allowsMultipleLocationAnnotations).
+//     mainAnnotationsByObjectId, partsByObjectId} — mainRels /
+// mainAnnotations hold the objects' MAIN annotations (rels flagged isMain;
+// one per base map, or several when the listing allows it —
+// allowsMultipleLocationAnnotations); partsByObjectId the part links that
+// count: [{part, sign: 1 | -1}].
 export default function computeBusinessObjectQties({
   rels,
   annotations,
   businessObjects,
+  partLinks,
 } = {}) {
   const formulasByObjectId = {};
   (businessObjects ?? []).forEach((businessObject) => {
@@ -73,10 +84,74 @@ export default function computeBusinessObjectQties({
     });
   });
 
+  // "Lien par partie": faces / edges added to, or taken out of, an object
+  const partsByObjectId = {};
+  if (partLinks?.length) {
+    const annotationById = {};
+    (annotations ?? []).forEach((annotation) => {
+      annotationById[annotation.id] = annotation;
+    });
+    const partLinksByObjectId = {};
+    partLinks.forEach((part) => {
+      (partLinksByObjectId[part.businessObjectId] ??= []).push(part);
+    });
+    Object.entries(partLinksByObjectId).forEach(([objectId, parts]) => {
+      const wholeIdSet = new Set(
+        (rowsByObjectId[objectId] ?? []).map(({ annotation }) => annotation.id)
+      );
+      const effective = getEffectivePartLinks(
+        // a part whose host is out of play (other base map, hidden scope)
+        // is out of play too
+        parts.filter((part) => annotationById[part.annotationId]),
+        wholeIdSet
+      );
+      if (effective.length === 0) return;
+      partsByObjectId[objectId] = effective;
+      if (!qtiesByObjectId[objectId]) {
+        qtiesByObjectId[objectId] = createEmptyQties();
+        annotationsByObjectId[objectId] = [];
+      }
+      effective.forEach(({ part, sign }) => {
+        const host = annotationById[part.annotationId];
+        // the part as a pseudo annotation: its own surface / length, no unit
+        const partStats = accumulateAnnotationQties(
+          createEmptyQties(),
+          {
+            annotationTemplateId: host.annotationTemplateId,
+            height: host.height,
+            qties: {
+              enabled: true,
+              count: 0,
+              surface: part.surface ?? 0,
+              length: part.length ?? 0,
+            },
+          },
+          formulasByObjectId[objectId]
+        );
+        mergeSignedQties(qtiesByObjectId[objectId], partStats, sign);
+      });
+    });
+  }
+
   return {
     qtiesByObjectId,
     annotationsByObjectId,
     mainRelsByObjectId,
     mainAnnotationsByObjectId,
+    partsByObjectId,
   };
+}
+
+// stats += sign × partStats (raw quantities and formula share). A constant
+// formula is a hand-entered value for the whole template: a part never
+// changes it.
+function mergeSignedQties(stats, partStats, sign) {
+  stats.length += sign * partStats.length;
+  stats.surface += sign * partStats.surface;
+  const formula = partStats.formula;
+  if (!formula || formula.constantKeys) return;
+  if (!stats.formula) stats.formula = { value: 0, ...createEmptyQties() };
+  stats.formula.value += sign * formula.value;
+  stats.formula.length += sign * formula.length;
+  stats.formula.surface += sign * formula.surface;
 }
