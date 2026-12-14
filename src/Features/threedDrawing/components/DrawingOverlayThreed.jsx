@@ -62,7 +62,10 @@ import computeDraftPlane from "../utils/computeDraftPlane";
 import expandArcsInPath3d from "../utils/expandArcsInPath3d";
 import computeRectangleCorners from "../utils/computeRectangleCorners";
 import computeRectangleCornersOnPlane from "../utils/computeRectangleCornersOnPlane";
-import computeSnapTarget, { ndcDistance } from "../utils/computeSnapTarget";
+import computeSnapTarget, {
+  GRID_PLANE_EPS_M,
+  ndcDistance,
+} from "../utils/computeSnapTarget";
 import getSegmentUserAxis from "../utils/getSegmentUserAxis";
 import pickNaturalPlane from "../utils/pickNaturalPlane";
 import projectAxisDirInPlane from "../utils/projectAxisDirInPlane";
@@ -751,7 +754,8 @@ export default function DrawingOverlayThreed() {
     // the user axes projected on the plan (the frame was rotated away from
     // the plan) — else a plane whose sides follow the user axes. Resolved on
     // every pointer move: the view may have turned since the anchor.
-    // { onBaseMap: true, host, normal?, basis? }
+    // `plane` = the rectangle's plane through the anchor, in every shape.
+    // { onBaseMap: true, host, plane, normal?, basis? }
     //   | { onBaseMap: false, normal, plane, basis }
     function resolveRectanglePlane() {
       if (!anchor || isFaceCut) return null;
@@ -763,6 +767,10 @@ export default function DrawingOverlayThreed() {
         normalAxis: store.getState().mapEditor.rectNormalAxis,
       });
       if (!natural) return null;
+      const plane = new Plane().setFromNormalAndCoplanarPoint(
+        natural.normal,
+        new Vector3(anchor.x, anchor.y, anchor.z)
+      );
       if (natural.isSupport && anchorHost && !anchor.faceNormal) {
         const planBasis = getUserAxesInPlane(natural.normal, userAxes);
         const hostGroup =
@@ -772,11 +780,12 @@ export default function DrawingOverlayThreed() {
           !hostGroup ||
           isBasisAlongImageAxes(planBasis, hostGroup)
         ) {
-          return { onBaseMap: true, host: anchorHost };
+          return { onBaseMap: true, host: anchorHost, plane };
         }
         return {
           onBaseMap: true,
           host: anchorHost,
+          plane,
           normal: natural.normal,
           basis: planBasis,
         };
@@ -786,10 +795,7 @@ export default function DrawingOverlayThreed() {
       return {
         onBaseMap: false,
         normal: natural.normal,
-        plane: new Plane().setFromNormalAndCoplanarPoint(
-          natural.normal,
-          new Vector3(anchor.x, anchor.y, anchor.z)
-        ),
+        plane,
         basis,
       };
     }
@@ -1633,16 +1639,27 @@ export default function DrawingOverlayThreed() {
             intersectFallbackPlane:
               anchor || lockedPlane ? null : intersectFallbackPlane,
             // Nodes of the ground grid (null while the « Grille » command is
-            // off). Not for a rectangle's second corner: it lives on the
-            // anchor's plane.
-            findGridNode: anchor
-              ? null
-              : (mNdc, cam, sz) =>
-                  editor.sceneManager?.groundGridManager?.findSnap(
-                    mNdc,
-                    cam,
-                    sz
-                  ) ?? null,
+            // off). A rectangle's second corner lives on the anchor's plane:
+            // only the nodes lying on that plane are targets (never projected
+            // onto it), flagged `isOnDrawingPlane` for computeSnapTarget.
+            findGridNode: (mNdc, cam, sz) => {
+              const node =
+                editor.sceneManager?.groundGridManager?.findSnap(
+                  mNdc,
+                  cam,
+                  sz
+                ) ?? null;
+              if (!anchor || !node?.position) return node;
+              const plane = anchorPlane ?? rectPlane?.plane ?? null;
+              if (
+                !plane ||
+                Math.abs(plane.distanceToPoint(node.position)) >
+                  GRID_PLANE_EPS_M
+              ) {
+                return null;
+              }
+              return { ...node, isOnDrawingPlane: true };
+            },
           });
       // Typed length: the rubber band (and the click, through lastSnap) is
       // rescaled from the last vertex. A ";" series spans its total — the

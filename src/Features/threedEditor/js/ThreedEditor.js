@@ -193,6 +193,12 @@ export default class ThreedEditor {
     return this.sceneManager.controlsManager.fitToScaleFigure();
   };
 
+  // Camera `distance` metres away from a world point, view direction kept.
+  focusOnPoint = ({ point, distance }) => {
+    if (!this.sceneIsInitialized) return Promise.resolve(false);
+    return this.sceneManager.controlsManager.focusOnPoint({ point, distance });
+  };
+
   fitToBox3Facing = (box, normal, side) => {
     if (!this.sceneIsInitialized) return Promise.resolve(null);
     return this.sceneManager.controlsManager.fitToBox3Facing(box, normal, side);

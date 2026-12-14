@@ -5,6 +5,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { setReferencePointsVisible } from "Features/referencePoints/referencePointsSlice";
 import { setSelectedItem } from "Features/selection/selectionSlice";
 
+import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
+
 import {
   Box,
   IconButton,
@@ -16,6 +18,7 @@ import {
   Typography,
 } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
+import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 
 import CommandButton from "../../components/CommandButton";
@@ -25,6 +28,8 @@ import IconButtonReferencePointLock from "Features/referencePoints/components/Ic
 
 import useReferencePoints from "Features/referencePoints/hooks/useReferencePoints";
 import deleteReferencePointService from "Features/referencePoints/services/deleteReferencePointService";
+import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
+import { REFERENCE_POINT_FOCUS_DISTANCE_M } from "Features/referencePoints/constants/referencePoints";
 import { formatReferencePointCoords } from "Features/referencePoints/utils/referencePointUserCoords";
 import {
   buildReferencePointSelectionItem,
@@ -35,7 +40,8 @@ import {
 // the toolbar row — a small arrow opening the list of the scope's reference
 // points. A row click selects the point (its toolbar shows its name and
 // coordinates) and turns the display on; each row also carries the lock of
-// the point's position and its bin. In a menu (right-click shortcuts)
+// the point's position and its bin, and — in the 3D viewer — a focus button
+// bringing the camera 2 m away from the point. In a menu (right-click shortcuts)
 // only the toggle is offered.
 export default function ButtonToggleReferencePoints({
   command,
@@ -53,6 +59,7 @@ export default function ButtonToggleReferencePoints({
   const titleS = "Points de repère";
   const emptyS = "Aucun point de repère dans ce plan de repérage";
   const deleteS = "Supprimer";
+  const focusS = "Centrer la vue sur le point (caméra à 2 m)";
 
   // state
 
@@ -63,6 +70,7 @@ export default function ButtonToggleReferencePoints({
 
   const visible = useSelector((s) => s.referencePoints.visible);
   const selectedId = useSelector(selectSelectedReferencePointId);
+  const isThreed = useSelector(selectEffectiveViewerKey) === "THREED";
   // Queried only while the list is open.
   const points = useReferencePoints({ enabled: open });
 
@@ -83,6 +91,17 @@ export default function ButtonToggleReferencePoints({
     // A selected point must be seen.
     if (!visible) dispatch(setReferencePointsVisible(true));
     dispatch(setSelectedItem(buildReferencePointSelectionItem(point.id)));
+    setOpen(false);
+  }
+
+  function handleFocus(event, point) {
+    event.stopPropagation();
+    // A focused point must be seen.
+    if (!visible) dispatch(setReferencePointsVisible(true));
+    getActiveThreedEditor()?.focusOnPoint?.({
+      point,
+      distance: REFERENCE_POINT_FOCUS_DISTANCE_M,
+    });
     setOpen(false);
   }
 
@@ -176,6 +195,17 @@ export default function ButtonToggleReferencePoints({
                     },
                   }}
                 />
+                {isThreed && (
+                  <Tooltip title={focusS}>
+                    <IconButton
+                      size="small"
+                      onClick={(e) => handleFocus(e, point)}
+                      sx={{ color: "text.disabled" }}
+                    >
+                      <CenterFocusStrongIcon sx={{ fontSize: 18 }} />
+                    </IconButton>
+                  </Tooltip>
+                )}
                 <IconButtonReferencePointLock
                   point={point}
                   disabled={!canEdit}

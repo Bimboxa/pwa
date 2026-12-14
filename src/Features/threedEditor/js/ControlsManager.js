@@ -48,6 +48,9 @@ const NEAR_MAX_M = 0.1;
 // last anchoring.
 const WHEEL_BURST_GAP_MS = 300;
 const WHEEL_REANCHOR_MOVE_PX = 8;
+// Focus anchor (focusOnPoint): the orbit / zoom stay hooked on the focused
+// point while the orbit target has not moved away from it by more than this.
+const FOCUS_ANCHOR_TOLERANCE_M = 1e-3;
 
 // Upper bound of the wait for a camera-controls transition (see
 // _waitForTransition).
@@ -183,6 +186,11 @@ export default class ControlsManager {
     // Point grabbed by a pan (TRUCK) gesture, re-applied as the orbit point
     // once the pan has settled — see _onControlEnd / _loop.
     this._panAnchor = new Vector3();
+    // Point the orbit / zoom stay hooked on after focusOnPoint (see
+    // _isFocusAnchored).
+    this._focusAnchor = new Vector3();
+    this._focusAnchorTarget = new Vector3();
+    this._hasFocusAnchor = false;
     this._hasPanAnchor = false;
     this._pendingPanAnchor = false;
   }
@@ -329,12 +337,14 @@ export default class ControlsManager {
     const now = performance.now();
     const gap = now - this._lastWheelAt;
     this._lastWheelAt = now;
+    // Hooked on a focused point: the dolly aims at it, not at the cursor.
+    const anchored = this._isFocusAnchored();
     const moved = Math.hypot(
       event.clientX - this._lastWheelAnchor.x,
       event.clientY - this._lastWheelAnchor.y
     );
     if (gap < WHEEL_BURST_GAP_MS && !(moved > WHEEL_REANCHOR_MOVE_PX)) return;
-    if (this._suspended) return;
+    if (this._suspended || anchored) return;
     // The wheel sets its own pivot: a pan anchor not yet applied is dropped.
     this._clearPanAnchor();
     this._lastWheelAnchor.x = event.clientX;
@@ -399,6 +409,52 @@ export default class ControlsManager {
     if (!this.cameraControls?.enabled) return;
     const applied = this._applyOrbitPoint(this._panAnchor);
     if (applied) this.sceneManager.requestRender?.();
+  };
+
+  // ----- focus anchor (orbit / zoom hooked on a focused point) ----------
+
+  // focusOnPoint leaves the orbit target ON the focused point, but every
+  // orbit pointerdown and wheel burst re-anchors the orbit point under the
+  // cursor: the next gesture would leave the point at once. While the
+  // anchor holds, those re-anchorings are skipped and the wheel dolly aims
+  // at the target instead of the cursor, so orbit and zoom stay hooked on
+  // the point. Released by a pan, by a programmatic pivot (shape just
+  // drawn) and, self-checked here, by anything else that moved the target
+  // (framing, gizmo hub, pose restore…).
+  _setFocusAnchor = (point) => {
+    this._focusAnchor.copy(point);
+    this._hasFocusAnchor = true;
+    if (this.cameraControls) this.cameraControls.dollyToCursor = false;
+  };
+
+  _releaseFocusAnchor = () => {
+    if (!this._hasFocusAnchor) return;
+    this._hasFocusAnchor = false;
+    if (this.cameraControls) this.cameraControls.dollyToCursor = true;
+  };
+
+  _isFocusAnchored = () => {
+    if (!this._hasFocusAnchor) return false;
+    const target = this.cameraControls?.getTarget(this._focusAnchorTarget);
+    if (
+      !target ||
+      target.distanceTo(this._focusAnchor) > FOCUS_ANCHOR_TOLERANCE_M
+    ) {
+      this._releaseFocusAnchor();
+      return false;
+    }
+    return true;
+  };
+
+  // Entry check of the interactive re-anchorings: true when the gesture
+  // must keep the focused point as its orbit point. A pan releases it.
+  _keepsFocusAnchor = (event) => {
+    if (!this._isFocusAnchored()) return false;
+    if (event?.type !== "wheel" && this._gestureAction(event) === "TRUCK") {
+      this._releaseFocusAnchor();
+      return false;
+    }
+    return true;
   };
 
   // ----- continuous update loop (render only on change) ----------------
@@ -862,6 +918,65 @@ export default class ControlsManager {
     return true;
   };
 
+  // Bring the camera `distance` metres away from a world point, along the
+  // current view direction (azimuth / polar kept): the point lands on the
+  // screen center and becomes the orbit target, and the following orbit /
+  // zoom gestures stay hooked on it (see _setFocusAnchor). Single smooth
+  // transition.
+  // Used by the « Points de repère » list (focus button of a row).
+  // Resolves false when the controls are not ready.
+  focusOnPoint = async ({ point, distance = 2 }) => {
+    const controls = this.cameraControls;
+    const camera = this._perspectiveCamera();
+    if (!controls || !camera || !point) return false;
+    if (![point.x, point.y, point.z].every(Number.isFinite)) return false;
+
+    // Same pole guard as fitToBox3FromAngles.
+    const polar = Math.min(
+      Math.PI - 0.001,
+      Math.max(0.001, controls.polarAngle)
+    );
+    const azimuth = controls.azimuthAngle;
+    const d = Math.max(controls.minDistance, distance);
+    const position = new Vector3(
+      point.x + d * Math.sin(polar) * Math.sin(azimuth),
+      point.y + d * Math.cos(polar),
+      point.z + d * Math.sin(polar) * Math.cos(azimuth)
+    );
+
+    const lookAt = (transition) =>
+      controls.setLookAt(
+        position.x,
+        position.y,
+        position.z,
+        point.x,
+        point.y,
+        point.z,
+        transition
+      );
+    const unlockInput = this._lockInput();
+    try {
+      // A stale focal offset would shift the point off the screen center.
+      controls.setFocalOffset(0, 0, 0, false);
+      await this._waitForTransition(lookAt(true));
+      // Snap to the exact pose (the transition settles a hair off): the
+      // focus anchor compares the target with the point.
+      lookAt(false);
+    } finally {
+      unlockInput();
+    }
+    // Orthographic: show the height the perspective camera sees at `d`.
+    if (this.isOrthographic) {
+      const vFovRad = (camera.getEffectiveFOV() * Math.PI) / 180;
+      this.setOrthoVisibleHeight(2 * d * Math.tan(vFovRad / 2));
+    }
+    this.syncCameraNow();
+    this._clearPanAnchor();
+    this._setFocusAnchor(point);
+    this.sceneManager.requestRender?.();
+    return true;
+  };
+
   // Frame a world-space Box3 from an explicit view direction (azimuth /
   // polar, camera-controls Y-up convention), WITHOUT the nearest-axis
   // snapping of cameraControls.fitToBox (it rounds theta and phi to the
@@ -1272,6 +1387,7 @@ export default class ControlsManager {
   // `options.keepCameraStill`: see _applyOrbitPoint.
   updateRotationPivotFromEvent = (event, options) => {
     if (!this.cameraControls?.enabled) return; // don't fight a gizmo/lasso drag
+    if (this._keepsFocusAnchor(event)) return;
 
     const camera = this.sceneManager.camera;
     const dom = this.sceneManager.renderer.domElement;
@@ -1309,6 +1425,11 @@ export default class ControlsManager {
   // pointerdown starting the gesture, so a pan remembers its anchor.
   setRotationPivot = (point, options) => {
     if (!this.cameraControls?.enabled || !point) return;
+    // A pointer gesture keeps a focused point; a programmatic pivot (the
+    // shape just drawn) takes over.
+    if (options?.event) {
+      if (this._keepsFocusAnchor(options.event)) return;
+    } else this._releaseFocusAnchor();
     const applied = this._applyOrbitPoint(point, options);
     if (applied && options?.event) {
       this._rememberPanAnchor(options.event, point);
