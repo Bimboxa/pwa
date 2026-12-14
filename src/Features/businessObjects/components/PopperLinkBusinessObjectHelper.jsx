@@ -183,9 +183,6 @@ export default function PopperLinkBusinessObjectHelper() {
     ? "Quitter le mode exclusion"
     : "Quitter le mode liaison";
 
-  // the edge scope is read by the 3D brush only: a 2D click links one segment
-  const isMapViewer = useSelector((s) => s.viewers.selectedViewerKey === "MAP");
-
   // handlers
 
   function handleExit() {
@@ -340,9 +337,7 @@ export default function PopperLinkBusinessObjectHelper() {
           )}
           {/* what one click on an edge covers — the « Pinceau »'s own toggle
               (same setting): segment / continuous edges / whole annotation */}
-          {isBrush && linkingPartType === "EDGE" && !isMapViewer && (
-            <ToggleEdgeScope />
-          )}
+          {isBrush && linkingPartType === "EDGE" && <ToggleEdgeScope />}
         </Box>
 
         <Typography variant="caption" color="text.secondary">

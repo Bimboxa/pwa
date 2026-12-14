@@ -18,6 +18,7 @@ import {
 import buildHostPartsModel from "../utils/buildHostPartsModel";
 import computePolygonZones from "../utils/computePolygonZones";
 import getPolygonSegments from "../utils/getPolygonSegments";
+import getHostPartScopeSegments from "../utils/getHostPartScopeSegments";
 import {
   clearHoveredHostPart,
   setHoveredHostPart,
@@ -111,7 +112,9 @@ function TemplateHoverLayer({ annotations, kind, template }) {
 // resolved flat polygons in draw order —, outlined and published to
 // hoveredHostPartStore. Shared with the link brush of the business objects
 // (BusinessObjectPartLinksLayer2d).
-export function HostPartHoverLayer({ hosts, kind }) {
+// edgeScopeMode (optional, segments): the edge scope of the click — every
+// segment it covers is outlined (getHostPartScopeSegments).
+export function HostPartHoverLayer({ hosts, kind, edgeScopeMode = null }) {
   // state
 
   const groupRef = useRef(null);
@@ -205,6 +208,13 @@ export function HostPartHoverLayer({ hosts, kind }) {
               partKey: hit.segment.key,
               valid: true,
               segment: hit.segment,
+              scopeSegments: edgeScopeMode
+                ? getHostPartScopeSegments(
+                    getParts(host).segments,
+                    hit.segment.key,
+                    edgeScopeMode
+                  )
+                : null,
             }
       );
       return undefined;
@@ -221,7 +231,7 @@ export function HostPartHoverLayer({ hosts, kind }) {
       hoveredKeyRef.current = null;
       clearHoveredHostPart(owner);
     };
-  }, [kind, partsCache]);
+  }, [kind, partsCache, edgeScopeMode]);
 
   // render
 
@@ -238,18 +248,23 @@ export function HostPartHoverLayer({ hosts, kind }) {
           vectorEffect="non-scaling-stroke"
         />
       )}
-      {hovered?.segment && (
-        <line
-          x1={hovered.segment.a.x}
-          y1={hovered.segment.a.y}
-          x2={hovered.segment.b.x}
-          y2={hovered.segment.b.y}
-          stroke={HOST_PART_HOVER_COLOR}
-          strokeWidth={3}
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
+      {hovered?.segment &&
+        (hovered.scopeSegments?.length
+          ? hovered.scopeSegments
+          : [hovered.segment]
+        ).map((segment) => (
+          <line
+            key={segment.key}
+            x1={segment.a.x}
+            y1={segment.a.y}
+            x2={segment.b.x}
+            y2={segment.b.y}
+            stroke={HOST_PART_HOVER_COLOR}
+            strokeWidth={3}
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
     </g>
   );
 }
