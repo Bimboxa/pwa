@@ -2,6 +2,11 @@ import { createSlice } from "@reduxjs/toolkit";
 
 import { setSelectedViewerKey } from "Features/viewers/viewersSlice";
 
+import {
+  DEFAULT_LINK_TOOL_KEY,
+  getLinkToolKey,
+} from "./utils/linkToolSelectors";
+
 const businessObjectsInitialState = {
   // db trigger ticks
   businessObjectsUpdatedAt: null,
@@ -76,6 +81,10 @@ const businessObjectsInitialState = {
   // while linkingBusinessObjectId is set (read it through
   // utils/linkToolSelectors).
   linkingPartType: null,
+  // link tool of the objects' rows (ButtonBusinessObjectLinkTool): the tool
+  // picked last — a constants/linkTools key —, shown on every row and armed
+  // by its button. Follows the tool armed from anywhere, for the session.
+  linkToolKey: DEFAULT_LINK_TOOL_KEY,
   // main action of the "Relier" button of the "Quantités" tab — "TEMPLATE"
   // (default) | "ANNOTATION" | "PART" (brush): the last tool picked in its
   // menu, for the session.
@@ -84,6 +93,16 @@ const businessObjectsInitialState = {
   // (one live link per annotation and listing — replace rule)
   linkingWorkPackageId: null,
 };
+
+// The rows' link tool follows the tool of the armed picking mode.
+function syncLinkToolKey(state) {
+  if (!state.linkingBusinessObjectId) return;
+  state.linkToolKey = getLinkToolKey({
+    mode: state.linkingMode,
+    byTemplate: state.linkingByTemplate,
+    partType: state.linkingPartType,
+  });
+}
 
 // Every state that targets ONE object / work package: cleared together on a
 // module switch, a listing switch and a panel tab switch.
@@ -171,9 +190,10 @@ export const businessObjectsSlice = createSlice({
       state.treeScopeId = action.payload ?? null;
     },
     // payload: an object id (LINK mode) | {id, mode: "LINK" | "EXCLUDE",
-    // tool?: "TEMPLATE" | "ANNOTATION" | "PART"} | null (exit the picking
-    // mode). Without `tool` the "Lien par gabarit" preference is kept and the
-    // brush is off.
+    // tool?: "TEMPLATE" | "ANNOTATION" | "PART", partType?: "FACE" | "EDGE"}
+    // | null (exit the picking mode). Without `tool` the "Lien par gabarit"
+    // preference is kept and the brush is off; partType: the brush's part
+    // (faces by default).
     setLinkingBusinessObjectId: (state, action) => {
       const payload = action.payload;
       const isObject = payload !== null && typeof payload === "object";
@@ -182,13 +202,26 @@ export const businessObjectsSlice = createSlice({
       const tool = isObject ? payload.tool : null;
       state.linkingBusinessObjectId = id;
       state.linkingMode = id ? mode : "LINK";
-      state.linkingPartType = id && tool === "PART" ? "FACE" : null;
+      state.linkingPartType =
+        id && tool === "PART"
+          ? payload.partType === "EDGE"
+            ? "EDGE"
+            : "FACE"
+          : null;
       if (id && tool) state.linkingByTemplate = tool === "TEMPLATE";
       if (id) state.linkingWorkPackageId = null;
+      // an explicit tool becomes the rows' tool; a bare arming (no tool) does
+      // not change it
+      if (id && tool) syncLinkToolKey(state);
     },
     setLinkingByTemplate: (state, action) => {
       state.linkingByTemplate = Boolean(action.payload);
       state.linkingPartType = null;
+      syncLinkToolKey(state);
+    },
+    // tool of the objects' rows: a constants/linkTools key
+    setLinkToolKey: (state, action) => {
+      state.linkToolKey = action.payload || DEFAULT_LINK_TOOL_KEY;
     },
     // tool of the armed picking mode: "TEMPLATE" | "ANNOTATION" | "PART"
     setLinkingTool: (state, action) => {
@@ -196,17 +229,20 @@ export const businessObjectsSlice = createSlice({
       state.linkingByTemplate = tool === "TEMPLATE";
       state.linkingPartType =
         tool === "PART" ? (state.linkingPartType ?? "FACE") : null;
+      syncLinkToolKey(state);
     },
     // flavour of the armed picking mode: "LINK" (include) | "EXCLUDE"
     setLinkingMode: (state, action) => {
       if (!state.linkingBusinessObjectId) return;
       state.linkingMode = action.payload === "EXCLUDE" ? "EXCLUDE" : "LINK";
+      syncLinkToolKey(state);
     },
     // part type of the brush tool: "FACE" | "EDGE" | null (brush off)
     setLinkingPartType: (state, action) => {
       const partType = action.payload;
       state.linkingPartType =
         partType === "FACE" || partType === "EDGE" ? partType : null;
+      syncLinkToolKey(state);
     },
     setLinkButtonMode: (state, action) => {
       state.linkButtonMode = ["ANNOTATION", "PART"].includes(action.payload)
@@ -254,6 +290,7 @@ export const {
   setLinkingBusinessObjectId,
   setLinkingByTemplate,
   setLinkingTool,
+  setLinkToolKey,
   setLinkingMode,
   setLinkingPartType,
   setLinkButtonMode,

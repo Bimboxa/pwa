@@ -7,6 +7,22 @@ export const LINK_TOOL = {
   PART: "PART", // brush: one face / edge of the annotation
 };
 
+// Key of a link tool WITH its flavour and, for the brush, its part type —
+// one entry of constants/linkTools (the tools menu of an object's row):
+// "<LINK | EXCLUDE>:<TEMPLATE | ANNOTATION | FACE | EDGE>".
+export function getLinkToolKey({ mode, byTemplate, partType } = {}) {
+  const flavour = mode === "EXCLUDE" ? "EXCLUDE" : "LINK";
+  const target =
+    partType === "FACE" || partType === "EDGE"
+      ? partType
+      : byTemplate
+        ? "TEMPLATE"
+        : "ANNOTATION";
+  return `${flavour}:${target}`;
+}
+
+export const DEFAULT_LINK_TOOL_KEY = "LINK:ANNOTATION";
+
 // Part type of the armed link brush — "FACE" | "EDGE" | null (brush off, or
 // no object armed).
 export function selectLinkBrushPartType(state) {
