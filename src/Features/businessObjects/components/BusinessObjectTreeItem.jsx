@@ -535,13 +535,21 @@ export default function BusinessObjectTreeItem({
   // neither the row click nor the dnd sensor must fire.
   const actionButtonSx = { p: 0.5 };
   const stopPointerDown = (e) => e.stopPropagation();
+  // With a quantity on the row, the actions REPLACE it on hover (like the
+  // quantity / tool of a template row in the Dessin popper): the quantity
+  // sits flush right and the actions are laid over its slot. They stay shown
+  // while the link tool is on (armed, or its menu open) or the row menu is
+  // open. Without quantity the actions are always shown.
+  const actionsOverQty = hasActions && Boolean(rightLabel);
   const actions = hasActions ? (
     <Box
+      className="business-object-row-actions"
       sx={{
         ...firstLineSx,
         gap: 0.25,
-        ml: 0.5,
-        mr: -0.5,
+        ...(actionsOverQty
+          ? { position: "absolute", top: 0, right: 0, visibility: "hidden" }
+          : { ml: 0.5, mr: -0.5 }),
       }}
     >
       {showDocuments && (
@@ -773,24 +781,48 @@ export default function BusinessObjectTreeItem({
             the measurements typography of ToolbarEditAnnotation
             (AnnotationMeasurements: caption, monospace, 500, warning.main),
             greyed when it is not computed from linked annotations. The
-            action buttons follow it. */}
+            action buttons replace it on hover (they follow the label on a
+            row without quantity). */}
         {rightLabel && (
-          <Typography
-            variant="caption"
-            noWrap
+          <Box
             sx={{
+              position: "relative",
+              display: "flex",
+              justifyContent: "flex-end",
               ml: 1,
               flexShrink: 0,
-              fontFamily: "monospace",
-              fontWeight: 500,
-              lineHeight: `${FIRST_LINE_HEIGHT}px`,
-              color: rightLabelMuted ? "text.disabled" : "warning.main",
+              ...(actionsOverQty && {
+                // room for the actions laid over the quantity
+                minWidth:
+                  (showDocuments ? 26 : 0) +
+                  (showLinking ? 44 : 0) +
+                  (showRowMenu ? 26 : 0),
+                [`.MuiListItemButton-root:hover &, &:has(.business-object-link-tool.is-on)${
+                  menuAnchor ? ", &" : ""
+                }`]: {
+                  "& .business-object-row-qty": { visibility: "hidden" },
+                  "& .business-object-row-actions": { visibility: "visible" },
+                },
+              }),
             }}
           >
-            {rightLabel}
-          </Typography>
+            <Typography
+              className="business-object-row-qty"
+              variant="caption"
+              noWrap
+              sx={{
+                fontFamily: "monospace",
+                fontWeight: 500,
+                lineHeight: `${FIRST_LINE_HEIGHT}px`,
+                color: rightLabelMuted ? "text.disabled" : "warning.main",
+              }}
+            >
+              {rightLabel}
+            </Typography>
+            {actionsOverQty && actions}
+          </Box>
         )}
-        {actions}
+        {!actionsOverQty && actions}
         {drill}
       </ListItemButton>
       {showRowMenu && (
