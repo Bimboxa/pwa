@@ -8,6 +8,10 @@ import { getBusinessObjectDescendants } from "../utils/buildBusinessObjectsTree"
 import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 import { isAnnotationExcluded } from "../utils/excludedAnnotationIds";
 import { getQtyFormulaKey } from "../utils/qtyFormula";
+import {
+  PART_LINK_MODE,
+  getPartLinkMode,
+} from "../utils/businessObjectPartLinks";
 import { getTemplateViews3dByTemplateId } from "../utils/templateView3d";
 
 const EMPTY_SET = new Set();
@@ -19,7 +23,9 @@ const EMPTY_RESULT = { idSet: EMPTY_SET, view3dByAnnotationId: EMPTY_MAP };
 // the templates linked by template (linkedTemplateIds), minus each object's
 // exclusions (excludedAnnotationIds — same rule as
 // resolveBusinessObjectAnnotationLinks: an annotation of a linked template
-// feeds the solo when at least one object links it without excluding it).
+// feeds the solo when at least one object links it without excluding it),
+// plus the annotations hosting a face / an edge linked to one of the objects
+// ("Lien par partie").
 // Used by the business-object SOLO filter in useAnnotationsV2 (clicking an
 // object shows only its linked annotations, subtree included) — the filter
 // intersects the set with the scope-filtered annotations, so the
@@ -121,6 +127,24 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
           if (anyView) pushView(a.id, viewsByObjectId[objectId]?.[key]);
         });
         if (feeds) result.push(a.id);
+      });
+    }
+    // "Lien par partie": the hosts of the faces / edges linked to the
+    // objects (the whole host is shown, its linked parts drawn over it)
+    if (db.meshPaints) {
+      const idSet = new Set(ids);
+      const partRows = await db.meshPaints
+        .where("listingId")
+        .equals(object.listingId)
+        .toArray();
+      partRows.forEach((row) => {
+        if (
+          !row.deletedAt &&
+          row.hostAnnotationId &&
+          idSet.has(row.businessObjectId) &&
+          getPartLinkMode(row) === PART_LINK_MODE.INCLUDE
+        )
+          result.push(row.hostAnnotationId);
       });
     }
     return { ids: result, entries };

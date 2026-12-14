@@ -62,6 +62,7 @@ import { getHoursBudgetByObjectId } from "../utils/getBusinessObjectHoursBudget"
 import { formatHours } from "../utils/hoursRatioConversions";
 
 import BandBusinessObjectsTreeScope from "./BandBusinessObjectsTreeScope";
+import ToggleBusinessObjectsTreeMode from "./ToggleBusinessObjectsTreeMode";
 import ChipsBusinessObjectsStateFilter from "./ChipsBusinessObjectsStateFilter";
 import BusinessObjectTreeItem from "./BusinessObjectTreeItem";
 import DialogBusinessObjectForm from "./DialogBusinessObjectForm";
@@ -166,6 +167,7 @@ export default function BusinessObjectsTree({
     annotationsByObjectId,
     mainRelsByObjectId,
     mainAnnotationsByObjectId,
+    partHostsByObjectId,
   } = useBusinessObjectQties({
     listingId: listing.id,
     filterByDisplayedBaseMaps,
@@ -249,7 +251,15 @@ export default function BusinessObjectsTree({
     const collect = (id) => {
       if (byId[id]) return byId[id];
       byId[id] = []; // cycle guard
-      const own = annotationsByObjectId[id] ?? [];
+      // + the hosts of its linked parts ("Lien par partie"): an object fed
+      // by faces / edges only can be isolated too
+      const linked = annotationsByObjectId[id] ?? [];
+      const own = [
+        ...linked,
+        ...(partHostsByObjectId?.[id] ?? []).filter(
+          (host) => !linked.includes(host)
+        ),
+      ];
       const childAnnotations = (childrenMap[id] ?? []).flatMap((c) =>
         collect(c.id)
       );
@@ -258,7 +268,12 @@ export default function BusinessObjectsTree({
     };
     (businessObjects ?? []).forEach((o) => collect(o.id));
     return byId;
-  }, [businessObjects, childrenMap, annotationsByObjectId]);
+  }, [
+    businessObjects,
+    childrenMap,
+    annotationsByObjectId,
+    partHostsByObjectId,
+  ]);
 
   // Hours budget per task (own + descendants) and listing total — tasks only.
   const hoursBudget = useMemo(
@@ -625,13 +640,21 @@ export default function BusinessObjectsTree({
             bgcolor: "background.paper",
           }}
         >
-          <Box sx={{ p: 1 }}>
-            <SearchBar
-              value={searchText}
-              onChange={setSearchText}
-              placeholder={searchS}
-              fullWidth
-            />
+          <Box sx={{ display: "flex", alignItems: "stretch", gap: 1, p: 1 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <SearchBar
+                value={searchText}
+                onChange={setSearchText}
+                placeholder={searchS}
+                fullWidth
+              />
+            </Box>
+            {isTree && (
+              <ToggleBusinessObjectsTreeMode
+                mode={effectiveMode}
+                onModeChange={handleModeChange}
+              />
+            )}
           </Box>
 
           {showStateFilter && (
@@ -642,13 +665,12 @@ export default function BusinessObjectsTree({
             />
           )}
 
-          {isTree && (
+          {/* level band: only once drilled into an object */}
+          {isTree && scopeNode && (
             <BandBusinessObjectsTreeScope
               title={scopeTitle}
               subtitle={scopeSubtitle}
-              onBack={scopeNode ? handleBack : null}
-              mode={effectiveMode}
-              onModeChange={handleModeChange}
+              onBack={handleBack}
             />
           )}
         </Box>

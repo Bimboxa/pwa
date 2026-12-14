@@ -86,6 +86,9 @@ export default function computeBusinessObjectQties({
 
   // "Lien par partie": faces / edges added to, or taken out of, an object
   const partsByObjectId = {};
+  // hosts of the INCLUDED parts of an object (SOLO target of an object fed
+  // by parts only — not linked annotations: no count, no chip)
+  const partHostsByObjectId = {};
   if (partLinks?.length) {
     const annotationById = {};
     (annotations ?? []).forEach((annotation) => {
@@ -113,6 +116,10 @@ export default function computeBusinessObjectQties({
       }
       effective.forEach(({ part, sign }) => {
         const host = annotationById[part.annotationId];
+        if (sign > 0) {
+          const hosts = (partHostsByObjectId[objectId] ??= []);
+          if (!hosts.includes(host)) hosts.push(host);
+        }
         // the part as a pseudo annotation: its own surface / length, no unit
         const partStats = accumulateAnnotationQties(
           createEmptyQties(),
@@ -139,6 +146,7 @@ export default function computeBusinessObjectQties({
     mainRelsByObjectId,
     mainAnnotationsByObjectId,
     partsByObjectId,
+    partHostsByObjectId,
   };
 }
 
