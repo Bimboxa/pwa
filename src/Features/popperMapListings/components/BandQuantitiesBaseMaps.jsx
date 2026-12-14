@@ -17,7 +17,7 @@ export default function BandQuantitiesBaseMaps({ baseMaps, sx }) {
   // render
 
   return (
-    <Tooltip title={tooltipS} arrow placement="top" enterDelay={600}>
+    <Tooltip title={tooltipS} arrow placement="right" enterDelay={600}>
       <Box
         // Inside the popper the surroundings may be a drag handle.
         onMouseDown={(e) => e.stopPropagation()}
