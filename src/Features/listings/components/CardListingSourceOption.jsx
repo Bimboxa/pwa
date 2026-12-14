@@ -4,11 +4,13 @@ import { Box, Paper, Typography } from "@mui/material";
 
 // Clickable option tile of the "Ajouter une liste" chooser: fixed size so the
 // three options line up, elevation raised on hover, the whole tile is the
-// click target (no action button).
+// click target (no action button). `badge`: optional node (a small Chip)
+// pinned in the top-right corner.
 export default function CardListingSourceOption({
   title,
   subtitle,
   icon: Icon,
+  badge,
   onClick,
 }) {
   // state
@@ -27,6 +29,7 @@ export default function CardListingSourceOption({
         width: 200,
         height: 220,
         p: 2,
+        position: "relative",
         borderRadius: 2,
         cursor: "pointer",
         display: "flex",
@@ -35,6 +38,10 @@ export default function CardListingSourceOption({
         transition: "box-shadow 0.15s",
       }}
     >
+      {badge && (
+        <Box sx={{ position: "absolute", top: 8, right: 8 }}>{badge}</Box>
+      )}
+
       <Box
         sx={{
           width: 1,

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
@@ -20,6 +20,7 @@ import { getTemplatelessDraftKey } from "Features/annotations/utils/templateless
 import { resolveImageDropData } from "Features/imageAnnotations/utils/getImageFilesFromDataTransfer";
 import getImageDropDraftFromFile from "Features/imageAnnotations/utils/getImageDropDraftFromFile";
 import getImageAnnotationSizeInBaseMapPx from "Features/imageAnnotations/utils/getImageAnnotationSizeInBaseMapPx";
+import getImageFileGpsPositionOnBaseMapService from "Features/geolocation/services/getImageFileGpsPositionOnBaseMapService";
 import { setPendingBaseMapDropFiles } from "Features/mapEditor/services/pendingBaseMapDropFiles";
 
 // Heights below this (meters) are treated as "on the baseMap plane".
@@ -64,6 +65,7 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
   // { files, target } — image drop waiting for the user's choice. Local
   // state: File objects never go through redux.
   const [pendingImageDrop, setPendingImageDrop] = useState(null);
+  const [isLocated, setIsLocated] = useState(false);
 
   // helpers
 
@@ -83,6 +85,37 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
   const hostName =
     placement?.host?.name ??
     baseMaps?.find((b) => b.id === placement?.host?.id)?.name;
+
+  // The full base map (geolocation + 3D placement) of the host.
+  const hostBaseMap = placement?.host
+    ? (baseMaps?.find((b) => b.id === placement.host.id) ?? placement.host)
+    : null;
+
+  // Geotagged photo shot on the host base map: announced in the chooser
+  // (the image will land where it was taken, see handleAddImage).
+  const pendingFiles = pendingImageDrop?.files;
+  useEffect(() => {
+    setIsLocated(false);
+    if (!pendingFiles?.length || !hostBaseMap) return;
+    let cancelled = false;
+    (async () => {
+      for (const file of pendingFiles) {
+        const position = await getImageFileGpsPositionOnBaseMapService({
+          file,
+          baseMap: hostBaseMap,
+        });
+        if (cancelled) return;
+        if (position) {
+          setIsLocated(true);
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // hostBaseMap is re-created by the live queries: its id is enough here
+  }, [pendingFiles, hostBaseMap?.id]);
 
   // handlers
 
@@ -154,9 +187,21 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
         failedCount += 1;
         continue;
       }
-      // The drop point is the CENTRE of the image, as in 2D.
+      // The drop point is the CENTRE of the image, as in 2D — unless the
+      // photo is geotagged (EXIF GPS) and was shot on the host base map: it
+      // then lands where it was taken, on the base map plane.
       const wN = size.width / baseMapImageSize.width;
       const hN = size.height / baseMapImageSize.height;
+      const gpsPosition = await getImageFileGpsPositionOnBaseMapService({
+        file: files[i],
+        baseMap: hostBaseMap ?? host,
+      });
+      const center = gpsPosition
+        ? { x: gpsPosition.xNorm, y: gpsPosition.yNorm }
+        : {
+            x: placement.xNorm + i * CASCADE_STEP_NORM,
+            y: placement.yNorm + i * CASCADE_STEP_NORM,
+          };
       const id = nanoid();
       // useCreateAnnotation does not add the scope: templateless rows belong
       // to a scope + a base map. It returns null on failure.
@@ -166,12 +211,12 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
         scopeId,
         baseMapId: host.id,
         bbox: {
-          x: placement.xNorm - wN / 2 + i * CASCADE_STEP_NORM,
-          y: placement.yNorm - hN / 2 + i * CASCADE_STEP_NORM,
+          x: center.x - wN / 2,
+          y: center.y - hN / 2,
           width: wN,
           height: hN,
         },
-        ...(placement.offset > MIN_OFFSET_Z_M
+        ...(!gpsPosition && placement.offset > MIN_OFFSET_Z_M
           ? { offsetZ: placement.offset }
           : {}),
         ...(activeLayerId ? { layerId: activeLayerId } : {}),
@@ -215,6 +260,7 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
         onClose={handleClose}
         baseMapName={hostName}
         canAddImage={Boolean(placement)}
+        isLocated={isLocated}
         onCreateBaseMap={handleCreateBaseMap}
         onAddImage={handleAddImage}
       />

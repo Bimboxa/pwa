@@ -1,4 +1,4 @@
-import { Box, IconButton, Typography } from "@mui/material";
+import { Box, Chip, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import LayersIcon from "@mui/icons-material/Layers";
@@ -10,11 +10,14 @@ import CardListingSourceOption from "Features/listings/components/CardListingSou
 // already has a base map: the image either becomes a new base map, or is
 // added as an IMAGE annotation on the base map it was dropped on
 // (`baseMapName`; the option is hidden without a host base map).
+// `isLocated`: the image is a geotagged photo shot on that base map — it
+// will land where it was taken, which the "Image localisée" chip announces.
 export default function DialogImageDropChoice({
   open,
   onClose,
   baseMapName,
   canAddImage,
+  isLocated,
   onCreateBaseMap,
   onAddImage,
 }) {
@@ -27,6 +30,7 @@ export default function DialogImageDropChoice({
   const addSubtitleS = baseMapName
     ? `L'image est posée sur le fond de plan « ${baseMapName} ».`
     : "L'image est posée sur le fond de plan.";
+  const locatedS = "Image localisée";
 
   // render
 
@@ -62,6 +66,16 @@ export default function DialogImageDropChoice({
               title={addTitleS}
               subtitle={addSubtitleS}
               icon={AddPhotoAlternateIcon}
+              badge={
+                isLocated ? (
+                  <Chip
+                    label={locatedS}
+                    size="small"
+                    color="secondary"
+                    sx={{ height: 20, fontSize: 11 }}
+                  />
+                ) : null
+              }
               onClick={onAddImage}
             />
           )}
