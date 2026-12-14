@@ -9,7 +9,6 @@ import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import { MESH_PAINT_SYNC_STATES } from "Features/meshPaint/constants/meshPaintConstants";
 import { getMeshPaintMetricsByBaseMapId } from "Features/meshPaint/utils/getMeshPaintMetrics";
 import getMeshPaintPartQties from "Features/meshPaint/utils/getMeshPaintPartQties";
-import buildHostPartsModel from "Features/hostParts/utils/buildHostPartsModel";
 
 import {
   getPartLinkMode,
@@ -20,6 +19,9 @@ import {
   indexHostParts,
   measureHostPart,
 } from "../utils/businessObjectHostPartLinks";
+import buildLinkHostModel, {
+  isLinkHostAnnotation,
+} from "../utils/buildLinkHostModel";
 
 const EMPTY = [];
 const EMPTY_DATA = { rows: EMPTY, modelByHostId: {} };
@@ -36,7 +38,7 @@ async function loadHostModels(rows) {
   ];
   if (hostIds.length === 0) return {};
   const hosts = (await db.annotations.bulkGet(hostIds)).filter(
-    (host) => isLive(host) && host.type === "POLYGON" && !host.isMesh3d
+    isLinkHostAnnotation
   );
   const pointIds = new Set();
   const add = (refs) =>
@@ -52,7 +54,7 @@ async function loadHostModels(rows) {
   );
   const modelByHostId = {};
   hosts.forEach((host) => {
-    modelByHostId[host.id] = buildHostPartsModel(host, positions);
+    modelByHostId[host.id] = buildLinkHostModel(host, positions);
   });
   return modelByHostId;
 }

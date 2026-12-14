@@ -114,7 +114,14 @@ function TemplateHoverLayer({ annotations, kind, template }) {
 // (BusinessObjectPartLinksLayer2d).
 // edgeScopeMode (optional, segments): the edge scope of the click — every
 // segment it covers is outlined (getHostPartScopeSegments).
-export function HostPartHoverLayer({ hosts, kind, edgeScopeMode = null }) {
+// buildModel (optional): model of a host — the link brush also reads the
+// segments of polylines (buildLinkHostModel).
+export function HostPartHoverLayer({
+  hosts,
+  kind,
+  edgeScopeMode = null,
+  buildModel = buildHostPartsModel,
+}) {
   // state
 
   const groupRef = useRef(null);
@@ -136,7 +143,7 @@ export function HostPartHoverLayer({ hosts, kind, edgeScopeMode = null }) {
     const getParts = (host) => {
       let parts = partsCache.get(host);
       if (!parts) {
-        const model = buildHostPartsModel(host);
+        const model = buildModel(host);
         parts = {
           zones: kind === HOST_PART_KIND_ZONE ? computePolygonZones(model) : [],
           segments:
@@ -231,7 +238,7 @@ export function HostPartHoverLayer({ hosts, kind, edgeScopeMode = null }) {
       hoveredKeyRef.current = null;
       clearHoveredHostPart(owner);
     };
-  }, [kind, partsCache, edgeScopeMode]);
+  }, [kind, partsCache, edgeScopeMode, buildModel]);
 
   // render
 

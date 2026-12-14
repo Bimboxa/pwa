@@ -1,5 +1,8 @@
 import computePolygonZones from "../../hostParts/utils/computePolygonZones.js";
-import getPolygonSegments from "../../hostParts/utils/getPolygonSegments.js";
+import getPolygonSegments, {
+  getSegmentKey,
+} from "../../hostParts/utils/getPolygonSegments.js";
+import { circleFromThreePoints } from "../../geometry/utils/arcSampling.js";
 import {
   buildSegmentFields,
   buildZoneFields,
@@ -14,7 +17,8 @@ import {
 // for the rows and the rules): the part is a ZONE or a SEGMENT of a flat
 // POLYGON, as the 2D brush of Features/hostParts defines them — the faces
 // delimited by the contour, the openings and the inner lines; the edges of
-// the contour, of the openings and the inner lines.
+// the contour, of the openings and the inner lines — or a SEGMENT of a
+// POLYLINE (buildLinkHostModel).
 //
 // Unlike a 3D face, such a part has a STABLE identity: the ids of its points.
 // The row carries it in `hostPart` — the hostParts descriptor + `key`
@@ -47,13 +51,83 @@ export function indexHostParts(model) {
   const zoneByKey = new Map();
   const segmentByKey = new Map();
   if (!model) return { zoneByKey, segmentByKey };
-  computePolygonZones(model).forEach((zone) => {
-    if (zone.valid && zone.key) zoneByKey.set(zone.key, zone);
-  });
+  // a POLYLINE host (buildLinkHostModel) has segments only
+  if (!model.isPolyline)
+    computePolygonZones(model).forEach((zone) => {
+      if (zone.valid && zone.key) zoneByKey.set(zone.key, zone);
+    });
+  const arcByKey = getArcBySegmentKey(model);
   getPolygonSegments(model).forEach((segment) => {
-    segmentByKey.set(segment.key, segment);
+    const arc = arcByKey.get(segment.key);
+    segmentByKey.set(segment.key, arc ? { ...segment, arc } : segment);
   });
   return { zoneByKey, segmentByKey };
+}
+
+// The segments that are a piece of a circular arc: a square → circle → square
+// run of a ring (arcSampling.js) is ONE arc through its three points, and
+// each of its two segments one piece of it.
+// => Map(segment key → {p0, p1, p2, piece: 0 | 1}) — piece 0: p0 → p1,
+// piece 1: p1 → p2.
+function getArcBySegmentKey(model) {
+  const byKey = new Map();
+  const isCircle = (p) => p?.type === "circle";
+  const scan = (ring, isOpen) => {
+    const n = ring.length;
+    if (n < 3) return;
+    const last = isOpen ? n - 2 : n;
+    for (let i = 0; i < last; i++) {
+      const p0 = ring[i];
+      const p1 = ring[(i + 1) % n];
+      const p2 = ring[(i + 2) % n];
+      if (isCircle(p0) || !isCircle(p1) || isCircle(p2)) continue;
+      byKey.set(getSegmentKey(p0.id, p1.id), { p0, p1, p2, piece: 0 });
+      byKey.set(getSegmentKey(p1.id, p2.id), { p0, p1, p2, piece: 1 });
+    }
+  };
+  scan(model.contour ?? [], Boolean(model.isOpen));
+  (model.cuts ?? []).forEach((cut) => scan(cut, false));
+  return byKey;
+}
+
+// One piece of the arc through p0 → p1 → p2, in the frame `toFrame` maps the
+// points to (METERS to measure — a circle of the plan is only a circle once
+// scaled; the pixel frame to draw).
+// => {r, sweep (rad, > 0), isCcw: the arc turns by increasing angles} | null
+// on aligned points: the piece is straight.
+function getArcPiece({ p0, p1, p2, piece }, toFrame = (p) => p) {
+  const m0 = toFrame(p0);
+  const m1 = toFrame(p1);
+  const m2 = toFrame(p2);
+  const circle = circleFromThreePoints(m0, m1, m2);
+  if (!circle || !Number.isFinite(circle.r) || circle.r <= 0) return null;
+  const TWO_PI = Math.PI * 2;
+  const angle = (p) => Math.atan2(p.y - circle.center.y, p.x - circle.center.x);
+  const turn = (from, to) => (((to - from) % TWO_PI) + TWO_PI) % TWO_PI;
+  // counter-clockwise turns from p0; the arc runs p0 → p1 → p2
+  const to1 = turn(angle(m0), angle(m1));
+  const to2 = turn(angle(m0), angle(m2));
+  const isCcw = to1 < to2;
+  const sweep =
+    piece === 0 ? (isCcw ? to1 : TWO_PI - to1) : isCcw ? to2 - to1 : to1 - to2;
+  return { r: circle.r, sweep, isCcw };
+}
+
+// SVG path of a segment of an index in the PIXEL frame: a line, or its piece
+// of arc.
+export function getHostSegmentPathD(segment) {
+  const { a, b, arc } = segment;
+  const start = `M${a.x} ${a.y}`;
+  const piece = arc ? getArcPiece(arc) : null;
+  if (!piece) return `${start} L${b.x} ${b.y}`;
+  // the piece runs from its first point: a segment stored the other way
+  // round turns the other way
+  const from = arc.piece === 0 ? arc.p0 : arc.p1;
+  const isForward = segment.startPointId === from.id;
+  // y points down on screen: increasing angles turn clockwise, SVG's sweep 1
+  const sweepFlag = piece.isCcw === isForward ? 1 : 0;
+  const largeArc = piece.sweep > Math.PI ? 1 : 0;
+  return `${start} A${piece.r} ${piece.r} 0 ${largeArc} ${sweepFlag} ${b.x} ${b.y}`;
 }
 
 // Ends of a segment snapshot within this distance (normalized units) are
@@ -147,8 +221,14 @@ export function measureHostPart(found, metrics) {
   const sx = metrics.imageWidth * metrics.meterByPx;
   const sy = metrics.imageHeight * metrics.meterByPx;
   if (found.kind === HOST_PART_KIND_SEGMENT) {
-    const { a, b } = found.segment;
-    const length = Math.hypot((b.x - a.x) * sx, (b.y - a.y) * sy);
+    const { a, b, arc } = found.segment;
+    // a piece of an arc is measured along the arc, never by its chord
+    const piece = arc
+      ? getArcPiece(arc, (p) => ({ x: p.x * sx, y: p.y * sy }))
+      : null;
+    const length = piece
+      ? piece.r * piece.sweep
+      : Math.hypot((b.x - a.x) * sx, (b.y - a.y) * sy);
     return Number.isFinite(length)
       ? { enabled: true, surface: 0, length }
       : disabled;
