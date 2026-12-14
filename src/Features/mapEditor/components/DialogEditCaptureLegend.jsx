@@ -11,12 +11,15 @@ import DialogGeneric from "Features/layout/components/DialogGeneric";
 import FieldCheck from "Features/form/components/FieldCheck";
 import FieldTextV2 from "Features/form/components/FieldTextV2";
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
+import LegendFillSwatch from "Features/legend/components/LegendFillSwatch";
 import { InputManualQty } from "Features/legend/components/SectionLegendManualQties";
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import useUpdateAnnotationTemplate from "Features/annotations/hooks/useUpdateAnnotationTemplate";
 import useUpdateAnnotationTemplates from "Features/annotations/hooks/useUpdateAnnotationTemplates";
+import useUpdateBusinessObject from "Features/businessObjects/hooks/useUpdateBusinessObject";
+import useSetBusinessObjectsHiddenInLegend from "Features/businessObjects/hooks/useSetBusinessObjectsHiddenInLegend";
 
 import getItemsByKey from "Features/misc/utils/getItemsByKey";
 import getManualQtyDeviationLabel from "Features/legend/utils/getManualQtyDeviationLabel";
@@ -44,6 +47,12 @@ const FIELD_HEIGHT = 40;
 // A switch above the rows toggles the quantities column of the legend
 // (imageModeLegendOverlay.showQty, shared with the condensed toolbar and the
 // "Export rapide" panel): the manual qty cells are dropped while it is off.
+// While a business objects listing is the legend of the editors (rows
+// flagged `isBusinessObject`), the section lists its OBJECTS instead:
+//   swatch (colour + texture) | name of the object (read only)
+//        | manual qty | unit | eye (businessObject.hiddenInLegend)
+// under the titles of their parents (row.groupName); the listing eye flags
+// every listed object at once.
 // Rows come from the Redux mirror written by ImageModeOverlay
 // (imageModeLegendQtyRows), templates from the live query: the legend under
 // the dialog follows every commit.
@@ -70,6 +79,9 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
 
   const updateAnnotationTemplate = useUpdateAnnotationTemplate();
   const updateAnnotationTemplates = useUpdateAnnotationTemplates();
+  const updateBusinessObject = useUpdateBusinessObject();
+  const setBusinessObjectsHiddenInLegend =
+    useSetBusinessObjectsHiddenInLegend();
 
   // helpers
 
@@ -101,7 +113,14 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
     return group.rows.map((row) => templateById[row.id]).filter(Boolean);
   }
 
+  // section of a business objects legend
+  function getIsBusinessObjectsGroup(group) {
+    return group.rows.some((row) => row.isBusinessObject);
+  }
+
   function getGroupIsHidden(group) {
+    if (getIsBusinessObjectsGroup(group))
+      return group.rows.every((row) => row.hiddenInLegend);
     const templates = getGroupTemplates(group);
     return templates.length > 0 && templates.every((t) => t.hiddenInLegend);
   }
@@ -173,6 +192,15 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
   // listing is fully hidden — only the templates that change are written
   function handleToggleListingHidden(group) {
     const hiddenInLegend = !getGroupIsHidden(group);
+    if (getIsBusinessObjectsGroup(group)) {
+      setBusinessObjectsHiddenInLegend(
+        group.rows
+          .filter((row) => Boolean(row.hiddenInLegend) !== hiddenInLegend)
+          .map((row) => row.id),
+        hiddenInLegend
+      );
+      return;
+    }
     const updates = getGroupTemplates(group)
       .filter((t) => Boolean(t.hiddenInLegend) !== hiddenInLegend)
       .map((t) => ({ id: t.id, hiddenInLegend }));
@@ -263,6 +291,44 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
               )}
 
               {(!groupIsHidden || !group.listingName) &&
+                getIsBusinessObjectsGroup(group) &&
+                group.rows.map((row, rowIdx) => (
+                  <Box key={row.id}>
+                    {Boolean(row.groupName) &&
+                      row.groupName !== group.rows[rowIdx - 1]?.groupName && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          noWrap
+                          sx={{
+                            display: "block",
+                            pt: 1,
+                            pb: 0.25,
+                            textTransform: "uppercase",
+                            letterSpacing: 0.5,
+                          }}
+                        >
+                          {row.groupName}
+                        </Typography>
+                      )}
+                    <RowLegendBusinessObject
+                      row={row}
+                      showQty={showQty}
+                      manualQty={hardCodedQtiesById[row.id]}
+                      onToggleHiddenInLegend={() =>
+                        updateBusinessObject(row.id, {
+                          hiddenInLegend: !row.hiddenInLegend,
+                        })
+                      }
+                      onManualQtyChange={(v) =>
+                        handleHardCodedQtyChange(row.id, v)
+                      }
+                    />
+                  </Box>
+                ))}
+
+              {(!groupIsHidden || !group.listingName) &&
+                !getIsBusinessObjectsGroup(group) &&
                 getSubGroups(group).map((subGroup, subGroupIdx) => {
                   const groupTitleIsHidden = subGroup.templates.some(
                     (t) => t.groupLabelHiddenInLegend
@@ -390,9 +456,91 @@ function RowLegendTemplate({
   onToggleHiddenInLegend,
   onManualQtyChange,
 }) {
+  // render
+
+  return (
+    <RowLegendItem
+      row={row}
+      isHidden={Boolean(template.hiddenInLegend)}
+      showQty={showQty}
+      manualQty={manualQty}
+      onToggleHiddenInLegend={onToggleHiddenInLegend}
+      onManualQtyChange={onManualQtyChange}
+      icon={
+        <AnnotationTemplateIcon
+          template={template}
+          size={18}
+          spriteImage={spriteImage}
+        />
+      }
+    >
+      {/* legend label — committed on blur (or Enter), like the template form */}
+      <FieldTextV2
+        value={template.labelLegend ?? ""}
+        onChange={onLabelLegendChange}
+        options={{
+          fullWidth: true,
+          showLabel: false,
+          placeholder: labelPlaceholder,
+          changeOnBlur: true,
+        }}
+      />
+    </RowLegendItem>
+  );
+}
+
+// Row of a business object (legend of a business objects listing): its
+// legend style, its name (edited in the objects' tree, not here).
+function RowLegendBusinessObject({
+  row,
+  showQty,
+  manualQty,
+  onToggleHiddenInLegend,
+  onManualQtyChange,
+}) {
+  // render
+
+  return (
+    <RowLegendItem
+      row={row}
+      isHidden={Boolean(row.hiddenInLegend)}
+      showQty={showQty}
+      manualQty={manualQty}
+      onToggleHiddenInLegend={onToggleHiddenInLegend}
+      onManualQtyChange={onManualQtyChange}
+      icon={
+        <LegendFillSwatch
+          color={row.fillColor}
+          fillType={row.fillType}
+          size={16}
+        />
+      }
+    >
+      <Typography
+        variant="body2"
+        noWrap
+        title={row.label}
+        sx={{ lineHeight: `${FIELD_HEIGHT}px` }}
+      >
+        {row.label}
+      </Typography>
+    </RowLegendItem>
+  );
+}
+
+// Shared row: icon | children (label cell) | manual qty + unit | eye.
+function RowLegendItem({
+  row,
+  icon,
+  isHidden,
+  showQty,
+  manualQty,
+  onToggleHiddenInLegend,
+  onManualQtyChange,
+  children,
+}) {
   // helpers
 
-  const isHidden = Boolean(template.hiddenInLegend);
   const deviationLabel = getManualQtyDeviationLabel(
     manualQty,
     row.computedValue
@@ -421,26 +569,10 @@ function RowLegendTemplate({
           filter: isHidden ? "grayscale(100%)" : "none",
         }}
       >
-        <AnnotationTemplateIcon
-          template={template}
-          size={18}
-          spriteImage={spriteImage}
-        />
+        {icon}
       </Box>
 
-      {/* legend label — committed on blur (or Enter), like the template form */}
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <FieldTextV2
-          value={template.labelLegend ?? ""}
-          onChange={onLabelLegendChange}
-          options={{
-            fullWidth: true,
-            showLabel: false,
-            placeholder: labelPlaceholder,
-            changeOnBlur: true,
-          }}
-        />
-      </Box>
+      <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
 
       {/* manual qty (placeholder = computed value) + deviation vs the
           computed value underneath once a manual value is set — dropped

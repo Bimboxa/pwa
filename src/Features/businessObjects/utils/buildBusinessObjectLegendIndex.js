@@ -16,6 +16,11 @@ import { getExcludedAnnotationIds } from "./excludedAnnotationIds.js";
 // businessObjects: the live objects of the listing; rels: its live
 // relsBusinessObjectAnnotation rows.
 // => {styles: [{businessObjectId, label, color, fillType}] (tree order),
+//     nodes: [{businessObjectId, label, parentId, isHeader, hiddenInLegend}]
+//       — every object, titles included, in tree order (legend block:
+//       parents of the listed objects, buildBusinessObjectLegendItems);
+//       isHeader: a title or a unit-less row — a legend group title when it
+//       is only the parent of listed objects,
 //     styleIndexesByAnnotationId: Map<annotationId, number[]>,
 //     templateEntriesByTemplateId: Map<templateId, [{index, excludedIds}]>}
 export default function buildBusinessObjectLegendIndex({
@@ -23,11 +28,19 @@ export default function buildBusinessObjectLegendIndex({
   rels,
 } = {}) {
   const styles = [];
+  const nodes = [];
   const indexByObjectId = new Map();
   const templateEntriesByTemplateId = new Map();
 
   buildBusinessObjectsTree(businessObjects ?? []).forEach(
     ({ businessObject }) => {
+      nodes.push({
+        businessObjectId: businessObject.id,
+        label: businessObject.label ?? "",
+        parentId: businessObject.parentId ?? null,
+        isHeader: Boolean(businessObject.isTitle) || !businessObject.unit,
+        hiddenInLegend: Boolean(businessObject.hiddenInLegend),
+      });
       if (businessObject.isTitle) return;
       const index = styles.length;
       indexByObjectId.set(businessObject.id, index);
@@ -60,7 +73,12 @@ export default function buildBusinessObjectLegendIndex({
     else if (!indexes.includes(index)) indexes.push(index);
   });
 
-  return { styles, styleIndexesByAnnotationId, templateEntriesByTemplateId };
+  return {
+    styles,
+    nodes,
+    styleIndexesByAnnotationId,
+    templateEntriesByTemplateId,
+  };
 }
 
 // Legend styles applying to an annotation, in tree order of their objects

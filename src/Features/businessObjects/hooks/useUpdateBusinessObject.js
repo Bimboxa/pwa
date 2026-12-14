@@ -65,12 +65,16 @@ export default function useUpdateBusinessObject() {
       // true hides the « annotation + » (picking mode) button of the tree
       // row — « Désactiver le bouton relier » in the properties panel
       linkingDisabled,
+      // true drops the object from the legend block (capture legend editor)
+      hiddenInLegend,
     } = {}
   ) => {
     const updates = {};
     if (label != null) updates.label = label;
     if (linkingDisabled !== undefined)
       updates.linkingDisabled = Boolean(linkingDisabled);
+    if (hiddenInLegend !== undefined)
+      updates.hiddenInLegend = Boolean(hiddenInLegend);
     if (color != null) updates.color = color;
     if (fillType != null) updates.fillType = fillType;
     if (description != null) updates.description = description;

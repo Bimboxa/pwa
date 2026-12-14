@@ -85,6 +85,7 @@ import dimPhaseOldAnnotations from "Features/phasing/utils/dimPhaseOldAnnotation
 import useBusinessObjectLegendIndex from "Features/businessObjects/hooks/useBusinessObjectLegendIndex";
 import applyBusinessObjectLegend from "Features/businessObjects/utils/applyBusinessObjectLegend";
 import buildBusinessObjectLegendItems from "Features/businessObjects/utils/buildBusinessObjectLegendItems";
+import filterHiddenLegendItems from "Features/legend/utils/filterHiddenLegendItems";
 import useUpdateAnnotation from "Features/annotations/hooks/useUpdateAnnotation";
 import applyLayerStackingToAnnotations from "Features/annotations/utils/applyLayerStackingToAnnotations";
 import applyOpeningOnPolygon from "Features/annotations/utils/applyOpeningOnPolygon";
@@ -940,16 +941,25 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       ? (s.listings.listingsById?.[s.viewers.legendListingId]?.name ?? null)
       : null
   );
-  const legendItems = useMemo(
+  // (with the objects hidden in the legend, tagged: capture legend editor)
+  const businessObjectLegendItems = useMemo(
     () =>
       legendIndex
         ? buildBusinessObjectLegendItems({
             index: legendIndex,
             annotations,
             listingName: legendListingName,
+            includeHiddenInLegend: true,
           })
+        : null,
+    [legendIndex, annotations, legendListingName]
+  );
+  const legendItems = useMemo(
+    () =>
+      businessObjectLegendItems
+        ? filterHiddenLegendItems(businessObjectLegendItems)
         : templateLegendItems,
-    [legendIndex, annotations, legendListingName, templateLegendItems]
+    [businessObjectLegendItems, templateLegendItems]
   );
   const legendFormat = useSelector((s) => s.mapEditor.legendFormat);
   const legendQtiesById = useAnnotationTemplateQtiesByIdForBaseMap(baseMap?.id);
@@ -3941,7 +3951,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             <ImageModeOverlay
               viewportWidth={bounds.width}
               viewportHeight={bounds.height}
-              legendItems={imageModeLegendItems}
+              legendItems={businessObjectLegendItems ?? imageModeLegendItems}
               spriteImage={spriteImage}
               qtiesById={legendQtiesById}
               imageAnnotations={imageAnnotations}

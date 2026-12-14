@@ -33,10 +33,13 @@ import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 // `filterByBaseMapIds` (array): same narrowing on the base maps the host
 // resolved itself (the popper's quantities base maps, whose rule also knows
 // the SCOPE grid) — wins over `filterByDisplayedBaseMaps`.
+// `enabled: false` skips the annotations and part links queries (hosts
+// mounted without a listing).
 export default function useBusinessObjectQties({
   listingId,
   filterByDisplayedBaseMaps = false,
   filterByBaseMapIds = null,
+  enabled = true,
 } = {}) {
   // data
 
@@ -52,10 +55,11 @@ export default function useBusinessObjectQties({
   const { value: rels } = useRelsBusinessObjectAnnotation({ listingId });
   const { value: businessObjects } = useBusinessObjects({ listingId });
   // "Lien par partie": measured faces / edges linked to the objects
-  const partLinks = useBusinessObjectPartLinks({ listingId });
+  const partLinks = useBusinessObjectPartLinks({ listingId, enabled });
 
   const annotations = useAnnotationsV2({
     caller: "useBusinessObjectQties",
+    enabled,
     withQties: true,
     ignoreSolo: true,
     keepHiddenTemplates: true,

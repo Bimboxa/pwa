@@ -154,3 +154,52 @@ test("legend items: one per object shown on the plan, tree order", () => {
     []
   );
 });
+
+test("legend items: parents as group titles, hidden objects dropped", () => {
+  const tree = buildBusinessObjectLegendIndex({
+    businessObjects: [
+      { id: "g", label: "Gorge", unit: "ML", sortIndex: 0 },
+      { id: "t", label: "Surface", isTitle: true, sortIndex: 1 },
+      { id: "s1", label: "S1", unit: "M2", parentId: "t", sortIndex: 0 },
+      {
+        id: "s2",
+        label: "S2",
+        unit: "M2",
+        parentId: "t",
+        sortIndex: 1,
+        hiddenInLegend: true,
+      },
+      { id: "p", label: "Parent", unit: "M2", sortIndex: 2 },
+      { id: "c", label: "Child", unit: "M2", parentId: "p", sortIndex: 0 },
+    ],
+    rels: [
+      { businessObjectId: "g", annotationId: "a1" },
+      { businessObjectId: "s1", annotationId: "a1" },
+      { businessObjectId: "s2", annotationId: "a1" },
+      { businessObjectId: "c", annotationId: "a1" },
+    ],
+  });
+  const read = (options) =>
+    buildBusinessObjectLegendItems({
+      index: tree,
+      annotations: [{ id: "a1" }],
+      ...options,
+    }).map((i) => i.id ?? `${i.type}:${i.name ?? ""}`);
+  assert.deepEqual(read(), [
+    "g",
+    "groupLabel:Surface",
+    "s1",
+    "groupDivider:",
+    "p",
+    "c",
+  ]);
+  assert.deepEqual(read({ includeHiddenInLegend: true }), [
+    "g",
+    "groupLabel:Surface",
+    "s1",
+    "s2",
+    "groupDivider:",
+    "p",
+    "c",
+  ]);
+});
