@@ -14,14 +14,15 @@ import db from "App/db/db";
 import useUpdateBusinessObject from "../hooks/useUpdateBusinessObject";
 import useLinkAnnotationsToBusinessObject from "../hooks/useLinkAnnotationsToBusinessObject";
 import useLinkTemplatesToBusinessObject from "../hooks/useLinkTemplatesToBusinessObject";
+import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import CardBusinessObjectTemplateQty from "./CardBusinessObjectTemplateQty";
 import DialogLinkBusinessObjectAnnotations from "./DialogLinkBusinessObjectAnnotations";
 import MenuBusinessObjectLinkTools from "./MenuBusinessObjectLinkTools";
 import SectionBusinessObjectPartLinks from "./SectionBusinessObjectPartLinks";
-import SectionBusinessObjectTagLinks from "./SectionBusinessObjectTagLinks";
 
+import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 import getBusinessObjectQtiesByTemplate from "../utils/getBusinessObjectQtiesByTemplate";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
 import getBusinessObjectQtyGap from "../utils/getBusinessObjectQtyGap";
@@ -42,18 +43,25 @@ function getRefQtyText(refQty) {
 }
 
 // Content of the "Quantités" tab of the business object properties: the
-// quantity summary (computed from the annotations feeding the object,
-// reference quantity — editable, saved on blur — and gap — absolute +
-// percentage) then one card per annotation template
-// (CardBusinessObjectTemplateQty). Under the "Annotations liées" heading: the
-// "Relier" tools button (MenuBusinessObjectLinkTools: by template, by
-// annotation, by face / edge, each in inclusion / exclusion — "par gabarit":
+// quantity summary (computed quantity — the SAME rollup as the objects tree,
+// computeBusinessObjectQties: the annotations feeding the object plus its
+// part links —, reference quantity — editable, saved on blur — and gap —
+// absolute + percentage), the "Relier" tools button
+// (MenuBusinessObjectLinkTools: by template, by annotation, by face / edge,
+// each in inclusion / exclusion — "par gabarit":
 // DialogLinkBusinessObjectAnnotations, whole-template link,
-// businessObject.linkedTemplateIds; "par annotation": picking mode, rels)
-// then the "Configuration par tag" card (SectionBusinessObjectTagLinks;
-// onSyncTagLinks / onOpenTagLinks). The cards cover every annotation
-// feeding the object, the MAIN ones ("Localisation") included — the rollup
-// counts both.
+// businessObject.linkedTemplateIds; "par annotation": picking mode, rels —
+// the "Sélection" tool is on the object's row only: this panel shows while
+// the object is the selection), then what is linked,
+// from the widest link to the most precise, one heading each:
+// - "Gabarits liés": one card per template linked by template;
+// - "Annotations liées": one card per template of the annotations linked one
+//   by one (CardBusinessObjectTemplateQty);
+// - "Faces liées" / "Arêtes liées": the part links
+//   (SectionBusinessObjectPartLinks).
+// The cards cover every annotation feeding the object, the MAIN ones
+// ("Localisation") included — the rollup counts both. The "Configuration par
+// tag" card lives in the "Infos" tab.
 // linkedRows: [{annotation, rel | null, byAnnotation, byTemplate}]
 // (resolveBusinessObjectAnnotationLinks); annotations: every annotation in
 // scope (for the "link all" action and the template picker); unit: the unit
@@ -69,8 +77,6 @@ export default function SectionBusinessObjectQuantities({
   spriteImage,
   emptyLabel,
   onOpenTemplate,
-  onSyncTagLinks,
-  onOpenTagLinks,
 }) {
   const dispatch = useDispatch();
 
@@ -79,13 +85,24 @@ export default function SectionBusinessObjectQuantities({
   const computedS = "Quantité calculée";
   const refS = "Quantité de référence";
   const gapS = "Écart";
-  const templatesS = "Annotations liées";
+  const templatesS = "Gabarits liés";
+  const noTemplateS = "Aucun gabarit lié";
+  const annotationsS = "Annotations liées";
+  const facesS = "Faces liées";
+  const noFaceS = "Aucune face liée";
+  const edgesS = "Arêtes liées";
+  const noEdgeS = "Aucune arête liée";
 
   // data
 
   const updateBusinessObject = useUpdateBusinessObject();
   const linkAnnotations = useLinkAnnotationsToBusinessObject();
   const { linkTemplates, unlinkTemplate } = useLinkTemplatesToBusinessObject();
+  // "Lien par partie": measured faces / edges linked to the object
+  const partLinks = useBusinessObjectPartLinks({
+    businessObjectId: businessObject?.id,
+    enabled: Boolean(businessObject?.id),
+  });
 
   // state — reference quantity text ("" = none), committed on blur
 
@@ -176,16 +193,26 @@ export default function SectionBusinessObjectQuantities({
   const format = (value) =>
     `${formatBusinessObjectNumber(value, 1)} ${unitLabel}`;
 
-  const total = useMemo(() => {
-    if (rows.length === 0) return getBusinessObjectQtyValue(unit, {});
-    return rows.reduce((sum, row) => {
-      const value = getBusinessObjectQtyValue(unit, row.qties);
-      return value == null ? sum : (sum ?? 0) + value;
-    }, null);
-  }, [rows, unit]);
+  // same rollup as the objects tree (useBusinessObjectQties): annotations
+  // feeding the object + part links, precedence rule and formulas applied
+  const objectQties = useMemo(
+    () =>
+      computeBusinessObjectQties({
+        rels: (linkedRows ?? []).map(({ rel }) => rel).filter(Boolean),
+        annotations,
+        businessObjects: [businessObject],
+        partLinks,
+      }).qtiesByObjectId[businessObject.id] ?? null,
+    [linkedRows, annotations, businessObject, partLinks]
+  );
+  const total = getBusinessObjectQtyValue(unit, objectQties ?? {});
 
   const refQty = businessObject.refQty;
-  const gap = rows.length > 0 ? getBusinessObjectQtyGap(total, refQty) : null;
+  const gap = objectQties ? getBusinessObjectQtyGap(total, refQty) : null;
+
+  // cards: templates linked as a whole, then annotations linked one by one
+  const templateRows = rows.filter((row) => row.isLinkedByTemplate);
+  const annotationRows = rows.filter((row) => !row.isLinkedByTemplate);
 
   let gapValueS = "-";
   if (gap) {
@@ -368,48 +395,82 @@ export default function SectionBusinessObjectQuantities({
         ))}
       </WhiteSectionGeneric>
 
-      {/* heading + link split button + tag configuration */}
-      <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
-        {templatesS}
-      </Typography>
+      {/* link tools */}
       <MenuBusinessObjectLinkTools onRun={handleRunLinkTool} />
-      <SectionBusinessObjectPartLinks businessObject={businessObject} />
-      <SectionBusinessObjectTagLinks
+
+      {/* what is linked, from the widest link to the most precise */}
+      {[
+        { key: "T", title: templatesS, list: templateRows, empty: noTemplateS },
+        {
+          key: "A",
+          title: annotationsS,
+          list: annotationRows,
+          empty: emptyLabel,
+        },
+      ].map(({ key, title, list, empty }) => [
+        <Typography
+          key={`${key}-title`}
+          variant="body2"
+          sx={{ fontWeight: 600, mt: 0.5 }}
+        >
+          {list.length > 0 ? `${title} (${list.length})` : title}
+        </Typography>,
+        list.length === 0 ? (
+          <Typography
+            key={`${key}-empty`}
+            variant="body2"
+            color="text.secondary"
+          >
+            {empty}
+          </Typography>
+        ) : (
+          list.map((row) => (
+            <CardBusinessObjectTemplateQty
+              key={row.annotationTemplateId ?? "none"}
+              row={row}
+              template={annotationTemplateById[row.annotationTemplateId]}
+              unit={unit}
+              unlinkedCount={
+                unlinkedIdsByKey[getQtyFormulaKey(row.annotationTemplateId)]
+                  ?.length ?? 0
+              }
+              excludedCount={
+                excludedIdsByKey[getQtyFormulaKey(row.annotationTemplateId)]
+                  ?.length ?? 0
+              }
+              spriteImage={spriteImage}
+              view3d={getTemplateView3d(
+                businessObject,
+                row.annotationTemplateId
+              )}
+              onFormulaChange={handleFormulaChange}
+              onView3dChange={handleView3dChange}
+              onLinkAll={handleLinkAll}
+              onUnlinkAll={handleUnlinkAll}
+              onOpen={(r) =>
+                onOpenTemplate(getQtyFormulaKey(r.annotationTemplateId))
+              }
+            />
+          ))
+        ),
+      ])}
+
+      <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
+        {facesS}
+      </Typography>
+      <SectionBusinessObjectPartLinks
         businessObject={businessObject}
-        onSync={onSyncTagLinks}
-        onOpen={onOpenTagLinks}
+        partType="FACE"
+        emptyLabel={noFaceS}
       />
-      {rows.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          {emptyLabel}
-        </Typography>
-      ) : (
-        rows.map((row) => (
-          <CardBusinessObjectTemplateQty
-            key={row.annotationTemplateId ?? "none"}
-            row={row}
-            template={annotationTemplateById[row.annotationTemplateId]}
-            unit={unit}
-            unlinkedCount={
-              unlinkedIdsByKey[getQtyFormulaKey(row.annotationTemplateId)]
-                ?.length ?? 0
-            }
-            excludedCount={
-              excludedIdsByKey[getQtyFormulaKey(row.annotationTemplateId)]
-                ?.length ?? 0
-            }
-            spriteImage={spriteImage}
-            view3d={getTemplateView3d(businessObject, row.annotationTemplateId)}
-            onFormulaChange={handleFormulaChange}
-            onView3dChange={handleView3dChange}
-            onLinkAll={handleLinkAll}
-            onUnlinkAll={handleUnlinkAll}
-            onOpen={(r) =>
-              onOpenTemplate(getQtyFormulaKey(r.annotationTemplateId))
-            }
-          />
-        ))
-      )}
+      <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
+        {edgesS}
+      </Typography>
+      <SectionBusinessObjectPartLinks
+        businessObject={businessObject}
+        partType="EDGE"
+        emptyLabel={noEdgeS}
+      />
 
       {openLinkDialog && (
         <DialogLinkBusinessObjectAnnotations

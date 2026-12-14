@@ -82,6 +82,7 @@ export default async function toggleBusinessObjectPartLinkService({
   metrics,
   projectId,
   scopeId,
+  ensure = false,
 }) {
   const refuse = (reason) => ({ action: null, id: null, reason });
 
@@ -121,6 +122,7 @@ export default async function toggleBusinessObjectPartLinkService({
     matches,
     mode: linkMode,
     hostFeedsObject,
+    ensure,
   });
   if (!action) return refuse(reason);
 

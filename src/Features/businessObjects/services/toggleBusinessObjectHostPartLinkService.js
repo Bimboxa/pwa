@@ -44,6 +44,7 @@ export default async function toggleBusinessObjectHostPartLinkService({
   mode,
   projectId,
   scopeId,
+  ensure = false,
 }) {
   const refuse = (reason) => ({ action: null, id: null, reason });
   if (!hostId || !partKey) return refuse("NO_CANDIDATE");
@@ -85,6 +86,7 @@ export default async function toggleBusinessObjectHostPartLinkService({
     matches,
     mode: linkMode,
     hostFeedsObject,
+    ensure,
   });
   if (!action) return refuse(reason);
 

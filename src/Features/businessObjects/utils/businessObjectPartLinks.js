@@ -70,10 +70,15 @@ export function planBusinessObjectPartToggle({
   matches,
   mode,
   hostFeedsObject,
+  ensure = false,
 }) {
   const list = matches ?? [];
   const deleteIds = list.map((row) => row.id);
   if (list.some((row) => getPartLinkMode(row) === mode)) {
+    // ensure ("Sélection" tool): the part is SET to the flavour — a part
+    // already there is left as it is, never toggled off
+    if (ensure)
+      return { action: null, deleteIds: [], add: false, reason: "ALREADY_SET" };
     return { action: "REMOVED", deleteIds, add: false };
   }
   const refusal =

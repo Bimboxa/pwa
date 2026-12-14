@@ -1,4 +1,9 @@
-import { Brush, Category, FormatPaint } from "@mui/icons-material";
+import {
+  Brush,
+  Category,
+  FormatPaint,
+  HighlightAlt,
+} from "@mui/icons-material";
 
 import IconAnnotationLinkAdd from "Features/icons/IconAnnotationLinkAdd";
 import IconAnnotationLinkRemove from "Features/icons/IconAnnotationLinkRemove";
@@ -10,8 +15,19 @@ import { LINK_TOOL } from "../utils/linkToolSelectors";
 // is armed, from the widest to the most precise, inclusion then exclusion.
 //   key: getLinkToolKey (utils/linkToolSelectors);
 //   tool / mode / partType: the setLinkingBusinessObjectId payload;
-//   isExclusion: drawn with a « − » badge.
+//   isExclusion: drawn with a « − » badge;
+//   isAction: not a picking tool — it applies at once to what is selected in
+//   the editor (linkSelectionToBusinessObjectService), nothing is armed.
 export const LINK_TOOLS = [
+  {
+    key: "LINK:SELECTION",
+    tool: LINK_TOOL.SELECTION,
+    mode: "LINK",
+    isAction: true,
+    label: "Lier la sélection",
+    helper: "Annotations, segments, faces ou arêtes sélectionnés",
+    Icon: HighlightAlt,
+  },
   {
     key: "LINK:TEMPLATE",
     tool: LINK_TOOL.TEMPLATE,
@@ -45,6 +61,16 @@ export const LINK_TOOLS = [
     label: "Pinceau — lier une arête",
     helper: "Clic sur une arête d'annotation",
     Icon: Brush,
+  },
+  {
+    key: "EXCLUDE:SELECTION",
+    tool: LINK_TOOL.SELECTION,
+    mode: "EXCLUDE",
+    isAction: true,
+    isExclusion: true,
+    label: "Exclure la sélection",
+    helper: "Annotations, segments, faces ou arêtes sélectionnés",
+    Icon: HighlightAlt,
   },
   {
     key: "EXCLUDE:TEMPLATE",
