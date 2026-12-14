@@ -20,6 +20,7 @@ const EMPTY_RESULT = {
   idSet: EMPTY_SET,
   view3dByAnnotationId: EMPTY_MAP,
   templateIdSet: EMPTY_SET,
+  objectIdSet: EMPTY_SET,
 };
 
 // Annotations feeding the given business object OR any of its descendants:
@@ -42,6 +43,9 @@ const EMPTY_RESULT = {
 //                          too (businessObjectTemplatePaintedParts), so they
 //                          stay in the solo whatever their host
 //                          (getMeshPaintVisibility).
+//   objectIdSet          — Set<businessObjectId>: the object and its
+//                          descendants (the part links drawn while it is
+//                          solo, useDisplayedBusinessObjectPartLinks).
 //   view3dByAnnotationId — Map<annotationId, view> for the annotations whose
 //                          (object, template) pair has a NON-default
 //                          "Affichage 3D" (utils/templateView3d); the 3D
@@ -157,7 +161,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
           result.push(row.hostAnnotationId);
       });
     }
-    return { ids: result, entries, templateIds };
+    return { ids: result, entries, templateIds, objectIds: ids };
   }, [
     businessObjectId,
     relsUpdatedAt,
@@ -166,10 +170,10 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   ]);
 
   return useMemo(() => {
-    if (!result?.ids?.length && !result?.templateIds?.length)
-      return EMPTY_RESULT;
+    if (!result) return EMPTY_RESULT;
     return {
-      idSet: new Set(result.ids),
+      objectIdSet: new Set(result.objectIds),
+      idSet: result.ids.length ? new Set(result.ids) : EMPTY_SET,
       templateIdSet: result.templateIds.length
         ? new Set(result.templateIds)
         : EMPTY_SET,
