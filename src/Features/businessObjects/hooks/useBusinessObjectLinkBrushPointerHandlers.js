@@ -25,9 +25,14 @@ import {
   setMeshBrushOverlay,
 } from "Features/meshPaint/js/meshBrushOverlayStore";
 import { createMeshBrushPicker } from "Features/meshPaint/services/meshBrushPick";
+import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
 import clipPaintGeometry from "Features/meshPaint/utils/clipPaintGeometry";
 import findMeshPaintMatches from "Features/meshPaint/utils/findMeshPaintMatches";
 import getMeshPaintMetrics from "Features/meshPaint/utils/getMeshPaintMetrics";
+import {
+  localGeometryToPaint,
+  paintGeometryToLocal,
+} from "Features/meshPaint/utils/meshPaintFrame";
 import {
   PAINT_REFUSAL,
   getPaintRefusalLabel,
@@ -36,10 +41,13 @@ import triangulatePaintFace from "Features/meshPaint/utils/triangulatePaintFace"
 import { buildStippleOverlayFromPositions } from "Features/threedEditor/js/utilsAnnotationsManager/faceHoverHighlight";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 
+import getLinkBrushEdgeScopeParts from "../services/getLinkBrushEdgeScopeParts";
 import toggleBusinessObjectPartLinkService from "../services/toggleBusinessObjectPartLinkService";
+import toggleBusinessObjectPartLinksScopeService from "../services/toggleBusinessObjectPartLinksScopeService";
 import {
   PART_LINK_MODE,
   isAnnotationFeedingBusinessObject,
+  planBusinessObjectPartScope,
   planBusinessObjectPartToggle,
 } from "../utils/businessObjectPartLinks";
 import { selectLinkBrushPartType } from "../utils/linkToolSelectors";
@@ -110,9 +118,22 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
   );
   const projectId = useSelector((s) => s.projects.selectedProjectId);
   const scopeId = useSelector((s) => s.scopes.selectedScopeId);
-  const smoothAngleDeg = useSelector(
+  const faceSelectionAngleDeg = useSelector(
     (s) => s.threedEditor.faceSelectionAngleDeg
   );
+  // Edge scope (ToggleEdgeScope, shared with the « Pinceau »): what ONE click
+  // on an edge covers — the segment, the continuous edges, every edge of the
+  // annotation. « Segment »: straight edges only.
+  const edgeScopeMode = useSelector((s) =>
+    partType === MESH_PAINT_PART_TYPES.EDGE
+      ? s.mapEditor.edgeScopeMode
+      : EDGE_SCOPE_MODES.SEGMENT
+  );
+  const smoothAngleDeg =
+    partType === MESH_PAINT_PART_TYPES.EDGE &&
+    edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
+      ? 0
+      : faceSelectionAngleDeg;
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
@@ -161,6 +182,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
       paintRowsById,
       isReadOnly,
       smoothAngleDeg,
+      edgeScopeMode,
     };
   }, [
     projectId,
@@ -172,13 +194,21 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
     paintRowsById,
     isReadOnly,
     smoothAngleDeg,
+    edgeScopeMode,
   ]);
 
   // Links / object / flavour changed: the helper and the preview follow (a
   // click just linked the part: « Inclure » becomes « Retirer »).
   useEffect(() => {
     refreshRef.current?.();
-  }, [mode, businessObject, relAnnotationIdSet, linkRows, smoothAngleDeg]);
+  }, [
+    mode,
+    businessObject,
+    relAnnotationIdSet,
+    linkRows,
+    smoothAngleDeg,
+    edgeScopeMode,
+  ]);
 
   useEffect(() => {
     if (!partType || !businessObjectId) return undefined;
@@ -220,6 +250,39 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         requestRender();
       }
       preview.key = null;
+    }
+
+    // Edge scope « continuous » / « annotation »: the edges ONE click covers
+    // (null: the plain click stands). Listed once per hovered edge.
+    const scopeCache = { key: null, value: null, generation: 0 };
+    function getScopeParts(picked, candidate) {
+      const data = dataRef.current;
+      if (isFace || data.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT)
+        return null;
+      const n =
+        data.edgeScopeMode === EDGE_SCOPE_MODES.CONTINUOUS
+          ? picked.hitNormal
+          : null;
+      const faceKey = n
+        ? [n.x, n.y, n.z].map((value) => value.toFixed(2)).join(",")
+        : "";
+      const key = `${picked.previewKey ?? picked.paintId}|${
+        data.smoothAngleDeg
+      }|${data.edgeScopeMode}|${faceKey}`;
+      if (scopeCache.key !== key) {
+        scopeCache.key = key;
+        scopeCache.generation += 1;
+        scopeCache.value = getLinkBrushEdgeScopeParts({
+          sceneManager,
+          hostId: candidate.hostAnnotationId,
+          baseMapId: candidate.baseMapId,
+          clickedPart: picked.localGeometry,
+          smoothAngleDeg: data.smoothAngleDeg,
+          edgeScopeMode: data.edgeScopeMode,
+          hitNormal: picked.hitNormal ?? null,
+        });
+      }
+      return scopeCache.value;
     }
 
     // Picked part + what a click does on it.
@@ -279,13 +342,77 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
       });
       if (!action) return refused(reason, LINK_REFUSAL_LABELS[reason]);
 
-      return {
+      const target = {
         ...picked,
         previewKey: picked.previewKey ?? `P:${picked.paintId}`,
         candidate,
         metrics,
         action,
       };
+
+      // edge scope: the other edges the click covers
+      const scoped = getScopeParts(picked, candidate);
+      if (scoped?.tooMany && action !== "REMOVED")
+        return refused(PAINT_REFUSAL.TOO_MANY_PARTS);
+      if (!scoped?.parts?.length) return target;
+      const toItem = (item) => ({
+        ...item,
+        matches: rows.length
+          ? findMeshPaintMatches({ candidate: item.candidate, rows, metrics })
+          : [],
+      });
+      const others = scoped.parts
+        .map((local) => {
+          const geometry = localGeometryToPaint(partType, local, metrics);
+          return geometry
+            ? {
+                local,
+                candidate: {
+                  partType,
+                  hostAnnotationId: candidate.hostAnnotationId,
+                  baseMapId: candidate.baseMapId,
+                  geometry,
+                  geomHash: scoped.hash,
+                },
+              }
+            : null;
+        })
+        .filter(Boolean);
+      // the clicked edge is one of the listed ones: it goes first, once
+      const clickedTwins = new Set(
+        findMeshPaintMatches({
+          candidate,
+          rows: others.map((item, index) => ({ ...item.candidate, id: index })),
+          metrics,
+        }).map((row) => row.id)
+      );
+      const items = [
+        { local: picked.localGeometry, candidate },
+        ...others.filter((item, index) => !clickedTwins.has(index)),
+      ].map(toItem);
+      const plan = planBusinessObjectPartScope({
+        items,
+        mode: data.mode,
+        hostFeedsObject,
+      });
+      if (!plan.action) return target;
+      const rowsById = new Map(rows.map((row) => [row.id, row]));
+      target.scope = {
+        candidates: items.map((item) => item.candidate),
+        // what the preview shows: the edges written, or the links removed
+        locals:
+          plan.action === "REMOVED"
+            ? plan.deleteIds
+                .map((id) => rowsById.get(id))
+                .filter(Boolean)
+                .map((row) =>
+                  paintGeometryToLocal(row.partType, row.geometry, metrics)
+                )
+                .filter(Boolean)
+            : plan.add.map((item) => item.local),
+        key: `S${scopeCache.generation}:${plan.add.length}:${plan.deleteIds.length}`,
+      };
+      return target;
     }
 
     function buildPreview(target, color) {
@@ -300,7 +427,7 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         target.localGeometry,
         target.clip
       );
-      if (!shown) return null;
+      if (!shown && !target.scope) return null;
 
       if (isFace) {
         const positions = triangulatePaintFace(shown, {
@@ -322,11 +449,19 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         });
       }
 
+      // edge scope: every edge the click covers
+      const shownEdges = target.scope
+        ? target.scope.locals
+            .map((local) => clipPaintGeometry(partType, local, target.clip))
+            .filter(Boolean)
+        : [shown];
       const positions = [];
-      for (const segment of shown.segments ?? []) {
-        for (const p of segment) {
-          v.set(p.x, p.y, p.z).applyMatrix4(matrix);
-          positions.push(v.x, v.y, v.z);
+      for (const edge of shownEdges) {
+        for (const segment of edge.segments ?? []) {
+          for (const p of segment) {
+            v.set(p.x, p.y, p.z).applyMatrix4(matrix);
+            positions.push(v.x, v.y, v.z);
+          }
         }
       }
       if (positions.length < 6) return null;
@@ -352,7 +487,9 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
           : data.businessObject?.color || DEFAULT_COLOR
         : null;
       const key = actionable
-        ? `${target.previewKey}|${target.action}|${color}`
+        ? `${target.previewKey}|${target.action}|${color}|${
+            target.scope?.key ?? ""
+          }`
         : null;
       if (key === preview.key) return;
       disposePreview();
@@ -379,11 +516,13 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
         label = target.label;
         tone = "REFUSED";
       } else if (target.action === "REMOVED") {
-        label = "Retirer";
+        label = target.scope ? "Retirer tout" : "Retirer";
         tone = "REMOVE";
       } else {
         const isExclude = dataRef.current.mode === PART_LINK_MODE.EXCLUDE;
-        label = `${isExclude ? "Exclure" : "Inclure"} ${partS}`;
+        label = `${isExclude ? "Exclure" : "Inclure"} ${
+          target.scope ? "les arêtes" : partS
+        }`;
         tone = target.action === "REPLACED" ? "REPLACE" : "PAINT";
       }
       const rect = dom.getBoundingClientRect();
@@ -421,14 +560,22 @@ export default function useBusinessObjectLinkBrushPointerHandlers() {
       const data = dataRef.current;
       queue = queue.then(async () => {
         try {
-          const result = await toggleBusinessObjectPartLinkService({
-            candidate: target.candidate,
+          const args = {
             businessObjectId,
             mode: data.mode,
             metrics: target.metrics,
             projectId: data.projectId,
             scopeId: data.scopeId,
-          });
+          };
+          const result = target.scope
+            ? await toggleBusinessObjectPartLinksScopeService({
+                ...args,
+                candidates: target.scope.candidates,
+              })
+            : await toggleBusinessObjectPartLinkService({
+                ...args,
+                candidate: target.candidate,
+              });
           if (!result?.action && result?.reason) {
             dispatch(
               setToaster({

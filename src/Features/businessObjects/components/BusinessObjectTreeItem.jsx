@@ -182,6 +182,9 @@ export default function BusinessObjectTreeItem({
   const isTitle = Boolean(businessObject.isTitle);
 
   const linkedCount = linkedAnnotations?.length ?? 0;
+  // an object fed by part links only (faces / edges of annotations linked to
+  // ANOTHER object, or to none) has quantities and no linked annotation
+  const hasComputedQties = linkedCount > 0 || Boolean(qties);
   // "located" object: main annotation(s), one per base map
   const locatedBaseMapsCount = new Set(
     (mainRels ?? []).map((r) => r.baseMapId ?? "")
@@ -248,7 +251,7 @@ export default function BusinessObjectTreeItem({
         : `Voir les ${documentRels.length} passages liés dans les documents`;
   const drillS = "Voir le contenu";
   const qtyLabel =
-    hasQuantities && linkedCount > 0
+    hasQuantities && hasComputedQties
       ? getBusinessObjectQtyLabel(
           hasHoursBudget
             ? getHoursRatioUnit(businessObject)
@@ -291,7 +294,7 @@ export default function BusinessObjectTreeItem({
   const rightLabelMuted = !hasHoursBudget && !qtyLabel;
   // gap between the computed quantity and the reference one (> 5 %)
   const computedQty =
-    hasQuantities && !hasHoursBudget && linkedCount > 0
+    hasQuantities && !hasHoursBudget && hasComputedQties
       ? getBusinessObjectQtyValue(businessObject.unit, qties)
       : null;
   const qtyGap = getBusinessObjectQtyGap(computedQty, businessObject.refQty);

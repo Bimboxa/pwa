@@ -98,6 +98,50 @@ export function planBusinessObjectPartToggle({
   };
 }
 
+// What ONE brush click does on SEVERAL parts of a host (edge scope of the
+// link brush: the continuous edges, or every edge of the annotation).
+// items: [{candidate, matches, ...}] — the clicked part FIRST, then the other
+// parts of the scope; matches: the object's own links at each place.
+// The clicked part decides (planBusinessObjectPartToggle):
+// - REMOVED: the links of the armed mode go on every part of the scope;
+// - ADDED / REPLACED: every part of the scope is SET to the armed mode — a
+//   part already there is left alone, a link of the other mode is replaced.
+// => {action, reason?, add: items to write, deleteIds}
+export function planBusinessObjectPartScope({ items, mode, hostFeedsObject }) {
+  const none = { action: null, add: [], deleteIds: [] };
+  const list = (items ?? []).filter((item) => item?.candidate);
+  if (list.length === 0) return none;
+  const clicked = planBusinessObjectPartToggle({
+    matches: list[0].matches,
+    mode,
+    hostFeedsObject,
+  });
+  if (!clicked.action) return { ...none, reason: clicked.reason };
+
+  const deleteIds = new Set();
+  if (clicked.action === "REMOVED") {
+    list.forEach((item) =>
+      (item.matches ?? []).forEach((row) => {
+        if (getPartLinkMode(row) === mode) deleteIds.add(row.id);
+      })
+    );
+    return { action: "REMOVED", add: [], deleteIds: [...deleteIds] };
+  }
+  const add = [];
+  list.forEach((item) => {
+    const plan = planBusinessObjectPartToggle({
+      matches: item.matches,
+      mode,
+      hostFeedsObject,
+      ensure: true,
+    });
+    if (!plan.action) return;
+    plan.deleteIds.forEach((id) => deleteIds.add(id));
+    add.push(item);
+  });
+  return { action: clicked.action, add, deleteIds: [...deleteIds] };
+}
+
 // Signed quantities of the part links of ONE object, per precedence rule.
 // parts: [{annotationId (host), mode, partType, surface, length, counted}]
 // (measured upstream, `counted: false` for an orphan / unmeasured part);

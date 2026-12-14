@@ -29,6 +29,7 @@ import SectionShortcutHelpers from "Features/annotations/components/SectionShort
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
+import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
 import useRelsBusinessObjectAnnotation from "../hooks/useRelsBusinessObjectAnnotation";
 import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
 
@@ -182,6 +183,9 @@ export default function PopperLinkBusinessObjectHelper() {
     ? "Quitter le mode exclusion"
     : "Quitter le mode liaison";
 
+  // the edge scope is read by the 3D brush only: a 2D click links one segment
+  const isMapViewer = useSelector((s) => s.viewers.selectedViewerKey === "MAP");
+
   // handlers
 
   function handleExit() {
@@ -333,6 +337,11 @@ export default function PopperLinkBusinessObjectHelper() {
                 {edgesS}
               </ToggleButton>
             </ToggleButtonGroup>
+          )}
+          {/* what one click on an edge covers — the « Pinceau »'s own toggle
+              (same setting): segment / continuous edges / whole annotation */}
+          {isBrush && linkingPartType === "EDGE" && !isMapViewer && (
+            <ToggleEdgeScope />
           )}
         </Box>
 

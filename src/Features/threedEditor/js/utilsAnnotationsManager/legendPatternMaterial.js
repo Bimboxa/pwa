@@ -34,15 +34,26 @@ const TINT_ALPHA = 0.18;
 // canvases: one per distinct superposition of styles).
 const cache = new Map();
 
-function drawTile(blend) {
+// Opacity of a plain fill in an overlay tile: what is under stays readable.
+const OVERLAY_SOLID_ALPHA = 0.7;
+
+// isOverlay: tile of a face overlay — no white ground, so the style of the
+// host under it (its own legend texture) shows through: the two superpose.
+function drawTile(blend, isOverlay = false) {
   const canvas = document.createElement("canvas");
   canvas.width = TILE_PX;
   canvas.height = TILE_PX;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, TILE_PX, TILE_PX);
-  ctx.globalAlpha = blend.hasSolid ? 1 : TINT_ALPHA;
+  if (!isOverlay) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, TILE_PX, TILE_PX);
+  }
+  ctx.globalAlpha = blend.hasSolid
+    ? isOverlay
+      ? OVERLAY_SOLID_ALPHA
+      : 1
+    : TINT_ALPHA;
   ctx.fillStyle = blend.color;
   ctx.fillRect(0, 0, TILE_PX, TILE_PX);
   ctx.globalAlpha = 1;
@@ -63,16 +74,17 @@ function drawTile(blend) {
   return canvas;
 }
 
-function getLegendPatternTexture(blend) {
-  let texture = cache.get(blend.key);
+function getLegendPatternTexture(blend, isOverlay = false) {
+  const key = isOverlay ? `overlay|${blend.key}` : blend.key;
+  let texture = cache.get(key);
   if (!texture) {
-    texture = new CanvasTexture(drawTile(blend));
+    texture = new CanvasTexture(drawTile(blend, isOverlay));
     texture.colorSpace = SRGBColorSpace;
     texture.wrapS = RepeatWrapping;
     texture.wrapT = RepeatWrapping;
     texture.repeat.set(1 / TILE_SIZE_M, 1 / TILE_SIZE_M);
     texture.anisotropy = 4;
-    cache.set(blend.key, texture);
+    cache.set(key, texture);
   }
   return texture;
 }
@@ -102,7 +114,9 @@ export function applyLegendPatternToMaterial(material, blend) {
 // business object, ThreedBusinessObjectPartLinks): an unlit mesh over the
 // triangles `positions` (base-map-local meters, already lifted off the
 // host), textured like the annotations of the legend — same tile, same
-// world-scale box UVs. Invisible to raycasts, like the hover overlays.
+// world-scale box UVs — on a see-through ground: the legend style of the
+// host (linked as a whole to another object) stays visible under it, the
+// two styles superpose. Invisible to raycasts, like the hover overlays.
 // Null without texture (a plain colour: the caller keeps its own overlay).
 // The texture is shared (cache): disposing the material leaves it alone.
 export function buildLegendPatternOverlay(positions, blend, { renderOrder }) {
@@ -113,10 +127,14 @@ export function buildLegendPatternOverlay(positions, blend, { renderOrder }) {
     "position",
     new BufferAttribute(Float32Array.from(positions), 3)
   );
+  // transparent: drawn in the transparent pass, over a host that is itself
+  // transparent (an opaque overlay without depth write would be painted
+  // over by it), and see-through between the marks of the texture
   const material = new MeshBasicMaterial({
-    map: getLegendPatternTexture(blend),
+    map: getLegendPatternTexture(blend, true),
     side: DoubleSide,
     toneMapped: false,
+    transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -2,
