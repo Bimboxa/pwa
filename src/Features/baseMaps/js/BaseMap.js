@@ -102,6 +102,9 @@ export default class BaseMap {
     showEnhanced,
     meterByPx,
     latLng,
+    // provenance of a satellite capture ({ mode, crs, bbox, … }) — read by
+    // Features/geolocation (getBaseMapGeolocation)
+    geo,
     opacity,
     opacityEnhanced,
     grayScale,
@@ -184,6 +187,7 @@ export default class BaseMap {
     this.showEnhanced = showEnhanced;
     this.meterByPx = meterByPx;
     this.latLng = latLng;
+    this.geo = geo;
     this.opacity = opacity;
     this.opacityEnhanced = opacityEnhanced;
     this.grayScale = grayScale;
@@ -595,6 +599,7 @@ export default class BaseMap {
       opacity: this.opacity,
       grayScale: this.grayScale,
       latLng: this.latLng,
+      geo: this.geo ?? null,
       mainAngleInDeg: this.mainAngleInDeg,
       rotation2D: this.rotation2D,
       printZone: this.printZone ?? null,

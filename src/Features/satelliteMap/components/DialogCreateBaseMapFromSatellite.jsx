@@ -6,7 +6,12 @@ import "leaflet/dist/leaflet.css";
 
 import { Box, Dialog } from "@mui/material";
 
+import db from "App/db/db";
+
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
+import setProjectGeolocationService from "Features/geolocation/services/setProjectGeolocationService";
+import getBaseMapPlacementFromGeolocation from "Features/geolocation/utils/getBaseMapPlacementFromGeolocation";
+import getWorldGeolocationFromBaseMap from "Features/geolocation/utils/getWorldGeolocationFromBaseMap";
 
 import { OrthoIGN } from "Features/leafletEditor/data/tileLayers";
 import latLongToLength from "Features/leafletEditor/utils/latLongToLength";
@@ -43,6 +48,7 @@ export default function DialogCreateBaseMapFromSatellite({
   const satelliteCaptureMode = useSelector(
     (s) => s.appConfig.satelliteCaptureMode
   );
+  const selectedProjectId = useSelector((s) => s.projects.selectedProjectId);
 
   // callback ref — init Leaflet as soon as the div is attached,
   // tear down when it detaches (immune to HMR / Dialog transition timing)
@@ -135,6 +141,18 @@ export default function DialogCreateBaseMapFromSatellite({
         capture = await captureMercator({ map, bounds, width, name });
       }
 
+      // Geolocation of the world frame of the project
+      // (Features/geolocation): when it exists the capture is placed where
+      // it belongs in it, else the capture stays at the origin and becomes
+      // the geolocation reference of the project. Skipped for a folder of
+      // upright base maps.
+      const projectId = listing?.projectId ?? selectedProjectId;
+      const isFlat = !listing?.verticalBaseMaps;
+      const project = projectId ? await db.projects.get(projectId) : null;
+      const placement = isFlat
+        ? getBaseMapPlacementFromGeolocation(project?.geolocation, capture)
+        : null;
+
       const entity = await createBaseMapFromImage({
         file: capture.file,
         name,
@@ -142,8 +160,19 @@ export default function DialogCreateBaseMapFromSatellite({
         meterByPx: capture.meterByPx,
         latLng: capture.latLng,
         geo: capture.geo,
+        ...(placement && {
+          position: placement.position,
+          angleDeg: placement.angleDeg,
+        }),
         source: "satellite",
       });
+
+      if (isFlat && !placement && entity) {
+        const worldGeolocation = getWorldGeolocationFromBaseMap(capture);
+        if (worldGeolocation) {
+          await setProjectGeolocationService(projectId, worldGeolocation);
+        }
+      }
 
       onCreated?.(entity);
     } catch (error) {

@@ -12,6 +12,9 @@ import { EDITOR_3D } from "../../constants/commandEditors";
 export default {
   key: "TOGGLE_AXES",
   usesSelection: false,
+  // a display toggle the user wants at hand at all times: it stays in the
+  // toolbar on a selection
+  keepOnSelection: true,
   label: "Afficher le repère",
   Icon: IconAxesFrame,
   editors: [EDITOR_3D],
