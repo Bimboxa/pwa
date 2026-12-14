@@ -61,6 +61,7 @@ import SectionBusinessObjectFiche from "./SectionBusinessObjectFiche";
 import SectionBusinessObjectDocuments from "./SectionBusinessObjectDocuments";
 import SectionBusinessObjectLinkedAnnotations from "./SectionBusinessObjectLinkedAnnotations";
 import SectionBusinessObjectQuantities from "./SectionBusinessObjectQuantities";
+import SectionBusinessObjectTagLinks from "./SectionBusinessObjectTagLinks";
 import ButtonAssignBusinessObjectAnnotations from "./ButtonAssignBusinessObjectAnnotations";
 import PanelBusinessObjectTemplateAnnotations from "./PanelBusinessObjectTemplateAnnotations";
 import PanelBusinessObjectTagLinks from "./PanelBusinessObjectTagLinks";
@@ -599,7 +600,7 @@ export default function PanelBusinessObjectProperties() {
     );
   }
 
-  if (effectiveTab === "QTY" && openedTagLinks) {
+  if (effectiveTab === "PROPS" && hasQuantities && openedTagLinks) {
     return (
       <PanelBusinessObjectTagLinks
         businessObject={businessObject}
@@ -872,6 +873,17 @@ export default function PanelBusinessObjectProperties() {
             )}
           </Box>
 
+          {/* tag configuration of the quantity links */}
+          {hasQuantities && (
+            <Box sx={{ p: 1.5 }}>
+              <SectionBusinessObjectTagLinks
+                businessObject={businessObject}
+                onSync={handleSyncTagLinks}
+                onOpen={() => setOpenedTagLinks(true)}
+              />
+            </Box>
+          )}
+
           {/* linked documents + main annotations (one per base map) */}
           <SectionBusinessObjectDocuments
             businessObjectId={businessObject.id}
@@ -1046,8 +1058,6 @@ export default function PanelBusinessObjectProperties() {
               spriteImage={spriteImage}
               emptyLabel={type.strings.noLinkedAnnotations}
               onOpenTemplate={setOpenedTemplateKey}
-              onSyncTagLinks={handleSyncTagLinks}
-              onOpenTagLinks={() => setOpenedTagLinks(true)}
             />
           </Box>
         </>

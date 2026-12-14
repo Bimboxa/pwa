@@ -57,20 +57,24 @@ const GROUPS = [
   },
 ];
 
-// "Quantités" tab: the faces / edges of annotations linked to the object
-// with the brush ("Lien par partie", utils/businessObjectPartLinks) — one
-// line per flavour and part type with its count and measure (m² / ml), the
-// parts lost by their host flagged "à vérifier" (not counted), a button to
-// arm the brush on the line's flavour and one to remove its links.
-// Hidden while the object has no part link.
+// "Quantités" tab: the faces (partType "FACE") or the edges ("EDGE") of
+// annotations linked to the object with the brush or the "Sélection" tool
+// ("Lien par partie", utils/businessObjectPartLinks) — one line per flavour
+// (included / excluded) with its count and measure (m² / ml), the parts lost
+// by their host flagged "à vérifier" (not counted), a button to arm the
+// brush on the line's flavour and one to remove its links. `emptyLabel` is
+// shown while the object has no part link of that type.
 // The measures are the raw ones of the parts; the object's quantity applies
 // the precedence rule and the template formulas (computeBusinessObjectQties).
-export default function SectionBusinessObjectPartLinks({ businessObject }) {
+export default function SectionBusinessObjectPartLinks({
+  businessObject,
+  partType,
+  emptyLabel,
+}) {
   const dispatch = useDispatch();
 
   // strings
 
-  const titleS = "Parties liées au pinceau";
   const toCheckS = "à vérifier";
   const toCheckTitleS =
     "La face ou l'arête n'a pas été retrouvée sur son annotation : elle n'est pas comptée";
@@ -86,25 +90,29 @@ export default function SectionBusinessObjectPartLinks({ businessObject }) {
 
   // helpers
 
-  const groups = GROUPS.map((group) => {
-    const items = parts.filter(
-      (part) => part.mode === group.mode && part.partType === group.partType
-    );
-    const counted = items.filter((part) => part.counted);
-    const isFace = group.partType === "FACE";
-    const total = counted.reduce(
-      (sum, part) => sum + (isFace ? part.surface : part.length),
-      0
-    );
-    return {
-      ...group,
-      items,
-      orphanCount: items.filter((part) => part.isOrphan).length,
-      measureS: `${group.sign} ${formatBusinessObjectNumber(total)} ${
-        isFace ? "m²" : "ml"
-      }`,
-    };
-  }).filter((group) => group.items.length > 0);
+  const groups = GROUPS.filter(
+    (group) => !partType || group.partType === partType
+  )
+    .map((group) => {
+      const items = parts.filter(
+        (part) => part.mode === group.mode && part.partType === group.partType
+      );
+      const counted = items.filter((part) => part.counted);
+      const isFace = group.partType === "FACE";
+      const total = counted.reduce(
+        (sum, part) => sum + (isFace ? part.surface : part.length),
+        0
+      );
+      return {
+        ...group,
+        items,
+        orphanCount: items.filter((part) => part.isOrphan).length,
+        measureS: `${group.sign} ${formatBusinessObjectNumber(total)} ${
+          isFace ? "m²" : "ml"
+        }`,
+      };
+    })
+    .filter((group) => group.items.length > 0);
 
   // handlers
 
@@ -114,6 +122,7 @@ export default function SectionBusinessObjectPartLinks({ businessObject }) {
         id: businessObject.id,
         mode: group.mode === PART_LINK_MODE.EXCLUDE ? "EXCLUDE" : "LINK",
         tool: "PART",
+        partType: group.partType,
       })
     );
   }
@@ -132,13 +141,17 @@ export default function SectionBusinessObjectPartLinks({ businessObject }) {
 
   // render
 
-  if (!businessObject || groups.length === 0) return null;
+  if (!businessObject) return null;
+  if (groups.length === 0) {
+    return emptyLabel ? (
+      <Typography variant="body2" color="text.secondary">
+        {emptyLabel}
+      </Typography>
+    ) : null;
+  }
 
   return (
     <WhiteSectionGeneric>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {titleS}
-      </Typography>
       {groups.map((group) => (
         <Box
           key={group.key}

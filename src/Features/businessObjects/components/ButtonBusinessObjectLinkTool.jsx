@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 
 import {
   setLinkingBusinessObjectId,
@@ -21,6 +21,7 @@ import {
 import { alpha } from "@mui/material/styles";
 import { KeyboardArrowDown } from "@mui/icons-material";
 
+import linkSelectionToBusinessObjectService from "../services/linkSelectionToBusinessObjectService";
 import { LINK_TOOLS, getLinkToolByKey } from "../constants/linkTools";
 import { getLinkToolKey } from "../utils/linkToolSelectors";
 
@@ -62,11 +63,13 @@ function LinkToolIcon({ tool, fontSize = 16 }) {
 //   on the object with it; a click while the object is armed leaves the mode;
 // - the small arrow next to it opens the list of the tools (by template, by
 //   annotation, brush on faces / edges; inclusion then exclusion): picking
-//   one arms it and makes it the row's tool.
+//   one arms it and makes it the row's tool. The "Sélection" tools arm
+//   nothing: they link / exclude at once what is selected in the editor.
 // While the object is armed, the button shows the tool actually armed (it
 // may have been changed from the helper of the picking mode).
 export default function ButtonBusinessObjectLinkTool({ businessObject }) {
   const dispatch = useDispatch();
+  const store = useStore();
 
   // strings
 
@@ -105,6 +108,17 @@ export default function ButtonBusinessObjectLinkTool({ businessObject }) {
 
   function arm(next) {
     dispatch(setLinkToolKey(next.key));
+    // "Sélection": applied at once to what is selected, nothing is armed
+    if (next.isAction) {
+      if (isArmed) dispatch(setLinkingBusinessObjectId(null));
+      linkSelectionToBusinessObjectService({
+        getState: store.getState,
+        dispatch,
+        businessObjectId: businessObject.id,
+        mode: next.mode,
+      });
+      return;
+    }
     dispatch(
       setLinkingBusinessObjectId({
         id: businessObject.id,

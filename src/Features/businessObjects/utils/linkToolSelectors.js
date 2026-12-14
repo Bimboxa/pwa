@@ -5,6 +5,8 @@ export const LINK_TOOL = {
   TEMPLATE: "TEMPLATE", // the whole template of the clicked annotation
   ANNOTATION: "ANNOTATION", // the clicked annotation
   PART: "PART", // brush: one face / edge of the annotation
+  // not a picking tool: applies at once to the editor's selection
+  SELECTION: "SELECTION",
 };
 
 // Key of a link tool WITH its flavour and, for the brush, its part type —
