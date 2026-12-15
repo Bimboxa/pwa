@@ -252,6 +252,8 @@ export default function useDrawingPointerHandlers() {
       "Aucune face coupée : le fond de plan de l'annotation n'est pas affiché.",
   };
   const faceCutFailedS = "La coupe de la face n'a pas pu être enregistrée.";
+  const pencilBakedS =
+    "Arête ajoutée : la soustraction a été figée dans le maillage.";
   const axisNoScopeS = "Sélectionnez un scope avant de dessiner un axe";
   const axisNotOnPlanS = "Placez le centre de l'axe sur un plan horizontal";
   const sectionLineNoScopeS =
@@ -1122,6 +1124,12 @@ export default function useDrawingPointerHandlers() {
           return true;
         }
         if (result.kind !== "NONE") {
+          // The host was carved by a subtraction: it was frozen into the
+          // mesh with the edge — said, since the cut no longer follows its
+          // cutter.
+          if (result.bakedSubtraction) {
+            dispatch(setToaster({ message: pencilBakedS, severity: "info" }));
+          }
           finishCommit(points);
           return true;
         }

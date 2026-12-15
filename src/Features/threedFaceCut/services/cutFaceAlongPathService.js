@@ -4,6 +4,9 @@ import { Box3, Vector3 } from "three";
 import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
 
+import bakeAnnotationSubtractionsService, {
+  BAKE_SUBTRACTION_REASONS,
+} from "Features/annotationMesh3d/services/bakeAnnotationSubtractionsService";
 import getEditableMesh3d, {
   worldToMesh3dLocal,
 } from "Features/annotationMesh3d/services/getEditableMesh3d";
@@ -28,6 +31,7 @@ import { splitMesh3dFaceDetailed } from "Features/annotationMesh3d/utils/splitMe
 import splitPolylineAtVertex from "Features/mapEditor/utils/splitPolylineAtVertex";
 import { copyMeshPaintsForSplit } from "Features/meshPaint/services/copyMeshPaintsService";
 import { clearItemPartSelection } from "Features/selection/selectionSlice";
+import { hasCarvedSolid } from "Features/threedEditor/js/utilsAnnotationsManager/getSolidMeshFromObject3D";
 import { isObjectChainVisible } from "Features/threedEditor/js/utilsAnnotationsManager/visibilityPick";
 import { projectPointTo2d } from "Features/threedMesh/utils/planeProjection";
 
@@ -77,7 +81,10 @@ const VERTICAL_FACE_MAX_NORMAL_Z = 0.05;
 // frozen into a mesh for it, which the other cuts keep refusing. Its path
 // may run over SEVERAL faces of the annotation, each segment an edge of the
 // face it lies on — all or nothing (splitMesh3dAlongPath): a segment off the
-// faces or an end left inside a face cuts nothing.
+// faces or an end left inside a face cuts nothing. A host carved live by a
+// subtraction has no editable faces: its subtractions are first frozen into
+// its mesh (« Soustraire définitivement »), in the same write and undo step
+// as the edge — the result then carries `bakedSubtraction: true`.
 // Returns { kind: "POLYGON_2D" | "WALL_2D" | "MESH", annotationId } once cut,
 // { kind: "FAILED" } when the cut could not be written, or { kind: "NONE",
 // reason } when the path cuts no face — reason (most telling one over the
@@ -123,6 +130,20 @@ export default async function cutFaceAlongPathService({
       allowOpen: true,
       allowInlineExtrusion: meshOnly,
     });
+    if (!ctx && meshOnly) {
+      const baked = await cutCarvedHostAlongPath({
+        editor,
+        annotationId,
+        vertices,
+        closed,
+        dispatch,
+      });
+      if (baked?.kind) return baked;
+      if (baked?.reason) {
+        keepReason(baked.reason);
+        continue;
+      }
+    }
     if (!ctx) {
       console.warn(
         `[threedFaceCut] ${annotationId}: no editable faces (not convertible to a mesh: carved, generated shape...)`
@@ -240,6 +261,69 @@ export default async function cutFaceAlongPathService({
       : { kind: "FAILED" };
   }
   return { kind: "NONE", reason };
+}
+
+// « Crayon » on a host carved live by its subtractions (`hasSubtraction`: no
+// editable faces): the subtractions are frozen into the host's mesh
+// (bakeAnnotationSubtractionsService) and the path is added to that mesh as
+// an edge before it is written — one write, one undo step; the baked
+// relations are deleted, the cutters kept. A path that does not cut the
+// carved mesh writes nothing (the subtractions stay live).
+// Returns { kind: "MESH", annotationId, bakedSubtraction: true } once
+// written, { reason } when the path cuts nothing, or null when the host is
+// not such a carved host (or cannot be frozen).
+async function cutCarvedHostAlongPath({
+  editor,
+  annotationId,
+  vertices,
+  closed,
+  dispatch,
+}) {
+  const sceneManager = editor?.sceneManager;
+  const annotationsManager = sceneManager?.annotationsManager;
+  const object = annotationsManager?.annotationsObjectsMap?.[annotationId];
+  if (!object || !hasCarvedSolid(object)) return null;
+  const host = annotationsManager.getAnnotationSource?.(annotationId);
+  const targets = host?.subtractionTargets ?? [];
+  // Glued openings pierce the host too, and are not relations to bake.
+  if (!targets.length || host.openings?.length) return null;
+  const baseMapGroup = sceneManager.imagesManager?.getGroup?.(host.baseMapId);
+  if (!baseMapGroup) return null;
+
+  // The baked mesh is base-map-local with absolute z.
+  const frame = { baseMapGroup, baseOffsetZ: 0 };
+  const result = await bakeAnnotationSubtractionsService({
+    host,
+    targets,
+    baseMapsById: sceneManager.imagesManager.baseMapsMap,
+    buildOptions: annotationsManager.getBuildOptions?.(),
+    dispatch,
+    editMesh: (mesh) =>
+      splitMesh3dAlongPath(
+        mesh,
+        vertices.map((v) => worldToMesh3dLocal(v, frame)),
+        {
+          closed,
+          // The displayed host may be shrunk / lifted (render-only tweaks
+          // the bake leaves out).
+          snap: true,
+          rayDir: getViewRayLocal(frame, vertices, sceneManager.camera),
+        }
+      )?.mesh ?? null,
+  });
+  if (result.status === "done") {
+    return {
+      kind: "MESH",
+      annotationId: result.annotation.id,
+      bakedSubtraction: true,
+    };
+  }
+  console.warn(
+    `[threedFaceCut] ${annotationId}: carved host not cut (${result.reason})`
+  );
+  return result.reason === BAKE_SUBTRACTION_REASONS.EDIT_REFUSED
+    ? { reason: "NOT_ON_ONE_FACE" }
+    : null;
 }
 
 // Faces of an editable mesh the cut is bound to: null without a target (any
