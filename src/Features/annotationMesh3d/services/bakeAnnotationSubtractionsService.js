@@ -3,6 +3,7 @@ import { withUndoGroup } from "App/db/undoManager";
 
 import { isForeignFootprintId } from "Features/annotations/constants/foreignFootprint";
 import isInlineExtrusionPolyline from "Features/annotations/utils/isInlineExtrusionPolyline";
+import isOpenSidePrism from "Features/annotations/utils/isOpenSidePrism";
 import isPolylineSheetWall from "Features/annotations/utils/isPolylineSheetWall";
 import {
   getShape3DKey,
@@ -31,6 +32,7 @@ import subtractAnnotationGeometries from "Features/threedEditor/js/utilsAnnotati
 import { getMesh3dSignedVolume } from "../utils/getMesh3dQties";
 import isAnnotationConvertibleToMesh3d from "../utils/isAnnotationConvertibleToMesh3d";
 import isMesh3dClosed from "../utils/isMesh3dClosed";
+import restoreCoplanarSeams from "../utils/restoreCoplanarSeams";
 import convertObject3DToMesh3d from "./convertObject3DToMesh3d";
 import writeMesh3dService from "./writeMesh3dService";
 
@@ -54,6 +56,12 @@ import writeMesh3dService from "./writeMesh3dService";
 // when known; the anti-aliasing tweaks are always turned off — the inset of
 // « Séparer les surfaces en contact » must never be baked in a written mesh.
 //
+// editMesh (optional): (mesh) => mesh | null, applied to the carved LOCAL
+// mesh (host base map frame, absolute z) before it is written — the
+// « Crayon » adds its edge there, so the bake and the edge are one write and
+// one undo step. Null refuses the whole bake (EDIT_REFUSED): nothing is
+// written, the relations are kept.
+//
 // Returns { status: "done", annotation } | { status: "refused", reason }.
 
 export const BAKE_SUBTRACTION_REASONS = {
@@ -61,6 +69,7 @@ export const BAKE_SUBTRACTION_REASONS = {
   NOT_BAKEABLE: "NOT_BAKEABLE",
   NO_TARGET: "NO_TARGET",
   NO_INTERSECTION: "NO_INTERSECTION",
+  EDIT_REFUSED: "EDIT_REFUSED",
   FAILED: "FAILED",
 };
 
@@ -139,6 +148,66 @@ export default async function bakeAnnotationSubtractionsService({
   baseMapsById,
   buildOptions,
   dispatch,
+  editMesh = null,
+}) {
+  if (!host?.id) return refused(BAKE_SUBTRACTION_REASONS.NOT_FOUND);
+  const row = await db.annotations.get(host.id);
+  if (!row || row.deletedAt) return refused(BAKE_SUBTRACTION_REASONS.NOT_FOUND);
+
+  const baked = await buildBakedSubtractionMesh({
+    host,
+    targets,
+    baseMapsById,
+    buildOptions,
+  });
+  if (baked.status !== "done") return baked;
+  const mesh = editMesh ? editMesh(baked.mesh) : baked.mesh;
+  if (!mesh?.faces?.length) {
+    return refused(BAKE_SUBTRACTION_REASONS.EDIT_REFUSED);
+  }
+
+  // One undo step: the host mesh + the baked relations.
+  const targetIds = new Set(baked.targetIds);
+  let written = null;
+  try {
+    await withUndoGroup(async () => {
+      written = await writeMesh3dService({
+        annotation: row,
+        mesh,
+        baseOffsetZ: 0,
+        metrics: baked.metrics,
+        dispatch,
+      });
+      if (!written) return;
+      const rels = await db.relAnnotationSubtractions
+        .where("sourceAnnotationId")
+        .equals(host.id)
+        .toArray();
+      const relIds = rels
+        .filter((r) => !r.deletedAt && targetIds.has(r.targetAnnotationId))
+        .map((r) => r.id);
+      if (relIds.length) await db.relAnnotationSubtractions.bulkDelete(relIds);
+    });
+  } catch (e) {
+    console.error("[bakeAnnotationSubtractionsService] failed", e);
+    return refused(BAKE_SUBTRACTION_REASONS.FAILED);
+  }
+  if (!written) return refused(BAKE_SUBTRACTION_REASONS.FAILED);
+  return { status: "done", annotation: written };
+}
+
+// The carved mesh of a host, computed headlessly and NOT written (no db
+// access: node-testable): the host is built without any render-only tweak,
+// each target in its own base map frame, and the live carve's boolean is run
+// once on a merged world solid.
+// Returns { status: "done", mesh, metrics, hollow, targetIds } — mesh: host
+// base map LOCAL, absolute z (baseOffsetZ 0) — or { status: "refused",
+// reason }.
+export async function buildBakedSubtractionMesh({
+  host,
+  targets,
+  baseMapsById,
+  buildOptions,
 }) {
   if (!host?.id) return refused(BAKE_SUBTRACTION_REASONS.NOT_FOUND);
   if (!isAnnotationSubtractionBakeable(host)) {
@@ -148,9 +217,6 @@ export default async function bakeAnnotationSubtractionsService({
     (t) => t?.id && t.id !== host.id && !isForeignFootprintId(t.id)
   );
   if (!validTargets.length) return refused(BAKE_SUBTRACTION_REASONS.NO_TARGET);
-
-  const row = await db.annotations.get(host.id);
-  if (!row || row.deletedAt) return refused(BAKE_SUBTRACTION_REASONS.NOT_FOUND);
 
   const getBaseMap = (id) =>
     baseMapsById instanceof Map ? baseMapsById.get(id) : baseMapsById?.[id];
@@ -174,8 +240,9 @@ export default async function bakeAnnotationSubtractionsService({
   const isInlineExtrusionHost = isInlineExtrusionPolyline(host);
   const isSheetWallHost = isPolylineSheetWall(host);
   // An open lathe shell, an inline-extrusion sheet, a PX polyline wall (one
-  // zero-thickness quad per segment), or an open mesh host (a flat sheet
-  // drawn in 3D), is clipped (HOLLOW_SUBTRACTION, no cap faces) and written
+  // zero-thickness quad per segment), a prism without one of its side faces
+  // (hidden segment: a pool shell drawn in section), or an open mesh host (a
+  // flat sheet drawn in 3D), is clipped (HOLLOW_SUBTRACTION, no cap faces) and written
   // as an OPEN mesh; a « Solide » revolution or a closed mesh is a closed
   // volume like any extrusion — the rule of the live carve
   // (AnnotationsManager). Carved as a solid, a sheet never reads as a closed
@@ -184,7 +251,8 @@ export default async function bakeAnnotationSubtractionsService({
     ? !isMesh3dClosed(host.mesh3d)
     : (isRevolutionHost && !isRevolutionSolid(host)) ||
       isInlineExtrusionHost ||
-      isSheetWallHost;
+      isSheetWallHost ||
+      isOpenSidePrism(host);
 
   let hostObject = null;
   let solid = null;
@@ -241,6 +309,13 @@ export default async function bakeAnnotationSubtractionsService({
       return refused(BAKE_SUBTRACTION_REASONS.NO_TARGET);
     }
 
+    // The un-carved faces, when the host reads as a face mesh: the edges
+    // between its coplanar faces (break points, drawn lines) are put back on
+    // the carved mesh below.
+    const uncarvedMesh = convertObject3DToMesh3d(hostObject, hostFrame, {
+      allowOpen: true,
+    });
+
     // 3. One host brush (closed solid, or open shell), carved in world space
     // (buildMergedWorldSolid: a mesh host is one Mesh per face, merged).
     solid = buildMergedWorldSolid(hostObject);
@@ -265,7 +340,7 @@ export default async function bakeAnnotationSubtractionsService({
 
     // 4. Carved soup -> host base map LOCAL mesh (absolute z). An open shell
     // is kept as it is (DoubleSide render, surface = face areas, no volume).
-    const mesh = convertObject3DToMesh3d(solid, hostFrame, {
+    let mesh = convertObject3DToMesh3d(solid, hostFrame, {
       carved: true,
       allowOpen: hollow,
       maxFaces:
@@ -279,6 +354,7 @@ export default async function bakeAnnotationSubtractionsService({
       );
       return refused(BAKE_SUBTRACTION_REASONS.FAILED);
     }
+    mesh = restoreCoplanarSeams(uncarvedMesh, mesh);
     if (!hollow) {
       if (!isMesh3dClosed(mesh)) {
         console.warn(
@@ -294,29 +370,13 @@ export default async function bakeAnnotationSubtractionsService({
       }
     }
 
-    // 5. One undo step: the host mesh + the baked relations.
-    const targetIds = new Set(validTargets.map((t) => t.id));
-    let written = null;
-    await withUndoGroup(async () => {
-      written = await writeMesh3dService({
-        annotation: row,
-        mesh,
-        baseOffsetZ: 0,
-        metrics,
-        dispatch,
-      });
-      if (!written) return;
-      const rels = await db.relAnnotationSubtractions
-        .where("sourceAnnotationId")
-        .equals(host.id)
-        .toArray();
-      const relIds = rels
-        .filter((r) => !r.deletedAt && targetIds.has(r.targetAnnotationId))
-        .map((r) => r.id);
-      if (relIds.length) await db.relAnnotationSubtractions.bulkDelete(relIds);
-    });
-    if (!written) return refused(BAKE_SUBTRACTION_REASONS.FAILED);
-    return { status: "done", annotation: written };
+    return {
+      status: "done",
+      mesh,
+      metrics,
+      hollow,
+      targetIds: validTargets.map((t) => t.id),
+    };
   } catch (e) {
     console.error("[bakeAnnotationSubtractionsService] failed", e);
     return refused(BAKE_SUBTRACTION_REASONS.FAILED);
