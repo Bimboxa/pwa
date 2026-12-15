@@ -62,6 +62,21 @@ const smartDetectInitialState = {
   //     pixels — "ARC" (one arc), "LINE" (one segment), "RIGHT_ANGLE"
   //     (segments at right angles) or "FREE" (polyline, free bends).
   highlightVectorizeShape: "FREE",
+  // « Auto » tool (POLYGON_COLOR_DETECT, see utils/detectColorZones.js):
+  //   - colorDetectHatched: the zones to detect are hatched (thin parallel
+  //     strokes) rather than plain fills.
+  //   - colorDetectRooms: « Détection pièces » — the zones are rooms:
+  //     rectilinear polygons (sides along the axes of the image), apart
+  //     from one another, split at the passages narrower than a door.
+  //   - colorDetectColor: last colour picked on the base map ("#rrggbb").
+  //   - colorDetectRunning: a detection is being computed.
+  //   - colorDetectCandidateCount: zones detected by the last click, shown
+  //     flashing on the plan and waiting for Space (0: none).
+  colorDetectHatched: true,
+  colorDetectRooms: false,
+  colorDetectColor: null,
+  colorDetectRunning: false,
+  colorDetectCandidateCount: 0,
   visibleAreaOnly: true,
   //
   simplifyPolynomial: true,
@@ -144,6 +159,21 @@ export const smartDetectSlice = createSlice({
         Math.min(HIGHLIGHT_BRUSH_MAX_PX, size)
       );
     },
+    setColorDetectHatched: (state, action) => {
+      state.colorDetectHatched = Boolean(action.payload);
+    },
+    setColorDetectRooms: (state, action) => {
+      state.colorDetectRooms = Boolean(action.payload);
+    },
+    setColorDetectColor: (state, action) => {
+      state.colorDetectColor = action.payload;
+    },
+    setColorDetectRunning: (state, action) => {
+      state.colorDetectRunning = Boolean(action.payload);
+    },
+    setColorDetectCandidateCount: (state, action) => {
+      state.colorDetectCandidateCount = action.payload ?? 0;
+    },
     setVisibleAreaOnly: (state, action) => {
       state.visibleAreaOnly = action.payload;
     },
@@ -178,6 +208,11 @@ export const {
   stepHighlightBrushSize,
   setHighlightVectorizeShape,
   cycleHighlightVectorizeShape,
+  setColorDetectHatched,
+  setColorDetectRooms,
+  setColorDetectColor,
+  setColorDetectRunning,
+  setColorDetectCandidateCount,
   setVisibleAreaOnly,
   setSimplifyPolynomial,
   setSimplifyOuterContour,

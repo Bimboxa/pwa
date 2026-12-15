@@ -278,6 +278,10 @@ import { getPatternSegmentCount, parsePatternRepeatCount, repeatDrawingPattern }
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
 import { getStepPoints2d, parseStepsCount } from "Features/mapEditor/utils/drawingSteps";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
+import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
+import detectColorZones, { pickColorHex } from "Features/smartDetect/utils/detectColorZones";
+import { readLoupePixels, setColorDetectLoupe } from "Features/smartDetect/utils/colorDetectLoupeStore";
+import { setColorDetectColor, setColorDetectRunning, setColorDetectCandidateCount } from "Features/smartDetect/smartDetectSlice";
 import { HIGHLIGHT_VECTORIZE_MODE, isHighlightStrokeMode } from "Features/mapEditor/constants/highlightVectorizeMode";
 import detectRegionBoundary from "Features/smartDetect/utils/detectRegionBoundary";
 import vectorizeHighlightStroke from "Features/smartDetect/utils/vectorizeHighlightStroke";
@@ -373,6 +377,26 @@ const GRID_ON_AXIS_LOCK_TOLERANCE_PX = 1;
 const POINT_PLACEMENT_DRAWING_MODES = ['CLICK', 'POLYLINE_CLICK', 'POLYGON_CLICK', 'CUT_CLICK', 'SPLIT_CLICK', 'STRIP', 'ONE_CLICK', "MEASURE", "IMAGE_SCALE", "SEGMENT", "POLYLINE_SEGMENT", "STRIP_SEGMENT", "RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "LOCALIZED_REPAIR", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "CIRCLE", "POLYLINE_CIRCLE", "POLYGON_CIRCLE", "CUT_CIRCLE", "POLYLINE_CIRCLE_RADIUS", "POLYGON_CIRCLE_RADIUS", "REVOLUTION_AXIS_PLAN", "REVOLUTION_AXIS_PLACEMENT", "REPOSITION_REVOLUTION_PLACEMENT", "REVOLUTION_AXIS_SECTION", REFERENCE_POINT_DRAWING_MODE, BASE_MAP_POINT_HEIGHT_DRAWING_MODE, "PHOTO_POSE", "ARC", "POLYLINE_ARC", "COMPLETE_ANNOTATION", "COTE_TWO_CLICK", "ADD_GUIDE_LINE", "ADD_ISO_HEIGHT_LINE", "ADD_PROFILE_LINE", "ADD_LAYOUT_LINE", "ADD_INNER_LINE", "RAMP"];
 const DRAG_THRESHOLD_PX = 3; // Seuil de déplacement pour activer le drag
 const SCREEN_BRUSH_RADIUS_PX = 12; // Rayon fixe à l'écran
+// « Auto » tool: screen radius searched around the click for a coloured pixel
+const COLOR_DETECT_PICK_RADIUS_PX = 8;
+// « Auto » tool: side (source-image px, odd) of the square magnified in the
+// drawing helper
+const COLOR_DETECT_LOUPE_SIZE = 11;
+
+// Bounding box { x, y, width, height } of {x, y} points.
+function getPointsBbox(points) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of points) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
 const LOUPE_SIZE = 200; // Taille écran de la loupe
 const LOUPE_ASPECT_RATIO = 5; // Rapport largeur/hauteur pour LANDSCAPE / PORTRAIT
 const LOUPE_ASPECTS = ["SQUARE", "LANDSCAPE", "PORTRAIT"];
@@ -446,6 +470,7 @@ const InteractionLayer = forwardRef(({
   onCommitRamp,
   onCommitSplitAtVertex,
   onCommitPointsFromSurfaceDrop,
+  onCommitColorZones,
   onCommitSimilarStrips,
   onCommitDetectedFeatures,
   onCommitLocalizedRepair,
@@ -1635,7 +1660,11 @@ const InteractionLayer = forwardRef(({
   const transientRoomWindowRef = useRef(null);
 
   useEffect(() => {
-    if (enabledDrawingMode !== "ROOM_CLICK") {
+    // (the « Auto » tool — COLOR_DETECT_MODE — reads the same image data)
+    if (
+      enabledDrawingMode !== "ROOM_CLICK" &&
+      enabledDrawingMode !== COLOR_DETECT_MODE
+    ) {
       roomDetectionRef.current = null;
       roomImageDataRef.current = null;
       roomLastLocalPosRef.current = null;
@@ -1670,6 +1699,222 @@ const InteractionLayer = forwardRef(({
       clearTimeout(id);
     };
   }, [enabledDrawingMode, sourceImageEl, baseMapImageUrl]);
+
+  // « Auto » tool (COLOR_DETECT_MODE): a click picks the colour under (or
+  // right around) the cursor and detects every zone of that colour in the
+  // WHOLE base map image — plain fills or hatched zones
+  // (smartDetect.colorDetectHatched), see detectColorZones. The candidates
+  // flash in green on the plan; Space creates one polygon per zone, Escape
+  // (or another click) drops them. Zones matching an existing polygon (same
+  // bounding box) are skipped, so the same colour never duplicates them.
+  // The pixels under the cursor are pushed to the drawing helper
+  // (colorDetectLoupeStore) at every mouse move.
+  const colorDetectHatched = useSelector(
+    (s) => s.smartDetect.colorDetectHatched
+  );
+  const colorDetectRooms = useSelector((s) => s.smartDetect.colorDetectRooms);
+  const colorDetectBusyRef = useRef(false);
+  const onCommitColorZonesRef = useRef(onCommitColorZones);
+  onCommitColorZonesRef.current = onCommitColorZones;
+  // { zones (local coords), skipped } waiting for Space, or null
+  const colorDetectCandidatesRef = useRef(null);
+  const notifyColorDetect = (message, severity = "info") =>
+    dispatch(setToaster({ message, severity }));
+
+  const clearColorDetectCandidates = () => {
+    if (!colorDetectCandidatesRef.current) return;
+    colorDetectCandidatesRef.current = null;
+    transientDetectedPolygonRef.current?.clear();
+    dispatch(setColorDetectCandidateCount(0));
+  };
+  const clearColorDetectCandidatesRef = useRef(clearColorDetectCandidates);
+  clearColorDetectCandidatesRef.current = clearColorDetectCandidates;
+
+  // Space: create the flashing candidates.
+  const commitColorDetectCandidates = async () => {
+    const candidates = colorDetectCandidatesRef.current;
+    if (!candidates?.zones?.length) {
+      notifyColorDetect(
+        "Cliquez d'abord sur une couleur du fond de plan pour détecter des zones."
+      );
+      return;
+    }
+    if (colorDetectBusyRef.current) return;
+    colorDetectBusyRef.current = true;
+    const { zones, skipped } = candidates;
+    clearColorDetectCandidates();
+    try {
+      await onCommitColorZonesRef.current?.({ zones });
+      const skippedS =
+        skipped > 0
+          ? ` (${skipped} déjà dessinée${skipped > 1 ? "s" : ""}, ignorée${skipped > 1 ? "s" : ""})`
+          : "";
+      notifyColorDetect(
+        `${zones.length} zone${zones.length > 1 ? "s" : ""} créée${zones.length > 1 ? "s" : ""}${skippedS}.`,
+        "success"
+      );
+    } catch (err) {
+      console.error("[COLOR_DETECT] commit failed:", err);
+      notifyColorDetect("La création des zones a échoué.", "error");
+    } finally {
+      colorDetectBusyRef.current = false;
+    }
+  };
+
+  // Leaving the tool: drop the candidates and the loupe.
+  useEffect(() => {
+    if (enabledDrawingMode !== COLOR_DETECT_MODE) return;
+    return () => {
+      clearColorDetectCandidatesRef.current();
+      setColorDetectLoupe(null);
+    };
+  }, [enabledDrawingMode]);
+
+  // An option changed: the candidates no longer match it.
+  useEffect(() => {
+    clearColorDetectCandidatesRef.current();
+  }, [colorDetectHatched, colorDetectRooms]);
+
+  // Image px under `localPos` and radius (image px) searched for a colour:
+  // hatch strokes are thin, the colour is looked for within a few screen px.
+  const getColorDetectSeed = (localPos) => {
+    const scale = baseMapImageScaleRef.current || 1;
+    const offset = baseMapImageOffsetRef.current || { x: 0, y: 0 };
+    const totalScale =
+      (getTargetPose().k || 1) * (viewportRef.current?.getZoom() || 1);
+    return {
+      seed: {
+        x: (localPos.x - offset.x) / scale,
+        y: (localPos.y - offset.y) / scale,
+      },
+      pickRadius: Math.max(
+        2,
+        COLOR_DETECT_PICK_RADIUS_PX / totalScale / Math.abs(scale)
+      ),
+    };
+  };
+
+  // Mouse move: pixels around the cursor + colour a click would pick.
+  const updateColorDetectLoupe = (localPos) => {
+    const imageData = roomImageDataRef.current?.imageData;
+    if (!imageData) {
+      setColorDetectLoupe(null);
+      return;
+    }
+    const { seed, pickRadius } = getColorDetectSeed(localPos);
+    const cx = Math.floor(seed.x);
+    const cy = Math.floor(seed.y);
+    if (cx < 0 || cy < 0 || cx >= imageData.width || cy >= imageData.height) {
+      setColorDetectLoupe(null);
+      return;
+    }
+    setColorDetectLoupe({
+      size: COLOR_DETECT_LOUPE_SIZE,
+      pixels: readLoupePixels(imageData, cx, cy, COLOR_DETECT_LOUPE_SIZE),
+      color: pickColorHex(imageData, seed, pickRadius),
+    });
+  };
+
+  const runColorDetect = (localPos) => {
+    if (colorDetectBusyRef.current) return;
+    const notify = notifyColorDetect;
+    // a new click replaces the candidates of the previous one
+    clearColorDetectCandidates();
+    if (testIsWhitePageUrl(baseMapImageUrl)) {
+      notify("L'outil Auto a besoin d'un fond de plan avec une image.");
+      return;
+    }
+    const imageData = roomImageDataRef.current?.imageData;
+    if (!imageData) {
+      notify("Analyse du fond de plan en cours : réessayez dans un instant.");
+      return;
+    }
+    const scale = baseMapImageScaleRef.current || 1;
+    const offset = baseMapImageOffsetRef.current || { x: 0, y: 0 };
+    const { seed, pickRadius } = getColorDetectSeed(localPos);
+    const hatched = colorDetectHatched;
+    const rooms = colorDetectRooms;
+    // metres per source-image px (rooms: door width, smallest room)
+    const meterByPx = (meterByPxRef.current ?? 0) * Math.abs(scale) || null;
+    const existingBboxes = (annotationsRef.current || [])
+      .filter((a) => a?.type === "POLYGON" && a.points?.length >= 3)
+      .map((a) => getPointsBbox(a.points));
+
+    colorDetectBusyRef.current = true;
+    dispatch(setColorDetectRunning(true));
+    // let the helper show « Détection en cours… » before the computation
+    setTimeout(() => {
+      try {
+        const result = detectColorZones({
+          imageData,
+          seed,
+          hatched,
+          pickRadius,
+          rooms,
+          meterByPx,
+        });
+        if (result.color) dispatch(setColorDetectColor(result.color));
+        if (result.zones.length === 0) {
+          const messages = {
+            NO_COLOR:
+              "Aucune couleur sous le curseur : cliquez sur un trait ou un aplat de couleur.",
+            NO_HATCH:
+              "Aucune hachure de cette couleur : désactivez « Zones hachurées » pour détecter des aplats.",
+            NO_ZONE: hatched
+              ? "Aucune zone hachurée de cette couleur n'a été détectée."
+              : "Aucun aplat de cette couleur : activez « Zones hachurées » si les zones sont hachurées.",
+          };
+          notify(messages[result.reason] ?? messages.NO_ZONE);
+          return;
+        }
+        const toLocal = (p) => ({
+          x: p.x * scale + offset.x,
+          y: p.y * scale + offset.y,
+        });
+        const zones = result.zones.map((zone) => ({
+          points: zone.points.map(toLocal),
+          cuts: zone.cuts.map((cut) => ({ points: cut.points.map(toLocal) })),
+        }));
+        const newZones = zones.filter((zone) => {
+          const bbox = getPointsBbox(zone.points);
+          const tolerance =
+            2 * Math.abs(scale) + 0.02 * Math.min(bbox.width, bbox.height);
+          return !existingBboxes.some(
+            (b) =>
+              Math.abs(b.x - bbox.x) <= tolerance &&
+              Math.abs(b.y - bbox.y) <= tolerance &&
+              Math.abs(b.x + b.width - bbox.x - bbox.width) <= tolerance &&
+              Math.abs(b.y + b.height - bbox.y - bbox.height) <= tolerance
+          );
+        });
+        const skipped = zones.length - newZones.length;
+        const skippedS =
+          skipped > 0
+            ? ` (${skipped} déjà dessinée${skipped > 1 ? "s" : ""}, ignorée${skipped > 1 ? "s" : ""})`
+            : "";
+        if (newZones.length === 0) {
+          notify(`Aucune nouvelle zone${skippedS}.`);
+          return;
+        }
+        // the tool was left during the computation
+        if (enabledDrawingModeRef.current !== COLOR_DETECT_MODE) return;
+        colorDetectCandidatesRef.current = { zones: newZones, skipped };
+        transientDetectedPolygonRef.current?.updatePolygons(
+          newZones.map((zone) => ({
+            outerRing: zone.points,
+            cuts: zone.cuts.map((cut) => cut.points),
+          }))
+        );
+        dispatch(setColorDetectCandidateCount(newZones.length));
+      } catch (err) {
+        console.error("[COLOR_DETECT] detection failed:", err);
+        notify("La détection automatique a échoué.", "error");
+      } finally {
+        colorDetectBusyRef.current = false;
+        dispatch(setColorDetectRunning(false));
+      }
+    }, 50);
+  };
 
   // Computation window around `localPos` (enlarged to hold the rectangle
   // being drawn): { center, width, height } in source-image px, in the ortho
@@ -2606,7 +2851,7 @@ const InteractionLayer = forwardRef(({
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
   const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -5999,6 +6244,8 @@ const InteractionLayer = forwardRef(({
           transientDetectedStripsRef.current?.clear();
           cachedDetectImageUrlRef.current = null;
           transientDetectedPolygonRef.current?.clear();
+          // « Auto » tool: drop the candidates waiting for Space
+          clearColorDetectCandidatesRef.current();
           detectedShapeRef.current = null;
           // Clear localized-repair selection + proposal.
           repairSelectionRef.current = null;
@@ -6026,6 +6273,13 @@ const InteractionLayer = forwardRef(({
           break;
 
         case ' ':
+          // --- COLOR_DETECT (« Auto »): create the flashing candidates ---
+          if (enabledDrawingModeRef.current === COLOR_DETECT_MODE) {
+            e.preventDefault();
+            commitColorDetectCandidates();
+            return;
+          }
+
           // --- ROOM_CLICK (« Pièce »): commit the candidate room ---
           if (enabledDrawingModeRef.current === "ROOM_CLICK") {
             e.preventDefault();
@@ -8174,6 +8428,12 @@ const InteractionLayer = forwardRef(({
       }
     }
 
+    // -- CASE 4c: COLOR_DETECT — the « Auto » tool: the click picks a colour
+    //    and creates the polygons of every zone of that colour.
+    else if (enabledDrawingMode === COLOR_DETECT_MODE) {
+      runColorDetect(toLocalCoords(worldPos));
+    }
+
     // -- CASE 5: COLOR_PICKER (pick a pixel color from the base map)
     else if (enabledDrawingMode === "COLOR_PICKER") {
       const localPos = toLocalCoords(worldPos);
@@ -9325,7 +9585,7 @@ const InteractionLayer = forwardRef(({
     // FREE_TEXT placement: the text box stays centred on the cursor, it never
     // snaps to the vertices / edges of the other annotations.
     const isFreeTextPlacement = enabledDrawingMode === "ONE_CLICK" && newAnnotation?.type === "FREE_TEXT";
-    const preventSnapping = isPanning || dragAnnotationState?.active || dragBaseMapState?.active || POINTER_CLICK_MODES.includes(enabledDrawingMode) || enabledDrawingMode === "OPENING_SEGMENT" || (interactionMode === "SELECT" && !isRevolutionAxisMode) || (isNoMode && !selectedAnnotation?.id && !enabledDrawingMode) || isOpeningSelected || isCotesEditSelection || isShiftSelection || isFreeTextPlacement;
+    const preventSnapping = isPanning || dragAnnotationState?.active || dragBaseMapState?.active || POINTER_CLICK_MODES.includes(enabledDrawingMode) || enabledDrawingMode === "OPENING_SEGMENT" || enabledDrawingMode === COLOR_DETECT_MODE || (interactionMode === "SELECT" && !isRevolutionAxisMode) || (isNoMode && !selectedAnnotation?.id && !enabledDrawingMode) || isOpeningSelected || isCotesEditSelection || isShiftSelection || isFreeTextPlacement;
 
     let snapResult;
     if (snappingEnabled && !preventSnapping) {
@@ -9609,6 +9869,11 @@ const InteractionLayer = forwardRef(({
       roomLastLocalPosRef.current = roomLocalPos;
       updateRoomWindowOutline(roomLocalPos);
       runRoomDetection(roomLocalPos);
+    }
+
+    // --- COLOUR LOUPE (« Auto » tool) ---
+    if (enabledDrawingModeRef.current === COLOR_DETECT_MODE) {
+      updateColorDetectLoupe(toLocalCoords(worldPos));
     }
 
     // --- LOGIQUE BRUSH ---

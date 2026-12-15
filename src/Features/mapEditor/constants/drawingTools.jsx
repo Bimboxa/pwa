@@ -19,6 +19,7 @@ import {
   AutoFixHigh as LocalizedRepairIcon,
   Adjust as RevolutionPlacementIcon,
   GridView as RectangleFillZoneIcon,
+  AutoAwesome as ColorDetectIcon,
   Grid4x4 as SurfaceLayoutIcon,
 } from "@mui/icons-material";
 
@@ -69,6 +70,7 @@ import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConst
 import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 
 import { BOUNDARY_DETECT_MODE } from "./boundaryDetectMode";
+import { COLOR_DETECT_MODE } from "./colorDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "./highlightVectorizeMode";
 
 import filterDrawingToolsForEditor, {
@@ -244,6 +246,19 @@ const DRAWING_TOOLS = [
     annotationType: "POLYGON",
     behavior: "ROOM_CLICK",
     editor: "2D",
+  },
+  // « Auto »: a click on a colour of the base map image creates the polygons
+  // of every zone of that colour, plain or hatched (switch of the drawing
+  // helper) — see smartDetect/utils/detectColorZones. Reads the raster: 2D
+  // editor only. Direct-access letter A (DRAWING_TOOL_HOTKEYS).
+  {
+    key: COLOR_DETECT_MODE,
+    label: "Auto",
+    Icon: ColorDetectIcon,
+    annotationType: "POLYGON",
+    behavior: "COLOR_DETECT",
+    editor: "2D",
+    neverDefaultTool: true,
   },
   {
     key: "BRUSH",

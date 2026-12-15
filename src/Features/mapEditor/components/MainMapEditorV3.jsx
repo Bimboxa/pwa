@@ -180,6 +180,7 @@ import useApplyCopiedAnnotationStyle from "Features/annotations/hooks/useApplyCo
 import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClick";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
+import useCreateAnnotationsFromColorZones from "Features/smartDetect/hooks/useCreateAnnotationsFromColorZones";
 import PopperBaseMapsList from "Features/popperMapListings/components/PopperBaseMapsList";
 import PortalEditorFloatingPanels from "Features/layout/components/PortalEditorFloatingPanels";
 import PopperMapListings from "./PopperMapListings";
@@ -1352,6 +1353,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const handleHostPartBrushClick = useHostPartBrushClick();
   const handleCopyStyleClick = useApplyCopiedAnnotationStyle();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
+  const createAnnotationsFromColorZones = useCreateAnnotationsFromColorZones();
   const commitBlockInstance = useCommitBlockInstance();
 
   const handleCommitDetectedFeatures = async ({
@@ -1439,6 +1441,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     await createAnnotationFromSurfaceDrop({
       points,
       cuts,
+      newAnnotation: {
+        ...newAnnotation,
+        baseMapId: baseMap.id,
+      },
+    });
+  };
+
+  // handler - commit the zones detected by the « Auto » tool (one polygon
+  // per zone, single batched write)
+
+  const handleCommitColorZones = async ({ zones }) => {
+    await createAnnotationsFromColorZones({
+      zones,
       newAnnotation: {
         ...newAnnotation,
         baseMapId: baseMap.id,
@@ -3444,6 +3459,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onImageFileDropError={handleImageFileDropError}
               onCommitObject3DFileDrop={handleCommitObject3DFileDrop}
               onCommitPointsFromSurfaceDrop={handleCommitPointsFromSurfaceDrop}
+              onCommitColorZones={handleCommitColorZones}
               onCommitSimilarStrips={handleCommitSimilarStrips}
               onCommitDetectedFeatures={handleCommitDetectedFeatures}
               onCommitLocalizedRepair={handleCommitLocalizedRepair}
