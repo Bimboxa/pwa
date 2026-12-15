@@ -245,6 +245,23 @@ Deux fonctionnalités jumelles, portées par la même saisie clavier
   libellé auto-numéroté.
 - Refusée sur un axe de révolution (toast `MULTI_COPY_UNSUPPORTED_MESSAGE`).
 
+#### Copier-coller 3D (`Ctrl+C` puis clic)
+
+- Dans l'éditeur 3D du module Dessin, `Ctrl+C` sur une sélection prend les
+  annotations **en main comme copie** : c'est l'outil « Déplacer » avec une
+  saisie faite pour l'utilisateur (`startCopyPasteThreedService`, hook
+  `useCopyAnnotationHotkeyThreed`), tenue par le centre de la sélection au
+  niveau le plus bas au-dessus du fond de plan, buffer `*2` et
+  « Recommencer à chaque clic » actif. Chaque clic pose une copie, `Échap`
+  quitte l'outil.
+- La saisie est marquée `grab.isPaste` : elle écrit toujours au moins une
+  copie (`getGrabCopyCount`, les originales ne bougent jamais) ; la
+  grammaire `<distance>[*<total>]` reste disponible (`*4` = 3 copies par
+  clic).
+- Les copies restent sur le fond de plan des originales (comme « Déplacer ») ;
+  le copier-coller 2D (`InteractionLayer`) s'efface tant que l'éditeur 3D
+  est affiché.
+
 #### Copie par rotation (« Tourner », `R`)
 
 - En 3/3 (pivot et axe de référence fixés), taper `*` puis un nombre : `*3`.

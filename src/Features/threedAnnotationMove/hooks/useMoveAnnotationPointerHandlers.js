@@ -134,6 +134,9 @@ function restoreCarriedAnnotations() {
 // too — grabbed anywhere on its card, by its feet (utils/scaleFigureGrab): a
 // view helper, its drop only updates the scaleFigure slice. Moved alone,
 // never copied.
+// Ctrl/Cmd+C (useCopyAnnotationHotkeyThreed) enters the mode with the
+// selection already in hand as a copy (grab.isPaste): each click drops a
+// copy, Escape leaves the tool.
 export default function useMoveAnnotationPointerHandlers({ annotations }) {
   const dispatch = useDispatch();
   const store = useStore();
@@ -432,6 +435,8 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
         poseCopyGhosts(grab, grab.lastDelta ?? delta);
       } else {
         endCarry();
+        // A pasted copy (Ctrl+C) without the repeat: the tool is done.
+        if (grab.isPaste) dispatch(setMoveAnnotationModeActive(false));
       }
 
       const { meterByPx, imageWidth, imageHeight } = metrics;
@@ -615,7 +620,12 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
       };
 
       if (e.key === "Escape") {
-        if (grab?.copyBuffer) {
+        if (grab?.isPaste) {
+          // Copy in hand (Ctrl+C): Escape drops it and leaves the tool (the
+          // effect's cleanup disposes the ghosts and clears the grab).
+          dispatch(setMoveAnnotationModeActive(false));
+          consume();
+        } else if (grab?.copyBuffer) {
           // Drop the typed copies first (back to a plain move).
           setCopyBuffer(grab, "");
           consume();
