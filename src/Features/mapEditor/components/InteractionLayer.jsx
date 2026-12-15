@@ -6383,9 +6383,10 @@ const InteractionLayer = forwardRef(({
 
         case "m":
           // « Marches »: focuses the count field of the drawing helper
-          // (click-drawn paths; the loupe keeps its M while it is shown).
+          // (click-drawn paths; the loupe keeps its M while it is enabled —
+          // `showSmartDetect` alone is true for every drawing mode).
           if (
-            !showSmartDetect &&
+            !(showSmartDetect && smartDetectEnabledRef.current) &&
             isActiveViewerRef.current &&
             !e.ctrlKey &&
             !e.metaKey &&

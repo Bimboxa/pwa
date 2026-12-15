@@ -82,4 +82,5 @@ segment again.
 - State: `mapEditor.stepsBuffer`, `stepsFocusRequestId` (M), `stepsResetId`
   (consumed / dropped). Pure logic: `mapEditor/utils/drawingSteps.js`, node
   tests `drawingSteps.test.mjs`.
-- 2D: `M` keeps its loupe meaning while the smart detect loupe is shown.
+- 2D: `M` keeps its loupe meaning while the smart detect loupe is enabled
+  (`mapEditor.smartDetectEnabled`).
