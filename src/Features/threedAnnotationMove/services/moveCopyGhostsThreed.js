@@ -42,8 +42,11 @@ import {
 // before being dropped anyway (the rebuild normally lands well before).
 const HOLD_FALLBACK_MS = 2500;
 
+// A paste grab (Ctrl+C, startCopyPasteThreedService) always writes at least
+// one copy: its originals never move, whatever is left of the typed buffer.
 export function getGrabCopyCount(grab) {
-  return parseCopyCount(grab?.copyBuffer ?? grab?.angleBuffer ?? "");
+  const count = parseCopyCount(grab?.copyBuffer ?? grab?.angleBuffer ?? "");
+  return grab?.isPaste ? Math.max(count, 1) : count;
 }
 
 // Typed distance of the grab (metres), or null.

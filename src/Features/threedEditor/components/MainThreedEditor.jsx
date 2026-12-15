@@ -311,6 +311,7 @@ import useAxesPlacementPointerHandlers from "Features/threedAxesPlacement/hooks/
 import AxesPlacementOverlayThreed from "Features/threedAxesPlacement/components/AxesPlacementOverlayThreed";
 import AxesPlacementToolbarThreed from "Features/threedAxesPlacement/components/AxesPlacementToolbarThreed";
 import useMoveAnnotationPointerHandlers from "Features/threedAnnotationMove/hooks/useMoveAnnotationPointerHandlers";
+import useCopyAnnotationHotkeyThreed from "Features/threedAnnotationMove/hooks/useCopyAnnotationHotkeyThreed";
 import useIsolateFacePointerHandlers from "Features/isolateSegment/hooks/useIsolateFacePointerHandlers";
 import useMergeFacesPointerHandlers from "Features/threedMergeFaces/hooks/useMergeFacesPointerHandlers";
 import MoveAnnotationOverlayThreed from "Features/threedAnnotationMove/components/MoveAnnotationOverlayThreed";
@@ -1431,6 +1432,8 @@ export default function MainThreedEditor() {
   // Annotation move / rotate tools (Dessin module) — need the resolved
   // annotations for the carry-set resolution and the 2D write-back.
   useMoveAnnotationPointerHandlers({ annotations });
+  // Ctrl+C: the selection in hand as a copy, dropped at each click.
+  useCopyAnnotationHotkeyThreed({ annotations });
   useRotateAnnotationPointerHandlers({ annotations });
   // Press-drag of the sub-selected vertices / edges of the selected POLYGON:
   // their height (inner points and inner lines included). Stands down while

@@ -16,7 +16,8 @@ import { setSelectedMenuItemKey } from 'Features/rightPanel/rightPanelSlice';
 import { setAnnotationToolbarPosition, setAnnotationsToolbarPosition } from 'Features/mapEditor/mapEditorSlice';
 import { setImageModeLegendSelected } from 'Features/mapEditor/mapEditorSlice';
 import { setHollowOutDialogAnnotationId } from 'Features/mapEditor/mapEditorSlice';
-import { selectCaptureFramingActive } from 'Features/viewers/utils/effectiveViewerKey';
+import { selectCaptureFramingActive, selectEffectiveViewerKey } from 'Features/viewers/utils/effectiveViewerKey';
+import { isThreedFamilyViewerKey } from 'Features/viewers/utils/threedViewerKeys';
 import { selectPdfEditorOpen } from 'Features/pdfEditor/pdfEditorSlice';
 import {
   dataTransferMayHoldImage,
@@ -5534,8 +5535,11 @@ const InteractionLayer = forwardRef(({
 
       // --- Copy/paste: Ctrl/Cmd+C captures the selected annotation as a
       // paste-clipboard snapshot. Only fires on the active viewer.
+      // Under the 3D editor the copy is the 3D one
+      // (useCopyAnnotationHotkeyThreed).
       if (
         isActiveViewerRef.current &&
+        !isThreedFamilyViewerKey(selectEffectiveViewerKey(store.getState())) &&
         (e.ctrlKey || e.metaKey) &&
         (e.key === "c" || e.key === "C")
       ) {
