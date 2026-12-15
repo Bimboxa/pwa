@@ -53,6 +53,8 @@ import {
   appendToPatternRepeatBuffer,
   deleteLastPatternRepeatBuffer,
   clearPatternRepeatBuffer,
+  requestStepsFocus,
+  clearStepsBuffer,
 } from 'Features/mapEditor/mapEditorSlice';
 import { setColorToReplace } from 'Features/opencv/opencvSlice';
 import { setOpenDialogDeleteSelectedAnnotation, setTempAnnotations, setNewAnnotation, patchNewAnnotation, triggerAnnotationsUpdate } from 'Features/annotations/annotationsSlice';
@@ -274,6 +276,7 @@ import { computeKeepScaleClonePoints } from "Features/baseMaps/js/computeBaseMap
 import parseConstraintLengths, { CONSTRAINT_BUFFER_CHAR_RE } from "Features/mapEditor/utils/parseConstraintLengths";
 import { getPatternSegmentCount, parsePatternRepeatCount, repeatDrawingPattern } from "Features/mapEditor/utils/patternRepeat";
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
+import { getStepPoints2d, parseStepsCount } from "Features/mapEditor/utils/drawingSteps";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE, isHighlightStrokeMode } from "Features/mapEditor/constants/highlightVectorizeMode";
 import detectRegionBoundary from "Features/smartDetect/utils/detectRegionBoundary";
@@ -4332,6 +4335,50 @@ const InteractionLayer = forwardRef(({
     return true;
   };
 
+  // --- « MARCHES » (count typed in the drawing helper, utils/drawingSteps) ---
+
+  const stepsBuffer = useSelector((s) => s.mapEditor.stepsBuffer);
+
+  // Points a pending « Marches » count inserts between `lastPt` and
+  // `target` ([] when none). Reads the store, as getPendingPatternRepeat.
+  const getPendingStepPoints = (lastPt, target) => {
+    if (!lastPt || !target) return [];
+    const count = parseStepsCount(store.getState().mapEditor.stepsBuffer);
+    if (!count) return [];
+    if (!PATTERN_REPEAT_DRAWING_MODES.includes(enabledDrawingModeRef.current)) return [];
+    return getStepPoints2d(
+      lastPt,
+      target,
+      count,
+      orthoSnapAngleOffsetRef.current || 0
+    ).map((p) => ({ ...p, type: "square" }));
+  };
+
+  // Click placing `target` after `lastPt`: the steps to insert before it,
+  // the count being consumed (the next click draws a plain segment). A
+  // first point consumes nothing: the count waits for the next click.
+  const takePendingStepPoints = (lastPt, target) => {
+    if (!lastPt || !store.getState().mapEditor.stepsBuffer) return [];
+    if (!PATTERN_REPEAT_DRAWING_MODES.includes(enabledDrawingModeRef.current)) return [];
+    const stepPoints = getPendingStepPoints(lastPt, target);
+    dispatch(clearStepsBuffer());
+    drawingLayerRef.current?.setPatternRepeatPreview?.(null);
+    return stepPoints;
+  };
+
+  // Ghost of the pending steps up to the previewed point (it replaces the
+  // rubber band, as the `*N` ghost does). False when there is none.
+  const updateStepsPreview = (lastPt, previewPos) => {
+    const stepPoints = getPendingStepPoints(lastPt, previewPos);
+    if (stepPoints.length === 0) return false;
+    drawingLayerRef.current?.setPatternRepeatPreview?.([
+      lastPt,
+      ...stepPoints,
+      previewPos,
+    ]);
+    return true;
+  };
+
   // --- TYPED LENGTH ON THE RUBBER BAND + LIVE LENGTH NEXT TO THE CURSOR ---
 
   // Applies the typed length (constraintBuffer) to the preview candidate.
@@ -4523,6 +4570,21 @@ const InteractionLayer = forwardRef(({
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patternRepeatBuffer]);
+
+  // « Marches » count typed / consumed / dropped: the steps ghost follows
+  // without a mouse move; back to the rubber band once there is none.
+  useEffect(() => {
+    if (!isActiveViewerRef.current) return;
+    const layer = drawingLayerRef.current;
+    const pts = drawingPointsRef.current;
+    const previewPos = lastPreviewPosRef.current;
+    if (!layer?.setPatternRepeatPreview || !pts?.length || !previewPos) return;
+    if (store.getState().mapEditor.patternRepeatBuffer) return;
+    if (!updateStepsPreview(pts[pts.length - 1], previewPos)) {
+      layer.setPatternRepeatPreview(null);
+      layer.updatePreview(previewPos);
+    }
+  }, [stepsBuffer]);
 
   // No segment in progress (Enter / double-click / Escape commit, tool
   // change): the badge must not linger until the next mouse move.
@@ -6320,6 +6382,20 @@ const InteractionLayer = forwardRef(({
         }
 
         case "m":
+          // « Marches »: focuses the count field of the drawing helper
+          // (click-drawn paths; the loupe keeps its M while it is shown).
+          if (
+            !showSmartDetect &&
+            isActiveViewerRef.current &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
+            PATTERN_REPEAT_DRAWING_MODES.includes(enabledDrawingMode)
+          ) {
+            e.preventDefault();
+            dispatch(requestStepsFocus());
+            break;
+          }
           // "Diminuer la taille" — smaller sampled ROI → higher magnification.
           if (showSmartDetect) {
             smartZoomRef.current = smartZoomRef.current * 1.1;
@@ -7617,7 +7693,12 @@ const InteractionLayer = forwardRef(({
       }
 
       // 1. Ajouter le point (Déclenche un re-render de DrawingLayer pour la partie statique)
-      const nextPoints = [...placedPoints, finalPos];
+      // A pending « Marches » count inserts its steps before the point.
+      const nextPoints = [
+        ...placedPoints,
+        ...takePendingStepPoints(placedPoints[placedPoints.length - 1], finalPos),
+        finalPos,
+      ];
       setDrawingPoints(nextPoints);
       drawingPointsRef.current = nextPoints;
       // The typed length is consumed by this point: the next segment is free.
@@ -9501,6 +9582,13 @@ const InteractionLayer = forwardRef(({
       updateSegmentLengthMetrics(lastPt, previewPos, viewportPos);
 
       lastPreviewPosRef.current = previewPos;
+      // Pending « Marches »: the ghost of the steps replaces the rubber
+      // band; back to it when no step fits any more (aligned segment).
+      if (store.getState().mapEditor.stepsBuffer) {
+        if (!updateStepsPreview(lastPt, previewPos)) {
+          drawingLayerRef.current?.setPatternRepeatPreview?.(null);
+        }
+      }
       drawingLayerRef.current?.updatePreview(previewPos);
     }
 
@@ -9840,7 +9928,15 @@ const InteractionLayer = forwardRef(({
       // ATTENTION : setDrawingPoints est asynchrone.
       // Pour le commit immédiat, on doit construire le tableau manuellement.
 
-      const newPointsList = [...drawingPointsRef.current, pointToAdd];
+      // A pending « Marches » count inserts its steps before the point.
+      const newPointsList = [
+        ...drawingPointsRef.current,
+        ...takePendingStepPoints(
+          drawingPointsRef.current[drawingPointsRef.current.length - 1],
+          pointToAdd
+        ),
+        pointToAdd,
+      ];
       setDrawingPoints(newPointsList);
       drawingPointsRef.current = newPointsList; // Force ref update pour commit immédiat
       // The typed length is consumed by this point: the next segment is free.

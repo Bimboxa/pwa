@@ -16,10 +16,12 @@ import {
   clearConstraintBuffer,
   clearPatternRepeatBuffer,
   clearRectDims,
+  clearStepsBuffer,
   deleteLastConstraintBuffer,
   deleteLastPatternRepeatBuffer,
   deleteLastRectXBuffer,
   deleteLastRectYBuffer,
+  requestStepsFocus,
   setEnabledDrawingMode,
   setRectCurrentAxis,
   cycleRectNormalAxis,
@@ -84,6 +86,10 @@ import {
   repeatDrawingPattern,
 } from "Features/mapEditor/utils/patternRepeat";
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
+import {
+  getStepPoints3d,
+  parseStepsCount,
+} from "Features/mapEditor/utils/drawingSteps";
 import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplatelessDraw";
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import { isPencilDraft } from "Features/pencil/constants/pencilTools";
@@ -336,8 +342,9 @@ export default function useDrawingPointerHandlers() {
       dispatch(setRectHasFirstPoint(false));
       dispatch(clearConstraintBuffer());
       dispatch(clearPatternRepeatBuffer());
+      if (store.getState().mapEditor.stepsBuffer) dispatch(clearStepsBuffer());
     }
-  }, [active, dispatch]);
+  }, [active, store, dispatch]);
   // A `*N` typed for the path just ended / dropped (commit, Escape, cut).
   useEffect(() => {
     if (!active || inProgressPolyline.length > 0) return;
@@ -954,6 +961,38 @@ export default function useDrawingPointerHandlers() {
       return [...inProgress, ...repeated];
     }
 
+    // « Marches » (count typed in the drawing helper, utils/drawingSteps —
+    // 2D parity): the vertices to push for a click placing `newVertex`
+    // after `last` — the steps then the vertex, the count being consumed —
+    // or null when no count is pending (plain click).
+    function takePendingStepVertices(snap, last, newVertex) {
+      const s = store.getState();
+      if (!last || !s.mapEditor.stepsBuffer || !isPatternRepeatDraw()) {
+        return null;
+      }
+      const count = parseStepsCount(s.mapEditor.stepsBuffer);
+      dispatch(clearStepsBuffer());
+      const userY = getUserAxesWorldDirections(
+        s.threedEditor.axesSettings.yawDeg
+      ).find((a) => a.key === "Y");
+      const steps = getStepPoints3d(last, newVertex, count, userY?.dir).map(
+        (p) => {
+          const vertex = toDrawingVertex({ ...snap, position: p });
+          delete vertex.meshKey;
+          delete vertex.nodeId;
+          return vertex;
+        }
+      );
+      return [...steps, newVertex];
+    }
+
+    // Pushes the clicked vertex, preceded by the pending steps if any.
+    function pushVertexWithSteps(snap, last, newVertex) {
+      const vertices = takePendingStepVertices(snap, last, newVertex);
+      if (vertices) dispatch(appendDrawingVertices(vertices));
+      else dispatch(pushDrawingVertex(newVertex));
+    }
+
     // One step at a time, in order: a click landing while the previous
     // commit is still resolving runs after it, on the state it left.
     function enqueue(task) {
@@ -1468,7 +1507,7 @@ export default function useDrawingPointerHandlers() {
         }
         return;
       }
-      dispatch(pushDrawingVertex(newVertex));
+      pushVertexWithSteps(snap, last, newVertex);
     }
 
     // "Coupe face" launched on a selected face: the cut is bound to it
@@ -1934,6 +1973,18 @@ export default function useDrawingPointerHandlers() {
     // pattern to repeat: one segment at least, not closed), then digits / Backspace / Escape act on it —
     // not on the typed length. Enter is left to the callers (validate, then
     // end the path). True when consumed.
+    // M (2D parity): focuses the « Marches » field of the drawing helper —
+    // the count typed there is consumed by the next click. True when
+    // consumed.
+    function onStepsKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+      if (e.key !== "m" && e.key !== "M") return false;
+      if (!isPatternRepeatDraw()) return false;
+      e.preventDefault();
+      if (!e.repeat) dispatch(requestStepsFocus());
+      return true;
+    }
+
     function onPatternRepeatKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       if (!isPatternRepeatDraw()) return false;
@@ -2424,7 +2475,7 @@ export default function useDrawingPointerHandlers() {
         if (!committed) dispatch(cancelInProgressPolyline());
         return;
       }
-      dispatch(pushDrawingVertex(newVertex));
+      pushVertexWithSteps(snap, last, newVertex);
     }
 
     function onPointerCancel() {
@@ -2508,6 +2559,7 @@ export default function useDrawingPointerHandlers() {
         return;
       if (onAxisLockKey(e)) return;
       if (onPatternRepeatKey(e)) return;
+      if (onStepsKey(e)) return;
       if (onLengthKey(e)) return;
       if (onArcToggleKey(e)) return;
       if (isCoteDraw() || isSectionLineDraw()) {
