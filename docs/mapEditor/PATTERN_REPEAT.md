@@ -55,3 +55,31 @@ or template-less (« Dessin ») — STRIP is not drawable in 3D.
   the browser default is blocked), so the count and the typed length can be
   erased.
 - Helper card: `SectionDrawingPatternRepeat` (under « Contraintes »).
+
+## Steps (« Marches »)
+
+Sibling feature for a stair drawn from its two ends: `M` focuses the
+« Marches » field of the drawing helper (`SectionDrawingSteps`), a count `N`
+is typed, and the next click places `N` steps between the last placed point
+and the clicked point instead of one straight segment. That click consumes
+the count (field emptied and blurred): the following click draws a plain
+segment again.
+
+- Same modes as the repetition (`PATTERN_REPEAT_DRAWING_MODES`), 2D and 3D.
+- A step = one riser + one tread. 2D: the riser runs along the "up" axis of
+  the ortho frame (`orthoSnapAngleOffset`). 3D: the riser is vertical; a
+  path drawn flat steps in plan, its risers along the user Y axis.
+- Going up, a step starts with its riser; going down, with its tread (the
+  same stair whichever end it is drawn from). A segment with no riser or no
+  tread part has no steps: the click places its point alone.
+- While a count is pending, the rubber band is replaced by the ghost of the
+  steps (2D: the `setPatternRepeatPreview` ghost; 3D:
+  `updateStepsPreviewLine`).
+- In the field: `Entrée` leaves it with its count, `Échap` drops the count.
+  A count typed before the first point waits for the second click.
+- A pending `*N` and a pending count exclude each other. A `;` series of
+  typed lengths wins over the steps.
+- State: `mapEditor.stepsBuffer`, `stepsFocusRequestId` (M), `stepsResetId`
+  (consumed / dropped). Pure logic: `mapEditor/utils/drawingSteps.js`, node
+  tests `drawingSteps.test.mjs`.
+- 2D: `M` keeps its loupe meaning while the smart detect loupe is shown.

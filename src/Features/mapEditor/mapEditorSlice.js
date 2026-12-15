@@ -3,6 +3,7 @@ import setInitSelectedMainBaseMapId from "Features/init/services/setInitSelected
 import { setSelectedViewerKey } from "Features/viewers/viewersSlice";
 import { SMART_DETECT_UI_MODES } from "Features/mapEditor/utils/getEffectiveDetectionMode";
 import { appendToPatternRepeatBuffer as appendKeyToPatternRepeatBuffer } from "Features/mapEditor/utils/patternRepeat";
+import { sanitizeStepsBuffer } from "Features/mapEditor/utils/drawingSteps";
 import {
   DEFAULT_EDGE_SCOPE_MODE,
   normalizeEdgeScopeMode,
@@ -347,6 +348,16 @@ const mapEditorInitialState = {
   // next click / Enter appends the repeated pattern. Dropped with the mode.
   patternRepeatBuffer: "",
 
+  // « Marches » (utils/drawingSteps.js): number of steps the next click of
+  // a click-drawn path places between the last point and the clicked one
+  // ("" = none), typed in the field of the drawing helper
+  // (SectionDrawingSteps). `stepsFocusRequestId` asks that field to take the
+  // focus (M key of the 2D / 3D editors), `stepsResetId` to release it (the
+  // count was consumed by a click, or dropped with the mode).
+  stepsBuffer: "",
+  stepsFocusRequestId: 0,
+  stepsResetId: 0,
+
   // last selected drawing tool per annotation template / tool type
   selectedToolKeyByTemplateId: {}, // { [templateId|toolType]: toolKey }
 
@@ -488,6 +499,10 @@ export const mapEditorSlice = createSlice({
     setEnabledDrawingMode: (state, action) => {
       const drawingMode = action.payload;
       state.patternRepeatBuffer = "";
+      if (state.stepsBuffer) {
+        state.stepsBuffer = "";
+        state.stepsResetId += 1;
+      }
       // On quitting a drawing mode, reset the in-progress smartDetect session
       // state so a subsequently relaunched tool starts clean (no inherited
       // detection mode / flags).
@@ -972,6 +987,10 @@ export const mapEditorSlice = createSlice({
         action.payload
       );
       if (next && !state.patternRepeatBuffer) state.constraintBuffer = "";
+      if (next && state.stepsBuffer) {
+        state.stepsBuffer = "";
+        state.stepsResetId += 1;
+      }
       state.patternRepeatBuffer = next;
     },
     deleteLastPatternRepeatBuffer: (state) => {
@@ -979,6 +998,22 @@ export const mapEditorSlice = createSlice({
     },
     clearPatternRepeatBuffer: (state) => {
       state.patternRepeatBuffer = "";
+    },
+
+    // « Marches » — one pending extra at a time: typing a count drops a
+    // pending `*N` repetition.
+    setStepsBuffer: (state, action) => {
+      state.stepsBuffer = sanitizeStepsBuffer(action.payload);
+      if (state.stepsBuffer) state.patternRepeatBuffer = "";
+    },
+    requestStepsFocus: (state) => {
+      state.stepsFocusRequestId += 1;
+      state.patternRepeatBuffer = "";
+    },
+    // Count consumed by a click / dropped: the field is emptied and blurred.
+    clearStepsBuffer: (state) => {
+      state.stepsBuffer = "";
+      state.stepsResetId += 1;
     },
 
     // selected tool per template
@@ -1350,6 +1385,9 @@ export const {
   appendToPatternRepeatBuffer,
   deleteLastPatternRepeatBuffer,
   clearPatternRepeatBuffer,
+  setStepsBuffer,
+  requestStepsFocus,
+  clearStepsBuffer,
 
   // rectangle
   setDrawingRectanglePoints,

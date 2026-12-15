@@ -16,6 +16,10 @@ import {
   repeatDrawingPattern,
 } from "Features/mapEditor/utils/patternRepeat";
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
+import {
+  getStepPoints3d,
+  parseStepsCount,
+} from "Features/mapEditor/utils/drawingSteps";
 import DrawingLengthBadge from "Features/mapEditorGeneric/components/DrawingLengthBadge";
 import { setRectSideAxes } from "Features/mapEditor/mapEditorSlice";
 import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBaseMapPlane";
@@ -312,6 +316,9 @@ export default function DrawingOverlayThreed() {
   // preview snap is rescaled to it on the next move — and right away through
   // the rerun effect below.
   const constraintBuffer = useSelector((s) => s.mapEditor.constraintBuffer);
+  // « Marches » count (drawing helper field): the rubber band previews the
+  // steps the next click places.
+  const stepsBuffer = useSelector((s) => s.mapEditor.stepsBuffer);
   // « Répétition du motif » count (`*N`, see useDrawingPointerHandlers): the
   // ghost of the repeated vertices replaces the rubber band.
   const patternRepeatBuffer = useSelector(
@@ -1168,6 +1175,37 @@ export default function DrawingOverlayThreed() {
       }
     }
 
+    // Pending « Marches »: the band runs through the steps the click
+    // places, from the last point to the cursor.
+    function updateStepsPreviewLine(snap, stepPoints, segmentAxis) {
+      const root = rootRef.current;
+      if (!root) return;
+      clearPreviewLine();
+      const last = inProgressPolyline[inProgressPolyline.length - 1];
+      const snapPos = snap?.position;
+      if (!snapPos || !last) return;
+      const mat = makeLineMaterial({
+        color: colorForSnap(snap, segmentAxis),
+        linewidth: LINEWIDTH_PREVIEW,
+        dashed: true,
+        dashSize: getDashSize(camera.position.distanceTo(snapPos)),
+        resolution: getCanvasResolution(editor),
+      });
+      const line = buildConnectedPolyline(
+        [
+          { x: last.x, y: last.y, z: last.z },
+          ...stepPoints,
+          { x: snapPos.x, y: snapPos.y, z: snapPos.z },
+        ],
+        mat
+      );
+      if (line) {
+        line.renderOrder = 1002;
+        root.add(line);
+        previewLineRef.current = line;
+      }
+    }
+
     function hideRectDimBadges() {
       rectDimBadgeRefs.current.forEach((b) => b?.hide());
     }
@@ -1691,12 +1729,31 @@ export default function DrawingOverlayThreed() {
               store.getState().mapEditor.patternRepeatBuffer
             )
           : 0;
+      // Pending « Marches »: the steps between the last vertex and the
+      // cursor ([] when none fits: aligned segment, other tools).
+      const stepsCount =
+        last &&
+        snap?.position &&
+        !repeatCount &&
+        PATTERN_REPEAT_DRAWING_MODES.includes(enabledDrawingMode)
+          ? parseStepsCount(store.getState().mapEditor.stepsBuffer)
+          : 0;
+      const stepPoints = stepsCount
+        ? getStepPoints3d(
+            last,
+            snap.position,
+            stepsCount,
+            userAxes.find((a) => a.key === "Y")?.dir
+          )
+        : [];
       if (anchor) {
         updateRectanglePreview(snap, rect);
       } else {
         hideRectDimBadges();
         if (discCenter) updateCirclePreview(snap, segmentAxis);
         else if (repeatCount) clearPreviewLine();
+        else if (stepPoints.length > 0)
+          updateStepsPreviewLine(snap, stepPoints, segmentAxis);
         else updatePreviewLine(snap, segmentAxis);
       }
       updateLengthBadge(snap, last, e, rect, Boolean(constrained), segmentAxis);
@@ -1772,7 +1829,7 @@ export default function DrawingOverlayThreed() {
   // free preview from it.
   useEffect(() => {
     rerunRef.current?.();
-  }, [constraintBuffer, patternRepeatBuffer, axisLock, rectDimsKey]);
+  }, [constraintBuffer, patternRepeatBuffer, stepsBuffer, axisLock, rectDimsKey]);
 
   if (!active) return null;
   return (

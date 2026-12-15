@@ -74,6 +74,7 @@ import {
   isBaseMapLinkLocateDraft,
 } from "Features/baseMapLinks/utils/startBaseMapLinkTools";
 import SectionDrawingPatternRepeat from "./SectionDrawingPatternRepeat";
+import SectionDrawingSteps from "./SectionDrawingSteps";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "Features/mapEditor/constants/highlightVectorizeMode";
 import getEffectiveDetectionMode, {
@@ -1214,6 +1215,9 @@ export default function SectionDrawingHelperContent() {
       {/* Rectangle drawn in 3D (template / "Dessin"): the axis its plane is
           normal to (N). Not "Coupe face": that rectangle lives on its face. */}
       {showRectangleNormalAxis && <SectionRectangleNormalAxis />}
+      {/* « Marches »: N steps placed by the next click (click-drawn paths,
+          2D and 3D) — null otherwise. */}
+      <SectionDrawingSteps />
       {/* `*N` repetition of the pattern just drawn (click-drawn paths,
           2D and 3D) — null otherwise. */}
       <SectionDrawingPatternRepeat />
