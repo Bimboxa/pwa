@@ -5,6 +5,7 @@ import {
   COPLANAR_DOT,
   MIN_THICKNESS_M,
   ON_BOUNDARY_TOL_M,
+  ON_PLANE_TOL_M,
   PARALLEL_DOT,
 } from "./mesh3dConstants.js";
 import { classifyPointOnFace, getFace2d } from "./mesh3dFace2d.js";
@@ -24,6 +25,10 @@ const EPS = 1e-6;
 //   neighbor vertex beside the face, e.g. a bend of the floor further along,
 //   is not in the swept volume), and the first face hit behind the face's
 //   own vertices — minus MIN_THICKNESS_M.
+//
+// The vertices of a face are only coplanar within a tolerance (float32
+// conversions, cuts): a level closer than ON_PLANE_TOL_M to the face plane is
+// the face itself or a coplanar sibling, never material behind it.
 //
 // through: { depth } when the mesh is a plain prism along the face (the face,
 // its perpendicular sides and ONE opposite cap, `depth` behind it), null
@@ -65,7 +70,7 @@ export default function getPushPullRange(mesh, faceIndex) {
       for (const neighborLoop of getFaceLoops(faces[partner.faceIndex])) {
         for (const vi of neighborLoop) {
           const h = dot(sub(vertices[vi], vertices[a]), normal);
-          if (h >= -EPS || -h >= depth) continue;
+          if (h >= -ON_PLANE_TOL_M || -h >= depth) continue;
           const where = classifyPointOnFace(
             face2d,
             face,
@@ -92,7 +97,7 @@ export default function getPushPullRange(mesh, faceIndex) {
         const t =
           dot(sub(vertices[other.loop[0]], origin), normals[otherIndex]) /
           denom;
-        if (t <= EPS || t >= depth) continue;
+        if (t <= ON_PLANE_TOL_M || t >= depth) continue;
         const hit = add(origin, scale(direction, t));
         const where = classifyPointOnFace(
           face2d,

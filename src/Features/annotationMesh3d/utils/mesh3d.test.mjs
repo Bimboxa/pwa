@@ -541,6 +541,35 @@ test("push range ignores a neighbor vertex beside the face's footprint", () => {
   assert.ok(signedVolume(pushed) > 0);
 });
 
+test("push range ignores the planarity noise of the face's own plane", () => {
+  // Top of a 4 × 2 × 3 box cut in two coplanar halves, with a few microns of
+  // z noise on the cut and on one corner (a converted / pencil-cut mesh).
+  const box = makeBox();
+  const split = splitMesh3dFace(box, [v(2, 0, 3), v(2, 2, 3)]);
+  const noisy = {
+    faces: split.faces,
+    vertices: split.vertices.map((p) =>
+      p.z === 3 && (p.x === 2 || (p.x === 0 && p.y === 0))
+        ? v(p.x, p.y, p.z - 2e-5 * (1 + p.y))
+        : p
+    ),
+  };
+  for (const side of [-1, 1]) {
+    const half = findFace(
+      noisy,
+      (n, face) =>
+        n.z > 0.99 &&
+        face.loop.every((vi) => side * (noisy.vertices[vi].x - 2) >= -1e-9)
+    );
+    const range = getPushPullRange(noisy, half);
+    near(range.min, -(3 - 0.01), 1e-3);
+    const pushed = resolvePushPull(noisy, half, -1, range);
+    assert.equal(pushed.applied, -1);
+    assert.ok(isMesh3dClosed(pushed.mesh));
+    near(getMesh3dQties(pushed.mesh).volume, 24 - 2 * 2 * 1, 1e-3);
+  }
+});
+
 test("plan projection of a solid, a vertical sheet and a frame", () => {
   const box = projectMesh3dToRings(makeBox());
   assert.equal(box.contour.length, 4);
