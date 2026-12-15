@@ -14,9 +14,11 @@ export const DRAWING_TOOL_HOTKEYS = {
   o: "ROOM_CLICK", // « Pièce » (one click inside a room of the base map)
   b: "STRIP", // "Bande"
   k: "SEGMENT", // 2-point segment tool (auto-commit; SEGMENT_SNAP detection)
-  a: "ARC", // "Arc de cercle" — only resolves for shapes that have an ARC tool
-  // (POLYLINE). "A" also doubles as the global smart-detect trigger; the hook
-  // yields A to smart-detect when that switch is active (see useDrawingToolHotkeys).
+  a: "ARC", // "Arc de cercle" for the shapes that have an ARC tool (POLYLINE),
+  // else « Auto » (colour zones detection, POLYGON) — see
+  // HOTKEY_BEHAVIOR_FALLBACKS. "A" also doubles as the global smart-detect
+  // trigger; the hook yields A to smart-detect when that switch is active
+  // (see useDrawingToolHotkeys).
   h: "HIGHLIGHT_VECTORIZE", // « Surligneur » (highlighter) — only resolves for
   // shapes that have the tool (POLYLINE).
   p: "MESH_BRUSH", // « Pinceau » (3D: paints parts; 2D: converts / duplicates
@@ -69,15 +71,23 @@ export function getFaceCutHotkeyForTool(tool) {
   return getHotkeyForToolKey(FACE_CUT_TOOL_HOTKEYS, tool);
 }
 
+// Behavior a letter falls back to in a group without a tool of its own one:
+//   - "C" (CIRCLE, the 3-point circle) → the centre / radius circle (the 3D
+//     editor, where only the centre / radius flow exists);
+//   - "A" (ARC, POLYLINE group) → « Auto » (colour zones, POLYGON group).
+const HOTKEY_BEHAVIOR_FALLBACKS = {
+  CIRCLE: "CIRCLE_RADIUS",
+  ARC: "COLOR_DETECT",
+};
+
 // Tool of a group targeted by a hotkey `behavior`: the first tool of that
-// behavior. "C" (CIRCLE, the 3-point circle) falls back to the centre /
-// radius circle in a group without a 3-point tool — the 3D editor, where
-// only the centre / radius flow exists.
+// behavior, else of its fallback (HOTKEY_BEHAVIOR_FALLBACKS).
 export function findToolForHotkeyBehavior(tools, behavior) {
   const list = tools ?? [];
   const tool = list.find((t) => t.behavior === behavior);
-  if (tool || behavior !== "CIRCLE") return tool ?? null;
-  return list.find((t) => t.behavior === "CIRCLE_RADIUS") ?? null;
+  const fallback = HOTKEY_BEHAVIOR_FALLBACKS[behavior];
+  if (tool || !fallback) return tool ?? null;
+  return list.find((t) => t.behavior === fallback) ?? null;
 }
 
 // Uppercase letter to display for a tool WITHIN its group, or null. Only the

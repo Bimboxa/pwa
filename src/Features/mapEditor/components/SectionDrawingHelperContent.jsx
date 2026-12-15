@@ -61,6 +61,8 @@ import CardSmartDetect from "Features/smartDetect/components/CardSmartDetect";
 import CardWallVectorization from "Features/smartDetect/components/CardWallVectorization";
 import SectionSurfaceDropOptions from "Features/smartDetect/components/SectionSurfaceDropOptions";
 import SectionRoomOptions from "Features/smartDetect/components/SectionRoomOptions";
+import SectionColorDetectOptions from "Features/smartDetect/components/SectionColorDetectOptions";
+import CardColorDetectLoupe from "Features/smartDetect/components/CardColorDetectLoupe";
 import SectionHighlightVectorizeOptions from "Features/smartDetect/components/SectionHighlightVectorizeOptions";
 import SectionHeightCutDrawingOptions from "Features/heightCuts/components/SectionHeightCutDrawingOptions";
 import SectionShortcutHelpers from "Features/annotations/components/SectionShortcutHelpers";
@@ -76,6 +78,7 @@ import {
 import SectionDrawingPatternRepeat from "./SectionDrawingPatternRepeat";
 import SectionDrawingSteps from "./SectionDrawingSteps";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
+import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "Features/mapEditor/constants/highlightVectorizeMode";
 import getEffectiveDetectionMode, {
   SMART_DETECT_UI_MODES,
@@ -734,9 +737,15 @@ export default function SectionDrawingHelperContent() {
         enabledDrawingMode !== "JOIN_ANNOTATIONS" &&
         enabledDrawingMode !== "CHAT_REPAIR" &&
         enabledDrawingMode !== BOUNDARY_DETECT_MODE &&
-        enabledDrawingMode !== HIGHLIGHT_VECTORIZE_MODE && (
+        enabledDrawingMode !== HIGHLIGHT_VECTORIZE_MODE &&
+        enabledDrawingMode !== COLOR_DETECT_MODE && (
           <LoupeSlot enabled={loupeEnabled} />
         )}
+      {/* « Auto » tool: its own loupe — a few pixels under the cursor,
+          magnified, and the colour a click would pick */}
+      {!isThreedToggledEditor && enabledDrawingMode === COLOR_DETECT_MODE && (
+        <CardColorDetectLoupe />
+      )}
       {/* Source annotation of a procedure being drawn (2D): the procedure's
           own schematic — null otherwise. */}
       {!isThreedToggledEditor && <SectionProcedureSourceDrawingHelper />}
@@ -1228,6 +1237,9 @@ export default function SectionDrawingHelperContent() {
       )}
       {enabledDrawingMode === "SURFACE_DROP" && <SectionSurfaceDropOptions />}
       {enabledDrawingMode === "ROOM_CLICK" && <SectionRoomOptions />}
+      {enabledDrawingMode === COLOR_DETECT_MODE && (
+        <SectionColorDetectOptions />
+      )}
       {enabledDrawingMode === HIGHLIGHT_VECTORIZE_MODE && (
         <SectionHighlightVectorizeOptions />
       )}

@@ -2,6 +2,7 @@ import theme from "Styles/theme";
 
 import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
 import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
+import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
 import {
   DEFAULT_COTE_DECIMALS,
   DEFAULT_COTE_STYLE,
@@ -213,6 +214,7 @@ const DRAWING_SHAPE_CONFIG = {
       "POLYGON_CIRCLE_RADIUS",
       "SURFACE_DROP",
       "ROOM_CLICK",
+      COLOR_DETECT_MODE,
       "STRIP",
       "STRIP_SEGMENT",
       "RAMP",

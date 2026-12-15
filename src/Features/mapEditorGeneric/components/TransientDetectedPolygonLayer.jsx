@@ -17,24 +17,36 @@ const AnimatedPath = styled.path`
 `;
 
 /**
- * Renders a flashing green polygon with optional holes (cuts).
+ * Renders flashing green polygons with optional holes (cuts).
  * Uses SVG even-odd fill rule so cuts appear as transparent holes.
  *
  * Imperative API:
  *   updatePolygon({ outerRing: [{x,y},...], cuts: [[{x,y},...], ...] })
+ *   updatePolygons([{ outerRing, cuts }, ...])  — several candidates at once
  *   clear()
  */
 const TransientDetectedPolygonLayer = forwardRef((_, ref) => {
-  const [polygon, setPolygon] = useState(null);
+  const [polygons, setPolygons] = useState([]);
 
   useImperativeHandle(ref, () => ({
-    updatePolygon: (data) => setPolygon(data || null),
-    clear: () => setPolygon(null),
+    updatePolygon: (data) => setPolygons(data ? [data] : []),
+    updatePolygons: (list) => setPolygons(list ?? []),
+    clear: () => setPolygons([]),
   }));
 
-  if (!polygon || !polygon.outerRing || polygon.outerRing.length < 3)
-    return null;
+  const validPolygons = polygons.filter((p) => p?.outerRing?.length >= 3);
+  if (validPolygons.length === 0) return null;
 
+  return (
+    <g>
+      {validPolygons.map((polygon, index) => (
+        <DetectedPolygon key={index} polygon={polygon} />
+      ))}
+    </g>
+  );
+});
+
+function DetectedPolygon({ polygon }) {
   // Build SVG path with even-odd fill rule for holes. Rings may carry S-C-S
   // arc types (square→circle→square) from the detection's arc recovery — sample
   // those arcs so the preview curve matches the committed (arc-aware) render
@@ -98,6 +110,6 @@ const TransientDetectedPolygonLayer = forwardRef((_, ref) => {
       )}
     </g>
   );
-});
+}
 
 export default TransientDetectedPolygonLayer;
