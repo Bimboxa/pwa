@@ -53,6 +53,89 @@ export default function selectMesh3dPart({
   );
 }
 
+// Selects several parts as ONE gesture, `partId` (the clicked one) being the
+// representative part.
+//
+// additive (shift+click): toggles the whole group in the multi selection
+// (removed when the clicked part was selected, added otherwise).
+function selectMesh3dPartGroup({
+  dispatch,
+  getState,
+  partId,
+  partIds,
+  additive,
+}) {
+  const groupIds = [...new Set([partId, ...partIds])];
+  let next = groupIds;
+  let representative = partId;
+  if (additive) {
+    const { selectedItems, selectedPartIds } = getState().selection;
+    const single = selectedItems[0]?.partId;
+    const current = (
+      selectedPartIds.length ? selectedPartIds : single ? [single] : []
+    ).filter((id) => isMesh3dPartId(id) || isSurfacePiecePartId(id));
+    if (current.includes(partId)) {
+      const removed = new Set(groupIds);
+      next = current.filter((id) => !removed.has(id));
+      representative = next[0] ?? null;
+    } else {
+      next = [...new Set([...current, ...groupIds])];
+    }
+  }
+  dispatch(setSelectedPartIds(next.length > 1 ? next : []));
+  dispatch(
+    setSubSelection({
+      partId: representative,
+      partType: getPartType(representative),
+    })
+  );
+}
+
+// Selects the faces of a smooth surface (click on a curved sheet: the facets
+// the hover stippled as one — getMesh3dObjectSurfaces): the clicked face is
+// the representative part. Shift+click toggles the whole surface.
+export function selectMesh3dSurface({
+  dispatch,
+  getState,
+  annotationId,
+  faceIndex,
+  faceIndices,
+  additive = false,
+}) {
+  selectMesh3dPartGroup({
+    dispatch,
+    getState,
+    partId: getMesh3dFacePartId(annotationId, faceIndex),
+    partIds: (faceIndices || []).map((index) =>
+      getMesh3dFacePartId(annotationId, index)
+    ),
+    additive,
+  });
+}
+
+// Selects the pieces of a continuous edge (click on the rim of a curved
+// sheet: the chain the hover highlighted — getMesh3dObjectSurfaces
+// getEdgeChain): the clicked piece [a, b] is the representative part.
+// Shift+click toggles the whole edge.
+export function selectMesh3dEdgeChain({
+  dispatch,
+  getState,
+  annotationId,
+  edge,
+  edges,
+  additive = false,
+}) {
+  selectMesh3dPartGroup({
+    dispatch,
+    getState,
+    partId: getMesh3dEdgePartId(annotationId, edge[0], edge[1]),
+    partIds: (edges || []).map(([a, b]) =>
+      getMesh3dEdgePartId(annotationId, a, b)
+    ),
+    additive,
+  });
+}
+
 // Selects the whole connected block of a face (double-click on a face): all
 // its faces and all their edges (getMesh3dComponentParts). The clicked face
 // is the representative part, the others join it in the multi selection.

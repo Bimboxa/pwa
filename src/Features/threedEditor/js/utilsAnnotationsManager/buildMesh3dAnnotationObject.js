@@ -101,7 +101,9 @@ export function buildMesh3dFaceGeometry(vertices, face, lift) {
 // Edge lines come from the face loops, not from EdgesGeometry, for the same
 // reason (a dihedral threshold would hide the coplanar splits). The facet
 // seams of a curved sheet (a fold above coplanar, up to the "Wireframe"
-// crease threshold) are not drawn — they stay pickable edges.
+// crease threshold) are not drawn. Inside a smooth surface (« Sélection de
+// face » angle) such a hidden seam is not a pickable edge: the hover / click
+// address the whole surface (getMesh3dObjectSurfaces).
 //
 // The group carries `mesh3dClosed` (the stored faces bound a volume): the
 // CSG reads it to carve a sheet host hollow and to refuse an open cutter.

@@ -20,8 +20,9 @@ export function isMesh3dSeamHidden(foldDeg, thresholdDeg) {
 // gridEdgeKind "MESH3D") for a crease threshold: every edge of
 // userData.mesh3dEdgePositions but the facet seams (userData.mesh3dEdgeFolds,
 // isMesh3dSeamHidden). The pick / highlight side keeps reading the FULL edge
-// list (userData.mesh3dEdges + mesh3dEdgePositions): a hidden seam is still a
-// selectable edge.
+// list (userData.mesh3dEdges + mesh3dEdgePositions); the hover / click pick
+// leaves out the hidden seams inside a smooth surface
+// (getMesh3dObjectSurfaces).
 export default function applyMesh3dEdgeThreshold(lines, thresholdDeg) {
   const all = lines?.userData?.mesh3dEdgePositions;
   const folds = lines?.userData?.mesh3dEdgeFolds;

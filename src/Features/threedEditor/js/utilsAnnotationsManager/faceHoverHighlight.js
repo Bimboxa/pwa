@@ -533,6 +533,37 @@ export function buildFaceHoverOverlay(mesh, tris) {
   return overlay;
 }
 
+// The hover overlay of SEVERAL whole meshes sharing one local frame (the
+// face meshes of a smooth surface of a mesh annotation, siblings with no
+// transform of their own — getMesh3dObjectSurfaces): one stipple over all of
+// them, in that frame. The caller adds it as a child of one of the meshes.
+export function buildMeshesHoverOverlay(meshes) {
+  const positions = [];
+  for (const mesh of meshes ?? []) {
+    const position = mesh?.geometry?.getAttribute("position");
+    if (!position) continue;
+    const index = mesh.geometry.getIndex();
+    const count = index ? index.count : position.count;
+    for (let i = 0; i < count; i++) {
+      const vi = index ? index.getX(i) : i;
+      positions.push(position.getX(vi), position.getY(vi), position.getZ(vi));
+    }
+  }
+  const overlay = buildStippleOverlayFromPositions(
+    positions,
+    FACE_HOVER_STIPPLE
+  );
+  if (!overlay) return null;
+  if (meshes[0]?.material?.polygonOffset) {
+    overlay.material.polygonOffsetFactor =
+      SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.factor;
+    overlay.material.polygonOffsetUnits =
+      SURFACE_LAYOUT_OVERLAY_DEPTH_OFFSET.units;
+  }
+  _liveOverlayMaterial = overlay.material;
+  return overlay;
+}
+
 // Tolerates an overlay already orphaned by an AnnotationsManager rebuild
 // (double-dispose is safe in three).
 export function disposeFaceHoverOverlay(overlay) {
