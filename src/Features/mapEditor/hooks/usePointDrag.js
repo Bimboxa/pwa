@@ -204,16 +204,39 @@ export default function usePointDrag({
           })
           .map((ann) => ann.id);
 
+        const selectedAnnotation = _selectedNode
+          ? _annotations?.find((a) => a.id === _selectedNode.nodeId)
+          : null;
+        const selectedAnnotationHasPoint = selectedAnnotation?.points?.some(
+          (p) => p.id === pointId
+        );
+
         // isMesh3d annotations are geometry-locked in 2D: their points are
         // the plan projection of a stored 3D mesh, so a vertex they reference
-        // never moves on its own (not even dragged from a neighbor sharing
-        // it). The annotation still moves as a whole.
-        if (
-          _annotations.some(
-            (ann) => ann.isMesh3d && affectedIds.includes(ann.id)
-          )
-        ) {
-          return false;
+        // never moves the mesh (the annotation still moves as a whole).
+        // A selected NON-mesh annotation sharing that vertex on its contour
+        // can still select it (click) and detaches from the mesh on drag:
+        // the gesture is forced onto the fork path, which only rewrites the
+        // selected annotation and leaves the original point untouched.
+        const sharedWithMesh3d = _annotations.some(
+          (ann) => ann.isMesh3d && affectedIds.includes(ann.id)
+        );
+        const selectedOwnerId =
+          selectedAnnotation &&
+          !selectedAnnotation.isMesh3d &&
+          selectedAnnotationHasPoint
+            ? selectedAnnotation.id
+            : null;
+        if (sharedWithMesh3d) {
+          if (!selectedOwnerId) return false;
+          // Selected annotation first: the click path (point type toggle)
+          // reads affectedIds[0] and must never target the mesh.
+          affectedIds.splice(
+            0,
+            affectedIds.length,
+            selectedOwnerId,
+            ...affectedIds.filter((id) => id !== selectedOwnerId)
+          );
         }
 
         // Fork only when the vertex is genuinely SHARED: with another user's
@@ -224,14 +247,10 @@ export default function usePointDrag({
         // segment flags and guide refs survive; live ghost follow; no orphan
         // point row minted). guideLine / innerPoints / cuts ids are unique by
         // construction and go through the plain move too.
-        const selectedAnnotationHasPoint =
-          _selectedNode &&
-          _annotations
-            ?.find((a) => a.id === _selectedNode.nodeId)
-            ?.points?.some((p) => p.id === pointId);
-
         const isPotentialDuplicate =
-          mustFork || (!!selectedAnnotationHasPoint && affectedIds.length > 1);
+          mustFork ||
+          sharedWithMesh3d ||
+          (!!selectedAnnotationHasPoint && affectedIds.length > 1);
 
         // Multi-selection shared-vertex mode: with ≥2 annotations selected,
         // the drag moves the SELECTED annotations sharing this vertex (same
@@ -240,7 +259,8 @@ export default function usePointDrag({
         // when <2 selected annotations match → every legacy path runs as-is.
         let multiVertex = null;
         const _selectedIds = selectedAnnotationIdsRef?.current ?? [];
-        if (_selectedIds.length >= 2) {
+        // Never with a mesh sharer: a grouped move could carry the mesh along.
+        if (_selectedIds.length >= 2 && !sharedWithMesh3d) {
           multiVertex = getMatchedSelectedVertices({
             annotations: _annotations,
             selectedAnnotationIds: _selectedIds,
@@ -558,7 +578,6 @@ export default function usePointDrag({
       const _selectedPointIds = selectedPointIdsRef.current;
       const isAlreadySelected = _selectedPointIds.includes(pointId);
       const isShift = mouseEvent?.shiftKey;
-
       if (isShift) {
         // Shift+click: toggle point in multi-selection
         dispatch(toggleSelectedPointId(pointId));

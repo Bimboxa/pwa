@@ -5,6 +5,23 @@ import { remapPointIds } from "Features/annotations/utils/remapAnnotationRefs";
 import { SEGMENT_FLAG_FIELDS } from "Features/annotations/utils/segmentFlags";
 import remapOpeningAnchorsForHosts from "Features/annotations/services/remapOpeningAnchorsForHosts";
 
+// Every annotation field holding point-id refs (rewritten on an id swap).
+export const POINT_REF_FIELDS = [
+    "points",
+    "cuts",
+    "innerPoints",
+    "innerLines",
+    "guideLines",
+    "isoHeightLines",
+    "profileLines",
+    "layoutLines",
+    "heightCuts",
+    "heightCutFaces",
+    "innerLineFaces",
+    "point",
+    ...SEGMENT_FLAG_FIELDS.map(({ idField }) => idField),
+];
+
 // Fork commit: the dragged vertex is shared with other annotations, so the
 // edited annotation gets a FRESH point row at the new position and every ref
 // it holds on the original id is rewritten — neighbours keep the original,
@@ -37,22 +54,7 @@ export default async function duplicateAndMovePoint({ originalPointId, annotatio
 
         // Persist only the ref fields present on the source annotation.
         const updates = {};
-        const refFields = [
-            "points",
-            "cuts",
-            "innerPoints",
-            "innerLines",
-            "guideLines",
-            "isoHeightLines",
-            "profileLines",
-            "layoutLines",
-            "heightCuts",
-            "heightCutFaces",
-            "innerLineFaces",
-            "point",
-            ...SEGMENT_FLAG_FIELDS.map(({ idField }) => idField),
-        ];
-        for (const field of refFields) {
+        for (const field of POINT_REF_FIELDS) {
             if (annotation[field] !== undefined) updates[field] = remapped[field];
         }
 
