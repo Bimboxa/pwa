@@ -146,6 +146,13 @@ export default async function writeMesh3dService({
     patch.rotation = 0;
     patch.rotationCenter = null;
   }
+  // A RECTANGLE is a bbox + rotation, without points: once a POLYGON mesh,
+  // the bbox would no longer follow the geometry and its drawing shape would
+  // keep resolving the rectangle defaults (undefined = Dexie delete).
+  if (annotation.type === "RECTANGLE") {
+    patch.bbox = undefined;
+    if (annotation.drawingShape === "RECTANGLE") patch.drawingShape = "POLYGON";
+  }
   // A generated shape (a baked revolution) is frozen in the mesh: the
   // parametric shape3D would keep resolving an axis / a lathe quantity on a
   // POLYGON mesh. Dropped from the row (undefined = Dexie delete), kept in

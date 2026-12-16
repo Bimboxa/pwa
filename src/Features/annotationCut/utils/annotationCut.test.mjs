@@ -90,6 +90,30 @@ test("getPlaneCrossing: through, partial, none", () => {
     }),
     PLANE_CROSSING.PARTIAL
   );
+  // The plane goes through the ring, but the footprint lies away from it:
+  // nothing to report.
+  assert.equal(
+    getPlaneCrossing({
+      hostPositions: host,
+      plane,
+      footprintPositions: sheet(30, 30, 40, 40, 2),
+    }),
+    PLANE_CROSSING.NONE
+  );
+  // The user case: a flat rectangle 1 m up, larger than the 3 × 2 m prism
+  // (3.53 m high) it goes through.
+  const prism = positionsOf(
+    new BoxGeometry(3, 2, 3.5297).translate(4, -2.4, 1.76485)
+  );
+  const blade = sheet(1.5, -4.1, 6.9, -0.4, 1);
+  assert.equal(
+    getPlaneCrossing({
+      hostPositions: prism,
+      plane: getPlanarSoupPlane(blade),
+      footprintPositions: blade,
+    }),
+    PLANE_CROSSING.THROUGH
+  );
   // Above the host, and lying on its top face.
   for (const z of [5, 2.96]) {
     const above = sheet(-2, -2, 15, 10, z);
