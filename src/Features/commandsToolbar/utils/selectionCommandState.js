@@ -4,7 +4,12 @@
 // polygon is the plan projection of a stored 3D mesh) — except the commands
 // that only write a relation (SUBTRACT / SUBTRACT_FROM: a
 // relAnnotationSubtractions row, the 3D carve reads the mesh as it is), which
-// opt in with `allowMesh3d`.
+// opt in with `allowMesh3d`, and the commands that read the footprint of a
+// mesh (« Dupliquer », « Contours »), which opt in with `mesh3dPlan`: the mesh
+// is then replaced by its plan projection (getMesh3dPlanAnnotation, a plain
+// flat POLYGON).
+
+import getMesh3dPlanAnnotation from "Features/annotationMesh3d/utils/getMesh3dPlanAnnotation";
 
 export const SELECT_ONE_REASON = "Sélectionnez une annotation";
 export const SELECT_SOME_REASON = "Sélectionnez une ou plusieurs annotations";
@@ -44,19 +49,26 @@ export function getSingleAnnotationState(
   return { enabled: true };
 }
 
-// Targets of a 1..n command: the selected annotations of `types` (3D meshes
-// excluded).
-export function getTargets(ctx, types) {
-  return ctx.selectedAnnotations.filter(
-    (a) => !a.isMesh3d && (!types || types.includes(a.type))
-  );
+// Targets of a 1..n command: the selected annotations of `types`. 3D meshes
+// are excluded, or — `mesh3dPlan` — replaced by their plan projection (a
+// mesh whose projection is a segment stays excluded).
+export function getTargets(ctx, types, { mesh3dPlan = false } = {}) {
+  const candidates = mesh3dPlan
+    ? ctx.selectedAnnotations.map(getMesh3dPlanAnnotation).filter(Boolean)
+    : ctx.selectedAnnotations.filter((a) => !a.isMesh3d);
+  return candidates.filter((a) => !types || types.includes(a.type));
 }
 
 // At least `min` targets of `types` in the selection.
-export function getTargetsState(ctx, types, typesReason, { min = 1 } = {}) {
+export function getTargetsState(
+  ctx,
+  types,
+  typesReason,
+  { min = 1, mesh3dPlan = false } = {}
+) {
   const gate = getSelectionGate(ctx);
   if (gate) return gate;
-  const targets = getTargets(ctx, types);
+  const targets = getTargets(ctx, types, { mesh3dPlan });
   if (targets.length < min) return disabled(typesReason);
   return { enabled: true };
 }

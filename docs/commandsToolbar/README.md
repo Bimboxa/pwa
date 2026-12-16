@@ -617,7 +617,8 @@ Shared `getState` bricks: `utils/drawToolCommandState.js` (drawing tools:
 `showDrawingTools`, armed draw / 3D tool), `utils/selectionCommandState.js`
 (selection: loading, editable, types, targets; 3D meshes — `isMesh3d` — are
 excluded unless the command only writes a relation and opts in with
-`allowMesh3d`: SUBTRACT / SUBTRACT_FROM),
+`allowMesh3d`: SUBTRACT / SUBTRACT_FROM, or reads the footprint of the mesh
+and opts in with `mesh3dPlan`: CLONE / CONTOURS, see below),
 `utils/createToolGroupCommand.js` (a `DRAWING_TOOLS_BY_TYPE` group with its
 variants), `utils/createPolygonLineCommand.js`, `utils/createViewToggleCommand.js`.
 
@@ -643,6 +644,20 @@ The copies of one batch share their corner points (`batchPointIds` of
 `insertOrReusePoints`), whatever « Conserver les points d'origine » says about
 the source's points. The part selection is kept after the clone, so a mixed
 selection can be duplicated twice (faces, then edges).
+
+## « Dupliquer » / « Contours » on a 3D mesh: its plan projection
+
+A 3D mesh (`isMesh3d`) selected as a whole — no face / edge selected in 3D —
+enters « Dupliquer » and « Contours » as its plan projection:
+`getMesh3dPlanAnnotation` (annotationMesh3d/utils) returns the mesh as a
+plain flat POLYGON (its `points` / `cuts` are the projection, the mesh fields
+are dropped, `offsetZ` kept), and `getTargets(ctx, types, { mesh3dPlan: true })`
+maps the selection through it. « Dupliquer » then offers the usual Surface /
+Ligne / Bande targets; the copy always gets points of its own
+(`ownPointsOnly` / `ownPointsAnnotationIds`: the projection points are
+re-minted at every write of the mesh, « Conserver les points d'origine » is
+hidden). A mesh whose projection is a segment (`mesh3dPlanIsSegment`) stays
+excluded.
 
 ## Context (`hooks/useCommandsContext.js`)
 
