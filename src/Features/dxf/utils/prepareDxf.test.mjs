@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import prepareDxf from "./prepareDxf.js";
-import { getDxfFrame, dxfPointToPixel } from "./dxfFrame.js";
+import {
+  getVectorFrame,
+  vectorPointToPixel,
+} from "../../vectorImport/utils/vectorFrame.js";
 import buildDxfRecords from "./buildDxfRecords.js";
-import isDxfAnnotationVisible from "./isDxfAnnotationVisible.js";
+import isVectorImportAnnotationVisible from "../../vectorImport/utils/isVectorImportAnnotationVisible.js";
 
 const entity = (type, pairs) => [0, type, ...pairs];
 const line = (pairs = []) =>
@@ -77,9 +80,9 @@ test("detects units, negative CAD origins, layers and initial visibility", () =>
   );
   assert.equal(drawing.objects[0].color, "#ff0000");
   assert.equal(drawing.objects[1].color, "#00ff00");
-  const frame = getDxfFrame({ minX: -20, minY: -5, maxX: -10, maxY: 0 });
-  const a = dxfPointToPixel({ x: -20, y: -5 }, frame);
-  const b = dxfPointToPixel({ x: -10, y: 0 }, frame);
+  const frame = getVectorFrame({ minX: -20, minY: -5, maxX: -10, maxY: 0 });
+  const a = vectorPointToPixel({ x: -20, y: -5 }, frame);
+  const b = vectorPointToPixel({ x: -10, y: 0 }, frame);
   assert.ok(b.x > a.x && b.y < a.y);
   approx((b.x - a.x) / frame.scale, 10);
 });
@@ -278,7 +281,7 @@ test("rejects binary, truncated, unsupported-only and empty drawings", () => {
   assert.throws(() => prepareDxf(file(entity("HATCH", []))), /HATCH/);
   assert.throws(() => prepareDxf(file([])), /Aucune géométrie/);
   assert.throws(
-    () => getDxfFrame({ minX: 0, maxX: 0, minY: 0, maxY: 0 }),
+    () => getVectorFrame({ minX: 0, maxX: 0, minY: 0, maxY: 0 }),
     /vide/
   );
 });
@@ -286,7 +289,7 @@ test("rejects binary, truncated, unsupported-only and empty drawings", () => {
 test("normalized point records resolve to the raster positions at every resolution", () => {
   const drawing = prepareDxf(file([...line([8, "A"]), ...line([8, "B"])]));
   for (const size of [1200, 2400, 4800]) {
-    const frame = getDxfFrame(drawing.bounds, size);
+    const frame = getVectorFrame(drawing.bounds, size);
     const records = buildDxfRecords({
       drawing,
       frame,
@@ -312,7 +315,7 @@ test("normalized point records resolve to the raster positions at every resoluti
     records.annotations[0].points.forEach((ref, i) => {
       assert.deepEqual(Object.keys(ref), ["id"]);
       const stored = pointById.get(ref.id),
-        pixel = dxfPointToPixel(drawing.objects[0].points[i], frame);
+        pixel = vectorPointToPixel(drawing.objects[0].points[i], frame);
       assert.ok(
         stored.x >= 0 && stored.x <= 1 && stored.y >= 0 && stored.y <= 1
       );
@@ -327,7 +330,7 @@ test("global layers belong to the scope and keep their DXF provenance", () => {
   const drawing = prepareDxf(file(line()));
   const records = buildDxfRecords({
     drawing,
-    frame: getDxfFrame(drawing.bounds),
+    frame: getVectorFrame(drawing.bounds),
     baseMapId: "map",
     listingId: "list",
     projectId: "project",
@@ -346,17 +349,29 @@ test("reference version hides only the original imported annotations", () => {
     versions: [{ id: "reference", isActive: true }],
   };
   assert.equal(
-    isDxfAnnotationVisible({ fromDXF: true, listingId: "list" }, baseMap),
+    isVectorImportAnnotationVisible(
+      { fromDXF: true, listingId: "list" },
+      baseMap
+    ),
     false
   );
   assert.equal(
-    isDxfAnnotationVisible({ fromDXF: true, listingId: "other" }, baseMap),
+    isVectorImportAnnotationVisible(
+      { fromDXF: true, listingId: "other" },
+      baseMap
+    ),
     true
   );
-  assert.equal(isDxfAnnotationVisible({ listingId: "list" }, baseMap), true);
+  assert.equal(
+    isVectorImportAnnotationVisible({ listingId: "list" }, baseMap),
+    true
+  );
   baseMap.versions[0].id = "editable";
   assert.equal(
-    isDxfAnnotationVisible({ fromDXF: true, listingId: "list" }, baseMap),
+    isVectorImportAnnotationVisible(
+      { fromDXF: true, listingId: "list" },
+      baseMap
+    ),
     true
   );
 });

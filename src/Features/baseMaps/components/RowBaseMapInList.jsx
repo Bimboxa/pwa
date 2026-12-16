@@ -38,6 +38,7 @@ export default function RowBaseMapInList({
   imageEye, // null | { on, onToggle }
   annotationsBadge, // null | { count, on, onToggle } — onToggle null = plain
   scanButton, // null | { on, disabled, disabledTooltip?, onToggle }
+  vectorButton = null, // null | { on, onToggle } — imported vectors shown
   clipButton = null, // null | { on, onToggle } — cut by this base map (3D)
   clipBoxButton = null, // null | { on, onToggle } — clip box shown (3D)
   versionChip, // null | { label, onOpen }
@@ -55,6 +56,9 @@ export default function RowBaseMapInList({
   const hideScanS = "Masquer la 3D du fond de plan (scan ou maillage)";
   const showScanS = "Afficher la 3D du fond de plan (scan ou maillage)";
   const scanOffS = "3D non affichée (Affichage 3D : projection / masqué)";
+  const vectorS = "Vecteur";
+  const hideVectorS = "Masquer les vecteurs importés (afficher leur image)";
+  const showVectorS = "Afficher les vecteurs importés (annotations éditables)";
   const versionS = "Changer de version";
   const clipBoxOnS = "Masquer la boîte de coupe";
   const clipBoxOffS = "Afficher la boîte de coupe";
@@ -87,6 +91,52 @@ export default function RowBaseMapInList({
   function stop(e, fn) {
     e.stopPropagation();
     fn?.();
+  }
+
+  // Small on / off chip of the row (« 3D », « Vecteur »).
+  function renderToggleChip({ button, label, tooltip }) {
+    return (
+      <Tooltip title={tooltip} disableInteractive>
+        <Box
+          role="button"
+          aria-disabled={button.disabled || undefined}
+          onClick={(e) => stop(e, button.disabled ? null : button.onToggle)}
+          sx={{
+            px: 0.75,
+            py: 0.125,
+            borderRadius: "8px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            bgcolor: button.on ? "secondary.main" : "transparent",
+            border: "1px solid",
+            borderColor: button.on
+              ? "transparent"
+              : isMain
+                ? "rgba(255,255,255,0.25)"
+                : "divider",
+            opacity: button.disabled ? (isMain ? 0.6 : 0.4) : 1,
+            cursor: button.disabled ? "default" : "pointer",
+          }}
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              fontWeight: 600,
+              lineHeight: 1.4,
+              color: button.on
+                ? "secondary.contrastText"
+                : isMain
+                  ? "grey.400"
+                  : "text.disabled",
+            }}
+          >
+            {label}
+          </Typography>
+        </Box>
+      </Tooltip>
+    );
   }
 
   // render
@@ -245,59 +295,24 @@ export default function RowBaseMapInList({
 
       {/* « 3D » button — base maps carrying a 3D model (point cloud or
           mesh), left of the badge */}
-      {scanButton && (
-        <Tooltip
-          title={
-            scanButton.disabled
-              ? (scanButton.disabledTooltip ?? scanOffS)
-              : scanButton.on
-                ? hideScanS
-                : showScanS
-          }
-          disableInteractive
-        >
-          <Box
-            role="button"
-            aria-disabled={scanButton.disabled || undefined}
-            onClick={(e) =>
-              stop(e, scanButton.disabled ? null : scanButton.onToggle)
-            }
-            sx={{
-              px: 0.75,
-              py: 0.125,
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              bgcolor: scanButton.on ? "secondary.main" : "transparent",
-              border: "1px solid",
-              borderColor: scanButton.on
-                ? "transparent"
-                : isMain
-                  ? "rgba(255,255,255,0.25)"
-                  : "divider",
-              opacity: scanButton.disabled ? (isMain ? 0.6 : 0.4) : 1,
-              cursor: scanButton.disabled ? "default" : "pointer",
-            }}
-          >
-            <Typography
-              variant="caption"
-              sx={{
-                fontWeight: 600,
-                lineHeight: 1.4,
-                color: scanButton.on
-                  ? "secondary.contrastText"
-                  : isMain
-                    ? "grey.400"
-                    : "text.disabled",
-              }}
-            >
-              3D
-            </Typography>
-          </Box>
-        </Tooltip>
-      )}
+      {scanButton &&
+        renderToggleChip({
+          button: scanButton,
+          label: "3D",
+          tooltip: scanButton.disabled
+            ? (scanButton.disabledTooltip ?? scanOffS)
+            : scanButton.on
+              ? hideScanS
+              : showScanS,
+        })}
+
+      {/* « Vecteur » button — base maps imported from a vector file */}
+      {vectorButton &&
+        renderToggleChip({
+          button: vectorButton,
+          label: vectorS,
+          tooltip: vectorButton.on ? hideVectorS : showVectorS,
+        })}
 
       {/* Annotations badge */}
       {annotationsBadge && (

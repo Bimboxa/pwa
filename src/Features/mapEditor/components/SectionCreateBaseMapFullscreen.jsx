@@ -82,6 +82,9 @@ const SCENE_3D_FILE_REGEX = /\.(ply|laz|las|glb)$/i;
 const DialogCreateBaseMapFromDxf = lazy(
   () => import("Features/dxf/components/DialogCreateBaseMapFromDxf")
 );
+const DialogCreateBaseMapFromSvg = lazy(
+  () => import("Features/svg/components/DialogCreateBaseMapFromSvg")
+);
 
 export default function SectionCreateBaseMapFullscreen({
   onClose,
@@ -141,12 +144,14 @@ export default function SectionCreateBaseMapFullscreen({
   const pdfInputRef = useRef();
   const imageInputRef = useRef();
   const dxfInputRef = useRef();
+  const svgInputRef = useRef();
   const syncedListingPropRef = useRef(false);
 
   // state
 
   const [imageFile, setImageFile] = useState(null);
   const [dxfFile, setDxfFile] = useState(null);
+  const [svgFile, setSvgFile] = useState(null);
   const [openBlank, setOpenBlank] = useState(false);
   const [openSatellite, setOpenSatellite] = useState(false);
   const [openScene3d, setOpenScene3d] = useState(false);
@@ -251,6 +256,9 @@ export default function SectionCreateBaseMapFullscreen({
     if (!file) return;
     if (/\.dxf$/i.test(file.name)) {
       setDxfFile(file);
+    } else if (/\.svg$/i.test(file.name)) {
+      // before the image test: an SVG is a vector import, not a picture
+      setSvgFile(file);
     } else if (testIsPdf(file)) {
       handlePdfFile(file);
     } else if (testIsImage(file)) {
@@ -750,6 +758,21 @@ export default function SectionCreateBaseMapFullscreen({
                   }
                 />
                 <CardCreateBaseMapOption
+                  title="Fichier SVG"
+                  subtitle="Calques et annotations 2D"
+                  illustration={<IllustrationDwg />}
+                  actions={
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => svgInputRef.current?.click()}
+                    >
+                      {computerS}
+                    </Button>
+                  }
+                />
+                <CardCreateBaseMapOption
                   title={dwgTitleS}
                   subtitle={dwgSubtitleS}
                   illustration={<IllustrationDwg />}
@@ -786,6 +809,18 @@ export default function SectionCreateBaseMapFullscreen({
         />
 
         <input
+          ref={svgInputRef}
+          type="file"
+          accept=".svg"
+          style={{ display: "none" }}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) setSvgFile(file);
+          }}
+        />
+
+        <input
           ref={pdfInputRef}
           type="file"
           accept=".pdf"
@@ -810,6 +845,22 @@ export default function SectionCreateBaseMapFullscreen({
             onClose={() => setDxfFile(null)}
             onCreated={(entity) => {
               setDxfFile(null);
+              onCreated?.(entity);
+              onClose?.();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Same lazy loading for the SVG import module. */}
+      {svgFile && (
+        <Suspense fallback={null}>
+          <DialogCreateBaseMapFromSvg
+            file={svgFile}
+            listing={listing}
+            onClose={() => setSvgFile(null)}
+            onCreated={(entity) => {
+              setSvgFile(null);
               onCreated?.(entity);
               onClose?.();
             }}

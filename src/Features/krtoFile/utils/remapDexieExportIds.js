@@ -2,6 +2,7 @@ import { nanoid } from "@reduxjs/toolkit";
 
 import resolveTypesonCyclicRefs from "Features/krtoFile/utils/resolveTypesonCyclicRefs";
 import { SEGMENT_FLAG_FIELDS } from "Features/annotations/utils/segmentFlags";
+import { VECTOR_IMPORT_PROVENANCE_KEYS } from "Features/vectorImport/utils/vectorImportSource";
 
 /**
  * Rewrites every primary key and foreign-key reference in a parsed
@@ -36,6 +37,7 @@ export default function remapDexieExportIds(jsonData, opts) {
     sourceScopeId: "scopes",
     baseMapId: "baseMaps",
     dxfBaseMapId: "baseMaps",
+    svgBaseMapId: "baseMaps",
     // Photo <-> flattened baseMap pairing (photoPlans feature).
     flattenedBaseMapId: "baseMaps",
     sourcePhotoBaseMapId: "baseMaps",
@@ -475,22 +477,27 @@ export default function remapDexieExportIds(jsonData, opts) {
       if (row.layerId && idMap.globalLayers?.[row.layerId]) {
         row.layerId = idMap.globalLayers[row.layerId];
       }
-      if (tableName === "baseMaps" && row.dxf) {
-        row.dxf.listingId = remapId("listings", row.dxf.listingId);
-        row.dxf.annotationsVersionId = remapId(
-          "baseMapVersions",
-          row.dxf.annotationsVersionId
-        );
-        row.dxf.referenceVersionId = remapId(
-          "baseMapVersions",
-          row.dxf.referenceVersionId
-        );
-        row.dxf.layers = (row.dxf.layers ?? []).map((layer) => ({
-          ...layer,
-          layerId:
-            idMap.globalLayers?.[layer.layerId] ??
-            remapId("layers", layer.layerId),
-        }));
+      // Vector import provenance (DXF, SVG): same shape under each key.
+      if (tableName === "baseMaps") {
+        for (const key of VECTOR_IMPORT_PROVENANCE_KEYS) {
+          const provenance = row[key];
+          if (!provenance) continue;
+          provenance.listingId = remapId("listings", provenance.listingId);
+          provenance.annotationsVersionId = remapId(
+            "baseMapVersions",
+            provenance.annotationsVersionId
+          );
+          provenance.referenceVersionId = remapId(
+            "baseMapVersions",
+            provenance.referenceVersionId
+          );
+          provenance.layers = (provenance.layers ?? []).map((layer) => ({
+            ...layer,
+            layerId:
+              idMap.globalLayers?.[layer.layerId] ??
+              remapId("layers", layer.layerId),
+          }));
+        }
       }
 
       // POV view metadata (nested baseMap / version / template refs used to

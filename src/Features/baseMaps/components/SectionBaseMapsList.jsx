@@ -104,6 +104,8 @@ import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectB
 import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
 import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants";
+import getVectorImportDisplay from "Features/vectorImport/utils/getVectorImportDisplay";
+import activateBaseMapVersion from "../utils/activateBaseMapVersion";
 
 // ---------------------------------------------------------------------------
 // SectionBaseMapsList — "Fonds de plan" side of the popper / PanelDrawing /
@@ -516,6 +518,7 @@ export default function SectionBaseMapsList({
             : { count, on: false, onToggle: null };
 
     const scanButton = getScanButton(map);
+    const vectorButton = getVectorButton(map);
 
     // Scissors: cut the 3D scene by the base map — only for the base maps
     // whose « Plan de coupe » is enabled in their properties panel (which
@@ -558,6 +561,7 @@ export default function SectionBaseMapsList({
       imageEye,
       annotationsBadge,
       scanButton,
+      vectorButton,
       clipButton,
       clipBoxButton,
       versionChip,
@@ -584,6 +588,19 @@ export default function SectionBaseMapsList({
     };
   }
 
+  // « Vecteur » chip of the base maps imported from a vector file (DXF,
+  // SVG): on = the imported annotations over a blank sheet, off = their
+  // rasterized image. It flips the active version of the import.
+  function getVectorButton(map) {
+    const display = getVectorImportDisplay(map);
+    if (!display) return null;
+    return {
+      on: display.vectorsShown,
+      onToggle: () =>
+        activateBaseMapVersion(map.id, display.toggleVersionId, dispatch),
+    };
+  }
+
   // Pinned grid rows (see the header comment).
   function getPinnedRowProps(map) {
     const imageEye = {
@@ -596,12 +613,14 @@ export default function SectionBaseMapsList({
       onToggle: () => dispatch(toggleBaseMapsGridAnnotationsHidden(map.id)),
     };
     const scanButton = getScanButton(map);
+    const vectorButton = getVectorButton(map);
     return {
       // highlighted row = the sheet selected on the table
       isMain: map.id === gridSelectedBaseMapId,
       imageEye,
       annotationsBadge,
       scanButton,
+      vectorButton,
       versionChip: null,
     };
   }

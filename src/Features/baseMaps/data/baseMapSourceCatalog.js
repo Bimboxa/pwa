@@ -10,6 +10,13 @@ const BASE_MAP_SOURCE_CATALOG = [
     formats: ["DXF"],
   },
   {
+    key: "SVG",
+    label: "Fichier SVG",
+    fileBased: true,
+    extensions: [".svg"],
+    formats: ["SVG"],
+  },
+  {
     key: "DWG",
     label: "Fichier DWG",
     fileBased: true,

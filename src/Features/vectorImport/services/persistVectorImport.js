@@ -1,6 +1,6 @@
 // Keep image decoding, rendering and all other non-IndexedDB work outside
 // this transaction. A failed import must leave no partial map or listing.
-export default async function persistDxfImport(
+export default async function persistVectorImport(
   db,
   { baseMap, listing, versions, files, layers, points, annotations, layersMode }
 ) {

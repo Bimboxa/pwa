@@ -160,6 +160,10 @@ export default class BaseMap {
     localScan,
     fromDXF,
     dxf,
+    // Same provenance shape as `dxf`, for a base map imported from an SVG
+    // (vectorImport/utils/vectorImportSource.js).
+    fromSVG,
+    svg,
     // Print zone (« Zone d'impression »): { format, orientation, scale, x, y,
     // width, height } — sheet rect in REFERENCE image px, see
     // baseMaps/utils/printZone.js. null = resolved at read time (getPrintZone).
@@ -214,6 +218,8 @@ export default class BaseMap {
     this.clipping3d = clipping3d ?? null;
     this.fromDXF = Boolean(fromDXF);
     this.dxf = dxf ?? null;
+    this.fromSVG = Boolean(fromSVG);
+    this.svg = svg ?? null;
     // version system
     this.versions = versions || [];
     this.refWidth = refWidth || null;
@@ -612,6 +618,8 @@ export default class BaseMap {
       reconstruction3d: this.reconstruction3d ?? null,
       fromDXF: this.fromDXF,
       dxf: this.dxf ?? null,
+      fromSVG: this.fromSVG,
+      svg: this.svg ?? null,
     };
 
     if (this.versions?.length > 0) {

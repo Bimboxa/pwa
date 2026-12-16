@@ -4,7 +4,8 @@ import {
   groupPoint,
   readEntityGroups,
 } from "./dxfEntityGroups.js";
-import { polylinePoints, sampleArc } from "./dxfGeometry.js";
+import { polylinePoints } from "./dxfGeometry.js";
+import { sampleArc } from "../../vectorImport/utils/vectorGeometry.js";
 
 const TAU = Math.PI * 2;
 const radians = (degrees) => (degrees * Math.PI) / 180;
