@@ -53,6 +53,10 @@ export default function useAutoLoadMapsInThreedEditor({
   // effect dependency — toggling no longer rebuilds the scene. The currently
   // visible extras are still included so they survive a main-base-map change,
   // which legitimately rebuilds the scene (annotations re-attach).
+  // A base map merely ADDED to the project (creation: it is not in the scene
+  // yet) leaves the loaded set as it is: no rebuild — the one that follows
+  // its selection as main is the only one.
+  const lastLoadRef = useRef(null);
   useEffect(() => {
     if (!threedEditor?.loadMaps) return;
     const mainId = mainBaseMap?.id ?? null;
@@ -69,6 +73,25 @@ export default function useAutoLoadMapsInThreedEditor({
     const extras = baseMaps.filter((b) =>
       isExtra(b, mainId, visibleIds, hiddenScanIds)
     );
+    const ids = baseMaps.map((b) => b.id);
+    const targetKey = [mainId, ...extras.map((b) => b.id)].join(",");
+    const last = lastLoadRef.current;
+    const idsSet = new Set(ids);
+    const isAdditionOnly =
+      last &&
+      last.threedEditor === threedEditor &&
+      last.rendererIsReady === rendererIsReady &&
+      last.mainId === mainId &&
+      last.targetKey === targetKey &&
+      last.ids.every((id) => idsSet.has(id));
+    lastLoadRef.current = {
+      threedEditor,
+      rendererIsReady,
+      mainId,
+      targetKey,
+      ids,
+    };
+    if (isAdditionOnly) return;
     // Opacity is owned by ImagesManager (recorded desired state, applied at
     // mesh attach) — nothing to pass here.
     threedEditor.loadMaps(mainId ? [mainBaseMap, ...extras] : extras);
