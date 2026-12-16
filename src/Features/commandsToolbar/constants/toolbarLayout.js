@@ -39,8 +39,9 @@ const GRID_SECTION = {
 
 // user frame (3D editor): show / hide the axes — stands alone, always
 // visible (never behind the last-used primary slot of the group) — then
-// orient / geolocate / reset, then the local frame of the blocks (offered
-// while a blocks base map is edited only)
+// orient / reset (split button), then geolocate, on its own button too, then
+// the local frame of the blocks (offered while a blocks base map is edited
+// only)
 const AXES_SECTION = {
   key: "AXES",
   label: "Repère",
@@ -50,8 +51,9 @@ const AXES_SECTION = {
       type: "group",
       key: "AXES",
       label: "Repère",
-      commandKeys: ["PLACE_AXES", "GEOLOCATE_AXES", "RESET_AXES"],
+      commandKeys: ["PLACE_AXES", "RESET_AXES"],
     },
+    "GEOLOCATE_AXES",
     "BLOCK_LOCAL_FRAME",
   ],
 };

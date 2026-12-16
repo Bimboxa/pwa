@@ -176,7 +176,8 @@ The « Repère » section (3D only) drives the user frame of the 3D editor
 (`threedEditor.axesSettings`, a device preference). « Afficher le repère »
 (`TOGGLE_AXES`) toggles the in-scene axes: it stands alone before the group,
 always visible (`keepOnSelection`). The group holds `PLACE_AXES` /
-`GEOLOCATE_AXES` / `RESET_AXES`: « Orienter le repère » is a 2-click tool
+`RESET_AXES`, and `GEOLOCATE_AXES` follows on its own button: « Orienter le
+repère » is a 2-click tool
 (`Features/threedAxesPlacement`: origin, then X axis direction, the in-scene
 axes rotating live), « Géolocaliser le repère » opens a dialog
 (`Features/geolocation`: GPS position of the frame origin + compass bearing of
