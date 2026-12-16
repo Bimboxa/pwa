@@ -43,6 +43,8 @@ import {
 // edge (the closed contour of each face when no edge is selected); a 3D line
 // / surface off its plan is likewise re-encoded through the 3D drawing
 // commits (useCloneAnnotation3d) before the plain point copy.
+// `ownPointsOnly`: the source is the plan projection of a 3D mesh — no
+// « Conserver les points d'origine », the copy always gets its own points.
 export default function CloneAnnotationFlow({
   open,
   onClose,
@@ -52,6 +54,7 @@ export default function CloneAnnotationFlow({
   selectedAnnotation,
   selectedPart,
   mesh3dParts = null,
+  ownPointsOnly = false,
 }) {
   // data
 
@@ -78,7 +81,8 @@ export default function CloneAnnotationFlow({
   // null = default type for the current selection (see defaultCloneType)
   const [selectedCloneType, setSelectedCloneType] = useState(null);
   const [stripElevation, setStripElevation] = useState("TOP");
-  const [keepOriginalPoints, setKeepOriginalPoints] = useState(false);
+  const [keepOriginalPointsChecked, setKeepOriginalPoints] = useState(false);
+  const keepOriginalPoints = keepOriginalPointsChecked && !ownPointsOnly;
 
   useEffect(() => {
     if (open) setSelectedCloneType(null);
@@ -262,22 +266,24 @@ export default function CloneAnnotationFlow({
               />
             </Box>
           ),
-          <Box key="keepOriginalPoints" sx={{ px: 2, py: 0.5 }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  size="small"
-                  checked={keepOriginalPoints}
-                  onChange={(e) => setKeepOriginalPoints(e.target.checked)}
-                />
-              }
-              label={
-                <Typography variant="body2">
-                  Conserver les points d'origine
-                </Typography>
-              }
-            />
-          </Box>,
+          !ownPointsOnly && (
+            <Box key="keepOriginalPoints" sx={{ px: 2, py: 0.5 }}>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    checked={keepOriginalPoints}
+                    onChange={(e) => setKeepOriginalPoints(e.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    Conserver les points d'origine
+                  </Typography>
+                }
+              />
+            </Box>
+          ),
           <SelectorAnnotationTemplateVariantDense
             key="templates"
             selectedAnnotationTemplateId={

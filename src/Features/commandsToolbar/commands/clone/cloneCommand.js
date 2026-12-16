@@ -6,6 +6,7 @@ import ButtonClone from "./ButtonClone";
 import {
   getSelectionGate,
   getTargets,
+  MESH3D_REASON,
 } from "../../utils/selectionCommandState";
 
 // « Dupliquer »: one selected annotation → CloneAnnotationFlow (part-aware:
@@ -14,7 +15,9 @@ import {
 // in 3D — `ctx.mesh3dParts`, mesh annotations included — are cloned as
 // surfaces (one per face) or lines (one per edge, or the closed contour of
 // each face), see useCloneAnnotation3d); several →
-// MenuCloneAnnotations (target type + template, whole selection).
+// MenuCloneAnnotations (target type + template, whole selection). A 3D mesh
+// without selected faces / edges is duplicated from its plan projection
+// (`mesh3dPlan`: a flat POLYGON on the footprint of the mesh).
 export default {
   key: "CLONE",
   usesSelection: true,
@@ -25,8 +28,11 @@ export default {
   getState(ctx) {
     const gate = getSelectionGate(ctx);
     if (gate) return gate;
-    if (getTargets(ctx).length === 0 && !ctx.mesh3dParts) {
-      return { enabled: false, reason: "Indisponible sur une maille 3D" };
+    if (
+      getTargets(ctx, null, { mesh3dPlan: true }).length === 0 &&
+      !ctx.mesh3dParts
+    ) {
+      return { enabled: false, reason: MESH3D_REASON };
     }
     if (ctx.selectedAnnotations.length === 1) {
       const part = ctx.selectedPart?.kind === "POINT" ? null : ctx.selectedPart;

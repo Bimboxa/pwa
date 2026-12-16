@@ -20,7 +20,7 @@ import { CONTOURS_TYPES } from "./contoursCommand";
 export default function ButtonContours({ command, ctx, state, hotkeyLabel }) {
   // data
 
-  const annotations = getTargets(ctx, CONTOURS_TYPES);
+  const annotations = getTargets(ctx, CONTOURS_TYPES, { mesh3dPlan: true });
   const baseMap = ctx.baseMap;
   const computeBoundaries = useWallBoundaries();
   const computePolygonContours = usePolygonContours();

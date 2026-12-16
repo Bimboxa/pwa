@@ -51,6 +51,11 @@ export default function useCloneAnnotationsAndEntities() {
     // Default true = reuse source point refs (legacy behavior). false = mint
     // brand-new db.points so the duplicate is fully independent.
     const keepOriginalPoints = options?.keepOriginalPoints ?? true;
+    // Sources whose copies always get their own points (the plan projection
+    // of a 3D mesh: its points are re-minted at every write of the mesh).
+    const ownPointsAnnotationIds = new Set(
+      options?.ownPointsAnnotationIds ?? []
+    );
     const imageSize = baseMap?.getImageSize?.() ?? baseMap?.image?.imageSize;
 
     // 1. Prepare all items in memory
@@ -159,7 +164,7 @@ export default function useCloneAnnotationsAndEntities() {
         // Create independent points unless the caller opted to keep originals.
         // Runs last so we remap the final geometry (after strip-elevation).
         let finalAnnotation = clonedAnnotation;
-        if (!keepOriginalPoints) {
+        if (!keepOriginalPoints || ownPointsAnnotationIds.has(annotation.id)) {
           const { annotation: remapped, pointRecords } = duplicateAnnotationPoints(
             clonedAnnotation,
             { imageSize, projectId, baseMapId: annotation.baseMapId, listingId: annotation.listingId }

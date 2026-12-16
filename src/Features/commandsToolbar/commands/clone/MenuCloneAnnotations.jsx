@@ -30,11 +30,14 @@ import {
 // ToolbarEditAnnotations): target type, strip position, keep-original-points
 // and the template list (candidates of the first selected annotation), then
 // useCloneAnnotationsAndEntities on the whole selection.
+// `ownPointsAnnotationIds`: the sources that are the plan projection of a 3D
+// mesh — their copies get points of their own whatever the checkbox says.
 export default function MenuCloneAnnotations({
   open,
   onClose,
   anchorEl,
   annotations,
+  ownPointsAnnotationIds,
 }) {
   // data
 
@@ -92,6 +95,7 @@ export default function MenuCloneAnnotations({
       newAnnotation,
       ...(showStripElevation ? { stripElevation } : {}),
       keepOriginalPoints,
+      ownPointsAnnotationIds,
     });
     onClose?.();
   }
