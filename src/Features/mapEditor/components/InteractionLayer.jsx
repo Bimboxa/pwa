@@ -10778,11 +10778,16 @@ const InteractionLayer = forwardRef(({
     // the legacy drag instead.
     // A COTE / RULER value label (`data-drag-owner="node"`) is only a
     // selection target: while drawing, the click goes through to the tool.
+    // Point placement tools (polygon, polyline, rectangle, cote…): the click
+    // places a point, even over a draggable body (RECTANGLE, IMAGE, OBJECT_3D
+    // footprint, block, text…) — otherwise the pending-click path selected
+    // the annotation underneath instead of starting the drawing.
     if (
       draggableGroup &&
       enabledDrawingModeRef.current &&
       (isMarkerLikeSnapDragType(draggableGroup.dataset?.annotationType) ||
         isTransformToolMode(enabledDrawingModeRef.current) ||
+        POINT_PLACEMENT_DRAWING_MODES.includes(enabledDrawingModeRef.current) ||
         draggableGroup.dataset?.dragOwner === "node")
     ) {
       draggableGroup = null;
