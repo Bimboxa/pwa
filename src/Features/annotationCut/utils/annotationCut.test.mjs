@@ -344,6 +344,67 @@ test("splitSolidBySurface: the staircase cut by a half cylinder", () => {
   }
 });
 
+// The user case: a stepped sheet (5 steps of 1 × 1 m) going through a 3 m wide,
+// 5 m high wall with a notch at its foot. Its first and last risers lie FLUSH
+// on the two sides of the wall (x = 0 and x = 3), and one riser runs 4 mm from
+// a side of the notch.
+test("splitSolidBySurface: a stepped sheet whose risers lie flush on the host", () => {
+  const shape = new Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(1.004, 0);
+  shape.lineTo(1.004, 2.33);
+  shape.lineTo(1.866, 2.33);
+  shape.lineTo(1.866, 0);
+  shape.lineTo(3, 0);
+  shape.lineTo(3, 5);
+  shape.lineTo(0, 5);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 2,
+    bevelEnabled: false,
+  });
+  // Profile (x, z), extruded along y (0 → -2).
+  geometry.rotateX(Math.PI / 2);
+  const host = soup(geometry);
+
+  const profile = [[-1, 0]];
+  for (let step = 0; step < 5; step++) {
+    profile.push([step - 1, step + 1], [step, step + 1]);
+  }
+  const positions = [];
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [ax, az] = profile[i];
+    const [bx, bz] = profile[i + 1];
+    positions.push(ax, -4, az, bx, -4, bz, bx, 2, bz);
+    positions.push(ax, -4, az, bx, 2, bz, ax, 2, az);
+  }
+  const stairs = soupOf(positions);
+
+  assert.equal(
+    getSurfaceCrossing({ hostGeometry: host, surfaceGeometry: stairs }),
+    PLANE_CROSSING.THROUGH
+  );
+  const result = splitSolidBySurface(host, stairs);
+  weldSoupPositions(result.inside);
+  weldSoupPositions(result.outside);
+  const [inside, outside] = assertSplitsSolid(host, result);
+  // Above the steps: 3 + 2 + 1 m², 2 m deep.
+  assert.ok(near(Math.min(inside, outside), 12, 1e-2));
+
+  // A sheet that only lies on a side of the wall cuts nothing.
+  const flush = soupOf(
+    wall(
+      [
+        [0, -4],
+        [0, 2],
+      ],
+      -1,
+      6
+    )
+  );
+  assert.equal(splitSolidBySurface(host, flush)?.notCrossed, true);
+});
+
 test("splitSolidBySurface: an L wall and a tilted folded sheet cut a box", () => {
   const host = soup(new BoxGeometry(4, 4, 2));
   const corner = soupOf(
