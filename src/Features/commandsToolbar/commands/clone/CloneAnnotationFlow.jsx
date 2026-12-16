@@ -170,12 +170,16 @@ export default function CloneAnnotationFlow({
 
     // 3D line ↔ surface (and the selected faces / edges): the 3D drawing
     // commits.
-    const handledIn3d = await cloneAnnotation3d(selectedAnnotation, {
-      template,
-      cloneType,
-      mesh3dParts: parts3d,
-      keepOriginalPoints,
-    });
+    // (not for a read-only footprint: its copy is a plain point copy onto
+    // the displayed base map — see prepareFootprintCloneSource.)
+    const handledIn3d =
+      !selectedAnnotation.isForeignFootprint &&
+      (await cloneAnnotation3d(selectedAnnotation, {
+        template,
+        cloneType,
+        mesh3dParts: parts3d,
+        keepOriginalPoints,
+      }));
     if (handledIn3d) {
       onClose?.();
       return;

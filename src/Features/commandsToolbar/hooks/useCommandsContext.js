@@ -29,6 +29,7 @@ import {
 import { isAxesFrameDefault } from "Features/threedEditor/constants/axesDisplay";
 
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
+import { useOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import { resolveSelectedAnnotationPart } from "Features/annotations/hooks/useSelectedAnnotationPart";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
@@ -211,7 +212,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
 
   // withForeignFootprints / withRevolutionFootprints: a footprint is
   // selectable on the plan, so the commands must be able to resolve it.
-  const annotations = useAnnotationsV2({
+  const queriedAnnotations = useAnnotationsV2({
     caller: "CommandsToolbar",
     withForeignFootprints: true,
     withRevolutionFootprints: true,
@@ -219,6 +220,16 @@ export default function useCommandsContext({ enabled = true } = {}) {
     includeBaseMapLinks: true,
     enabled,
   });
+  // ... as are the "overlay::" footprints (annotations of the other base
+  // maps displayed on the main one), synthesized by the 2D editor.
+  const overlayFootprints = useOverlayFootprints();
+  const annotations = useMemo(
+    () =>
+      overlayFootprints.length > 0 && enabled
+        ? [...(queriedAnnotations ?? []), ...overlayFootprints]
+        : queriedAnnotations,
+    [queriedAnnotations, overlayFootprints, enabled]
+  );
   const annotationTemplates = useAnnotationTemplates({ skip: !enabled });
 
   // data — base map / permissions

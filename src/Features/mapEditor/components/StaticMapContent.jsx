@@ -87,6 +87,9 @@ function StaticMapContent({
   // ... and their images follow the global image mode ({ hideImage, opacity,
   // grayScale }, see resolveBaseMapImageDisplay)
   overlayImageDisplay,
+  // Dessin module: the point-based overlaid annotations can be selected
+  // (read-only "overlay::" footprints)
+  overlayAnnotationsSelectable = false,
   // id of the base map when it is an orthomosaic (baseMap.isOrthophoto):
   // its selected unit orthophoto is laid over the image
   orthophotoBaseMapId = null,
@@ -487,6 +490,7 @@ function StaticMapContent({
           sizeVariant={sizeVariant}
           keepOriginalColors={keepOverlayColors}
           imageDisplay={overlayImageDisplay}
+          selectableAnnotations={overlayAnnotationsSelectable}
         />
 
         {/* --- SOLO GHOSTS ---

@@ -14,6 +14,9 @@ import applyStripElevation, {
   getStripElevationOffsetZ,
 } from "Features/annotations/utils/applyStripElevation";
 import duplicateAnnotationPoints from "Features/annotations/utils/duplicateAnnotationPoints";
+import prepareFootprintCloneSource, {
+    ensurePointRefIds,
+} from "Features/annotations/utils/prepareFootprintCloneSource";
 import requestSubtractOnContactSync from "Features/annotations/services/requestSubtractOnContactSync";
 import stripSubtractionReadFields from "Features/annotations/utils/stripSubtractionReadFields";
 
@@ -40,13 +43,22 @@ export default function useCloneAnnotationAndEntity() {
     const _newAnnotation = useSelector((state) => state.annotations.newAnnotation);
     const activeLayerId = useSelector((s) => s.layers?.activeLayerId);
 
-    return async (annotation, options) => {
+    return async (sourceAnnotation, options) => {
+        // A read-only footprint (annotation of another base map shown on
+        // this one, projection…) is copied onto the DISPLAYED base map, from
+        // its geometry in this base map's pixels, with points of its own.
+        const isFootprint = Boolean(sourceAnnotation?.isForeignFootprint);
+        const annotation = prepareFootprintCloneSource(sourceAnnotation, {
+            baseMapId: baseMap?.id,
+        });
+
         // options
         const part = options?.part;
         const stripElevation = options?.stripElevation;
         // Default true = reuse source point refs (legacy behavior). false = mint
         // brand-new db.points so the duplicate is fully independent.
-        const keepOriginalPoints = options?.keepOriginalPoints ?? true;
+        const keepOriginalPoints =
+            (options?.keepOriginalPoints ?? true) && !isFootprint;
         const imageSize = baseMap?.getImageSize?.() ?? baseMap?.image?.imageSize;
         let newAnnotation = options?.newAnnotation;
 
@@ -144,6 +156,14 @@ export default function useCloneAnnotationAndEntity() {
                 points: annotation.points,
                 cuts: annotation.cuts,
             });
+        }
+
+        // Footprint parts carry inline pixels only: give their refs an id so
+        // new db.points are minted for them.
+        if (isFootprint) {
+            for (const item of itemsToCreate) {
+                item.points = ensurePointRefIds(item.points);
+            }
         }
 
         // 3. Build all records in memory (one item = one chain / geometry set),

@@ -140,6 +140,7 @@ import { setLinkingBusinessObjectId, setLinkingWorkPackageId, triggerRelsWorkPac
 import pickHostPartForBusinessObjectLinkService from 'Features/businessObjects/services/pickHostPartForBusinessObjectLinkService';
 import toggleAnnotationWorkPackageLinkService from 'Features/businessObjects/services/toggleAnnotationWorkPackageLinkService';
 import { isForeignFootprintId } from 'Features/annotations/constants/foreignFootprint';
+import prepareFootprintCloneSource from 'Features/annotations/utils/prepareFootprintCloneSource';
 import { createSweepAlongLineService, SWEEP_ERROR_MESSAGES } from 'Features/annotations/services/sweepAlongLineService';
 import buildAnnotationSelectionItem from 'Features/annotations/utils/buildAnnotationSelectionItem';
 import collectAnnotationNodesAtClientPoint from 'Features/mapEditor/utils/collectAnnotationNodesAtClientPoint';
@@ -5543,7 +5544,12 @@ const InteractionLayer = forwardRef(({
         (e.ctrlKey || e.metaKey) &&
         (e.key === "c" || e.key === "C")
       ) {
-        const anns = selectedAnnotationsForCopyRef.current || [];
+        // A read-only footprint (annotation of another base map shown on
+        // this one, projection…) is copied as a plain annotation of this
+        // base map: its markers must never reach the pasted row.
+        const anns = (selectedAnnotationsForCopyRef.current || []).map((a) =>
+          prepareFootprintCloneSource(a, { baseMapId: a?.baseMapId }),
+        );
         if (!anns.length) return;
         const supportedAnns = anns.filter((a) =>
           PASTE_SUPPORTED_TYPES.includes(a?.type),

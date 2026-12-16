@@ -509,7 +509,10 @@ export default function SectionBaseMapsList({
                   })
                 ),
             }
-          : canOverlayIn2d
+          : // parallel base map: its annotations overlaid on the main
+            // one; section (VERTICAL) base map: their plan footprints
+            // (useSectionFootprintAnnotations)
+            canOverlayIn2d || canTraceIn2d
             ? {
                 count,
                 on: annotationsIdsIn2d.includes(map.id),

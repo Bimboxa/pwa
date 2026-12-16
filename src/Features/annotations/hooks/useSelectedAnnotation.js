@@ -13,6 +13,7 @@ import {
 
 import db from "App/db/db";
 import useAnnotationsV2 from "./useAnnotationsV2";
+import { useOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
 
 export default function useSelectedAnnotation() {
   // options
@@ -90,7 +91,13 @@ export default function useSelectedAnnotation() {
   //   return _annotation;
   // }, [annotationsUpdatedAt, selectedAnnotationId]);
 
-  let annotation = annotations?.find(a => a.id === selectedAnnotationId)
+  // "overlay::" footprints (annotations of the other base maps displayed on
+  // the main one) are synthesized by the 2D editor, not by the query.
+  const overlayFootprints = useOverlayFootprints();
+
+  let annotation =
+    annotations?.find(a => a.id === selectedAnnotationId) ??
+    overlayFootprints.find(a => a.id === selectedAnnotationId)
 
   // template
 
