@@ -26,6 +26,11 @@ import { sanitizeGeometry, weldSoupPositions } from "./splitSolidByBrush.js";
 //   5. "inside" = the + components and the cap flipped, "outside" = the -
 //      components and the cap.
 //
+// Where the surface lies flush ON a face of the host (the riser of a
+// staircase against the side of a wall), that part of the skin belongs to the
+// piece the host is behind it — told by the two normals — and the surface
+// there is no cap: the skin already closes the piece.
+//
 // The surface is made to reach `overshoot` (m) past its boundary for the
 // computation only: a boundary lying flush in a face of the host (the foot of
 // a wall on the underside of the host) would not split that face reliably.
@@ -46,8 +51,9 @@ const MIXED_RATIO = 0.05;
 // is this close to it (m), lies IN the surface; farther, it is a sliver along
 // the cut curve, on the side its centre is.
 const IN_SURFACE_M = 2e-5;
-// Skin lying IN the surface (m²): a contact, not a cut.
-const MAX_IN_SURFACE_AREA_M2 = 1e-3;
+// A cap triangle whose vertices are this close to the skin of the host (m)
+// lies ON it: no cap there.
+const CAP_ON_SKIN_M = 1e-4;
 
 const keyOf = (x, y, z) =>
   `${Math.round(x / WELD_M)},${Math.round(y / WELD_M)},${Math.round(z / WELD_M)}`;
@@ -424,9 +430,12 @@ export default function splitSolidBySurface(
     else parent[find(t)] = find(first);
   };
   const dropped = new Uint8Array(skinTriCount);
-  // Side of the slivers along the cut curve, known without any vote.
+  // Side of the slivers along the cut curve and of the skin lying in the
+  // surface, known without any vote.
   const sliverSide = new Int8Array(skinTriCount);
-  let inSurfaceArea = 0;
+  const skinNormal = new Vector3();
+  const edgeU = new Vector3();
+  const edgeV = new Vector3();
   for (let t = 0; t < skinTriCount; t++) {
     const o = 9 * t;
     const area = triangleArea(array, o);
@@ -440,8 +449,22 @@ export default function splitSolidBySurface(
     if (ids.every((id) => onSurface[id])) {
       const distance = signedDistance(o, [0, 1, 2]);
       if (Math.abs(distance) <= IN_SURFACE_M) {
-        inSurfaceArea += area;
-        dropped[t] = 1;
+        // Flush in the surface: the host is BEHIND its skin, on the side
+        // the surface looks away from when the two normals agree.
+        // (`normal` holds the surface normal at the closest point.)
+        edgeU.set(
+          array[o + 3] - array[o],
+          array[o + 4] - array[o + 1],
+          array[o + 5] - array[o + 2]
+        );
+        edgeV.set(
+          array[o + 6] - array[o],
+          array[o + 7] - array[o + 1],
+          array[o + 8] - array[o + 2]
+        );
+        const facing = skinNormal.crossVectors(edgeU, edgeV).dot(normal);
+        if (hollow || facing === 0) dropped[t] = 1;
+        else sliverSide[t] = facing > 0 ? -1 : 1;
         continue;
       }
       if (Math.abs(distance) <= ON_SURFACE_M) {
@@ -468,11 +491,6 @@ export default function splitSolidBySurface(
     skirted.dispose();
     welded.dispose();
   };
-  if (inSurfaceArea > MAX_IN_SURFACE_AREA_M2) {
-    dispose();
-    return null;
-  }
-
   // 4. The side of each component: where its triangles leave the cut curve.
   const votes = new Map(); // root → { plus, minus, area }
   const votesOf = (root) => {
@@ -538,9 +556,26 @@ export default function splitSolidBySurface(
     const o = 9 * t;
     for (let i = 0; i < 9; i++) pieces[side].push(array[o + i]);
   }
+  const hostBvh = capTriCount ? new MeshBVH(hostGeometry.clone()) : null;
+  const isOnHostSkin = (o) => {
+    for (const corners of [[0], [1], [2], [0, 1, 2]]) {
+      point.set(0, 0, 0);
+      for (const k of corners) {
+        point.x += array[o + 3 * k] / corners.length;
+        point.y += array[o + 3 * k + 1] / corners.length;
+        point.z += array[o + 3 * k + 2] / corners.length;
+      }
+      const hit = hostBvh.closestPointToPoint(point, closest);
+      if (!hit || hit.distance > CAP_ON_SKIN_M) return false;
+    }
+    return true;
+  };
   for (let t = 0; t < capTriCount; t++) {
     const o = 9 * (skinTriCount + t);
     if (triangleArea(array, o) < 1e-12) continue;
+    // The surface flush on the skin of the host: that skin is the wall of
+    // the piece already.
+    if (isOnHostSkin(o)) continue;
     // The cap winds like the surface: outward for the - piece.
     for (let i = 0; i < 9; i++) pieces[-1].push(array[o + i]);
     for (const k of [0, 2, 1]) {
@@ -551,6 +586,7 @@ export default function splitSolidBySurface(
       );
     }
   }
+  hostBvh?.geometry.dispose();
   dispose();
   return {
     inside: toSoupGeometry(pieces[1]),

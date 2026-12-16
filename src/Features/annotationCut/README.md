@@ -66,6 +66,10 @@ Same headless recipe as « Soustraire définitivement »
    part of the surface inside the host (the cap, flipped for the + side).
    The surface reaches 1 cm past its boundary for that computation only, so
    that a boundary flush in a face of the host still splits it.
+   Where the surface lies flush ON a face of the host (the riser of a
+   stepped sheet against the side of a wall), that part of the skin goes to
+   the piece the host is behind it (told by the two normals) and the surface
+   gives no cap there: the skin already closes the piece.
 4. `weldSoupPositions` puts the vertices of the cut back on the plane and
    merges the float32 twins of the booleans (else the pieces never read as
    closed meshes).
