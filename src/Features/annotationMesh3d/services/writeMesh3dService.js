@@ -4,6 +4,7 @@ import db from "App/db/db";
 import { withoutUndo } from "App/db/undoManager";
 
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
+import getCoincidentConsecutivePointIndices from "Features/annotations/utils/getCoincidentConsecutivePointIndices";
 import { clearItemPartSelection } from "Features/selection/selectionSlice";
 import { bumpSnapIndexEpoch } from "Features/threedEditor/threedEditorSlice";
 
@@ -61,20 +62,31 @@ export function buildMesh3dStorage({
   if (!rings) return null;
 
   const pointRows = [];
-  const toRefs = (loop) =>
-    loop.map((p) => {
+  const toRefs = (loop) => {
+    const normalized = loop.map((p) => {
       const [x, y] = localToNormalized({ x: p.x, y: p.y, z: 0 }, metrics);
-      const id = nanoid();
-      pointRows.push({
-        id,
-        x,
-        y,
-        projectId,
-        baseMapId,
-        ...(listingId ? { listingId } : {}),
-      });
-      return { id, type: "square" };
+      return { x, y };
     });
+    // On a large base map two distinct vertices of the projection may fall
+    // within the coincident-points tolerance (normalized): keep one of them.
+    const dropped = new Set(
+      getCoincidentConsecutivePointIndices(normalized, { closed: true })
+    );
+    return normalized
+      .filter((_, index) => !dropped.has(index))
+      .map(({ x, y }) => {
+        const id = nanoid();
+        pointRows.push({
+          id,
+          x,
+          y,
+          projectId,
+          baseMapId,
+          ...(listingId ? { listingId } : {}),
+        });
+        return { id, type: "square" };
+      });
+  };
 
   return {
     mesh3d,
