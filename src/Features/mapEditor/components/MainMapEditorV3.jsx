@@ -25,6 +25,7 @@ import { setShowCreateBaseMapSection } from "Features/mapEditor/mapEditorSlice";
 import {
   selectSelectedItems,
   setSelectedItem,
+  setSelectedPointIds,
   clearSelection,
 } from "Features/selection/selectionSlice";
 import {
@@ -225,6 +226,7 @@ import useDeletePoints from "Features/annotations/hooks/useDeletePoints";
 import duplicateAndMovePoint from "../services/duplicateAndMovePoint";
 import replacePointBySnap from "../services/replacePointBySnap";
 import toggleAnnotationPointType from "../services/toggleAnnotationPointType";
+import unsharePointsFromMesh3d from "../services/unsharePointsFromMesh3d";
 import commitWrapperTransform from "../services/commitWrapperTransform";
 import moveProfileLineService from "Features/elevation/services/moveProfileLineService";
 import computeWrapperBbox from "../utils/computeWrapperBbox";
@@ -2427,8 +2429,17 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     });
   };
 
+  // A type change on a vertex shared with an isMesh3d annotation first drops
+  // the share: the annotation gets its own point (the selection follows the
+  // new id), the geometry-locked mesh keeps the original.
   const handleToggleAnnotationPointType = async ({ annotationId, pointId }) => {
-    await toggleAnnotationPointType({ annotationId, pointId });
+    const pointIdMap = await unsharePointsFromMesh3d({
+      annotationId,
+      pointIds: [pointId],
+    });
+    const targetPointId = pointIdMap[pointId] ?? pointId;
+    if (targetPointId !== pointId) dispatch(setSelectedPointIds([targetPointId]));
+    await toggleAnnotationPointType({ annotationId, pointId: targetPointId });
   };
 
   // handlers - split line
