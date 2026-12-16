@@ -102,6 +102,7 @@ import {
 } from "Features/threedEditor/js/utilsAnnotationsManager/clippingPick";
 import {
   buildFaceHoverOverlay,
+  buildMeshesHoverOverlay,
   getFaceRegion,
   DEFAULT_FACE_ANGLE_DEG,
   disposeFaceHoverOverlay,
@@ -286,7 +287,10 @@ import pickMesh3dEdge, {
 } from "Features/annotationMesh3d/services/pickMesh3dEdge";
 import selectMesh3dPart, {
   selectMesh3dComponent,
+  selectMesh3dEdgeChain,
+  selectMesh3dSurface,
 } from "Features/annotationMesh3d/services/selectMesh3dPart";
+import getMesh3dObjectSurfaces from "Features/annotationMesh3d/services/getMesh3dObjectSurfaces";
 import getDisplayedMesh3d from "Features/annotationMesh3d/services/getDisplayedMesh3d";
 import locateHitFaceOnMesh3d from "Features/annotationMesh3d/services/locateHitFaceOnMesh3d";
 import {
@@ -1860,20 +1864,32 @@ export default function MainThreedEditor() {
         // Mesh annotation: an edge under the cursor becomes a selection PART
         // of the annotation (its faces are handled by the raycast below).
         // Shift toggles it in the multi selection.
+        // (not a hidden facet seam of a curved surface: the click then
+        // selects that surface, like the hover shows it.)
+        // The pieces of a continuous edge (the rim of a curved surface) are
+        // selected together — the chain the hover highlighted.
         if (annoObject?.userData?.isAnnotationMesh3d) {
+          const surfaces = getMesh3dObjectSurfaces(
+            annoObject,
+            store.getState().threedEditor.faceSelectionAngleDeg ??
+              DEFAULT_FACE_ANGLE_DEG
+          );
           const edge = pickMesh3dEdge(
             annoObject,
             { x: event.clientX, y: event.clientY },
             camera,
             rect,
             8,
-            clippingPlane
+            clippingPlane,
+            surfaces?.isEdgeInsideSurface
           );
           if (edge) {
-            selectMesh3dPart({
+            selectMesh3dEdgeChain({
               dispatch,
               getState: store.getState,
-              partId: getMesh3dEdgePartId(soloId, edge.a, edge.b),
+              annotationId: soloId,
+              edge: [edge.a, edge.b],
+              edges: surfaces?.getEdgeChain(edge.a, edge.b)?.edges,
               additive: event.shiftKey,
             });
             return;
@@ -2190,14 +2206,53 @@ export default function MainThreedEditor() {
               ) {
                 const faceIndex = intersect.object.userData?.mesh3dFaceIndex;
                 if (faceIndex !== undefined) {
+                  // The facets of a curved sheet are ONE surface (« Sélection
+                  // de face » angle): its hidden seams are not edges, and the
+                  // click selects all its faces — what the hover stippled.
+                  const surfaces = getMesh3dObjectSurfaces(
+                    object,
+                    store.getState().threedEditor.faceSelectionAngleDeg ??
+                      DEFAULT_FACE_ANGLE_DEG
+                  );
                   const edge = pickMesh3dEdge(
                     object,
                     { x: event.clientX, y: event.clientY },
                     camera,
                     rect,
                     8,
-                    clippingPlane
+                    clippingPlane,
+                    surfaces?.isEdgeInsideSurface
                   );
+                  const chain = edge
+                    ? surfaces?.getEdgeChain(edge.a, edge.b)
+                    : null;
+                  if (chain?.edges.length > 1) {
+                    clearFaceStipple();
+                    selectMesh3dEdgeChain({
+                      dispatch,
+                      getState: store.getState,
+                      annotationId: nodeId,
+                      edge: [edge.a, edge.b],
+                      edges: chain.edges,
+                      additive: event.shiftKey,
+                    });
+                    dispatch(clearSubSelection());
+                    return;
+                  }
+                  const surface = edge ? null : surfaces?.getSurface(faceIndex);
+                  if (surface?.faceIndices.length > 1) {
+                    clearFaceStipple();
+                    selectMesh3dSurface({
+                      dispatch,
+                      getState: store.getState,
+                      annotationId: nodeId,
+                      faceIndex,
+                      faceIndices: surface.faceIndices,
+                      additive: event.shiftKey,
+                    });
+                    dispatch(clearSubSelection());
+                    return;
+                  }
                   meshPartId = edge
                     ? getMesh3dEdgePartId(nodeId, edge.a, edge.b)
                     : getMesh3dFacePartId(nodeId, faceIndex);
@@ -3392,31 +3447,64 @@ export default function MainThreedEditor() {
       domElement.style.cursor = overSectionMark ? "pointer" : "";
     }
 
+    // Read from the store (not useSelector): MainThreedEditor must not
+    // re-render on a settings change.
+    const faceAngleDeg =
+      store.getState().threedEditor.faceSelectionAngleDeg ??
+      DEFAULT_FACE_ANGLE_DEG;
+
     // Mesh annotation: the hover addresses ONE face or edge of it — the
     // tooltip shows that part's own measures and a click selects it.
-    let meshPart = null; // { key, qties, edge? }
+    // The facets of a curved sheet (folds up to the « Sélection de face »
+    // angle) are one face: the whole surface, like the region of a regular
+    // annotation and the part the « Pinceau » paints — its hidden facet
+    // seams are not edges (getMesh3dObjectSurfaces).
+    let meshPart = null; // { key, qties, edge?, faceIndex?, faceMeshes? }
     if (hit?.userData?.isAnnotationMesh3d && hitIntersect) {
+      const surfaces = getMesh3dObjectSurfaces(hit, faceAngleDeg);
       const edge = pickMesh3dEdge(
         hit,
         { x: event.clientX, y: event.clientY },
         camera,
         rect,
         8,
-        clippingPlane
+        clippingPlane,
+        surfaces?.isEdgeInsideSurface
       );
       const faceIndex = hitIntersect.object.userData?.mesh3dFaceIndex;
       if (edge) {
-        meshPart = {
-          key: `E${edge.a}_${edge.b}`,
-          qties: { length: edge.length },
-          edge,
-        };
+        // The continuous edge the piece belongs to (the rim of a curved
+        // surface is cut into one piece per facet): highlighted and
+        // measured whole.
+        const chain = surfaces?.getEdgeChain(edge.a, edge.b);
+        meshPart =
+          chain?.edges.length > 1
+            ? {
+                key: `C${chain.id}x${chain.edges.length}@${faceAngleDeg}`,
+                qties: { length: chain.length },
+                edge,
+                edgePositions: chain.worldPositions,
+              }
+            : {
+                key: `E${edge.a}_${edge.b}`,
+                qties: { length: edge.length },
+                edge,
+              };
       } else if (faceIndex !== undefined) {
-        meshPart = {
-          key: `F${faceIndex}`,
-          faceIndex,
-          qties: hitIntersect.object.userData.mesh3dFaceInfo ?? null,
-        };
+        const surface = surfaces?.getSurface(faceIndex);
+        meshPart =
+          surface?.faceMeshes.length > 1
+            ? {
+                key: `S${surface.id}@${faceAngleDeg}`,
+                faceIndex,
+                qties: surface.qties,
+                faceMeshes: surface.faceMeshes,
+              }
+            : {
+                key: `F${faceIndex}`,
+                faceIndex,
+                qties: hitIntersect.object.userData.mesh3dFaceInfo ?? null,
+              };
       }
     }
     const edgeHoverKey = meshPart?.edge ? `${hitId}:${meshPart.key}` : null;
@@ -3425,7 +3513,7 @@ export default function MainThreedEditor() {
       if (meshPart?.edge) {
         const { pa, pb } = meshPart.edge;
         const helper = buildMesh3dEdgeLines(
-          [pa.x, pa.y, pa.z, pb.x, pb.y, pb.z],
+          meshPart.edgePositions ?? [pa.x, pa.y, pa.z, pb.x, pb.y, pb.z],
           {
             color: MESH3D_PART_HOVER_COLOR,
             linewidth: MESH3D_EDGE_HOVER_WIDTH_PX,
@@ -3447,12 +3535,6 @@ export default function MainThreedEditor() {
       hitIntersect?.object?.userData?.isSectionMarkSprite
     );
     const containerRect = containerRef.current?.getBoundingClientRect();
-
-    // Read from the store (not useSelector): MainThreedEditor must not
-    // re-render on a settings change.
-    const faceAngleDeg =
-      store.getState().threedEditor.faceSelectionAngleDeg ??
-      DEFAULT_FACE_ANGLE_DEG;
 
     // Regular annotation with several faces: the tooltip adds the measures of
     // the face under the cursor — the very region the hover stipples — below
@@ -3654,6 +3736,26 @@ export default function MainThreedEditor() {
         : null);
     if (!overlayIntersect) {
       clearFaceStipple();
+    } else if (
+      meshPart?.faceMeshes &&
+      overlayIntersect === hitIntersect &&
+      !mesh3dIntersect
+    ) {
+      // Smooth surface of a mesh annotation: one stipple over all its
+      // facets (sibling face meshes, one local frame), hung on the hit one.
+      const hitObject = overlayIntersect.object;
+      const key = `${hit.uuid}:${meshPart.key}`;
+      if (key !== faceHoverKeyRef.current) {
+        disposeFaceHoverOverlay(faceHoverOverlayRef.current);
+        faceHoverOverlayRef.current = null;
+        const overlay = buildMeshesHoverOverlay(meshPart.faceMeshes);
+        if (overlay) {
+          hitObject.add(overlay);
+          faceHoverOverlayRef.current = overlay;
+        }
+        faceHoverKeyRef.current = key;
+        threedEditor.renderScene?.();
+      }
     } else {
       const hitObject = overlayIntersect.object;
       // Plane mode on CSG-carved meshes: highlight the whole coplanar surface

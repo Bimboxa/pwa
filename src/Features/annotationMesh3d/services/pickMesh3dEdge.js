@@ -49,13 +49,17 @@ export function getMesh3dEdgesWorld(annoObject) {
 // (vertex indices, world end points, length in meters) or null.
 //
 // cursor: { x, y } client coords. rect: the canvas bounding rect.
+// isEdgeSkipped(a, b): edges left out of the pick — the hidden facet seams
+// inside a smooth surface (getMesh3dObjectSurfaces): the hover / click then
+// address the surface, not a seam nobody sees.
 export default function pickMesh3dEdge(
   annoObject,
   cursor,
   camera,
   rect,
   thresholdPx = 8,
-  clippingPlane = null
+  clippingPlane = null,
+  isEdgeSkipped = null
 ) {
   // Occluders: the displayed faces only — a face hidden with « Masquer
   // l'annotation » (invisible mesh) hides nothing.
@@ -69,8 +73,11 @@ export default function pickMesh3dEdge(
       faces.push(child);
     }
   });
+  const edges = getMesh3dEdgesWorld(annoObject);
   return pickEdgeAmong({
-    edges: getMesh3dEdgesWorld(annoObject),
+    edges: isEdgeSkipped
+      ? edges.filter((edge) => !isEdgeSkipped(edge.a, edge.b))
+      : edges,
     occluders: faces,
     cursor,
     camera,
