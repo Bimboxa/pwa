@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import test from "node:test";
 import assert from "node:assert/strict";
-import persistDxfImport from "./persistDxfImport.js";
+import persistVectorImport from "./persistVectorImport.js";
 
 function database(name) {
   const db = new Dexie(name);
@@ -45,7 +45,7 @@ for (const mode of ["BASE_MAP", "GLOBAL"]) {
   test(`commits and reloads the complete ${mode} import including source bytes`, async () => {
     const db = database(`dxf-success-${mode}`);
     try {
-      await persistDxfImport(db, records(mode));
+      await persistVectorImport(db, records(mode));
       db.close();
       await db.open();
       assert.equal((await db.baseMaps.get("map")).fromDXF, true);
@@ -75,7 +75,7 @@ test("a late annotation write failure rolls back files, listing, map, layers and
   try {
     const batch = records("BASE_MAP");
     batch.annotations.push({ id: "annotation" });
-    await assert.rejects(persistDxfImport(db, batch));
+    await assert.rejects(persistVectorImport(db, batch));
     for (const table of db.tables)
       assert.equal(await table.count(), 0, table.name);
   } finally {

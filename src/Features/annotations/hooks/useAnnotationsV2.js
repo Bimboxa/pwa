@@ -1,5 +1,5 @@
 import { getPrintZonePxPerPt } from "Features/baseMaps/utils/printZone";
-import isDxfAnnotationVisible from "Features/dxf/utils/isDxfAnnotationVisible";
+import isVectorImportAnnotationVisible from "Features/vectorImport/utils/isVectorImportAnnotationVisible";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import Dexie from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -1425,7 +1425,7 @@ export default function useAnnotationsV2(options) {
 
       // layer visibility filter
       _annotations = _annotations.filter((a) =>
-        isDxfAnnotationVisible(a, baseMapById[a.baseMapId])
+        isVectorImportAnnotationVisible(a, baseMapById[a.baseMapId])
       );
       if (hiddenLayerIds.length > 0 || !showAnnotationsWithoutLayer) {
         _annotations = _annotations.filter((a) => {

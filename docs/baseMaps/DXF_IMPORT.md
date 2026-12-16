@@ -16,6 +16,11 @@ image so hiding a layer removes its drawing completely. Selecting **DXF — Imag
 de référence** displays the original visible raster and suppresses the imported
 annotations. User-created annotations remain visible.
 
+The format-independent parts (drawing model, frame, renderer, records,
+persistence, dialog) live in `src/Features/vectorImport/` and are shared with
+the SVG import: see [SVG_IMPORT.md](SVG_IMPORT.md). The **Vecteur** chip of
+the base maps list flips between the two versions.
+
 ## Geometry and text
 
 - LINE, POLYLINE and LWPOLYLINE become polylines. Closed outlines stay unfilled.

@@ -1,9 +1,12 @@
+import { polylinePoints } from "./dxfGeometry.js";
 import {
+  IDENTITY_MATRIX,
   transform,
   multiply,
   sampleArc,
-  polylinePoints,
-} from "./dxfGeometry.js";
+} from "../../vectorImport/utils/vectorGeometry.js";
+import createVectorDrawingBuilder from "../../vectorImport/utils/createVectorDrawingBuilder.js";
+import { MAX_VECTOR_OBJECTS } from "../../vectorImport/utils/vectorDrawingLimits.js";
 import DxfParser from "dxf-parser";
 import { decodeDxf } from "../../promptIa/utils/summarizeDxf.js";
 import { DxfMtextHandler, DxfTextHandler, makeDxfText } from "./dxfText.js";
@@ -25,9 +28,8 @@ const SUPPORTED = new Set([
   "ELLIPSE",
 ]);
 const TAU = Math.PI * 2;
-const IDENTITY = [1, 0, 0, 1, 0, 0];
-const MAX_OBJECTS = 25000;
-const MAX_POINTS = 1000000;
+const IDENTITY = IDENTITY_MATRIX;
+const MAX_OBJECTS = MAX_VECTOR_OBJECTS;
 
 function color(value) {
   // ACI white is the foreground color on a dark CAD canvas.
@@ -102,49 +104,22 @@ export default function prepareDxf(input) {
   const parsed = parser.parseSync(text);
   if (!parsed?.entities)
     throw new Error("Aucun espace modèle trouvé dans ce DXF.");
-  const layerMap = new Map(
-    Object.entries(parsed.tables?.layer?.layers ?? {}).map(([name, layer]) => [
+  const builder = createVectorDrawingBuilder({
+    tooDetailedMessage:
+      "Ce DXF est trop détaillé. Importez une sélection plus petite.",
+  });
+  for (const [name, layer] of Object.entries(
+    parsed.tables?.layer?.layers ?? {}
+  ))
+    builder.setLayer({
       name,
-      {
-        name,
-        color: color(layer.color),
-        visible: layer.visible !== false && !layer.frozen,
-        count: 0,
-      },
-    ])
-  );
-  const getLayer = (name) => {
-    if (!layerMap.has(name))
-      layerMap.set(name, { name, color: "#202020", visible: true, count: 0 });
-    return layerMap.get(name);
-  };
-  const objects = [];
-  const skipped = {};
-  const warnings = {};
-  let pointCount = 0;
+      color: color(layer.color),
+      visible: layer.visible !== false && !layer.frozen,
+    });
+  const { objects, skipped, getLayer, skip, warn } = builder;
   let visited = 0;
-  let curvedCount = 0;
-  const skip = (reason) => {
-    skipped[reason] = (skipped[reason] ?? 0) + 1;
-  };
-  const warn = (reason) => {
-    warnings[reason] = (warnings[reason] ?? 0) + 1;
-  };
-  const addObject = (object, e, layer, color, dimensionHandle) => {
-    const allPoints = [object.points, ...(object.holes ?? [])].flat();
-    if (
-      !allPoints.length ||
-      allPoints.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))
-    ) {
-      skip("Géométries invalides");
-      return;
-    }
-    pointCount += allPoints.length;
-    if (objects.length >= MAX_OBJECTS || pointCount > MAX_POINTS)
-      throw new Error(
-        "Ce DXF est trop détaillé. Importez une sélection plus petite."
-      );
-    objects.push({
+  const addObject = (object, e, layer, color, dimensionHandle) =>
+    builder.addObject({
       ...object,
       color,
       layer,
@@ -152,8 +127,6 @@ export default function prepareDxf(input) {
       sourceType: e.type,
       ...(dimensionHandle && { dimensionHandle }),
     });
-    getLayer(layer).count++;
-  };
   const visit = (
     e,
     matrix = IDENTITY,
@@ -395,31 +368,15 @@ export default function prepareDxf(input) {
       entityColor,
       dimensionHandle
     );
-    if (curved) curvedCount++;
+    if (curved) builder.countCurve();
   };
   for (const entity of parsed.entities) visit(entity);
   if (!objects.length)
     throw new Error(
       `Aucune géométrie 2D compatible. Objets rencontrés : ${Object.keys(skipped).join(", ") || "aucun"}.`
     );
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const object of objects)
-    for (const p of object.points) {
-      minX = Math.min(minX, p.x);
-      minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x);
-      maxY = Math.max(maxY, p.y);
-    }
-  return {
-    objects,
-    layers: [...layerMap.values()],
-    skipped,
-    warnings,
-    curvedCount,
+  return builder.build({
     unitCode: parsed.header?.$INSUNITS ?? 0,
-    bounds: { minX, minY, maxX, maxY },
-  };
+    bounds: builder.getObjectsBounds(),
+  });
 }
