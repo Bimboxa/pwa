@@ -1,6 +1,6 @@
 import polygonClipping from "polygon-clipping";
 
-import { MIN_PROJECTION_WIDTH_M } from "./mesh3dConstants.js";
+import { MIN_PROJECTION_WIDTH_M, WELD_PRECISION_M } from "./mesh3dConstants.js";
 import { getFaceLoops } from "./mesh3dTopology.js";
 
 // Plan projection of a mesh: the silhouette its faces cast on the base map
@@ -36,7 +36,17 @@ function ringArea(ring) {
 }
 
 function openRing(ring) {
-  const out = ring.slice(0, ring.length - 1).map(([x, y]) => ({ x, y }));
+  const raw = ring.slice(0, ring.length - 1).map(([x, y]) => ({ x, y }));
+  // Twin vertices: the two ends of a vertical edge of a boolean result (a cut
+  // piece) differ by float noise in plan, above the snap grid — the union
+  // keeps both, a few microns apart. One vertex per position (same weld as
+  // the mesh), or the contour holds coincident consecutive points.
+  const isTwin = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < WELD_PRECISION_M;
+  const out = [];
+  for (const p of raw) {
+    if (!out.length || !isTwin(out[out.length - 1], p)) out.push(p);
+  }
+  while (out.length > 1 && isTwin(out[out.length - 1], out[0])) out.pop();
   // Drop the mid-edge vertices left by the union along dissolved seams.
   const cleaned = [];
   for (let i = 0; i < out.length; i++) {
