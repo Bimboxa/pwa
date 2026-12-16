@@ -37,6 +37,8 @@ import db from "App/db/db";
  *   clipping3d: clipping box of the base map used as a 3D clipping plane
  *   (« Plan de coupe », see baseMapClipping/utils/getBaseMapClipping3d.js);
  *   `{ enabled: true }` enables the feature and arms the cut right away
+ *   initialSaveDelayMs: delay of the initial scope save (the first base map
+ *   of a scope triggers it), so it does not compete with the creation renders
  *   selectOnCreate: pass false to keep the current main base map (e.g. a
  *   procedure creating its output map mid-flow must not switch the view)
  */
@@ -68,6 +70,7 @@ export default function useCreateBaseMapFromImage() {
     keyScopeId,
     clipping3d,
     triggerInitialSave = true,
+    initialSaveDelayMs = 0,
     selectOnCreate = true,
   }) {
     // first project listing, created when the project has none yet
@@ -94,38 +97,58 @@ export default function useCreateBaseMapFromImage() {
       ...(clipping3d && { clipping3d }),
     };
 
-    const _entity = await createEntity(entity, { listing });
-
-    // Post-process: set up version system with initial version
-    if (_entity?.id) {
-      const record = await db.baseMaps.get(_entity.id);
-      if (record?.image?.imageSize) {
-        await db.baseMaps.update(_entity.id, {
-          refWidth: record.image.imageSize.width,
-          refHeight: record.image.imageSize.height,
-          ...(listing?.verticalBaseMaps && { orientation: "VERTICAL" }),
-          ...(orientation && { orientation }),
-        });
-        await db.baseMapVersions.put({
-          id: nanoid(),
-          baseMapId: _entity.id,
-          projectId: record.projectId,
-          listingId: record.listingId,
-          label: "Image d'origine",
-          fractionalIndex: "a0",
-          isActive: true,
-          image: record.image,
-          transform: { x: 0, y: 0, rotation: 0, scale: 1 },
-        });
+    // ONE Dexie transaction for the base map row, its files, its reference
+    // size and its initial version: the liveQueries (base maps lists, 3D
+    // scene) re-run once, on the complete record, instead of once per write
+    // (each intermediate state was a render + a 3D scene pass).
+    const entityId = nanoid();
+    const _entity = await createEntity(
+      { ...entity, id: entityId },
+      {
+        listing,
+        tx: {
+          tables: [db.baseMaps, db.baseMapVersions],
+          writes: async () => {
+            const record = await db.baseMaps.get(entityId);
+            if (!record?.image?.imageSize) return;
+            await db.baseMaps.update(entityId, {
+              refWidth: record.image.imageSize.width,
+              refHeight: record.image.imageSize.height,
+              ...(listing?.verticalBaseMaps && { orientation: "VERTICAL" }),
+              ...(orientation && { orientation }),
+            });
+            await db.baseMapVersions.put({
+              id: nanoid(),
+              baseMapId: entityId,
+              projectId: record.projectId,
+              listingId: record.listingId,
+              label: "Image d'origine",
+              fractionalIndex: "a0",
+              isActive: true,
+              image: record.image,
+              transform: { x: 0, y: 0, rotation: 0, scale: 1 },
+            });
+          },
+        },
       }
+    );
 
+    if (_entity?.id) {
       // same as the panel switch: enabling the feature arms the cut
       if (clipping3d?.enabled) {
         dispatch(setBaseMapClippingIn3d({ baseMapId: _entity.id, on: true }));
       }
 
       if (selectOnCreate) dispatch(setSelectedMainBaseMapId(_entity.id));
-      if (triggerInitialSave) triggerInitialSaveIfNeeded();
+      // The first save of a scope zips the whole scope on the main thread:
+      // a caller that animates the creation delays it past its own renders.
+      if (triggerInitialSave) {
+        if (initialSaveDelayMs > 0) {
+          setTimeout(triggerInitialSaveIfNeeded, initialSaveDelayMs);
+        } else {
+          triggerInitialSaveIfNeeded();
+        }
+      }
 
       logAppEvent("BASE_MAP_CREATED", { name, source, size: file?.size });
     }

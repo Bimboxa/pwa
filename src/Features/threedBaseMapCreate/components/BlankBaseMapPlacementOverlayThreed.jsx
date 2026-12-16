@@ -77,6 +77,13 @@ const FLAT_GROUP_MIN_X_RAD = 0.1;
 
 const DEFAULT_NAME = "Page blanche";
 
+// Creation hand-off: the preview sheet stays until the created base map is
+// textured in the scene (never longer than this).
+const HANDOFF_MAX_MS = 2000;
+// The first base map of a scope triggers its initial save (a zip of the
+// whole scope, on the main thread): left until the scene has settled.
+const INITIAL_SAVE_DELAY_MS = 2500;
+
 const isEditableTarget = (target) => {
   const tag = target?.tagName;
   return (
@@ -104,6 +111,10 @@ const isEditableTarget = (target) => {
 //   SectionBlankBaseMapPlacementHelper).
 // - click (no drag), Space or Enter: creates the base map there; it becomes
 //   the main one, the previous main keeps its image / annotations displayed.
+//   The record and its initial version are written in ONE transaction, the
+//   redux updates are dispatched in one synchronous run, and the preview
+//   sheet stays in place until the real plane is textured: no blank frame
+//   between the preview and the base map.
 // - Escape: exits the tool.
 export default function BlankBaseMapPlacementOverlayThreed() {
   const dispatch = useDispatch();
@@ -179,6 +190,28 @@ export default function BlankBaseMapPlacementOverlayThreed() {
     let downPos = null;
     let isDragging = false;
     let committing = false;
+    // Id of the base map just created: the preview is frozen on its pose and
+    // outlives this effect until that base map is textured in the scene.
+    let handoffBaseMapId = null;
+
+    // Disposes the preview once the created base map shows in the scene.
+    function disposePreviewAfterHandoff(baseMapId) {
+      const startedAt = performance.now();
+      const isLoaded = () =>
+        ["loaded", "failed"].includes(
+          sceneManager.imagesManager?.imagesMap?.[baseMapId]?.userData
+            ?.textureStatus
+        );
+      const tick = () => {
+        if (!isLoaded() && performance.now() - startedAt < HANDOFF_MAX_MS) {
+          requestAnimationFrame(tick);
+          return;
+        }
+        preview.dispose();
+        editor.renderScene?.();
+      };
+      requestAnimationFrame(tick);
+    }
 
     // Surface under the cursor, the nearest first: a base map plane, the
     // face of an annotation, a scan base map (same as the first point of a
@@ -312,6 +345,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
     // Poses the preview and the snap ring from the cursor target and the
     // current page parameters.
     function refresh() {
+      if (handoffBaseMapId) return;
       lastPose = computePose();
       const circle = snapCircleRef.current;
       if (!lastPose) {
@@ -374,7 +408,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
     }
 
     async function commit() {
-      if (committing || !lastPose) return;
+      if (committing || handoffBaseMapId || !lastPose) return;
       const pose = lastPose;
       const state = store.getState();
       // Display state of the current main base map: carried over the swap,
@@ -400,6 +434,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
           angleDeg: pose.angleDeg,
           printZone: pose.spec.printZone,
           selectOnCreate: false,
+          initialSaveDelayMs: INITIAL_SAVE_DELAY_MS,
         });
         if (!created?.id) {
           dispatch(setToaster({ message: failedS, severity: "error" }));
@@ -407,6 +442,14 @@ export default function BlankBaseMapPlacementOverlayThreed() {
         }
         const isBaseMapsModule =
           store.getState().viewers.selectedViewerKey === "BASE_MAPS";
+        // From here on the preview is frozen; the effect cleanup (the
+        // placement stops below) hands it over to the real plane.
+        handoffBaseMapId = created.id;
+        if (snapCircleRef.current) {
+          snapCircleRef.current.style.display = "none";
+        }
+        // One synchronous run of dispatches: React renders them as a single
+        // update.
         dispatch(stopBlankBaseMapPlacement());
         dispatch(triggerBaseMapsUpdate());
         dispatch(clearSelection());
@@ -560,8 +603,12 @@ export default function BlankBaseMapPlacementOverlayThreed() {
       window.removeEventListener("keydown", onKeyDown, true);
       dom.style.cursor = previousCursor;
       refreshRef.current = null;
-      preview.dispose();
-      editor.renderScene?.();
+      if (handoffBaseMapId) {
+        disposePreviewAfterHandoff(handoffBaseMapId);
+      } else {
+        preview.dispose();
+        editor.renderScene?.();
+      }
     };
     // strings are constants; the latest values are read through liveRef
   }, [active, findNearestSnap, dispatch, store]);
