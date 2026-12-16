@@ -12,7 +12,9 @@ every annotation displayed in the 3D scene that it intercepts.
   goes **through** it, i.e. the whole section of the host by the plane lies
   inside the footprint (`utils/getPlaneCrossing.js`, 1 mm tolerance). The
   host then becomes two annotations, one on each side of the plane. A host
-  the footprint stops inside is left alone and reported in the toast.
+  the footprint stops inside is left alone and reported in the toast; a host
+  the plane goes through away from the footprint (bounding boxes apart) is
+  not concerned at all.
 - **Open surface cutter** (not flat: a curved or multi-segment sheet wall,
   a swept sheet, an open mesh): a blade as well. A host is cut only when the
   surface goes **through** it — no part of the boundary of the surface runs
@@ -26,7 +28,9 @@ every annotation displayed in the 3D scene that it intercepts.
 - **Hosts** are the annotations the scene shows: the built objects of
   `AnnotationsManager` whose object chain is visible. Hiding an annotation,
   a listing or a base map before the command keeps it out of the cut.
-  POLYGON / POLYLINE / STRIP only, openings and mesh cells excluded.
+  POLYGON / RECTANGLE / POLYLINE / STRIP only, openings and mesh cells
+  excluded. A cut RECTANGLE becomes POLYGON meshes (`writeMesh3dService`
+  drops its `bbox`).
 - A host carrying openings, or taking part in a live subtraction (as host
   or as cutter), is skipped: the relation would point at one piece only.
 - Each piece is an `isMesh3d` annotation: the larger one keeps the row (id,

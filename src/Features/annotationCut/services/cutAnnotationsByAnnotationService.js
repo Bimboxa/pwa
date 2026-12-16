@@ -92,7 +92,7 @@ export const CUT_REFUSED_REASONS = {
   CUTTER_OPEN: "CUTTER_OPEN",
 };
 
-const HOST_TYPES = ["POLYGON", "POLYLINE", "STRIP"];
+const HOST_TYPES = ["POLYGON", "RECTANGLE", "POLYLINE", "STRIP"];
 
 // A cut piece is a frozen shape (a cut revolution keeps its facets), not a
 // mesh drawn by hand: same cap as the permanent subtraction of a generated
@@ -159,14 +159,18 @@ function disposeTree(object) {
 // What « Couper » may cut: the annotations the permanent subtraction freezes
 // into a mesh, plus the POLYGON prisms whose faces are parametric (inner
 // zones moved as blocks, height cuts) — a cut reads the built solid, whatever
-// drove its faces.
+// drove its faces — and the RECTANGLE ones (bbox + rotation: a prism or a flat
+// sheet like a POLYGON, which the cut turns into a POLYGON mesh).
 function isCuttableHost(annotation) {
   if (!annotation?.id || isForeignFootprintId(annotation.id)) return false;
   if (!HOST_TYPES.includes(annotation.type)) return false;
   if (annotation.isOpening || annotation.isMeshCell) return false;
   if (annotation.isBaseMapAnnotation) return false;
   if (isAnnotationSubtractionBakeable(annotation)) return true;
-  return annotation.type === "POLYGON" && !annotation.shape3D?.key;
+  return (
+    ["POLYGON", "RECTANGLE"].includes(annotation.type) &&
+    !annotation.shape3D?.key
+  );
 }
 
 // Ids (among `ids`) of the annotations carrying openings or taking part in
