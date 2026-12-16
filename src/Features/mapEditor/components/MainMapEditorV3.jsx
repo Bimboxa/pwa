@@ -141,6 +141,9 @@ import PrintZoneLayer from "./PrintZoneLayer";
 import OverlayBaseMapsTransformLayer from "Features/baseMapOverlays/components/OverlayBaseMapsTransformLayer";
 import OverlayAnnotationsTooltip from "Features/baseMapOverlays/components/OverlayAnnotationsTooltip";
 import useBaseMapOverlays from "Features/baseMapOverlays/hooks/useBaseMapOverlays";
+import useSectionFootprintAnnotations from "Features/baseMapOverlays/hooks/useSectionFootprintAnnotations";
+import getOverlayFootprintAnnotations from "Features/baseMapOverlays/utils/getOverlayFootprintAnnotations";
+import { setOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
 import useHiddenForeignFootprintBaseMapIdSet from "Features/baseMapOverlays/hooks/useHiddenForeignFootprintBaseMapIdSet";
 import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
 import useBaseMapTracePreviewEntries from "Features/baseMapTraces/hooks/useBaseMapTracePreviewEntries";
@@ -157,6 +160,7 @@ import { selectBaseMapsGridDessinOpen } from "Features/baseMapsGrid/utils/select
 import useUpdateBaseMapPrintZone from "Features/baseMaps/hooks/useUpdateBaseMapPrintZone";
 import { getPrintZonePxPerPt } from "Features/baseMaps/utils/printZone";
 import resolveBaseMapImageDisplay from "Features/baseMaps/utils/resolveBaseMapImageDisplay";
+import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import { selectIsDessinModule } from "Features/viewers/utils/selectOtherBaseMapsGreyed";
 import EditedVersionLayer from "./EditedVersionLayer";
 import EditedLegendLayer from "./EditedLegendLayer";
@@ -852,25 +856,110 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     },
     [hideAnnotations, showMeshCells, parentIdSet]
   );
+  // Other base maps overlaid on the main one (see the comment further
+  // down, where they are drawn and moved).
+  const overlaysEnabled =
+    forViewerKey === "MAP" || forViewerKey === "BASE_MAPS";
+  const baseMapOverlays = useBaseMapOverlays({
+    baseMap,
+    baseMaps: overlayBaseMaps,
+    enabled:
+      isActiveViewer &&
+      overlaysEnabled &&
+      !showBgImage &&
+      !versionCompareEnabled,
+    forViewerKey,
+  });
+  // Annotations of the other base maps displayed on the main one (badge of
+  // the base maps list), as read-only "overlay::" footprints in the pixels
+  // of the main base map — selectable, never editable, and « Dupliquer »
+  // copies them onto the main base map:
+  //  - parallel base maps (Dessin module): the overlaid annotations
+  //    themselves. The overlay layer keeps drawing them
+  //    (`renderedByOverlay`: left out of the static content below);
+  //  - section base maps (VERTICAL on a HORIZONTAL main one): the generic
+  //    plan footprint of each annotation, drawn like any footprint.
+  const overlayAnnotationsSelectable = useSelector(
+    (s) => forViewerKey === "MAP" && selectIsDessinModule(s)
+  );
+  const overlaidAnnotationFootprints = useMemo(
+    () =>
+      overlayAnnotationsSelectable
+        ? getOverlayFootprintAnnotations({
+            overlays: baseMapOverlays,
+            hostBaseMapId: baseMap?.id,
+            getSourceAltitude: (source) => {
+              const transform = getBaseMapTransform(source);
+              return transform.orientation === "HORIZONTAL"
+                ? Number(transform.position?.y)
+                : NaN;
+            },
+          })
+        : EMPTY_ANNOTATIONS,
+    [overlayAnnotationsSelectable, baseMapOverlays, baseMap?.id]
+  );
+  const sectionAnnotationFootprints = useSectionFootprintAnnotations({
+    baseMap,
+    baseMaps: overlayBaseMaps,
+    enabled:
+      isActiveViewer &&
+      overlaysEnabled &&
+      !showBgImage &&
+      !versionCompareEnabled,
+    forViewerKey,
+  });
+  const overlayFootprints = useMemo(() => {
+    // A section annotation already shown as the footprint of a subtraction
+    // target ("foreign::") is not drawn twice.
+    const shownForeignIds = new Set(
+      (rawAnnotations ?? [])
+        .filter((a) => a?.isForeignFootprint && !a.isRevolutionFootprint)
+        .map((a) => a.foreignAnnotationId)
+    );
+    const sections =
+      shownForeignIds.size > 0
+        ? sectionAnnotationFootprints.filter(
+            (a) => !shownForeignIds.has(a.foreignAnnotationId)
+          )
+        : sectionAnnotationFootprints;
+    return overlaidAnnotationFootprints.length + sections.length > 0
+      ? [...overlaidAnnotationFootprints, ...sections]
+      : EMPTY_ANNOTATIONS;
+  }, [overlaidAnnotationFootprints, sectionAnnotationFootprints, rawAnnotations]);
+  // Published for the readers resolving the selection outside the editor
+  // (toolbar of the selected annotation, commands toolbar).
+  useEffect(() => {
+    if (!isActiveViewer) return undefined;
+    setOverlayFootprints(overlayFootprints);
+    return () => setOverlayFootprints(null);
+  }, [isActiveViewer, overlayFootprints]);
   // Everything below (interaction, snapping, edit layers, legend, qties)
   // works on the annotations of the solo only.
-  const annotations = useMemo(
-    () =>
-      applyMeshCellsDisplay(
-        keepSoloDimmed && rawAnnotations
-          ? rawAnnotations.filter((a) => !a._soloDimmed)
-          : rawAnnotations
-      ),
-    [rawAnnotations, keepSoloDimmed, applyMeshCellsDisplay]
-  );
+  const annotations = useMemo(() => {
+    const list = applyMeshCellsDisplay(
+      keepSoloDimmed && rawAnnotations
+        ? rawAnnotations.filter((a) => !a._soloDimmed)
+        : rawAnnotations
+    );
+    // The overlay footprints have their own toggles (base maps list): they
+    // follow neither the annotations eye of the main base map nor the solo.
+    return overlayFootprints.length > 0
+      ? [...(list ?? []), ...overlayFootprints]
+      : list;
+  }, [rawAnnotations, keepSoloDimmed, applyMeshCellsDisplay, overlayFootprints]);
   // Elevation view popper: the footprints hidden above stay projected.
-  const tracePreviewAnnotations = useMemo(
-    () =>
-      hideAnnotations || hiddenFootprints.length === 0 || !annotations
-        ? annotations
-        : [...annotations, ...hiddenFootprints],
-    [annotations, hiddenFootprints, hideAnnotations]
-  );
+  // The plan footprints of the section annotations are left out: the
+  // elevation view shows the section itself.
+  const tracePreviewAnnotations = useMemo(() => {
+    const isSectionFootprint = (a) =>
+      a.isOverlayFootprint && !a.renderedByOverlay;
+    const list = annotations?.some(isSectionFootprint)
+      ? annotations.filter((a) => !isSectionFootprint(a))
+      : annotations;
+    return hideAnnotations || hiddenFootprints.length === 0 || !list
+      ? list
+      : [...list, ...hiddenFootprints];
+  }, [annotations, hiddenFootprints, hideAnnotations]);
   // Ghosts of the solo (StaticMapContent + PrintableMap only).
   const soloDimmedAnnotations = useMemo(
     () =>
@@ -913,7 +1002,17 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // image-mode label layout); interaction, snapping, drags and commit keep
   // the raw `annotations` (support geometry) — including EditedObjectLayer,
   // so a selected layer drops back onto its support line for editing.
+  // The overlaid annotations of the parallel base maps (`renderedByOverlay`)
+  // are drawn by the overlay layer, in their own frame: left out.
+  const drawnAnnotations = useMemo(
+    () =>
+      annotations?.some((a) => a.renderedByOverlay)
+        ? annotations.filter((a) => !a.renderedByOverlay)
+        : annotations,
+    [annotations]
+  );
   const displayAnnotations = useMemo(() => {
+    const annotations = drawnAnnotations;
     if (!annotations?.length) return annotations;
     const stackedById = applyLayerStackingToAnnotations(annotations, {
       baseMapId: baseMap?.id,
@@ -930,7 +1029,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           }
         : a
     );
-  }, [annotations, baseMap]);
+  }, [drawnAnnotations, baseMap]);
 
   track("annotations.length", annotations?.length);
 
@@ -1039,18 +1138,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // their base map alone. Their name (OverlayBaseMapsTransformLayer) selects
   // one as a BASE_MAP item; the selected one is moved / turned imperatively
   // and its 3D pose written once on release.
-  const overlaysEnabled =
-    forViewerKey === "MAP" || forViewerKey === "BASE_MAPS";
-  const baseMapOverlays = useBaseMapOverlays({
-    baseMap,
-    baseMaps: overlayBaseMaps,
-    enabled:
-      isActiveViewer &&
-      overlaysEnabled &&
-      !showBgImage &&
-      !versionCompareEnabled,
-    forViewerKey,
-  });
+  // (`overlaysEnabled` / `baseMapOverlays` are computed above, next to the
+  // annotations: the overlaid annotations feed the selection.)
   // VERTICAL base maps switched on in the list, on a HORIZONTAL main one:
   // drawn as their trace (red line), from which the base map is placed and
   // its offset zones are edited (LayerBaseMapTraces2d).
@@ -3591,6 +3680,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                     baseMapOverlays={baseMapOverlays}
                     keepOverlayColors={keepOverlayColors || overlaysNotGreyed}
                     overlayImageDisplay={overlayImageDisplay}
+                    overlayAnnotationsSelectable={overlayAnnotationsSelectable}
                   />
                 </g>
                 {/* Value maps ("cartes de valeurs") of the scope on this

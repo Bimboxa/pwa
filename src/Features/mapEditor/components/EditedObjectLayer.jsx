@@ -231,6 +231,11 @@ export default function EditedObjectLayer({
           // Mais le plus simple est de ne rien passer et laisser NodePolyline gérer
         }
 
+        // An overlaid annotation of another base map ("overlay::") is
+        // already drawn by the overlay layer, in its own frame: only the
+        // dashed outline below marks its selection.
+        if (annotation?.renderedByOverlay) return null;
+
         // Optimistic overlay : rendre invisible pendant le drag
         const hasPendingMove = !!getPendingMove(annotation.id);
 

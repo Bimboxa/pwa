@@ -16,6 +16,7 @@ import applyStripElevation, {
   getStripElevationOffsetZ,
 } from "Features/annotations/utils/applyStripElevation";
 import duplicateAnnotationPoints from "Features/annotations/utils/duplicateAnnotationPoints";
+import prepareFootprintCloneSource from "Features/annotations/utils/prepareFootprintCloneSource";
 
 import db from "App/db/db";
 
@@ -64,7 +65,14 @@ export default function useCloneAnnotationsAndEntities() {
     // Listing auto-numbering: copies get the next numbers of the batch.
     const allocateAutoLabel = createAutoNumberLabelAllocator();
 
-    for (const annotation of annotations) {
+    for (const sourceAnnotation of annotations) {
+      // A read-only footprint (annotation of another base map shown on this
+      // one, projection…) is copied onto the DISPLAYED base map, from its
+      // geometry in this base map's pixels, with points of its own.
+      const isFootprint = Boolean(sourceAnnotation?.isForeignFootprint);
+      const annotation = prepareFootprintCloneSource(sourceAnnotation, {
+        baseMapId: baseMap?.id,
+      });
       const isPolygonToPolyline =
         annotation.type === "POLYGON" && newAnnotation.type === "POLYLINE";
       const hasCuts =
@@ -164,7 +172,11 @@ export default function useCloneAnnotationsAndEntities() {
         // Create independent points unless the caller opted to keep originals.
         // Runs last so we remap the final geometry (after strip-elevation).
         let finalAnnotation = clonedAnnotation;
-        if (!keepOriginalPoints || ownPointsAnnotationIds.has(annotation.id)) {
+        if (
+          !keepOriginalPoints ||
+          isFootprint ||
+          ownPointsAnnotationIds.has(annotation.id)
+        ) {
           const { annotation: remapped, pointRecords } = duplicateAnnotationPoints(
             clonedAnnotation,
             { imageSize, projectId, baseMapId: annotation.baseMapId, listingId: annotation.listingId }

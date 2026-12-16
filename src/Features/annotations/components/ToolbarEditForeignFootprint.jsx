@@ -29,11 +29,23 @@ export default function ToolbarEditForeignFootprint({ onDragStart }) {
   // A revolution footprint is the plan projection of an annotation revolved
   // around an axis drawn on this plan; a foreign footprint the silhouette of
   // a subtraction target hosted by another base map.
+  // An overlay footprint is an annotation of another base map whose
+  // annotations are displayed on this one (base maps list): itself for a
+  // parallel base map, the footprint of its solid for a section.
+  const overlayBaseMapName = selectedAnnotation?.foreignBaseMapName
+    ? `du fond de plan « ${selectedAnnotation.foreignBaseMapName} »`
+    : "d'un autre fond de plan";
   const caption = selectedAnnotation?.isRevolutionFootprint
     ? `Empreinte en plan de la révolution autour de « ${
         selectedAnnotation?.revolutionAxisLabel || "l'axe"
       } ».`
-    : "Empreinte d'une annotation d'un autre fond de plan.";
+    : selectedAnnotation?.isOverlayFootprint
+      ? `${
+          selectedAnnotation.renderedByOverlay
+            ? "Annotation"
+            : "Empreinte d'une annotation"
+        } ${overlayBaseMapName}, en lecture seule ici. « Dupliquer » en crée une copie sur ce fond de plan.`
+      : "Empreinte d'une annotation d'un autre fond de plan.";
 
   // render
 
@@ -45,7 +57,12 @@ export default function ToolbarEditForeignFootprint({ onDragStart }) {
     >
       <Paper
         elevation={6}
-        sx={{ borderRadius: 3, overflow: "hidden", minWidth: 230 }}
+        sx={{
+          borderRadius: 3,
+          overflow: "hidden",
+          minWidth: 230,
+          maxWidth: 320,
+        }}
       >
         <Box
           onMouseDown={onDragStart}

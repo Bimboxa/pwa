@@ -8,6 +8,11 @@ export const OVERLAY_CONTENT_ATTRIBUTE = "data-overlay-base-map-id";
 // non-interactive by a global rule (see OverlayBaseMapsLayer).
 export const OVERLAY_WRAPPER_ATTRIBUTE = "data-base-map-overlays";
 
+// Group of one overlaid annotation that can be selected from the main base
+// map (Dessin module): exempt from the non-interactive rule, its node carries
+// an "overlay::" id (see getOverlayFootprintAnnotations).
+export const OVERLAY_INTERACTIVE_ATTRIBUTE = "data-overlay-interactive";
+
 // Greyed context: ONE wrapper for every overlay (same technique as the
 // editor's dimmed context while an annotation is selected).
 export const OVERLAY_CONTENT_STYLE = {

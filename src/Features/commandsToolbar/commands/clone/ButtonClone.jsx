@@ -32,8 +32,12 @@ export default function ButtonClone({ command, ctx, state, hotkeyLabel }) {
   const singleAnnotation = fromMesh3dPlan
     ? getMesh3dPlanAnnotation(ctx.selectedAnnotation)
     : ctx.selectedAnnotation;
+  // Sources whose copy always gets points of its own: the plan projection
+  // of a mesh, and the read-only footprints (annotations of another base
+  // map shown on this one: their points belong to that base map).
+  const isFootprint = Boolean(ctx.selectedAnnotation?.isForeignFootprint);
   const mesh3dPlanIds = ctx.selectedAnnotations
-    .filter((a) => a.isMesh3d)
+    .filter((a) => a.isMesh3d || a.isForeignFootprint)
     .map((a) => a.id);
   const selectionKey = ctx.selectedAnnotationIds.join("|");
 
@@ -67,7 +71,7 @@ export default function ButtonClone({ command, ctx, state, hotkeyLabel }) {
           selectedAnnotation={singleAnnotation}
           selectedPart={fromMesh3dPlan ? null : ctx.selectedPart}
           mesh3dParts={mesh3dParts}
-          ownPointsOnly={fromMesh3dPlan}
+          ownPointsOnly={fromMesh3dPlan || isFootprint}
         />
       )}
       {hasOpened && !isSingle && targets.length > 0 && (
