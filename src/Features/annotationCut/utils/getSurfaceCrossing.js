@@ -2,7 +2,7 @@ import { Box3, DoubleSide, Ray, Vector3 } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 
 import { PLANE_CROSSING } from "./getPlaneCrossing.js";
-import { readOpenSurface } from "./splitSolidBySurface.js";
+import { isInsideClosedSoup, readOpenSurface } from "./splitSolidBySurface.js";
 
 // How an OPEN cutting surface of « Couper » meets a closed host — the
 // counterpart of getPlaneCrossing for a surface that is not flat:
@@ -20,29 +20,7 @@ import { readOpenSurface } from "./splitSolidBySurface.js";
 //   tolerance (m): a boundary point this close to the skin of the host is ON
 //     it, not inside.
 
-// Skewed directions: a parity ray along an axis would graze the faces and
-// edges of an axis-aligned host.
-const PARITY_DIRECTIONS = [
-  new Vector3(0.3713, 0.5571, 0.7428).normalize(),
-  new Vector3(-0.6247, 0.3123, 0.7156).normalize(),
-  new Vector3(0.2182, -0.8729, 0.4364).normalize(),
-];
 const SAMPLES_PER_SPAN = [0.25, 0.5, 0.75];
-
-function countCrossings(bvh, origin, direction) {
-  const hits = bvh
-    .raycast(new Ray(origin, direction), DoubleSide)
-    .map((hit) => hit.distance)
-    .sort((a, b) => a - b);
-  // A ray through an edge shared by two triangles hits both.
-  let count = 0;
-  let last = -Infinity;
-  for (const distance of hits) {
-    if (distance - last > 1e-6) count += 1;
-    last = distance;
-  }
-  return count;
-}
 
 export default function getSurfaceCrossing({
   hostGeometry,
@@ -73,11 +51,7 @@ export default function getSurfaceCrossing({
   const isStrictlyInside = (point) => {
     const hit = bvh.closestPointToPoint(point, closest);
     if (!hit || hit.distance <= tolerance) return false;
-    let inside = 0;
-    for (const direction of PARITY_DIRECTIONS) {
-      if (countCrossings(bvh, point, direction) % 2 === 1) inside += 1;
-    }
-    return inside >= 2;
+    return isInsideClosedSoup(bvh, point);
   };
 
   const direction = new Vector3();

@@ -1,4 +1,10 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Ray,
+  Vector3,
+} from "three";
 import {
   Brush,
   Evaluator,
@@ -51,9 +57,48 @@ const MIXED_RATIO = 0.05;
 // is this close to it (m), lies IN the surface; farther, it is a sliver along
 // the cut curve, on the side its centre is.
 const IN_SURFACE_M = 2e-5;
-// A cap triangle whose vertices are this close to the skin of the host (m)
-// lies ON it: no cap there.
+// A cap triangle whose centre is this close to the skin of the host (m) and
+// that is parallel to it lies ON it: no cap there.
 const CAP_ON_SKIN_M = 1e-4;
+const CAP_ON_SKIN_MIN_DOT = 0.9;
+
+// Skewed directions: a parity ray along an axis would graze the faces and
+// edges of an axis-aligned host.
+const PARITY_DIRECTIONS = [
+  new Vector3(0.3713, 0.5571, 0.7428).normalize(),
+  new Vector3(-0.6247, 0.3123, 0.7156).normalize(),
+  new Vector3(0.2182, -0.8729, 0.4364).normalize(),
+];
+
+function countCrossings(bvh, origin, direction) {
+  const hits = bvh
+    .raycast(new Ray(origin, direction), DoubleSide)
+    .map((hit) => hit.distance)
+    .sort((a, b) => a - b);
+  // A ray through an edge shared by two triangles hits both.
+  let count = 0;
+  let last = -Infinity;
+  for (const distance of hits) {
+    if (distance - last > 1e-6) count += 1;
+    last = distance;
+  }
+  return count;
+}
+
+/**
+ * Whether a point lies inside a closed soup (parity of the skin crossings,
+ * majority of three skewed rays). Meaningless ON the skin.
+ *
+ * @param {MeshBVH} bvh BVH of the closed soup.
+ * @param {Vector3} point
+ */
+export function isInsideClosedSoup(bvh, point) {
+  let inside = 0;
+  for (const direction of PARITY_DIRECTIONS) {
+    if (countCrossings(bvh, point, direction) % 2 === 1) inside += 1;
+  }
+  return inside >= 2;
+}
 
 const keyOf = (x, y, z) =>
   `${Math.round(x / WELD_M)},${Math.round(y / WELD_M)},${Math.round(z / WELD_M)}`;
@@ -556,26 +601,50 @@ export default function splitSolidBySurface(
     const o = 9 * t;
     for (let i = 0; i < 9; i++) pieces[side].push(array[o + i]);
   }
+  // The booleans sort the part of the surface lying IN a face of the host at
+  // random, and the margin of the surface past its boundary with it: the cap
+  // is what lies strictly inside the host.
   const hostBvh = capTriCount ? new MeshBVH(hostGeometry.clone()) : null;
-  const isOnHostSkin = (o) => {
-    for (const corners of [[0], [1], [2], [0, 1, 2]]) {
-      point.set(0, 0, 0);
-      for (const k of corners) {
-        point.x += array[o + 3 * k] / corners.length;
-        point.y += array[o + 3 * k + 1] / corners.length;
-        point.z += array[o + 3 * k + 2] / corners.length;
-      }
-      const hit = hostBvh.closestPointToPoint(point, closest);
-      if (!hit || hit.distance > CAP_ON_SKIN_M) return false;
-    }
-    return true;
+  const hostPosition = hostBvh?.geometry.getAttribute("position");
+  const hostIndex = hostBvh?.geometry.index;
+  const hostCorner = (faceIndex, k, target) =>
+    target.fromBufferAttribute(
+      hostPosition,
+      hostIndex ? hostIndex.getX(3 * faceIndex + k) : 3 * faceIndex + k
+    );
+  const isCapInsideHost = (o) => {
+    point.set(
+      (array[o] + array[o + 3] + array[o + 6]) / 3,
+      (array[o + 1] + array[o + 4] + array[o + 7]) / 3,
+      (array[o + 2] + array[o + 5] + array[o + 8]) / 3
+    );
+    const hit = hostBvh.closestPointToPoint(point, closest);
+    if (!hit) return false;
+    if (hit.distance > CAP_ON_SKIN_M) return isInsideClosedSoup(hostBvh, point);
+    // On the skin: flush in it (no cap), or a sliver going through it.
+    hostCorner(hit.faceIndex, 0, corner);
+    hostCorner(hit.faceIndex, 1, edgeU).sub(corner);
+    hostCorner(hit.faceIndex, 2, edgeV).sub(corner);
+    normal.crossVectors(edgeU, edgeV).normalize();
+    edgeU.set(
+      array[o + 3] - array[o],
+      array[o + 4] - array[o + 1],
+      array[o + 5] - array[o + 2]
+    );
+    edgeV.set(
+      array[o + 6] - array[o],
+      array[o + 7] - array[o + 1],
+      array[o + 8] - array[o + 2]
+    );
+    skinNormal.crossVectors(edgeU, edgeV).normalize();
+    return Math.abs(skinNormal.dot(normal)) < CAP_ON_SKIN_MIN_DOT;
   };
   for (let t = 0; t < capTriCount; t++) {
     const o = 9 * (skinTriCount + t);
     if (triangleArea(array, o) < 1e-12) continue;
     // The surface flush on the skin of the host: that skin is the wall of
     // the piece already.
-    if (isOnHostSkin(o)) continue;
+    if (!isCapInsideHost(o)) continue;
     // The cap winds like the surface: outward for the - piece.
     for (let i = 0; i < 9; i++) pieces[-1].push(array[o + i]);
     for (const k of [0, 2, 1]) {
