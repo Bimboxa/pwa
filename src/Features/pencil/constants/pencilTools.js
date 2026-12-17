@@ -16,8 +16,9 @@ export const PENCIL_DRAWING_SHAPE = "POLYLINE";
 // style, apart from the « Ligne » ones.
 export const PENCIL_SESSION_KEY = "DRAW:PENCIL";
 
-// Tools of the pencil: the line tools, without the bands (STRIP), the brush
-// and the raster vectorization tools.
+// Tools of the pencil: the line tools and the bands (STRIP — a band is
+// committed as drawn, see isPencilBandDraft), without the brush and the
+// raster vectorization tools.
 export const PENCIL_TOOL_KEYS = [
   "POLYLINE_CLICK",
   "POLYLINE_SEGMENT",
@@ -25,10 +26,18 @@ export const PENCIL_TOOL_KEYS = [
   "POLYLINE_CIRCLE",
   "POLYLINE_CIRCLE_RADIUS",
   "POLYLINE_ARC",
+  "STRIP",
+  "STRIP_SEGMENT",
 ];
 
 export function isPencilDraft(draft) {
   return Boolean(draft?.isPencil);
+}
+
+// A band drawn with the pencil: a plain templateless STRIP — never an inner
+// line of the surface underneath, an edge of a face nor a surface.
+export function isPencilBandDraft(draft) {
+  return isPencilDraft(draft) && draft.type === "STRIP";
 }
 
 export function filterPencilTools(tools) {

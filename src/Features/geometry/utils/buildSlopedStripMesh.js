@@ -16,6 +16,13 @@ const ARC_SAMPLES = 6;
 const DEDUP_EPS_PX = 0.1;
 const SLOPE_EPS = 1e-9;
 
+// Altitude of a station above the strip's base (meters): its per-point
+// offsetBottom (a band drawn in 3D over points at different altitudes) plus
+// its offsetTop (a sloped nappe edited in 2D).
+export function getStripStationZ(point) {
+  return (point?.offsetBottom ?? 0) + (point?.offsetTop ?? 0);
+}
+
 // Drop consecutive duplicate points (within DEDUP_EPS_PX), keeping the point
 // objects intact (so offsetTop survives).
 function dedupeConsecutive(points) {
@@ -93,6 +100,7 @@ export function buildStripRails({
       const railAShrunk = a.map((p, i) => ({
         ...p,
         offsetTop: base[i].offsetTop,
+        offsetBottom: base[i].offsetBottom,
       }));
       return { railA: railAShrunk, railB: b, closeLine };
     }
@@ -112,10 +120,11 @@ export function buildStripRails({
 // so per-point elevation survives and each station yields a real transverse edge
 // (clean horizontal↔slope junction).
 //
-// Model (confirmed): per-station elevation comes from offsetTop; both band edges
-// on a line orthogonal to the centerline share that altitude, so the surface is
-// horizontal across its width and tilts only along the path where offsetTop
-// changes. z = verticalLift + offsetTop.
+// Model (confirmed): per-station elevation comes from offsetBottom + offsetTop
+// (getStripStationZ); both band edges on a line orthogonal to the centerline
+// share that altitude, so the surface is horizontal across its width and tilts
+// only along the path where the elevation changes.
+// z = verticalLift + offsetBottom + offsetTop.
 //
 // Inputs are PIXEL space; output positions are in basemap-LOCAL world units (Z
 // already includes the lift). Returns { positions, indices, transverseSegments }
@@ -133,10 +142,10 @@ export default function buildSlopedStripMesh({
   const { railA, railB } = rails;
   const N = railA.length;
 
-  // Vertices: 2i = rail A, 2i+1 = rail B; both at the station's offsetTop z.
+  // Vertices: 2i = rail A, 2i+1 = rail B; both at the station's z.
   const positions = [];
   for (let i = 0; i < N; i++) {
-    const z = verticalLift + (railA[i].offsetTop ?? 0);
+    const z = verticalLift + getStripStationZ(railA[i]);
     const a = pixelToWorld(railA[i], baseMap);
     const b = pixelToWorld(railB[i], baseMap);
     positions.push(a.x, a.y, z);
@@ -162,7 +171,7 @@ export default function buildSlopedStripMesh({
   // Transverse junction segments — only at fold stations (where the along-path
   // slope sign changes, i.e. horizontal↔slope). Avoids a noisy web of lines.
   const transverseSegments = [];
-  const otOf = (k) => railA[((k % N) + N) % N].offsetTop ?? 0;
+  const otOf = (k) => getStripStationZ(railA[((k % N) + N) % N]);
   const start = closeLine ? 0 : 1;
   const end = closeLine ? N : N - 1;
   for (let i = start; i < end; i++) {
@@ -222,8 +231,8 @@ export function getRibbonDevelopedQty({
   for (let s = 0; s < segCount; s++) {
     const i = s;
     const j = (s + 1) % N;
-    const otI = railA[i].offsetTop ?? 0;
-    const otJ = railA[j].offsetTop ?? 0;
+    const otI = getStripStationZ(railA[i]);
+    const otJ = getStripStationZ(railA[j]);
     const ai = toM(railA[i], otI);
     const bi = toM(railB[i], otI);
     const aj = toM(railA[j], otJ);

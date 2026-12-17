@@ -81,6 +81,12 @@ export default function useHandlePencilCommit({
     const { isPencil, ...draft } = state.annotations.newAnnotation ?? {};
     const closed = Boolean(options?.closeLine);
 
+    // A band is committed as drawn: a templateless STRIP, whatever lies
+    // underneath.
+    if (draft.type === "STRIP") {
+      return commitDrawing(points, { ...options, newAnnotation: draft });
+    }
+
     const tolerance = TOLERANCE_SCREEN_PX / (getZoom?.() || 1);
     const path = expandArcsInPath(points, ARC_SAMPLES, closed);
     const box = getBox(path);

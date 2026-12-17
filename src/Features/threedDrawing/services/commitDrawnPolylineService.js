@@ -11,6 +11,7 @@ import buildFaceAnnotationFields from "../utils/buildFaceAnnotationFields";
 import dedupeAdjacentVertices from "../utils/dedupeAdjacentVertices";
 import expandArcsInPath3d from "../utils/expandArcsInPath3d";
 import resolveHostBaseMap from "../utils/resolveHostBaseMap";
+import resolveStripCommit from "../utils/resolveStripCommit";
 import roundForDisplay from "../utils/roundForDisplay";
 import insertOrReusePoints from "./insertOrReusePoints";
 
@@ -36,6 +37,14 @@ const OFFSET_EPS_M = 5e-3; // 5 mm — parallel-to-plane tolerance
 // with linearly interpolated offsets — not the circle drawn — so the arcs
 // are baked into straight segments first (expandArcsInPath3d, the preview's
 // curve).
+//
+// Band (`templateProps.type === "STRIP"`, the band tools of a line): the same
+// commit stores a STRIP — the drawn vertices are the stored EDGE of the band,
+// `stripOrientation` its side (kept as previewed when the band closes on its
+// first point). Vertices at different altitudes get the same per-vertex
+// offsetBottom as a line, and the band keeps the template's extrusion
+// `height` (a wall band stays a wall, on a sloped base). A vertical segment
+// has no band: its second vertex is dropped (resolveStripCommit).
 //
 // Inputs mirror commitDrawnFaceService; `verticesInOrder` items are
 // {x, y, z, baseMapId?, type?} — a unanimous carried baseMapId wins, then the
@@ -93,6 +102,9 @@ export async function commitDrawnPolyline({
   if (!isTemplateless && !templateProps?.annotationTemplateId)
     return abort("no armed template (annotationTemplateId missing)");
 
+  const isStrip = templateProps?.type === "STRIP";
+  const lineType = isStrip ? "STRIP" : "POLYLINE";
+
   const host = resolveHostBaseMap({
     vertices: verticesInOrder,
     baseMaps,
@@ -143,7 +155,7 @@ export async function commitDrawnPolyline({
       offsetTop: 0,
     }));
     classificationFields = {
-      type: "POLYLINE",
+      type: lineType,
       closeLine,
       offsetZ: roundForDisplay((minO + maxO) / 2),
       height: ignoreTemplateHeight ? 0 : (templateProps.height ?? 0),
@@ -157,16 +169,26 @@ export async function commitDrawnPolyline({
       offsetTop: 0,
     }));
     classificationFields = {
-      type: "POLYLINE",
+      type: lineType,
       closeLine,
       offsetZ: roundForDisplay(minO),
-      height: 0,
+      height:
+        isStrip && !ignoreTemplateHeight ? (templateProps.height ?? 0) : 0,
     };
   }
 
   projectedPoints = dedupeAdjacentVertices(projectedPoints, {
     collapseClosingDuplicate: closeLine,
   });
+  if (isStrip) {
+    const strip = resolveStripCommit({
+      points: projectedPoints,
+      closeLine,
+      stripOrientation: templateProps.stripOrientation,
+    });
+    projectedPoints = strip.points;
+    classificationFields.stripOrientation = strip.stripOrientation;
+  }
   if (projectedPoints.length < 2)
     return abort("degenerate polyline after dedupe");
 

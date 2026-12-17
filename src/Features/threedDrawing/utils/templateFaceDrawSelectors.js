@@ -9,8 +9,10 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
 // Tool keys whose drawing state can be fulfilled by the 3D face-drawing mode.
-// Openings (OPENING_SEGMENT, CUT_*) and STRIP drafts have their own tool keys
-// and are excluded on purpose — their commit semantics are 2D-only. The
+// Openings (OPENING_SEGMENT, CUT_*) have their own tool keys and are excluded
+// on purpose — their commit semantics are 2D-only. The band tools (STRIP,
+// STRIP_SEGMENT) are line tools here: a STRIP draft is drawn like a line, its
+// band previewed along the path (isStripDraftFor3d). The
 // « Pinceau » (MESH_BRUSH) is excluded too: it rides the same bridge
 // (selectIsMeshBrushActive) but paints parts instead of drawing vertices.
 const FACE_DRAW_TOOL_KEYS = new Set(
@@ -25,6 +27,34 @@ const RULER_TOOL_KEYS = new Set(
     (key) => getDrawingToolByKey(key)?.drawingMode ?? key
   )
 );
+
+// A line draft of the 3D editor: a POLYLINE, or the band (STRIP) drawn on the
+// same point-by-point flows.
+export function isLineDraftType(type) {
+  return type === "POLYLINE" || type === "STRIP";
+}
+
+// A band (STRIP, not an opening) drawn in the 3D editor: the line flows, plus
+// the band preview and the S side flip (DrawingOverlayThreed,
+// useDrawingPointerHandlers).
+export function isStripDraftFor3d(na, enabledDrawingMode) {
+  return (
+    na?.type === "STRIP" &&
+    !na?.isOpening &&
+    FACE_DRAW_TOOL_KEYS.has(enabledDrawingMode)
+  );
+}
+
+export function selectIsThreedStripDraw(s) {
+  return (
+    isStripDraftFor3d(
+      s.annotations.newAnnotation,
+      s.mapEditor.enabledDrawingMode
+    ) &&
+    s.viewers.selectedViewerKey === "MAP" &&
+    isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
+  );
+}
 
 // Template-driven 3D face drawing is fully derived state: the template row
 // click in PopperMapListings dispatches the regular 2D drawing state
@@ -47,7 +77,7 @@ export function selectIsThreedTemplatelessDrawActive(s) {
   const na = s.annotations.newAnnotation;
   return (
     isTemplatelessDraft(na) &&
-    (na.type === "POLYGON" || na.type === "POLYLINE") &&
+    (na.type === "POLYGON" || isLineDraftType(na.type)) &&
     !na.isOpening &&
     FACE_DRAW_TOOL_KEYS.has(s.mapEditor.enabledDrawingMode) &&
     s.viewers.selectedViewerKey === "MAP" &&
@@ -100,7 +130,7 @@ export function isCircleRadiusDraftFor3d(na, enabledDrawingMode) {
 // the drafts the arc toggle (T) and the « Points coplanaires » switch apply
 // to (useDrawingPointerHandlers, DrawingOverlayThreed, drawing helper).
 export function isPolylineClickDraftFor3d(na, enabledDrawingMode) {
-  if ((na?.type !== "POLYLINE" && na?.type !== "CUT_LINE") || na?.isOpening)
+  if ((!isLineDraftType(na?.type) && na?.type !== "CUT_LINE") || na?.isOpening)
     return false;
   if (!FACE_DRAW_TOOL_KEYS.has(enabledDrawingMode)) return false;
   const behavior = getDrawingToolByKey(enabledDrawingMode)?.behavior;
@@ -198,7 +228,7 @@ export function selectIsThreedAxisLockAvailable(s) {
   if (na?.type === "RULER") return RULER_TOOL_KEYS.has(mode);
   if (!FACE_DRAW_TOOL_KEYS.has(mode)) return false;
   if (na?.isOpening) return false;
-  if (na?.type !== "POLYGON" && na?.type !== "POLYLINE") return false;
+  if (na?.type !== "POLYGON" && !isLineDraftType(na?.type)) return false;
   const behavior = getDrawingToolByKey(mode)?.behavior;
   return behavior !== "RECTANGLE" && behavior !== "CIRCLE_RADIUS";
 }
@@ -208,7 +238,7 @@ export function selectIsTemplateFaceDrawActive(s) {
   return (
     FACE_DRAW_TOOL_KEYS.has(s.mapEditor.enabledDrawingMode) &&
     (na?.type === "POLYGON" ||
-      na?.type === "POLYLINE" ||
+      isLineDraftType(na?.type) ||
       isDiscDraftFor3d(na, s.mapEditor.enabledDrawingMode)) &&
     !na?.isOpening &&
     Boolean(na?.annotationTemplateId) &&

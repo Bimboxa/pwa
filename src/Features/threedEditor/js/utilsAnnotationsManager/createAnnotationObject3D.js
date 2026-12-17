@@ -23,6 +23,7 @@ import getStripePolygons, {
 import offsetPolygon from "Features/geometry/utils/offsetPolygon";
 import { offsetPolyline } from "Features/geometry/utils/offsetPolylineAsPolygon";
 import buildSlopedStripMesh, {
+  getStripStationZ,
   getSlopedStripRibbons,
 } from "Features/geometry/utils/buildSlopedStripMesh";
 import wallToRectRing, {
@@ -443,11 +444,12 @@ function rectangleToCorners(annotation) {
 // Lift the white fold lines just above the surface to avoid z-fighting.
 const STRIP_FOLD_LINE_LIFT = 0.004;
 
-// True when a STRIP carries per-point elevation (offsetTop). Only then do we
-// take the sloped-nappe path; flat strips (all offsetTop = 0) keep the existing
+// True when a STRIP carries per-point elevation (offsetTop, or the offsetBottom
+// of a band drawn in 3D over points at different altitudes). Only then do we
+// take the sloped-nappe path; flat strips (all offsets = 0) keep the existing
 // polygon-clipping footprint path unchanged.
 function stripHasElevation(annotation) {
-  return (annotation.points || []).some((p) => (p?.offsetTop ?? 0) !== 0);
+  return (annotation.points || []).some((p) => getStripStationZ(p) !== 0);
 }
 
 // Build a sloped single-surface ("nappe sans épaisseur") STRIP from per-point

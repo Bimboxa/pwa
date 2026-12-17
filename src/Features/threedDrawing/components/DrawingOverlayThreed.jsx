@@ -1,7 +1,19 @@
 import { useEffect, useRef } from "react";
 
 import { useDispatch, useSelector, useStore } from "react-redux";
-import { Group, Plane, Quaternion, Raycaster, Vector2, Vector3 } from "three";
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  Plane,
+  Quaternion,
+  Raycaster,
+  Vector2,
+  Vector3,
+} from "three";
 
 import formatSegmentLengthDisplay from "Features/annotations/utils/formatSegmentLengthDisplay";
 import { typeOf } from "Features/geometry/utils/arcSampling";
@@ -80,8 +92,18 @@ import { selectIsTemplateCoteDrawActive } from "../utils/templateCoteDrawSelecto
 import { selectIsTemplateRulerDrawActive } from "../utils/templateRulerDrawSelectors";
 import {
   isCircleRadiusDraftFor3d,
+  isLineDraftType,
+  isStripDraftFor3d,
   isTemplatelessDraft,
 } from "../utils/templateFaceDrawSelectors";
+import buildStripPreviewRails from "../utils/buildStripPreviewRails";
+import filterBaseMapsShownIn3d from "../utils/filterBaseMapsShownIn3d";
+import resolveHostBaseMap from "../utils/resolveHostBaseMap";
+import baseMapLocalToWorld from "Features/baseMaps/js/baseMapLocalToWorld";
+import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
+import worldToBaseMapNormalized from "Features/baseMaps/js/worldToBaseMapNormalized";
+import { getStripDistancePx } from "Features/geometry/utils/getStripePolygons";
+import getAnnotationColor from "Features/annotations/utils/getAnnotationColor";
 import intersectScene3d from "Features/scene3d/services/intersectScene3d";
 import usePrepareScene3dPicking from "Features/scene3d/hooks/usePrepareScene3dPicking";
 import buildDrawingVertexMarkers from "../utils/buildDrawingVertexMarkers";
@@ -145,6 +167,8 @@ function isBasisAlongImageAxes(basis, group) {
 }
 
 const LINEWIDTH_PREVIEW = 1.5;
+// Fill of the band previewed for a STRIP draft.
+const STRIP_PREVIEW_OPACITY = 0.35;
 const LINEWIDTH_IN_PROGRESS = 2;
 const LINEWIDTH_TRAIT = 2;
 // Pending « Répétition du motif » ghost: the in-progress colour, see-through.
@@ -261,7 +285,7 @@ export default function DrawingOverlayThreed() {
     const type = s.annotations.newAnnotation?.type;
     return (
       type === "POLYGON" ||
-      ((type === "POLYLINE" || type === "CUT_LINE") &&
+      ((isLineDraftType(type) || type === "CUT_LINE") &&
         Boolean(s.mapEditor.coplanarPoints3d))
     );
   });
@@ -344,6 +368,19 @@ export default function DrawingOverlayThreed() {
     (s) => s.annotations.newAnnotation?.type === "POLYLINE" || isDimensionDraw
   );
   usePrepareScene3dPicking(active && canDrawOnScan);
+  // Band tools of a line (STRIP draft): the band is previewed along the path
+  // on the side of `stripOrientation` (S flips it — useDrawingPointerHandlers).
+  // The key changes with everything the preview is built from.
+  const stripPreviewKey = useSelector((s) => {
+    const na = s.annotations.newAnnotation;
+    if (!isStripDraftFor3d(na, s.mapEditor.enabledDrawingMode)) return null;
+    return [
+      na.stripOrientation ?? 1,
+      na.strokeWidth,
+      na.strokeWidthUnit,
+      getAnnotationColor(na),
+    ].join("|");
+  });
 
   const rootRef = useRef(null);
   const traitLinesRef = useRef(null);
@@ -351,6 +388,8 @@ export default function DrawingOverlayThreed() {
   const inProgressMarkersRef = useRef(null);
   const patternRepeatGhostRef = useRef(null);
   const previewLineRef = useRef(null);
+  // Band of a STRIP draft: the placed points + the cursor (updateStripPreview).
+  const stripPreviewRef = useRef(null);
   const snapCircleRef = useRef(null);
   const snapSquareRef = useRef(null);
   const crossARef = useRef(null);
@@ -408,6 +447,7 @@ export default function DrawingOverlayThreed() {
       inProgressMarkersRef.current = null;
       patternRepeatGhostRef.current = null;
       previewLineRef.current = null;
+      stripPreviewRef.current = null;
       // No stale snap for the next tool's click.
       setLastSnap(null);
       editor.sceneManager.renderScene?.();
@@ -1206,6 +1246,111 @@ export default function DrawingOverlayThreed() {
       }
     }
 
+    function clearStripPreview() {
+      if (stripPreviewRef.current) {
+        rootRef.current?.remove(stripPreviewRef.current);
+        disposeObject(stripPreviewRef.current);
+        stripPreviewRef.current = null;
+      }
+    }
+
+    // Band of the STRIP draft along the path: the placed points, the steps
+    // pending and the cursor (`tail`, [] when the cursor left the canvas).
+    // Built like the committed band (buildStripPreviewRails): offset in the
+    // plan of the base map that will host it, each station at its altitude.
+    function updateStripPreview(tail) {
+      const root = rootRef.current;
+      if (!root) return;
+      clearStripPreview();
+      const draft = store.getState().annotations.newAnnotation;
+      if (!isStripDraftFor3d(draft, enabledDrawingMode)) return;
+      const path = [...inProgressPolyline, ...tail];
+      if (path.length < 2) return;
+      const host = resolveHostBaseMap({
+        vertices: path,
+        baseMaps: filterBaseMapsShownIn3d(editor, baseMaps),
+        preferredBaseMapId,
+      });
+      const imageSize = host?.getImageSize?.() ?? host?.image?.imageSize;
+      const meterByPx = host?.getMeterByPx?.() ?? host?.meterByPx;
+      if (!imageSize?.width || !imageSize?.height || !meterByPx) return;
+
+      const points = [];
+      for (const v of expandArcsInPath3d(path, ARC_PREVIEW_SAMPLES)) {
+        const p = worldToBaseMapNormalized(v, host);
+        if (!p) return;
+        points.push({
+          x: p.x * imageSize.width,
+          y: p.y * imageSize.height,
+          offset: p.offset,
+        });
+      }
+      const rails = buildStripPreviewRails({
+        points,
+        distancePx: getStripDistancePx(draft, meterByPx),
+      });
+      if (!rails) return;
+
+      // Inverse of worldToBaseMapNormalized (pixel → base map local → world).
+      const transform = getBaseMapTransform(host);
+      const toWorld = (p) =>
+        baseMapLocalToWorld(
+          {
+            x: (p.x - imageSize.width / 2) * meterByPx,
+            y: -(p.y - imageSize.height / 2) * meterByPx,
+            z: p.offset,
+          },
+          transform
+        );
+      const a = rails.railA.map(toWorld);
+      const b = rails.railB.map(toWorld);
+
+      const positions = [];
+      const indices = [];
+      for (let i = 0; i < a.length; i++) {
+        positions.push(a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
+        if (i === a.length - 1) break;
+        indices.push(2 * i, 2 * i + 1, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 2);
+      }
+      const geometry = new BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new Float32BufferAttribute(positions, 3)
+      );
+      geometry.setIndex(indices);
+      const color = getAnnotationColor(draft) ?? COLOR_IN_PROGRESS;
+      const fill = new Mesh(
+        geometry,
+        new MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: STRIP_PREVIEW_OPACITY,
+          side: DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+        })
+      );
+      fill.renderOrder = 997;
+
+      const group = new Group();
+      group.add(fill);
+      // Far edge and both ends (the drawn edge is the in-progress line).
+      const outline = buildConnectedPolyline(
+        [a[0], ...b, a[a.length - 1]],
+        makeLineMaterial({
+          color,
+          linewidth: LINEWIDTH_PREVIEW,
+          resolution: getCanvasResolution(editor),
+        })
+      );
+      if (outline) {
+        outline.renderOrder = 998;
+        group.add(outline);
+      }
+      root.add(group);
+      stripPreviewRef.current = group;
+    }
+
     function hideRectDimBadges() {
       rectDimBadgeRefs.current.forEach((b) => b?.hide());
     }
@@ -1756,6 +1901,16 @@ export default function DrawingOverlayThreed() {
           updateStepsPreviewLine(snap, stepPoints, segmentAxis);
         else updatePreviewLine(snap, segmentAxis);
       }
+      // Band of a STRIP draft: up to the cursor — a pending `*N` appends
+      // nothing at the cursor.
+      updateStripPreview(
+        anchor || discCenter || repeatCount || !snap?.position
+          ? []
+          : [
+              ...stepPoints,
+              { x: snap.position.x, y: snap.position.y, z: snap.position.z },
+            ]
+      );
       updateLengthBadge(snap, last, e, rect, Boolean(constrained), segmentAxis);
       if (repeatCount && badgeRef.current) {
         badgeRef.current.update({
@@ -1782,6 +1937,8 @@ export default function DrawingOverlayThreed() {
         if (el) el.style.display = "none";
       });
       clearPreviewLine();
+      // The band of the placed points stays.
+      updateStripPreview([]);
       editor.sceneManager.renderScene?.();
     }
 
@@ -1792,6 +1949,9 @@ export default function DrawingOverlayThreed() {
     };
     return () => {
       rerunRef.current = null;
+      // Rebuilt by the next hover (rerun below) — never left behind by a
+      // commit, a tool switch or the end of the draw.
+      clearStripPreview();
       dom.removeEventListener("pointermove", onPointerMove);
       dom.removeEventListener("pointerleave", onPointerLeave);
     };
@@ -1830,6 +1990,15 @@ export default function DrawingOverlayThreed() {
   useEffect(() => {
     rerunRef.current?.();
   }, [constraintBuffer, patternRepeatBuffer, stepsBuffer, axisLock, rectDimsKey]);
+
+  // Band of a STRIP draft: redrawn from the last pointer position when a
+  // point is placed or its side / width / colour changes (S, toolbar) — the
+  // pointer-move effect dropped it when it re-closed over the new state.
+  useEffect(() => {
+    if (!active) return;
+    if (stripPreviewKey) rerunRef.current?.();
+    getActiveThreedEditor()?.sceneManager?.renderScene?.();
+  }, [stripPreviewKey, inProgressPolyline, active]);
 
   if (!active) return null;
   return (

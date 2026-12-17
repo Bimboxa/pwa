@@ -711,11 +711,35 @@ commands (`utils/createTemplatelessDrawCommand.js`) carry no hotkey, except
 the bottom-left « Cote » button (`ButtonQuickCoteThreed`, which shows it) and
 is never badged on the toolbar button (`showBadgeWhen: () => false`).
 
+### Bands (STRIP) drawn in the 3D editor
+
+The band tools of a line (« Bande » B, « Bande (2 clics) ») work in the 3D
+editor for the « Dessiner — Ligne » command, the « Crayon » and the line
+templates: a STRIP draft rides the 3D line flows
+(`threedDrawing/utils/templateFaceDrawSelectors.js`, `isLineDraftType` /
+`isStripDraftFor3d`).
+
+- Preview (`DrawingOverlayThreed`, `utils/buildStripPreviewRails.js`): the
+  drawn vertices are one edge of the band, the other edge is its offset in the
+  plan of the host base map, each station at its own altitude — the model of
+  the committed band. « S » flips the side (`stripOrientation`, as in 2D).
+- Commit (`commitDrawnPolylineService`, `utils/resolveStripCommit.js`): a
+  STRIP with the draft's `stripOrientation` (remapped when the band closes on
+  its first point, so it stays on the side drawn). Vertices at different
+  altitudes get a per-point `offsetBottom` above the lowest one (`offsetZ`);
+  the template `height` is kept. A vertical segment has no band: its second
+  vertex is dropped.
+- Render: a band without height reads `offsetBottom + offsetTop` per station
+  (`geometry/utils/buildSlopedStripMesh.js`, `getStripStationZ`).
+
 ### « Crayon » (`Features/pencil`)
 
 A templateless line draft flagged `isPencil` (`utils/startPencilDraw.js`):
-drawn with the line tools minus the bands, the brush and the vectorization
-tools (`constants/pencilTools.js`, own session key `DRAW:PENCIL`). The commit
+drawn with the line tools — bands included — minus the brush and the
+vectorization tools (`constants/pencilTools.js`, own session key
+`DRAW:PENCIL`). A band (« Bande » / « Bande (2 clics) », STRIP draft) is
+committed as drawn in both editors: a templateless STRIP, never an inner line,
+an edge of a face nor a surface. The commit
 (`hooks/useHandlePencilCommit.js`, routed from `handleCommitDrawing` of
 `MainMapEditorV3`) decides what the trace becomes, in one undo step:
 
