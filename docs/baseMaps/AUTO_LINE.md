@@ -11,7 +11,7 @@ joined.
 1. Click « Ligne auto »: the `AUTO_LINE` drawing mode is armed. The template
    armed by the drawing in progress, if any, is kept as the template of the
    lines to create (`mapEditor.autoLineTemplateId`); otherwise the annotations
-   are created without template.
+   are created without template, at 80 % opacity.
 2. The drawing helper (`SectionAutoLineOptions`) shows the template of the
    created annotations (icon + name, own section) then the options:
    - « Annotation créée »: **Ligne** (`POLYLINE` on the axis of the wall) or
