@@ -11,6 +11,7 @@ import RowPanelDrawingTemplate from "./RowPanelDrawingTemplate";
 import ListAnnotationTemplatesGrouped from "Features/annotations/components/ListAnnotationTemplatesGrouped";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
+import HotkeyCap from "Features/commandsToolbar/components/HotkeyCap";
 import SectionListingProcedures from "Features/annotationsAuto/components/SectionListingProcedures";
 import SectionListingPluginProcedures from "Features/plugins/components/SectionListingPluginProcedures";
 import RowOrphanAnnotations from "Features/mapEditor/components/RowOrphanAnnotations";
@@ -181,6 +182,8 @@ export default function ListPanelDrawingTemplates({ listingId, qtiesById }) {
         <Typography variant="body2" color="panel.textLight">
           Nouveau gabarit
         </Typography>
+        {/* Hotkey of the « Nouveau gabarit » command. */}
+        <HotkeyCap sx={{ color: "panel.textLight", opacity: 1 }}>N</HotkeyCap>
       </ListItemButton>
 
       {/* procedures linked to the listing ("Dessin auto"), below the add row */}
