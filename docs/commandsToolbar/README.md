@@ -435,6 +435,10 @@ behaviours in `ButtonChangeStyle` (`useCommandMenu()`):
 
 ### « Ajouter un profil » (`ADD_PROFILE_LINE`)
 
+> **Retired from the toolbar**: the command is no longer registered
+> (`commands/index.js`) nor placed in `constants/toolbarLayout.js`. The folder
+> is kept; the description below is what it does once registered again.
+
 `commands/addProfileLine/`: built by `createPolygonLineCommand` (2D, host
 POLYGON / POLYLINE) with a `Button` (`ButtonAddProfileLine`) opening an
 intermediate menu on the click anchor:

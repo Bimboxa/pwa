@@ -1,6 +1,5 @@
-import AutoFixNormalIcon from "@mui/icons-material/AutoFixNormal";
-
 import ButtonAutoLine from "./ButtonAutoLine";
+import IconAutoLine from "./IconAutoLine";
 import { EDITOR_2D } from "../../constants/commandEditors";
 import { NOT_OFFERED_STATE } from "../../utils/getCommandState";
 import { TOOL_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
@@ -25,7 +24,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Ligne auto",
-  Icon: AutoFixNormalIcon,
+  Icon: IconAutoLine,
   Button: ButtonAutoLine,
   editors: [EDITOR_2D],
   getState(ctx) {

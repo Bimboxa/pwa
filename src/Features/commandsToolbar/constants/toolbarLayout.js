@@ -162,9 +162,6 @@ const DEFAULT_SECTIONS = [
         commandKeys: ["TOGGLE_CLOSE_LINE", "ANCHOR", "DETECT_SIMILAR_STRIPS"],
       },
       "FLIP_STRIP",
-      // « Ligne auto »: walls read from the vectors of the base map (the
-      // command hides itself on a base map without vectors)
-      "AUTO_LINE",
       // « Contours » stands alone, always visible next to the walls group
       "CONTOURS",
       {
@@ -181,8 +178,9 @@ const DEFAULT_SECTIONS = [
       },
     ],
   },
-  // lines added inside the selected surface (the guide line, the layout
-  // line and the profile stand alone, outside the group)
+  // lines added inside the selected surface: iso height / inner lines in one
+  // group, the guide line with the two slope actions (which write a guide
+  // line) in another, the layout line alone
   {
     key: "SURFACE_LINES",
     label: "Lignes dans une surface",
@@ -191,18 +189,15 @@ const DEFAULT_SECTIONS = [
         type: "group",
         key: "POLYGON_LINES",
         label: "Lignes dans une surface",
-        commandKeys: [
-          "ADD_SLOPE",
-          "AUTO_SLOPE",
-          "ADD_ISO_HEIGHT_LINE",
-          "ADD_INNER_LINE",
-        ],
+        commandKeys: ["ADD_ISO_HEIGHT_LINE", "ADD_INNER_LINE"],
       },
-      "ADD_GUIDE_LINE",
+      {
+        type: "group",
+        key: "GUIDE_LINES",
+        label: "Ligne guide",
+        commandKeys: ["ADD_GUIDE_LINE", "ADD_SLOPE", "AUTO_SLOPE"],
+      },
       "ADD_LAYOUT_LINE",
-      // standalone (2D + 3D): applying an existing « Profil » annotation on
-      // a POLYLINE works from the 3D editor too
-      "ADD_PROFILE_LINE",
     ],
   },
   // cuts: openings, segment cuts, surface / face cuts
@@ -313,12 +308,14 @@ const DEFAULT_SECTIONS = [
       "ARCIFY",
     ],
   },
-  // AI: « Détection auto » session on the selected listing (Dessin module
-  // only — the command hides itself elsewhere)
+  // automatic detection: « Ligne auto » (walls read from the vectors of the
+  // base map — the command hides itself on a base map without vectors) next
+  // to the AI « Détection auto » session on the selected listing (Dessin
+  // module only — the command hides itself elsewhere)
   {
     key: "AI",
-    label: "IA",
-    entries: ["AUTO_DETECTION"],
+    label: "Détection automatique",
+    entries: ["AUTO_LINE", "AUTO_DETECTION"],
   },
 ];
 

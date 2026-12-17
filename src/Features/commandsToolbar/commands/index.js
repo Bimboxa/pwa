@@ -68,7 +68,10 @@ import addSlopeCommand from "./addSlope/addSlopeCommand";
 import autoSlopeCommand from "./autoSlope/autoSlopeCommand";
 import addIsoHeightLineCommand from "./addIsoHeightLine/addIsoHeightLineCommand";
 import addInnerLineCommand from "./addInnerLine/addInnerLineCommand";
-import addProfileLineCommand from "./addProfileLine/addProfileLineCommand";
+// « Ajouter un profil » (ADD_PROFILE_LINE) is retired from the toolbar: its
+// folder (commands/addProfileLine) is kept, unregistered. To bring it back,
+// restore this import, its entry in COMMANDS and its toolbarLayout entry.
+// import addProfileLineCommand from "./addProfileLine/addProfileLineCommand";
 import addLayoutLineCommand from "./addLayoutLine/addLayoutLineCommand";
 import vectoriseCommand from "./vectorise/vectoriseCommand";
 import contoursCommand from "./contours/contoursCommand";
@@ -212,7 +215,6 @@ export const COMMANDS = [
   autoSlopeCommand,
   addIsoHeightLineCommand,
   addInnerLineCommand,
-  addProfileLineCommand,
   addLayoutLineCommand,
   vectoriseCommand,
   contoursCommand,

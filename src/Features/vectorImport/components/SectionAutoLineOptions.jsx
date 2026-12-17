@@ -7,16 +7,14 @@ import { setAutoLineOptions } from "Features/mapEditor/mapEditorSlice";
 
 import {
   Box,
-  Checkbox,
-  FormControlLabel,
-  TextField,
+  InputBase,
+  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
-import SectionShortcutHelpers from "Features/annotations/components/SectionShortcutHelpers";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import BadgeSpaceCommit from "Features/smartDetect/components/BadgeSpaceCommit";
 
@@ -29,14 +27,17 @@ const ROW_SX = {
   gap: 1,
 };
 const BUTTON_SX = { py: 0.25, px: 1, textTransform: "none" };
-const SHORTCUTS = [
-  { key: "Espace", label: "Créer les annotations détectées" },
-  { key: "Esc", label: "Annuler la détection / Quitter" },
-];
 
-// Thickness field (cm). The option — hence the detection — only follows the
-// typed value when the field is left (blur) or on Enter, never on each key.
+// Thickness field (cm), one row per value — same look as the value rows of
+// the « Contraintes » card (ConstraintValueChip): label on the left, typed
+// value right-aligned, unit. The option — hence the detection — only follows
+// the typed value when the field is left (blur) or on Enter, never on each
+// key.
 function FieldThicknessCm({ label, value, onCommit }) {
+  // strings
+
+  const unitS = "cm";
+
   // state
 
   const [text, setText] = useState(String(value));
@@ -68,18 +69,58 @@ function FieldThicknessCm({ label, value, onCommit }) {
   // render
 
   return (
-    <TextField
-      size="small"
-      label={label}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={handleCommit}
-      onKeyDown={handleKeyDown}
-      slotProps={{
-        htmlInput: { inputMode: "decimal", style: { textAlign: "right" } },
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.75,
+        px: 1,
+        py: 0.5,
+        borderRadius: 1,
+        border: "1px solid",
+        borderColor: "divider",
+        "&:focus-within": {
+          borderColor: "primary.main",
+          bgcolor: "action.hover",
+        },
       }}
-      sx={{ width: 96 }}
-    />
+    >
+      <Typography
+        variant="body2"
+        sx={{
+          flex: 1,
+          fontWeight: 600,
+          color: "text.secondary",
+          fontSize: "0.8rem",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {label}
+      </Typography>
+      <InputBase
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={handleCommit}
+        onKeyDown={handleKeyDown}
+        inputProps={{
+          inputMode: "decimal",
+          "aria-label": label,
+          style: { textAlign: "right", padding: 0 },
+        }}
+        sx={{
+          width: 56,
+          fontWeight: 600,
+          fontVariantNumeric: "tabular-nums",
+          fontSize: "0.8rem",
+        }}
+      />
+      <Typography
+        variant="caption"
+        sx={{ color: "text.secondary", fontSize: "0.75rem" }}
+      >
+        {unitS}
+      </Typography>
+    </Box>
   );
 }
 
@@ -96,13 +137,11 @@ export default function SectionAutoLineOptions() {
 
   const hintS =
     "Détecte les murs dessinés par deux lignes parallèles des vecteurs du fond de plan";
-  const optionsS = "Options";
   const typeS = "Annotation créée";
   const lineS = "Ligne";
   const stripS = "Bande";
-  const thicknessS = "Épaisseur des murs (cm)";
-  const minS = "Mini";
-  const maxS = "Maxi";
+  const minS = "Épaisseur mini des murs";
+  const maxS = "Épaisseur maxi des murs";
   const visibleZoneS = "Limiter à la zone visible";
   const templateS = "Gabarit des annotations créées";
   const noTemplateS = "Sans gabarit";
@@ -174,9 +213,6 @@ export default function SectionAutoLineOptions() {
 
       <WhiteSectionGeneric>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <Typography variant="body2" sx={{ fontWeight: "bold" }}>
-            {optionsS}
-          </Typography>
           <Box sx={ROW_SX}>
             <Typography variant="caption" color="text.secondary">
               {typeS}
@@ -197,42 +233,15 @@ export default function SectionAutoLineOptions() {
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              {thicknessS}
-            </Typography>
-            <Box sx={{ display: "flex", gap: 1, mt: 0.75 }}>
-              <FieldThicknessCm
-                label={minS}
-                value={minCm}
-                onCommit={(value) =>
-                  dispatch(setAutoLineOptions({ minCm: value }))
-                }
-              />
-              <FieldThicknessCm
-                label={maxS}
-                value={maxCm}
-                onCommit={(value) =>
-                  dispatch(setAutoLineOptions({ maxCm: value }))
-                }
-              />
-            </Box>
-          </Box>
-          <FormControlLabel
-            control={
-              <Checkbox
-                size="small"
-                checked={Boolean(visibleZoneOnly)}
-                onChange={(e) =>
-                  dispatch(
-                    setAutoLineOptions({ visibleZoneOnly: e.target.checked })
-                  )
-                }
-              />
-            }
-            label={visibleZoneS}
-            slotProps={{ typography: { variant: "body2" } }}
-            sx={{ m: 0 }}
+          <FieldThicknessCm
+            label={minS}
+            value={minCm}
+            onCommit={(value) => dispatch(setAutoLineOptions({ minCm: value }))}
+          />
+          <FieldThicknessCm
+            label={maxS}
+            value={maxCm}
+            onCommit={(value) => dispatch(setAutoLineOptions({ maxCm: value }))}
           />
           <Typography variant="caption" color="text.secondary">
             {maskS}
@@ -246,7 +255,21 @@ export default function SectionAutoLineOptions() {
         </Box>
       </WhiteSectionGeneric>
 
-      <SectionShortcutHelpers shortcuts={SHORTCUTS} />
+      <WhiteSectionGeneric>
+        <Box sx={ROW_SX}>
+          <Typography variant="body2">{visibleZoneS}</Typography>
+          <Switch
+            size="small"
+            checked={Boolean(visibleZoneOnly)}
+            onChange={(e) =>
+              dispatch(
+                setAutoLineOptions({ visibleZoneOnly: e.target.checked })
+              )
+            }
+            slotProps={{ input: { "aria-label": visibleZoneS } }}
+          />
+        </Box>
+      </WhiteSectionGeneric>
     </Box>
   );
 }
