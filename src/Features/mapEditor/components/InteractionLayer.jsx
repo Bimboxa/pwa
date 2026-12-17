@@ -10708,7 +10708,11 @@ const InteractionLayer = forwardRef(({
     console.log(`Closing ${newAnnotation?.type} via Marker Click`);
     isClosingRef.current = false;
     closingMarkerRef.current?.update(null);
-    commitPolyline(null, needsCloseLine ? { closeLine: true } : undefined);
+    // keepDrawnStripSide: the STRIP band stays on the side of its open preview
+    commitPolyline(
+      null,
+      needsCloseLine ? { closeLine: true, keepDrawnStripSide: true } : undefined
+    );
   };
 
   const POINT_BASED_TYPES = ["POLYLINE", "POLYGON", "STRIP", "LINEAR_LAYOUT", "BASE_MAP_LINK"];

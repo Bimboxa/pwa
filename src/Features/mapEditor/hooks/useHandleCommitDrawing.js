@@ -49,6 +49,7 @@ import addAnnotationOpening from "Features/annotations/services/addAnnotationOpe
 import getOpeningStrokeFromHost from "Features/mapEditor/utils/getOpeningStrokeFromHost";
 import deriveOpeningContourAnchor from "Features/mapEditor/utils/deriveOpeningContourAnchor";
 import getAnnotationAsPolygons from "Features/geometry/utils/getAnnotationAsPolygons";
+import resolveClosedStripOrientation from "Features/annotations/utils/resolveClosedStripOrientation";
 import useDrawingRevolutionAxis from "Features/revolutionAxes/hooks/useDrawingRevolutionAxis";
 import { getShape3DKey, TYPES_SUPPORTING_REVOLUTION } from "Features/annotations/constants/shape3DConfig";
 import {
@@ -185,6 +186,28 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         let drawRectangle = options?.drawRectangle;
         const skipTemplateCreation = options?.skipTemplateCreation;
         const detectedCuts = options?.detectedCuts; // from polygon auto-detection
+
+        // STRIP closed on its first point (closing marker): the draft band was
+        // previewed with the OPEN-line side convention, the closed renderer
+        // uses another one — the committed orientation is remapped so the
+        // band stays on the side it was drawn (resolveClosedStripOrientation).
+        // Opt-in: shape commits (rectangle, detection) have no open preview.
+        const keepDrawnStripSide = Boolean(options?.keepDrawnStripSide);
+        const getCommittedStripOrientation = (draft, points) => {
+            const first = points?.[0];
+            const last = points?.[points.length - 1];
+            const isImplicitlyClosed = !closeLine
+                && points?.length >= 4
+                && first.x === last.x
+                && first.y === last.y;
+            if (!(closeLine && keepDrawnStripSide) && !isImplicitlyClosed) {
+                return draft?.stripOrientation;
+            }
+            return resolveClosedStripOrientation(
+                isImplicitlyClosed ? points.slice(0, -1) : points,
+                draft?.stripOrientation
+            );
+        };
 
         // newAnnotation
 
@@ -364,7 +387,9 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                         points: rawPoints,
                         strokeWidth: newAnnotation.strokeWidth,
                         strokeWidthUnit: newAnnotation.strokeWidthUnit,
-                        stripOrientation: newAnnotation.stripOrientation,
+                        stripOrientation: newAnnotation.type === "STRIP"
+                            ? getCommittedStripOrientation(newAnnotation, rawPoints)
+                            : newAnnotation.stripOrientation,
                         closeLine,
                     },
                     { meterByPx: baseMap?.getMeterByPx?.() }
@@ -991,6 +1016,14 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
             if (isBaseMapAnnotation) _newAnnotation.isBaseMapAnnotation = true;
 
             if (closeLine) _newAnnotation.closeLine = true;
+
+            // Openings: rawPoints already hold the band contour (see above).
+            if (_newAnnotation.type === "STRIP" && !newAnnotation.isOpening) {
+                const stripOrientation = getCommittedStripOrientation(newAnnotation, rawPoints);
+                if (stripOrientation !== newAnnotation.stripOrientation) {
+                    _newAnnotation.stripOrientation = stripOrientation;
+                }
+            }
 
             if (["POLYGON", "POLYLINE", "STRIP", "COTE", "RULER", "LINEAR_LAYOUT", "BASE_MAP_LINK"].includes(newAnnotation?.type)) {
                 _newAnnotation.points = finalPointIds.map((id, i) => {
