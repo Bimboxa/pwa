@@ -7,8 +7,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useReflowOpeningsForHosts from "Features/mapEditor/hooks/useReflowOpeningsForHosts";
 import useUpdateAnnotation from "./useUpdateAnnotation";
 
-import { offsetPolyline } from "Features/geometry/utils/offsetPolylineAsPolygon";
-import offsetClosedRing from "Features/geometry/utils/offsetClosedRing";
+import offsetStripToggleLine from "Features/annotations/utils/offsetStripToggleLine";
 import {
   SEGMENT_FLAG_FIELDS,
   segmentIdxToPointIds,
@@ -25,11 +24,15 @@ import {
  *   - STRIP side A -> STRIP side B: edge = offset(edge, +W),  orientation -1
  *   - STRIP side B -> POLYLINE:    center = offset(edge, -W/2)
  *
- * Open and closed lines. A closed line (closeLine) is offset as a ring
- * (offsetClosedRing): positive = outward, the sign convention of the closed
- * STRIP renderer (offsetPolygon in getStripePolygons), so the same three
- * distances apply. The toggle is a no-op when the inward offset does not fit
- * in the ring.
+ * Open and closed lines. A closed line (closeLine) is offset as a ring:
+ * positive = outward, the sign convention of the closed STRIP renderer
+ * (offsetPolygon in getStripePolygons), so the same three distances apply.
+ * The toggle is a no-op when the inward offset does not fit in the ring.
+ *
+ * Arcs. The offset is arc-aware (offsetStripToggleLine): a square → circle →
+ * square arc becomes the concentric arc, and each new point reference keeps
+ * the `type` / `offsetBottom` / `offsetTop` of the point it replaces — these
+ * live on the annotation's point references, not in db.points.
  */
 export default function useToggleAnnotationStripType() {
   const baseMap = useMainBaseMap();
@@ -58,9 +61,10 @@ export default function useToggleAnnotationStripType() {
         : strokeWidth;
 
     // annotation.points are already resolved to pixel space.
-    const pts = points.map((p) => ({ x: p.x, y: p.y }));
+    const pts = points.map((p) => ({ x: p.x, y: p.y, type: p.type }));
     const orientation = annotation.stripOrientation ?? 1;
-    const offset = closed ? offsetClosedRing : offsetPolyline;
+    const offset = (line, distance) =>
+      offsetStripToggleLine(line, distance, closed);
 
     let newPixelPoints;
     let fields;
@@ -86,8 +90,8 @@ export default function useToggleAnnotationStripType() {
       resetHidden = true;
     }
 
-    // offsetClosedRing returns null when the inward offset does not fit.
-    if (!newPixelPoints || newPixelPoints.length < (closed ? 3 : 2)) return;
+    // null when the offset does not fit (ring or arc radius too small).
+    if (!newPixelPoints || newPixelPoints.length !== points.length) return;
 
     // New normalized point records (fresh ids — never mutate shared points).
     const newRecords = newPixelPoints.map((p) => ({
@@ -98,7 +102,16 @@ export default function useToggleAnnotationStripType() {
       baseMapId: annotation.baseMapId,
       listingId: annotation.listingId,
     }));
-    const refs = newRecords.map((r) => ({ id: r.id }));
+    // The per-point fields stored on the references follow, 1:1.
+    const refs = newRecords.map((r, i) => {
+      const { type, offsetBottom, offsetTop } = points[i];
+      return {
+        id: r.id,
+        ...(type === "circle" && { type }),
+        ...(offsetBottom && { offsetBottom }),
+        ...(offsetTop && { offsetTop }),
+      };
+    });
 
     // The offset maps points 1:1 but mints fresh ids: re-key the id-based
     // flag arrays positionally from the resolved effective indices, and clear
