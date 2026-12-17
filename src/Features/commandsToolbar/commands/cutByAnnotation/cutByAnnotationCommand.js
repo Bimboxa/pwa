@@ -53,7 +53,8 @@ let isCutting = false;
 // « Couper » (C, 3D — Features/annotationCut): the selected annotation cuts
 // every annotation displayed in the 3D scene that it intercepts — a plane
 // or any open surface going through an annotation leaves two annotations, a
-// volume splits what is inside it from what is outside. The cut is frozen in the geometry (no
+// volume splits what is inside it from what is outside, and leaves its
+// imprint (edges, same annotation) on what it only touches. The cut is frozen in the geometry (no
 // relation kept); one Ctrl+Z undoes it. « C » is « Copier » of the 3D
 // « Déplacer » while that mode is active, and « Ligne de coupe » in the
 // Maillage module: the hotkey yields.
@@ -92,8 +93,19 @@ export default {
         return;
       }
       const skippedMessages = getSkippedMessages(result.skipped);
+      const doneMessages = [];
       if (result.cutCount) {
-        const done = `${result.cutCount} ${plural(result.cutCount, "annotation coupée", "annotations coupées")} (Ctrl+Z pour annuler)`;
+        doneMessages.push(
+          `${result.cutCount} ${plural(result.cutCount, "annotation coupée", "annotations coupées")}`
+        );
+      }
+      if (result.imprintCount) {
+        doneMessages.push(
+          `${result.imprintCount} ${plural(result.imprintCount, "empreinte tracée", "empreintes tracées")} au contact`
+        );
+      }
+      if (doneMessages.length) {
+        const done = `${doneMessages.join(", ")} (Ctrl+Z pour annuler)`;
         toast(
           [done, ...skippedMessages].join(" — "),
           skippedMessages.length ? "warning" : "success"
