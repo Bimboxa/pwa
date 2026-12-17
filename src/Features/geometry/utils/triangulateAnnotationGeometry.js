@@ -146,6 +146,14 @@ export default function triangulateAnnotationGeometry({
   // without a height): ignored with ring offsets, inner points, iso chords
   // or a shell. See triangulateHeightFaces.
   heightFaces = null,
+  // Explicit partition of the top / bottom faces in quads ([[a, b, c, d]],
+  // indices over `contour`, each quad listed in ring order) — the footprint
+  // of a wall drawn along a line, one quad per segment of the line, so the
+  // faces fold on the joints between two segments instead of on the
+  // diagonals earcut picks across them. Each quad is split along the
+  // diagonal folding the least. Ignored (earcut) with holes, inner points,
+  // any partition above, or quads that do not tile the contour.
+  capQuads = null,
 }) {
   if (!Array.isArray(contour) || contour.length < 3) {
     return emptyResult();
@@ -454,6 +462,17 @@ export default function triangulateAnnotationGeometry({
   // triangulateShape returns triangle index triplets [i, j, k] over the
   // concatenated [contour, ...holes] flat array.
   let tris = bandedTris || ShapeUtils.triangulateShape(contourV2, holesV2) || [];
+  if (
+    !bandedTris &&
+    capQuads?.length &&
+    validHoles.length === 0 &&
+    validInnerEarly.length === 0
+  ) {
+    const quadTris = triangulateCapQuads(contour, capQuads, tris, {
+      height,
+    });
+    if (quadTris) tris = quadTris;
+  }
 
   let flatPts = [contour, ...validHoles].flat();
   // Iso-chord interior vertices (shared fold points) sit after the rings in
@@ -1142,6 +1161,87 @@ function computeIsoBanding(contour, zOf, M) {
 
   const augContour = aug.map(({ _z, ...p }) => p);
   return { augContour, tris, isoSegments };
+}
+
+// Top / bottom triangles of a contour tiled by `quads` ([[a, b, c, d]] over
+// the contour, ring order): two triangles per quad, along the diagonal that
+// folds the least (top and bottom levels both weighed), wound like
+// `referenceTris` (the earcut triangles of the same contour). Null when the
+// quads do not tile the contour (bad index, reflex / flat quad, area
+// mismatch): the caller keeps earcut.
+function triangulateCapQuads(contour, quads, referenceTris, { height }) {
+  const n = contour.length;
+  const areaOf = ([a, b, c]) =>
+    triPlanarArea(contour[a], contour[b], contour[c]);
+  const reference = (referenceTris || []).find((tri) => areaOf(tri) !== 0);
+  if (!reference) return null;
+  const sign = Math.sign(areaOf(reference));
+
+  const levels = [
+    (p) => height + (p.offsetBottom ?? 0) + (p.offsetTop ?? 0),
+    (p) => p.offsetBottom ?? 0,
+  ];
+  const normalOf = ([a, b, c], zOf) => {
+    const [pa, pb, pc] = [contour[a], contour[b], contour[c]];
+    const ux = pb.x - pa.x;
+    const uy = pb.y - pa.y;
+    const uz = zOf(pb) - zOf(pa);
+    const vx = pc.x - pa.x;
+    const vy = pc.y - pa.y;
+    const vz = zOf(pc) - zOf(pa);
+    const normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const length = Math.hypot(...normal) || 1;
+    return normal.map((value) => value / length);
+  };
+  // 2 = both levels planar.
+  const flatness = ([t1, t2]) =>
+    levels.reduce((sum, zOf) => {
+      const n1 = normalOf(t1, zOf);
+      const n2 = normalOf(t2, zOf);
+      return sum + n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
+    }, 0);
+
+  const tris = [];
+  let area = 0;
+  for (const quad of quads) {
+    if (
+      quad?.length !== 4 ||
+      quad.some((i) => !Number.isInteger(i) || i < 0 || i >= n)
+    ) {
+      return null;
+    }
+    const [a, b, c, d] = quad;
+    let best = null;
+    for (const split of [
+      [
+        [a, b, c],
+        [a, c, d],
+      ],
+      [
+        [a, b, d],
+        [b, c, d],
+      ],
+    ]) {
+      const areas = split.map(areaOf);
+      // Both halves wound alike and with an area: the diagonal lies inside.
+      if (!areas.every((value) => Math.sign(value) === Math.sign(areas[0]))) {
+        continue;
+      }
+      if (areas[0] === 0) continue;
+      const score = flatness(split);
+      if (!best || score > best.score + 1e-9) best = { split, areas, score };
+    }
+    if (!best) return null;
+    for (const [i, tri] of best.split.entries()) {
+      area += Math.abs(best.areas[i]);
+      tris.push(
+        Math.sign(best.areas[i]) === sign ? tri : [tri[0], tri[2], tri[1]]
+      );
+    }
+  }
+  const ringArea = ringPlanarArea(contour);
+  if (!(Math.abs(area - ringArea) <= 1e-6 * ringArea)) return null;
+  return tris;
 }
 
 function emptyResult() {

@@ -815,6 +815,18 @@ function extrudeWallPolygon(
     };
   });
   const local = pointsToLocal(ringPoints, baseMap);
+  // Top / bottom faces: one quad per segment of the line (left[i],
+  // left[i + 1], right[i + 1], right[i]), so a sloped top folds on the joint
+  // between two segments, not across it.
+  const capQuads =
+    open.length === 2 * n
+      ? Array.from({ length: n - 1 }, (_, i) => [
+          i,
+          i + 1,
+          2 * n - 2 - i,
+          2 * n - 1 - i,
+        ])
+      : null;
   return extrudeClosedShape(
     local,
     effHeight,
@@ -824,6 +836,7 @@ function extrudeWallPolygon(
     [],
     {
       wallEdges: true,
+      capQuads,
       // Break points: edge + face split on both facings.
       prismSides: true,
       // « U inversé »: the two end faces of the footprint (ring segments
