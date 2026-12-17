@@ -394,7 +394,7 @@ export default function SectionDrawingHelperContent() {
   const templateBrushPartZoneS =
     "Cliquez sur une zone d'une surface pour la peindre avec le gabarit";
   const templateBrushPartSegmentS =
-    "Cliquez sur un segment d'une surface pour le peindre avec le gabarit";
+    "Cliquez sur un segment d'une surface, d'une ligne ou d'une bande pour le peindre avec le gabarit";
   const templateBrushHiddenS =
     "Le gabarit actif est masqué : les annotations converties ou dupliquées ne seront pas visibles.";
   const boundaryDetectS =
@@ -495,6 +495,13 @@ export default function SectionDrawingHelperContent() {
   const templateBrushDraftType = useSelector(
     (s) => s.annotations.newAnnotation?.type
   );
+  // Ligne template on the « Partie » target: the options of the 3D brush
+  // (edge scope, « Créer une annotation ») apply to the clicked segments.
+  const isTemplateBrushLinePart =
+    isTemplateBrush2d &&
+    isTemplateBrushPart &&
+    Boolean(templateBrushDraftType) &&
+    templateBrushDraftType !== "POLYGON";
   // The armed template (or its listing) is hidden: a paint would not show
   // (3D), a converted / duplicated annotation would vanish (2D) — warn.
   const isArmedTemplateHidden = useSelector((s) => {
@@ -1004,8 +1011,11 @@ export default function SectionDrawingHelperContent() {
               : templateBrushConvertS}
         </Box>
       )}
-      {isTemplateBrush2d && hasImportedVectors && (
-        <SectionVectorBrushOptions />
+      {isTemplateBrush2d && (hasImportedVectors || isTemplateBrushLinePart) && (
+        <SectionVectorBrushOptions
+          hasImportedVectors={hasImportedVectors}
+          isLinePartTarget={isTemplateBrushLinePart}
+        />
       )}
       {isTemplateBrush2d && isArmedTemplateHidden && (
         <Alert severity="warning" sx={{ py: 0, fontSize: "0.8125rem" }}>

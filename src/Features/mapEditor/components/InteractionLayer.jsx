@@ -7622,7 +7622,12 @@ const InteractionLayer = forwardRef(({
       if (!annotation && onBaseMapVectorBrushClickRef.current?.()) return;
       // « Partie » target: the click paints the part outlined by
       // HostPartBrushHoverLayer (true = handled, whatever is under it).
-      if (onHostPartBrushClickRef.current?.()) return;
+      if (
+        onHostPartBrushClickRef.current?.({
+          canEditAnnotation: permissions.canEditAnnotation,
+        })
+      )
+        return;
       if (!nodeId || isForeignFootprintId(nodeId)) return;
       if (!annotation) return;
       if (

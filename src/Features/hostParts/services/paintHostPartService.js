@@ -2,7 +2,7 @@ import { nanoid } from "@reduxjs/toolkit";
 
 import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
-import getNextAutoNumberLabelAsync from "Features/annotations/services/getNextAutoNumberLabelAsync";
+import { createAutoNumberLabelAllocator } from "Features/annotations/services/getNextAutoNumberLabelAsync";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/utils/getNewAnnotationPropsFromAnnotationTemplate";
 import getTemplateDefaultLineType from "Features/mapEditor/utils/getTemplateDefaultLineType";
@@ -66,111 +66,159 @@ const getChildPartKey = (child) =>
  * (getPolygonSegments) picked in the editor: the part is re-read here from
  * Dexie, in normalized coordinates.
  *
- * Returns { action, annotationId? } ; throws an error carrying a
- * PAINT_HOST_PART_ERROR `code`.
+ * `partKeys` (optional, segments — edge scope of the brush): every part ONE
+ * click covers, the clicked one FIRST. The clicked part decides, like
+ * « Peindre tout » of the 3D brush: painted with the same template → the
+ * paints of that template are removed from all of them; else every part not
+ * yet painted with the template is painted (each with the rule above). All
+ * rows are built in memory and written in ONE transaction.
+ *
+ * Returns { action, annotationId?, annotationIds } ; throws an error
+ * carrying a PAINT_HOST_PART_ERROR `code`.
  */
 export default async function paintHostPartService({
   hostId,
   kind,
   partKey,
+  partKeys = null,
   template,
   replace = false,
 }) {
   const { host, model, children } = await loadHostPartsContext(hostId);
   if (!host || !model) throw fail(PAINT_HOST_PART_ERROR.NO_HOST);
 
-  let fields;
-  let segment = null;
-  if (kind === HOST_PART_KIND_ZONE) {
-    const zones = computePolygonZones(model);
-    const zone = zones.find((z) => z.key === partKey);
-    if (!zone) {
-      throw fail(
-        zones.some((z) => !z.valid)
-          ? PAINT_HOST_PART_ERROR.UNSTABLE_ZONE
-          : PAINT_HOST_PART_ERROR.NO_PART
-      );
-    }
-    fields = buildZoneFields(zone);
-  } else {
-    segment = getPolygonSegments(model).find((s) => s.key === partKey);
-    if (!segment) throw fail(PAINT_HOST_PART_ERROR.NO_PART);
-    fields = buildSegmentFields(segment);
-  }
+  const keys = [...new Set(partKeys?.length ? partKeys : [partKey])];
+  const isZone = kind === HOST_PART_KIND_ZONE;
+  const zones = isZone ? computePolygonZones(model) : [];
+  const segments = isZone ? [] : getPolygonSegments(model);
+  const prefix = isZone ? "Z" : "S";
 
-  const prefix = kind === HOST_PART_KIND_ZONE ? "Z" : "S";
-  const onPart = children.filter(
-    (child) => getChildPartKey(child) === `${prefix}:${partKey}`
-  );
-  const onPartSameTemplate = onPart.filter(
-    (child) => child.annotationTemplateId === template.id
-  );
-  const sameTemplate = onPartSameTemplate.length > 0;
+  // the parts of the click, the clicked one first (the others are skipped
+  // when gone)
+  const parts = [];
+  keys.forEach((key, index) => {
+    let fields;
+    let segment = null;
+    if (isZone) {
+      const zone = zones.find((z) => z.key === key);
+      if (!zone) {
+        if (index > 0) return;
+        throw fail(
+          zones.some((z) => !z.valid)
+            ? PAINT_HOST_PART_ERROR.UNSTABLE_ZONE
+            : PAINT_HOST_PART_ERROR.NO_PART
+        );
+      }
+      fields = buildZoneFields(zone);
+    } else {
+      segment = segments.find((s) => s.key === key);
+      if (!segment) {
+        if (index > 0) return;
+        throw fail(PAINT_HOST_PART_ERROR.NO_PART);
+      }
+      fields = buildSegmentFields(segment);
+    }
+    const onPart = children.filter(
+      (child) => getChildPartKey(child) === `${prefix}:${key}`
+    );
+    const onPartSameTemplate = onPart.filter(
+      (child) => child.annotationTemplateId === template.id
+    );
+    parts.push({ fields, segment, onPart, onPartSameTemplate });
+  });
+
+  // the clicked part decides: remove the paints of the template, or paint
+  const sameTemplate = parts[0].onPartSameTemplate.length > 0;
+
   // `brushExclusiveGroup` of the template: one annotation of the group at
   // most on a part — the others of the group go, whatever `replace`.
-  let onPartSameGroup = [];
+  let groupTemplateIds = null;
   if (template.brushExclusiveGroup && !sameTemplate && !replace) {
     const templates = await db.annotationTemplates.bulkGet([
-      ...new Set(onPart.map((c) => c.annotationTemplateId).filter(Boolean)),
+      ...new Set(
+        parts
+          .flatMap((part) => part.onPart)
+          .map((c) => c.annotationTemplateId)
+          .filter(Boolean)
+      ),
     ]);
-    const groupTemplateIds = new Set(
+    groupTemplateIds = new Set(
       templates
         .filter(
           (t) => t && t.brushExclusiveGroup === template.brushExclusiveGroup
         )
         .map((t) => t.id)
     );
-    onPartSameGroup = onPart.filter((child) =>
-      groupTemplateIds.has(child.annotationTemplateId)
-    );
   }
-  // same template: only its own paint goes; else the others go on replace
-  const removed = sameTemplate
-    ? onPartSameTemplate
-    : replace
-      ? onPart
-      : onPartSameGroup;
 
   const props = getNewAnnotationPropsFromAnnotationTemplate(template);
-  const id = nanoid();
-  const row = {
-    ...props,
-    annotationTemplateProps: { label: template.label },
-    id,
-    projectId: host.projectId,
-    baseMapId: host.baseMapId,
-    listingId: template.listingId ?? host.listingId,
-    type:
-      kind === HOST_PART_KIND_ZONE
+  const allocateAutoLabel = createAutoNumberLabelAllocator();
+  const removed = [];
+  const rows = [];
+  for (const part of parts) {
+    if (sameTemplate) {
+      removed.push(...part.onPartSameTemplate);
+      continue;
+    }
+    // already painted with the template: left alone
+    if (part.onPartSameTemplate.length) continue;
+    // the others go on replace, the ones of the exclusive group always
+    removed.push(
+      ...(replace
+        ? part.onPart
+        : groupTemplateIds
+          ? part.onPart.filter((child) =>
+              groupTemplateIds.has(child.annotationTemplateId)
+            )
+          : [])
+    );
+
+    const row = {
+      ...props,
+      annotationTemplateProps: { label: template.label },
+      id: nanoid(),
+      projectId: host.projectId,
+      baseMapId: host.baseMapId,
+      listingId: template.listingId ?? host.listingId,
+      type: isZone
         ? "POLYGON"
         : // SEGMENT: a band when the template's default tool draws one
           props.type === "STRIP"
           ? "STRIP"
           : getTemplateDefaultLineType(template),
-    ...fields,
-    autoCreatedFrom: host.id,
-    autoGenKind: HOST_PART_AUTO_GEN_KIND,
-  };
-  if (host.layerId) row.layerId = host.layerId;
-  if (kind !== HOST_PART_KIND_ZONE) row.closeLine = false;
-  // « Orienter vers l'extérieur » of the template: the band is stored on the
-  // side away from the material of its host (outside the contour, inside an
-  // opening). Read time (resolveSupportSymbols) only knows outer loops and
-  // falls back on this value when the surfaces around do not settle it.
-  if (row.type === "STRIP" && getAnnotationBandConfig(template).outward) {
-    const orientation = getHostSegmentOutwardOrientation(segment, model);
-    if (orientation) row.stripOrientation = orientation;
-  }
-  // « Nommage des annotations » of the template / « Numérotation
-  // automatique » of the listing: the painted part takes the next number
-  // (read outside the transaction).
-  if (!sameTemplate) {
-    const autoLabel = await getNextAutoNumberLabelAsync({
+      ...part.fields,
+      autoCreatedFrom: host.id,
+      autoGenKind: HOST_PART_AUTO_GEN_KIND,
+    };
+    if (host.layerId) row.layerId = host.layerId;
+    if (!isZone) row.closeLine = false;
+    // « Orienter vers l'extérieur » of the template: the band is stored on
+    // the side away from the material of its host (outside the contour,
+    // inside an opening). Read time (resolveSupportSymbols) only knows outer
+    // loops and falls back on this value when the surfaces around do not
+    // settle it.
+    if (row.type === "STRIP" && getAnnotationBandConfig(template).outward) {
+      const orientation = getHostSegmentOutwardOrientation(part.segment, model);
+      if (orientation) row.stripOrientation = orientation;
+    }
+    // « Nommage des annotations » of the template / « Numérotation
+    // automatique » of the listing: the painted part takes the next number
+    // (read outside the transaction).
+    const autoLabel = await allocateAutoLabel({
       listingId: row.listingId,
       annotationTemplateId: template.id,
     });
     if (autoLabel) row.label = autoLabel;
+    rows.push(row);
   }
+
+  const rels = rows.flatMap((row) =>
+    buildMappingRels({
+      annotationId: row.id,
+      projectId: host.projectId,
+      template,
+    })
+  );
 
   await withUndoGroup(() =>
     db.transaction(
@@ -178,14 +226,10 @@ export default async function paintHostPartService({
       db.annotations,
       db.relAnnotationMappingCategory,
       async () => {
-        await deleteHostPartRowsInTx(removed.map((child) => child.id));
-        if (sameTemplate) return;
-        await db.annotations.add(row);
-        const rels = buildMappingRels({
-          annotationId: id,
-          projectId: host.projectId,
-          template,
-        });
+        await deleteHostPartRowsInTx([
+          ...new Set(removed.map((child) => child.id)),
+        ]);
+        if (rows.length) await db.annotations.bulkAdd(rows);
         if (rels.length) await db.relAnnotationMappingCategory.bulkAdd(rels);
       }
     )
@@ -196,6 +240,7 @@ export default async function paintHostPartService({
     action: removed.length
       ? PAINT_HOST_PART_ACTION.REPLACED
       : PAINT_HOST_PART_ACTION.ADDED,
-    annotationId: id,
+    annotationId: rows[0]?.id,
+    annotationIds: rows.map((row) => row.id),
   };
 }

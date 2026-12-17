@@ -704,7 +704,10 @@ function StaticMapContent({
         <MeshSelectionHighlight annotations={annotations} />
 
         {/* part (zone / segment) under the 2D brush, « Partie » target */}
-        <HostPartBrushHoverLayer annotations={annotations} />
+        <HostPartBrushHoverLayer
+          annotations={annotations}
+          meterByPx={baseMapMeterByPx}
+        />
 
         {/* imported vector of the base map under the 2D brush */}
         {vectorsBaseMap && (
