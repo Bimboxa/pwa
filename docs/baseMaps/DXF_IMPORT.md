@@ -9,17 +9,17 @@ unmount.
 The DXF source card and file-drop entry open a preparation dialog. Parsing is
 performed in a worker; no records are created until the user confirms.
 
-An import atomically creates the source file, two raster versions, a base map
-(`fromDXF: true`, `dxf` provenance), a dedicated annotation listing, layers and
-normalized points. The active **DXF — Annotations** version is a blank backing
-image so hiding a layer removes its drawing completely. Selecting **DXF — Image
-de référence** displays the original visible raster and suppresses the imported
-annotations. User-created annotations remain visible.
+An import atomically creates the source file, a base map (`fromDXF: true`,
+`dxf` provenance) with a single version (the raster of the visible drawing),
+normalized points and the imported vectors. No annotation listing and no
+application layer are created: the vectors are annotations owned by the base map
+(`isBaseMapAnnotation: true`, no `listingId`), see
+[SVG_IMPORT.md](SVG_IMPORT.md) for their display rules.
 
 The format-independent parts (drawing model, frame, renderer, records,
 persistence, dialog) live in `src/Features/vectorImport/` and are shared with
-the SVG import: see [SVG_IMPORT.md](SVG_IMPORT.md). The **Vecteur** chip of
-the base maps list flips between the two versions.
+the SVG import: see [SVG_IMPORT.md](SVG_IMPORT.md). The vectors button of
+the base maps list shows / hides the imported vectors.
 
 ## Geometry and text
 

@@ -63,6 +63,8 @@ export default function useBaseMapsGridAnnotations({
     keepHiddenTemplates: direct,
     ignoreSolo: direct,
     hideBaseMapAnnotations: openedPanel !== "BASE_MAP_DETAIL",
+    // vectors imported with the base map (DXF / SVG), see the base maps list
+    includeBaseMapVectors: true,
     filterByBaseMapId: firstId,
     extraBaseMapIds: otherIds,
     filterByListingId,

@@ -1,5 +1,7 @@
 import { getPrintZonePxPerPt } from "Features/baseMaps/utils/printZone";
 import isVectorImportAnnotationVisible from "Features/vectorImport/utils/isVectorImportAnnotationVisible";
+import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
+import getHiddenVectorLayerNames from "Features/vectorImport/utils/getHiddenVectorLayerNames";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import Dexie from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -802,6 +804,21 @@ export default function useAnnotationsV2(options) {
 
     const baseMapAnnotationsOnly = options?.baseMapAnnotationsOnly;
     const hideBaseMapAnnotations = options?.hideBaseMapAnnotations;
+    // Vectors imported with a base map (Features/vectorImport): base map
+    // annotations of their own, loaded only for the callers that DISPLAY the
+    // base map (editors), whatever `hideBaseMapAnnotations` says, and unless
+    // hidden from the base maps list.
+    const includeBaseMapVectors = Boolean(options?.includeBaseMapVectors);
+    const hiddenVectorsBaseMapIdsKey = useSelector((s) =>
+      includeBaseMapVectors
+        ? (s.baseMaps.hiddenVectorsBaseMapIds ?? []).join(",")
+        : ""
+    );
+    // Layers of the source file hidden per base map (layers menu of the base
+    // maps list). Stable reference while untouched.
+    const hiddenVectorLayerNamesById = useSelector((s) =>
+      includeBaseMapVectors ? s.baseMaps.hiddenVectorLayerNamesById : null
+    );
 
     const groupByBaseMap = options?.groupByBaseMap;
     const sortByOrderIndex = options?.sortByOrderIndex;
@@ -1363,12 +1380,45 @@ export default function useAnnotationsV2(options) {
       const _t1 = performance.now();
       // base map annotations
 
+      // Imported vectors of the base maps: display callers only, and not
+      // for the base maps whose vectors are hidden.
+      const hiddenVectorsBaseMapIdSet = new Set(
+        hiddenVectorsBaseMapIdsKey.split(",")
+      );
+      const hiddenVectorLayerSetByBaseMapId = new Map();
+      const isVectorLayerHidden = (a) => {
+        if (!a.vectorLayerName) return false;
+        if (!hiddenVectorLayerSetByBaseMapId.has(a.baseMapId)) {
+          hiddenVectorLayerSetByBaseMapId.set(
+            a.baseMapId,
+            new Set(
+              getHiddenVectorLayerNames(
+                baseMapById[a.baseMapId],
+                hiddenVectorLayerNamesById
+              )
+            )
+          );
+        }
+        return hiddenVectorLayerSetByBaseMapId
+          .get(a.baseMapId)
+          .has(a.vectorLayerName);
+      };
+      _annotations = _annotations.filter(
+        (a) =>
+          !isBaseMapVectorAnnotation(a) ||
+          (includeBaseMapVectors &&
+            !hiddenVectorsBaseMapIdSet.has(a.baseMapId) &&
+            !isVectorLayerHidden(a))
+      );
+
       if (baseMapAnnotationsOnly) {
         _annotations = _annotations.filter((a) => a.isBaseMapAnnotation);
       }
 
       if (hideBaseMapAnnotations) {
-        _annotations = _annotations.filter((a) => !a.isBaseMapAnnotation);
+        _annotations = _annotations.filter(
+          (a) => !a.isBaseMapAnnotation || isBaseMapVectorAnnotation(a)
+        );
       }
 
       // Drop the rows of the previous revolution-axis model before anything
@@ -1408,8 +1458,12 @@ export default function useAnnotationsV2(options) {
       }
       // Offset zones follow the section lines switch alone: kept here too.
       if (onlyBaseMapLinks) {
+        // imported vectors are part of the base map: kept as well
         _annotations = _annotations.filter(
-          (a) => isBaseMapLinkAnnotation(a) || isOffsetZone(a)
+          (a) =>
+            isBaseMapLinkAnnotation(a) ||
+            isOffsetZone(a) ||
+            isBaseMapVectorAnnotation(a)
         );
       }
 
@@ -3240,6 +3294,9 @@ export default function useAnnotationsV2(options) {
       excludeListingsIds?.join("-"),
       baseMapAnnotationsOnly,
       hideBaseMapAnnotations,
+      includeBaseMapVectors,
+      hiddenVectorsBaseMapIdsKey,
+      hiddenVectorLayerNamesById,
       baseMapsUpdatedAt,
       baseMaps?.length,
       hiddenLayerIds,

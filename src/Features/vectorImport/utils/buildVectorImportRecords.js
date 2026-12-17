@@ -1,44 +1,30 @@
 import { nanoid } from "@reduxjs/toolkit";
-import { generateKeyBetween } from "fractional-indexing";
 import { getScreenRotation, vectorPointToPixel } from "./vectorFrame.js";
 
-// Turns a neutral drawing into layer / point / annotation rows.
+// Turns a neutral drawing into point / annotation rows. The annotations
+// belong to the base map (`isBaseMapAnnotation`), not to a listing, and no
+// application layer is created: each vector keeps the NAME of its layer in
+// the source file (`vectorLayerName`), and `layers` describes those source
+// layers for the base map provenance ({ name, initiallyHidden, count }).
 // All geometry uses the same immutable frame as the preview and raster.
-// `tagLayer(layer, { initiallyHidden })` and `tagAnnotation(object)` return
-// the source-specific provenance fields merged into each row.
+// `tagAnnotation(object)` returns the source-specific provenance fields
+// merged into each row.
 export default function buildVectorImportRecords({
   drawing,
   frame,
   baseMapId,
-  listingId,
   projectId,
-  scopeId,
-  layersMode,
   hiddenLayers,
   pagePxPerPt = 1,
   metersPerUnit,
-  tagLayer = () => ({}),
   tagAnnotation = () => ({}),
 }) {
-  let previousOrder = null;
-  const hiddenLayerIds = [];
-  const layers = drawing.layers.map((layer) => {
-    const orderIndex = generateKeyBetween(previousOrder, null);
-    previousOrder = orderIndex;
-    const id = nanoid();
-    const initiallyHidden = hiddenLayers.has(layer.name);
-    if (initiallyHidden) hiddenLayerIds.push(id);
-    return {
-      id,
-      projectId,
-      scopeId,
-      ...(layersMode === "GLOBAL" ? {} : { baseMapId }),
-      name: layer.name,
-      orderIndex,
-      ...tagLayer(layer, { initiallyHidden }),
-    };
-  });
-  const layerByName = new Map(layers.map((layer) => [layer.name, layer]));
+  const layers = drawing.layers.map((layer) => ({
+    name: layer.name,
+    initiallyHidden: hiddenLayers.has(layer.name),
+    count: drawing.objects.filter((object) => object.layer === layer.name)
+      .length,
+  }));
   const points = [];
   const pointIds = new Map();
   const normalize = (p) => {
@@ -53,7 +39,7 @@ export default function buildVectorImportRecords({
       if (!pointIds.has(key)) {
         const id = nanoid();
         pointIds.set(key, id);
-        points.push({ id, x, y, projectId, listingId, baseMapId });
+        points.push({ id, x, y, projectId, baseMapId });
       }
       return { id: pointIds.get(key) };
     });
@@ -70,9 +56,9 @@ export default function buildVectorImportRecords({
     const common = {
       id: nanoid(),
       projectId,
-      listingId,
       baseMapId,
-      layerId: layerByName.get(object.layer).id,
+      isBaseMapAnnotation: true,
+      vectorLayerName: object.layer,
       ...tagAnnotation(object),
     };
     if (object.kind === "TEXT") {
@@ -118,5 +104,5 @@ export default function buildVectorImportRecords({
       showLabel: false,
     };
   });
-  return { layers, points, annotations, hiddenLayerIds };
+  return { layers, points, annotations };
 }

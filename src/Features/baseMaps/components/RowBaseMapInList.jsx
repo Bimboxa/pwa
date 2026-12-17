@@ -1,13 +1,27 @@
+import { useState } from "react";
+
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { Box, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Checkbox,
+  Divider,
+  IconButton,
+  InputBase,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import Check from "@mui/icons-material/Check";
 import Close from "@mui/icons-material/Close";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import LayersIcon from "@mui/icons-material/Layers";
+import PolylineIcon from "@mui/icons-material/Polyline";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
 
 import { getDropIndicatorSx } from "Features/baseMaps/utils/baseMapDropPosition";
@@ -15,7 +29,8 @@ import { getDropIndicatorSx } from "Features/baseMaps/utils/baseMapDropPosition"
 // ---------------------------------------------------------------------------
 // RowBaseMapInList — one base map of the "Fonds de plan" list, left to right:
 // drag handle | name (+ version chip) | « Scan » button | annotations badge
-// | clip box button | clipping plane button | image eye | actions. The handle (shown on hover, `canDrag`) reorders the
+// | clip box button | clipping plane button | vectors button (+ menu of
+// the layers of the source file) | image eye | actions. The handle (shown on hover, `canDrag`) reorders the
 // row inside its listing — the row must live in a dnd-kit SortableContext.
 // The name wraps on several lines rather than being truncated.
 // Presentational: SectionBaseMapsList resolves the states (main / 2D / 3D)
@@ -38,7 +53,9 @@ export default function RowBaseMapInList({
   imageEye, // null | { on, onToggle }
   annotationsBadge, // null | { count, on, onToggle } — onToggle null = plain
   scanButton, // null | { on, disabled, disabledTooltip?, onToggle }
-  vectorButton = null, // null | { on, onToggle } — imported vectors shown
+  // null | { on, onToggle, layers?: [{ name, count, on }], onToggleLayer?,
+  // onSetAllLayers? } — imported vectors shown, layers of the source file
+  vectorButton = null,
   clipButton = null, // null | { on, onToggle } — cut by this base map (3D)
   clipBoxButton = null, // null | { on, onToggle } — clip box shown (3D)
   versionChip, // null | { label, onOpen }
@@ -56,9 +73,11 @@ export default function RowBaseMapInList({
   const hideScanS = "Masquer la 3D du fond de plan (scan ou maillage)";
   const showScanS = "Afficher la 3D du fond de plan (scan ou maillage)";
   const scanOffS = "3D non affichée (Affichage 3D : projection / masqué)";
-  const vectorS = "Vecteur";
-  const hideVectorS = "Masquer les vecteurs importés (afficher leur image)";
-  const showVectorS = "Afficher les vecteurs importés (annotations éditables)";
+  const hideVectorS = "Masquer les données vectorielles du fond de plan";
+  const showVectorS = "Afficher les données vectorielles du fond de plan";
+  const vectorLayersS = "Calques du fichier importé";
+  const allLayersS = "Tout afficher";
+  const noLayersS = "Tout masquer";
   const versionS = "Changer de version";
   const clipBoxOnS = "Masquer la boîte de coupe";
   const clipBoxOffS = "Afficher la boîte de coupe";
@@ -81,8 +100,13 @@ export default function RowBaseMapInList({
     data: { type: "baseMap", listingId },
   });
 
+  // state
+
+  const [layersAnchorEl, setLayersAnchorEl] = useState(null);
+
   // helpers
 
+  const vectorLayers = vectorButton?.layers ?? [];
   const badgeOn = Boolean(annotationsBadge?.on);
   const badgeClickable = Boolean(annotationsBadge?.onToggle);
 
@@ -93,7 +117,7 @@ export default function RowBaseMapInList({
     fn?.();
   }
 
-  // Small on / off chip of the row (« 3D », « Vecteur »).
+  // Small on / off chip of the row (« 3D »).
   function renderToggleChip({ button, label, tooltip }) {
     return (
       <Tooltip title={tooltip} disableInteractive>
@@ -306,14 +330,6 @@ export default function RowBaseMapInList({
               : showScanS,
         })}
 
-      {/* « Vecteur » button — base maps imported from a vector file */}
-      {vectorButton &&
-        renderToggleChip({
-          button: vectorButton,
-          label: vectorS,
-          tooltip: vectorButton.on ? hideVectorS : showVectorS,
-        })}
-
       {/* Annotations badge */}
       {annotationsBadge && (
         <Tooltip
@@ -380,8 +396,9 @@ export default function RowBaseMapInList({
         </Tooltip>
       )}
 
-      {/* Clipping plane (3D): same chips as the image eye — the clip box
-          toggle (only while the cut is on), then the scissors (the cut) */}
+      {/* Round chips, same look as the image eye. Clipping plane (3D): the
+          clip box toggle (only while the cut is on), then the scissors (the
+          cut). Vectors: base maps imported from a vector file. */}
       {[
         clipBoxButton && {
           ...clipBoxButton,
@@ -394,6 +411,12 @@ export default function RowBaseMapInList({
           key: "clip",
           title: clipButton.on ? clipOnS : clipOffS,
           icon: <ContentCutIcon sx={{ fontSize: 12 }} />,
+        },
+        vectorButton && {
+          ...vectorButton,
+          key: "vector",
+          title: vectorButton.on ? hideVectorS : showVectorS,
+          icon: <PolylineIcon sx={{ fontSize: 13 }} />,
         },
       ]
         .filter(Boolean)
@@ -435,6 +458,100 @@ export default function RowBaseMapInList({
             </Box>
           </Tooltip>
         ))}
+
+      {/* Layers of the imported file: shown / hidden one by one */}
+      {vectorLayers.length > 0 && (
+        <>
+          <Tooltip title={vectorLayersS} disableInteractive>
+            <Box
+              role="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLayersAnchorEl(e.currentTarget);
+              }}
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 14,
+                height: 20,
+                ml: -0.5,
+                flexShrink: 0,
+                borderRadius: "4px",
+                color: isMain ? "grey.400" : "text.secondary",
+                cursor: "pointer",
+                "&:hover": { bgcolor: isMain ? "#444" : "action.hover" },
+              }}
+            >
+              <ArrowDropDownIcon sx={{ fontSize: 18 }} />
+            </Box>
+          </Tooltip>
+          <Menu
+            anchorEl={layersAnchorEl}
+            open={Boolean(layersAnchorEl)}
+            onClose={() => setLayersAnchorEl(null)}
+            onClick={(e) => e.stopPropagation()}
+            slotProps={{ paper: { sx: { maxHeight: 360 } } }}
+          >
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ px: 2, display: "block" }}
+            >
+              {vectorLayersS}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 1, px: 2, py: 0.5 }}>
+              {[
+                { label: allLayersS, on: true },
+                { label: noLayersS, on: false },
+              ].map((action) => (
+                <Typography
+                  key={action.label}
+                  variant="caption"
+                  role="button"
+                  onClick={() => vectorButton.onSetAllLayers?.(action.on)}
+                  sx={{
+                    color: "secondary.main",
+                    cursor: "pointer",
+                    "&:hover": { textDecoration: "underline" },
+                  }}
+                >
+                  {action.label}
+                </Typography>
+              ))}
+            </Box>
+            <Divider />
+            {vectorLayers.map((layer) => (
+              <MenuItem
+                key={layer.name}
+                dense
+                onClick={() => vectorButton.onToggleLayer?.(layer.name)}
+                sx={{ py: 0 }}
+              >
+                <Checkbox
+                  size="small"
+                  checked={layer.on}
+                  disableRipple
+                  sx={{ p: 0.5, mr: 0.5 }}
+                />
+                <ListItemText
+                  primary={layer.name}
+                  slotProps={{ primary: { variant: "body2" } }}
+                />
+                {layer.count != null && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ ml: 2, fontFamily: "monospace" }}
+                  >
+                    {layer.count}
+                  </Typography>
+                )}
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
+      )}
 
       {/* Image eye — far right slot (empty when it does not apply) */}
       <Box

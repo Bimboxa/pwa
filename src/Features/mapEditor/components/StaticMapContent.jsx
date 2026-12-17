@@ -26,6 +26,7 @@ import {
 
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
+import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
 import BusinessObjectPartLinksLayer2d from "Features/businessObjects/components/BusinessObjectPartLinksLayer2d";
 import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
@@ -576,6 +577,14 @@ function StaticMapContent({
               style={{
                 ...(hasPendingMove && { opacity: 0 }),
                 ...(isAnchorSource && { opacity: 0.3, filter: "grayscale(1)" }),
+                // Imported vectors of the base map are read-only: they
+                // mirror the source file. Inert to the pointer (no hover,
+                // selection, drag nor context menu) unless the brush is
+                // armed — its click turns a vector into an annotation.
+                ...(isBaseMapVectorAnnotation(annotation) &&
+                  enabledDrawingMode !== "MESH_BRUSH" && {
+                    pointerEvents: "none",
+                  }),
               }}
             >
               <NodeAnnotationStatic

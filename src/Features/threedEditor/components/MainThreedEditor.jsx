@@ -2661,6 +2661,8 @@ export default function MainThreedEditor() {
   // placeholder whose GLB hasn't loaded yet).
   const objectHitsLassoRect = useCallback(
     (object3D, camera, canvasRect, rect, plane = null) => {
+      // Imported vectors of a base map are read-only (AnnotationsManager).
+      if (object3D?.userData?.isReadOnlyVector) return false;
       const box = new Box3();
       box.makeEmpty();
       box.setFromObject(object3D);

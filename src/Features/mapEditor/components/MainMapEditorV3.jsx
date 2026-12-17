@@ -183,6 +183,7 @@ import useCommitLocalizedRepair from "Features/localizedRepair/hooks/useCommitLo
 import useTemplateBrushClick from "Features/meshPaint/hooks/useTemplateBrushClick";
 import useApplyCopiedAnnotationStyle from "Features/annotations/hooks/useApplyCopiedAnnotationStyle";
 import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClick";
+import useBaseMapVectorBrushClick from "Features/vectorImport/hooks/useBaseMapVectorBrushClick";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
 import useCreateAnnotationsFromColorZones from "Features/smartDetect/hooks/useCreateAnnotationsFromColorZones";
@@ -737,6 +738,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     onlyBaseMapLinks: baseMapLinksOnly,
     excludeListingsIds: hiddenListingsIds,
     hideBaseMapAnnotations,
+    // vectors imported with the base map (DXF / SVG), see the base maps list
+    includeBaseMapVectors: true,
     filterByMainBaseMap: true,
     filterBySelectedScope: true,
     sortByOrderIndex: true,
@@ -1442,6 +1445,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // « Pinceau » armed in 2D: convert / duplicate the clicked annotation.
   const handleTemplateBrushClick = useTemplateBrushClick();
   const handleHostPartBrushClick = useHostPartBrushClick();
+  const handleBaseMapVectorBrushClick = useBaseMapVectorBrushClick();
   const handleCopyStyleClick = useApplyCopiedAnnotationStyle();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
   const createAnnotationsFromColorZones = useCreateAnnotationsFromColorZones();
@@ -3565,6 +3569,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onCommitLocalizedRepair={handleCommitLocalizedRepair}
               onTemplateBrushClick={handleTemplateBrushClick}
               onHostPartBrushClick={handleHostPartBrushClick}
+              onBaseMapVectorBrushClick={handleBaseMapVectorBrushClick}
               onCopyStyleClick={handleCopyStyleClick}
               baseMapImageSize={
                 baseMap?.getImageSize?.() || baseMap?.getImageSize?.()

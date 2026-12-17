@@ -24,6 +24,10 @@ import { applyLegendBoxUVs } from "./utilsAnnotationsManager/legendPatternMateri
 import ensureMaterial3dMaps from "Features/photorealRender/utils/ensureMaterial3dMaps";
 import { applySketchEdges } from "./postfx/aquarelleMaterials";
 import { DEFAULT_CREASE_THRESHOLD_DEG } from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
+import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
+
+// Read-only objects are skipped by the raycaster.
+const NO_RAYCAST = () => {};
 
 export default class AnnotationsManager {
   constructor({ sceneManager }) {
@@ -239,6 +243,16 @@ export default class AnnotationsManager {
       applyLegendBoxUVs(root);
       if (options?.aquarelleShading) applySketchEdges(root, { resolution });
       applyWireframeSettings(root, this.wireframeSettings);
+      // Imported vectors of a base map (Features/vectorImport) are read-only:
+      // out of every pick ray (selection, hover, move, hide, brushes…) and
+      // of the lasso (`isReadOnlyVector`, MainThreedEditor). Here so late
+      // children are covered too.
+      if (isBaseMapVectorAnnotation(annotation) && root) {
+        root.userData.isReadOnlyVector = true;
+        root.traverse?.((child) => {
+          child.raycast = NO_RAYCAST;
+        });
+      }
     };
 
     const buildOne = (annotation) => {

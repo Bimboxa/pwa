@@ -128,6 +128,9 @@ import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
 import SectionCopyAnnotationStyleHelper from "Features/annotations/components/SectionCopyAnnotationStyleHelper";
+import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
+import SectionVectorBrushOptions from "Features/vectorImport/components/SectionVectorBrushOptions";
 
 // Modes that select existing geometry — no smart detect needed
 const SEGMENT_SELECT_MODES = [
@@ -473,6 +476,9 @@ export default function SectionDrawingHelperContent() {
   const templateBrushDuplicateTarget = useSelector(
     (s) => s.mapEditor.templateBrushDuplicateTarget
   );
+  // Base map imported from a vector file: the brush also detects its vectors.
+  const mainBaseMap = useMainBaseMap();
+  const hasImportedVectors = Boolean(getBaseMapVectorImport(mainBaseMap));
   // « Partie » target: the click paints a zone (surface template) or a
   // segment (line template) of a polygon with a linked annotation
   // (Features/hostParts).
@@ -1001,6 +1007,9 @@ export default function SectionDrawingHelperContent() {
               ? templateBrushDuplicateS
               : templateBrushConvertS}
         </Box>
+      )}
+      {isTemplateBrush2d && hasImportedVectors && (
+        <SectionVectorBrushOptions />
       )}
       {isTemplateBrush2d && isArmedTemplateHidden && (
         <Alert severity="warning" sx={{ py: 0, fontSize: "0.8125rem" }}>

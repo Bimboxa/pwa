@@ -6,7 +6,6 @@ const DXF_SOURCE = {
   label: "DXF",
   flag: "fromDXF",
   provenanceKey: "dxf",
-  listingBaseMapIdKey: "dxfBaseMapId",
   sourceFileKey: "dxfSource",
   logSource: "dxf",
   buildRecords: buildDxfRecords,
