@@ -167,9 +167,16 @@ export default function useCloneAnnotation3d() {
     };
     const listingId = template.listingId ?? null;
     const layerId = activeLayerId ?? null;
-    // One trigger for the whole batch, dispatched after the last write.
-    const createQuietly = (row, createOptions) =>
-      createAnnotation(row, { ...createOptions, skipTriggers: true });
+    // ONE write for the whole batch: the commits only build their rows
+    // (annotations here, points in `pointsBatch`), added together in a single
+    // transaction once every copy is built — the liveQueries re-run once,
+    // whatever the number of faces / edges.
+    const pendingRows = [];
+    const pointsBatch = { rows: [], candidatesByBaseMapId: new Map() };
+    const collectRow = async (row) => {
+      pendingRows.push(row);
+      return row;
+    };
     const common = {
       baseMaps: [baseMap],
       preferredBaseMapId: baseMap.id,
@@ -178,7 +185,7 @@ export default function useCloneAnnotation3d() {
       scopeId,
       templateProps,
       layerId,
-      createAnnotationFn: createQuietly,
+      createAnnotationFn: collectRow,
       // « Conserver les points d'origine »: the copy shares the source's
       // db.points (a drag moves both, like two faces drawn on one vertex);
       // unchecked, it gets points of its own.
@@ -186,6 +193,7 @@ export default function useCloneAnnotation3d() {
       // Either way the copies of one batch share THEIR corners: two neighbor
       // faces / edges stay connected.
       batchPointIds: new Set(),
+      pointsBatch,
     };
 
     const createSurface = async (rings) => {
@@ -213,12 +221,12 @@ export default function useCloneAnnotation3d() {
         listingId,
         draftProps: templateProps,
         layerId,
-        createAnnotationFn: createQuietly,
+        createAnnotationFn: collectRow,
       });
     };
 
     let expected = 0;
-    const created = await withUndoGroup(async () => {
+    const buildCopies = async () => {
       const out = [];
       if (mode === "EDGES_TO_POLYLINES") {
         expected = edgeLines.length;
@@ -255,6 +263,19 @@ export default function useCloneAnnotation3d() {
         }
       }
       return out;
+    };
+
+    const created = await withUndoGroup(async () => {
+      const out = await buildCopies();
+      if (!out.length) return out;
+      const [first, ...siblings] = pendingRows;
+      const stored = await createAnnotation(first, {
+        pointRowsToSave: pointsBatch.rows,
+        siblingRows: siblings,
+        completeSiblingRows: true,
+        skipTriggers: true,
+      });
+      return stored ? out : [];
     });
 
     if (created.length) {

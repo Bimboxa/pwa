@@ -100,6 +100,9 @@ export async function commitDrawnFace({
   reuseExistingPoints = true,
   // Points shared by the commits of one batch (insertOrReusePoints).
   batchPointIds = null,
+  // Deferred point writes of one batch (insertOrReusePoints): the caller
+  // adds `pointsBatch.rows` with its annotations.
+  pointsBatch = null,
 }) {
   // Aborted commits are silent for the caller (null annotation) — say why in
   // the console so a "nothing happened" report is diagnosable.
@@ -284,6 +287,7 @@ export async function commitDrawnFace({
     listingId: isTemplateless ? undefined : listingId,
     reuseExistingPoints,
     batchPointIds,
+    pointsBatch,
   });
   const cuts = [];
   for (const ring of projectedHoles) {
@@ -294,6 +298,7 @@ export async function commitDrawnFace({
       listingId: isTemplateless ? undefined : listingId,
       reuseExistingPoints,
       batchPointIds,
+      pointsBatch,
     });
     cuts.push({ id: nanoid(), points: refs });
   }

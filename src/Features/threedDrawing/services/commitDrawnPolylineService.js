@@ -85,6 +85,9 @@ export async function commitDrawnPolyline({
   reuseExistingPoints = true,
   // Points shared by the commits of one batch (insertOrReusePoints).
   batchPointIds = null,
+  // Deferred point writes of one batch (insertOrReusePoints): the caller
+  // adds `pointsBatch.rows` with its annotations.
+  pointsBatch = null,
 }) {
   // Aborted commits are silent for the caller (null annotation) — say why in
   // the console so a "nothing happened" report is diagnosable.
@@ -215,6 +218,7 @@ export async function commitDrawnPolyline({
     listingId: isTemplateless ? undefined : listingId,
     reuseExistingPoints,
     batchPointIds,
+    pointsBatch,
   });
 
   const annotation = {

@@ -76,6 +76,10 @@ export default function useCreateAnnotation() {
       // are otherwise identical to this one. They are added in the SAME
       // transaction, each with its own auto-number label and mapping rels.
       const siblingRows = options?.siblingRows ?? [];
+      // completeSiblingRows: the siblings are FULL rows of their own (the
+      // copies of « Dupliquer » on several faces / edges: own points, cuts,
+      // offsets…) — nothing is inherited from this one but its author.
+      const completeSiblingRows = Boolean(options?.completeSiblingRows);
       const allocateAutoLabel = siblingRows.length
         ? createAutoNumberLabelAllocator()
         : null;
@@ -190,7 +194,13 @@ export default function useCreateAnnotation() {
               const stored = await db.annotations.get(_annotation.id);
               await db.annotations.bulkAdd(
                 siblingRows.map((sibling) => ({
-                  ...stored,
+                  ...(completeSiblingRows
+                    ? {
+                        createdBy: stored.createdBy,
+                        projectId: stored.projectId,
+                        listingId: stored.listingId,
+                      }
+                    : stored),
                   ...sibling,
                   ...(siblingLabelById.has(sibling.id)
                     ? { label: siblingLabelById.get(sibling.id) }
