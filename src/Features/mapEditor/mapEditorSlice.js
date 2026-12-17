@@ -430,6 +430,13 @@ const mapEditorInitialState = {
   loupeAspect: "SQUARE", // "SQUARE" | "LANDSCAPE" | "PORTRAIT"
   smartDetectMode: "HOVER", // "HOVER" (loupe-based, S) | "GLOBAL" (whole-plan, A) | "VECTOR" (wall vectorization, V)
   globalDetectionRunning: false, // true while the mocked global-detection async run is in flight
+  // « Ligne auto » (AUTO_LINE command, Features/vectorImport): walls read from
+  // the vectors of the base map. Session-only options of the drawing helper.
+  autoLineType: "STRIP", // "STRIP" (bande) | "POLYLINE" (ligne) — what a detected wall becomes
+  autoLineMinCm: 7, // thinnest wall read
+  autoLineMaxCm: 30, // thickest wall read
+  autoLineVisibleZoneOnly: true, // true → only the vectors of the visible zone are read
+  autoLineTemplateId: null, // template armed when the command was launched (null → annotations without template)
   wallVectorizationRequestId: 0, // bumped by the « Lancer la détection » button (CardWallVectorization); InteractionLayer runs the V vectorization on change
 
   // strip detection multi-band (used by STRIP + smart, POLYLINE_CLICK + smart)
@@ -1180,6 +1187,18 @@ export const mapEditorSlice = createSlice({
     requestWallVectorization: (state) => {
       state.wallVectorizationRequestId += 1;
     },
+    // « Ligne auto »: partial update of { type, minCm, maxCm,
+    // visibleZoneOnly, templateId }.
+    setAutoLineOptions: (state, action) => {
+      const { type, minCm, maxCm, visibleZoneOnly, templateId } =
+        action.payload ?? {};
+      if (type === "STRIP" || type === "POLYLINE") state.autoLineType = type;
+      if (Number.isFinite(minCm) && minCm > 0) state.autoLineMinCm = minCm;
+      if (Number.isFinite(maxCm) && maxCm > 0) state.autoLineMaxCm = maxCm;
+      if (typeof visibleZoneOnly === "boolean")
+        state.autoLineVisibleZoneOnly = visibleZoneOnly;
+      if (templateId !== undefined) state.autoLineTemplateId = templateId;
+    },
 
     // loupe aspect
     setLoupeAspect: (state, action) => {
@@ -1467,6 +1486,7 @@ export const {
   setSmartDetectMode,
   setGlobalDetectionRunning,
   requestWallVectorization,
+  setAutoLineOptions,
 
   // loupe aspect
   setLoupeAspect,

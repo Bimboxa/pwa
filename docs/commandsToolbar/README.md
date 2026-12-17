@@ -542,6 +542,16 @@ editors, no slice. Everything lives in `Features/offset`.
   mesh (`cutFaceAlongPathService`, `meshOnly`), anything else = a standalone
   templateless 3D polyline (`commitDrawnPolyline`).
 
+### « Ligne auto » (`AUTO_LINE`)
+
+2D only, offered while the displayed base map carries imported vectors
+(`getState` returns `NOT_OFFERED_STATE` otherwise). Arms the `AUTO_LINE`
+drawing mode and runs the detection (again at each option change, no launch
+button): the drawing helper shows the template and the options (line / band,
+thickness range, visible zone); the straight and curved walls read from the
+vectors flash in green, Space creates them in one batch. Full description:
+[`docs/baseMaps/AUTO_LINE.md`](../baseMaps/AUTO_LINE.md).
+
 ### « Fusionner les annotations » (`MERGE`)
 
 `commands/merge/` (2D + 3D, SELECTION group, no hotkey): merges the selected

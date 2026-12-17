@@ -131,6 +131,8 @@ import SectionCopyAnnotationStyleHelper from "Features/annotations/components/Se
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
 import SectionVectorBrushOptions from "Features/vectorImport/components/SectionVectorBrushOptions";
+import SectionAutoLineOptions from "Features/vectorImport/components/SectionAutoLineOptions";
+import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
 
 // Modes that select existing geometry — no smart detect needed
 const SEGMENT_SELECT_MODES = [
@@ -750,6 +752,12 @@ export default function SectionDrawingHelperContent() {
   // the hint + the count of hidden items, no loupe / smart detect.
   if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return <SectionHideAnnotationHelper />;
+  }
+
+  // « Ligne auto » armed from the commands toolbar (2D): the options of the
+  // detection of the walls drawn by the vectors of the base map.
+  if (enabledDrawingMode === AUTO_LINE_MODE) {
+    return <SectionAutoLineOptions />;
   }
 
   // « Copier le style » brush armed from ToolbarEditAnnotation (2D and 3D).

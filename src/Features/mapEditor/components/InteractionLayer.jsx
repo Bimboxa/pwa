@@ -140,7 +140,6 @@ import { setLinkingBusinessObjectId, setLinkingWorkPackageId, triggerRelsWorkPac
 import pickHostPartForBusinessObjectLinkService from 'Features/businessObjects/services/pickHostPartForBusinessObjectLinkService';
 import toggleAnnotationWorkPackageLinkService from 'Features/businessObjects/services/toggleAnnotationWorkPackageLinkService';
 import { isForeignFootprintId } from 'Features/annotations/constants/foreignFootprint';
-import { isBaseMapVectorAnnotation } from 'Features/vectorImport/utils/vectorImportSource';
 import prepareFootprintCloneSource from 'Features/annotations/utils/prepareFootprintCloneSource';
 import { createSweepAlongLineService, SWEEP_ERROR_MESSAGES } from 'Features/annotations/services/sweepAlongLineService';
 import buildAnnotationSelectionItem from 'Features/annotations/utils/buildAnnotationSelectionItem';
@@ -253,6 +252,7 @@ import getAnnotationLabelPropsFromAnnotation from 'Features/annotations/utils/ge
 import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotationLabelSelectionItem } from 'Features/annotations/utils/annotationLabelSelection';
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
+import { AUTO_LINE_MODE } from 'Features/commandsToolbar/commands/autoLine/autoLineMode';
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { fireOffsetClick } from "Features/offset/services/offsetSessionStore";
 import { COPY_ANNOTATION_STYLE_MODE } from 'Features/annotations/constants/copyAnnotationStyleMode';
@@ -423,6 +423,10 @@ const PASTE_SUPPORTED_TYPES = ["POLYGON", "POLYLINE", "STRIP", "POINT", "MARKER"
 // spike. Falls back to the legacy zoom-based pixel tolerance when the base map
 // has no scale.
 const DETECTION_WELD_TOLERANCE_M = 0.01; // 1 cm
+// Segments of the imported vectors of the base map fed to the surface
+// detection: its own cap (MAX_SEGMENTS of detectPolygonFromAnnotations).
+const SURFACE_DETECTION_VECTOR_SEGMENTS = 1500;
+
 function getDetectionTolerancePx(meterByPx, zoomK) {
   if (meterByPx > 0) return DETECTION_WELD_TOLERANCE_M / meterByPx;
   const BASE_TOLERANCE_IMG_PX = 3;
@@ -480,6 +484,9 @@ const InteractionLayer = forwardRef(({
   onTemplateBrushClick,
   onHostPartBrushClick,
   onBaseMapVectorBrushClick,
+  // pointer queries on the imported vectors of the base map
+  // (useBaseMapVectorPicker), null without displayed vectors
+  baseMapVectorPicker,
   onCopyStyleClick,
   onCommitImageDrop,
   onCommitImageFileDrop,
@@ -921,7 +928,11 @@ const InteractionLayer = forwardRef(({
   useEffect(() => {
     const handler = (e) => {
       const { strips, sourceAnnotation } = e.detail;
-      detectedSimilarStripsRef.current = { strips, sourceAnnotation };
+      // An empty result (« Ligne auto » run that found nothing) drops the
+      // previous candidates.
+      detectedSimilarStripsRef.current = strips?.length
+        ? { strips, sourceAnnotation }
+        : null;
       syncSmartDetectionPresent();
       transientDetectedStripsRef.current?.updateStrips(strips);
     };
@@ -936,6 +947,33 @@ const InteractionLayer = forwardRef(({
   // undo / redo (CTRL-Z / CTRL-SHIFT-Z)
   useUndo();
 
+  // Surface detection also closes zones with the imported vectors of the
+  // base map: the segments of its vector pack around the cursor, as thin
+  // lines (detectPolygonFromAnnotations keeps the nearest segments anyway).
+  const withBaseMapVectorSegments = (list, localPos) => {
+    const lines = baseMapVectorPickerRef.current?.getDetectionAnnotations(
+      localPos,
+      SURFACE_DETECTION_VECTOR_SEGMENTS
+    );
+    return lines?.length ? [...(list ?? []), ...lines] : list;
+  };
+
+  // Snapping also lands on the vertices of the imported vectors of the base
+  // map (walls, outlines of a DXF / SVG / PDF). Such a snap is id-less, like
+  // the corners of a RECTANGLE: it gives a position, the new point stays
+  // independent. A vertex of an annotation keeps the priority (it can be
+  // shared); a vector vertex wins over a midpoint / projection snap.
+  const withBaseMapVectorVertexSnap = (snapResult, localPos, threshold) => {
+    if (snapResult?.type === "VERTEX") return snapResult;
+    const vertex = baseMapVectorPickerRef.current?.pickVertex(
+      localPos,
+      threshold
+    );
+    return vertex
+      ? { x: vertex.x, y: vertex.y, type: "VERTEX", source: "BASE_MAP_VECTOR" }
+      : snapResult;
+  };
+
   // throttled polygon detection from annotations
   const runPolygonDetection = useMemo(() => throttle((localMousePos, currentAnnotations, currentDrawingPoints) => {
     const tolerance = getDetectionTolerancePx(
@@ -943,7 +981,7 @@ const InteractionLayer = forwardRef(({
       basePoseRef.current?.k
     );
     const result = detectPolygonFromAnnotations({
-      annotations: currentAnnotations,
+      annotations: withBaseMapVectorSegments(currentAnnotations, localMousePos),
       drawingPoints: currentDrawingPoints,
       mousePos: localMousePos,
       tolerance,
@@ -2854,8 +2892,8 @@ const InteractionLayer = forwardRef(({
   // the template.
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
-  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, ...TRANSFORM_TOOL_MODES];
+  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -3011,12 +3049,7 @@ const InteractionLayer = forwardRef(({
   // Lasso selection
   function handleLassoSelection({ annotationIds: hitAnnotationIds, selectionBox, anchorPosition }) {
     // A generated annotation of a system instance stands for its source.
-    // Imported vectors of the base map are read-only: never selected.
-    const vectorIds = new Set(
-      annotations.filter(isBaseMapVectorAnnotation).map((a) => a.id)
-    );
-    const annotationIds = resolveSystemSelectionIds(hitAnnotationIds, annotations)
-      .filter((id) => !vectorIds.has(id));
+    const annotationIds = resolveSystemSelectionIds(hitAnnotationIds, annotations);
     const buildItem = (id) => {
       const ann = annotations.find((a) => a.id === id);
       return {
@@ -4157,6 +4190,8 @@ const InteractionLayer = forwardRef(({
   useEffect(() => {
     onHostPartBrushClickRef.current = onHostPartBrushClick;
   }, [onHostPartBrushClick]);
+  const baseMapVectorPickerRef = useRef(baseMapVectorPicker);
+  baseMapVectorPickerRef.current = baseMapVectorPicker;
   const onBaseMapVectorBrushClickRef = useRef(onBaseMapVectorBrushClick);
   useEffect(() => {
     onBaseMapVectorBrushClickRef.current = onBaseMapVectorBrushClick;
@@ -6212,6 +6247,20 @@ const InteractionLayer = forwardRef(({
             return;
           }
 
+          // AUTO_LINE (« Ligne auto »): Escape first drops the flashing
+          // candidates, then leaves the mode.
+          if (enabledDrawingMode === AUTO_LINE_MODE) {
+            if (detectedSimilarStripsRef.current) {
+              detectedSimilarStripsRef.current = null;
+              transientDetectedStripsRef.current?.clear();
+              syncSmartDetectionPresent();
+            } else {
+              dispatch(setEnabledDrawingMode(null));
+            }
+            e.stopPropagation();
+            return;
+          }
+
           // COPY_ANNOTATION_STYLE: Escape only leaves the brush, the
           // selection (its source annotation) is kept.
           if (enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {
@@ -7579,6 +7628,9 @@ const InteractionLayer = forwardRef(({
     // (its label chip hides it too), a click on empty does nothing; the mode
     // stays armed. Draggable nodes never reach here: handleMouseUp's
     // pending-click path hides them (clickOnly in this mode).
+    // --- AUTO_LINE (« Ligne auto »): the detection is launched from the
+    // drawing helper, a click on the plan does nothing.
+    if (enabledDrawingMode === AUTO_LINE_MODE) return;
     if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
@@ -7623,24 +7675,18 @@ const InteractionLayer = forwardRef(({
       const annotation = nodeId
         ? annotations?.find((a) => a.id === nodeId)
         : null;
-      // Imported vector of the base map (DXF / SVG): reference data, never
+      // Imported vector of the base map (DXF / SVG…) outlined under the
+      // cursor by LayerBaseMapVectorBrushHover: reference data, never
       // converted — the click creates the annotation(s) of the armed template
-      // on it, in both target modes (false = a part of an annotation is
-      // outlined in « Partie » mode: that part is the target).
-      if (
-        annotation &&
-        isBaseMapVectorAnnotation(annotation) &&
-        onBaseMapVectorBrushClickRef.current?.(
-          annotation,
-          toLocalCoords(worldPos)
-        )
-      )
-        return;
+      // on it, in both target modes (false = no vector under the cursor, or a
+      // part of an annotation is outlined in « Partie » mode: that part is
+      // the target). An annotation under the cursor keeps the priority.
+      if (!annotation && onBaseMapVectorBrushClickRef.current?.()) return;
       // « Partie » target: the click paints the part outlined by
       // HostPartBrushHoverLayer (true = handled, whatever is under it).
       if (onHostPartBrushClickRef.current?.()) return;
       if (!nodeId || isForeignFootprintId(nodeId)) return;
-      if (!annotation || isBaseMapVectorAnnotation(annotation)) return;
+      if (!annotation) return;
       if (
         !templateBrushDuplicateTargetRef.current &&
         !permissions.canEditAnnotation(annotation.id)
@@ -8260,7 +8306,10 @@ const InteractionLayer = forwardRef(({
           if (controller.signal.aborted) return;
 
           const result = detectPolygonFromAnnotations({
-            annotations: annotations || [],
+            annotations: withBaseMapVectorSegments(
+              annotations || [],
+              outlineLocalPos
+            ),
             drawingPoints: [],
             mousePos: outlineLocalPos,
             tolerance,
@@ -9337,7 +9386,11 @@ const InteractionLayer = forwardRef(({
           })),
         }));
 
-        const snapResult = getBestSnap(localPos, annotationsExcludingDragPoint, snapThreshold, { vertex: true, midpoint: true, projection: true });
+        const snapResult = withBaseMapVectorVertexSnap(
+          getBestSnap(localPos, annotationsExcludingDragPoint, snapThreshold, { vertex: true, midpoint: true, projection: true }),
+          localPos,
+          snapThreshold
+        );
 
         if (snapResult?.type === "VERTEX") {
           currentSnapRef.current = snapResult;
@@ -9661,6 +9714,10 @@ const InteractionLayer = forwardRef(({
         ...snapModes,
         guideLineSegmentFilter,
       });
+      // while drawing: the vertices of the imported vectors of the base map
+      if (enabledDrawingMode && snapModes.vertex !== false) {
+        snapResult = withBaseMapVectorVertexSnap(snapResult, localPos, snapThreshold);
+      }
 
       if (snapResult) {
         currentSnapRef.current = snapResult;
@@ -10551,6 +10608,13 @@ const InteractionLayer = forwardRef(({
         return;
       }
 
+      // « Ligne auto » armed: a click on an annotation does nothing.
+      if (enabledDrawingMode === AUTO_LINE_MODE) {
+        if (tooltipData) setTooltipData(null);
+        handleAnnotationDragEnd();
+        return;
+      }
+
       // « Masquer l'annotation » armed: the click hides the annotation (a
       // label chip hides its annotation) instead of selecting it.
       if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
@@ -10848,6 +10912,7 @@ const InteractionLayer = forwardRef(({
       enabledDrawingModeRef.current === "CHANGE_STYLE" ||
       enabledDrawingModeRef.current === OFFSET_MODE ||
       enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+      enabledDrawingModeRef.current === AUTO_LINE_MODE ||
       enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE
     ) {
       resizeHandle = null;
@@ -11157,6 +11222,8 @@ const InteractionLayer = forwardRef(({
         enabledDrawingModeRef.current === OFFSET_MODE ||
         // « Masquer l'annotation »: the click hides, never moves
         enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+        // « Ligne auto »: nothing moves while the detection is armed
+        enabledDrawingModeRef.current === AUTO_LINE_MODE ||
         // « Copier le style »: the click applies the style, never moves
         enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE;
 

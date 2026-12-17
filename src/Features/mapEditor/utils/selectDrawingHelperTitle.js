@@ -5,6 +5,7 @@ import selectTransformToolTitle from "Features/annotationTransform/utils/selectT
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
+import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import {
@@ -51,6 +52,8 @@ export default function selectDrawingHelperTitle(s) {
   if (s.mapEditor.enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return "Masquer l'annotation";
   }
+  // « Ligne auto » command (2D editor, base map with vectors).
+  if (s.mapEditor.enabledDrawingMode === AUTO_LINE_MODE) return "Ligne auto";
   // « Offset » command (2D and 3D editors).
   if (s.mapEditor.enabledDrawingMode === OFFSET_MODE) return "Offset";
   if (s.mapEditor.enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {

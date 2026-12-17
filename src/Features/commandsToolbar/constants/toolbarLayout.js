@@ -162,6 +162,9 @@ const DEFAULT_SECTIONS = [
         commandKeys: ["TOGGLE_CLOSE_LINE", "ANCHOR", "DETECT_SIMILAR_STRIPS"],
       },
       "FLIP_STRIP",
+      // « Ligne auto »: walls read from the vectors of the base map (the
+      // command hides itself on a base map without vectors)
+      "AUTO_LINE",
       // « Contours » stands alone, always visible next to the walls group
       "CONTOURS",
       {
