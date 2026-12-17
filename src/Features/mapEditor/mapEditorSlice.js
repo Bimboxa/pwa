@@ -87,6 +87,13 @@ const mapEditorInitialState = {
   // less than the wireframe crease angle) are neither picked nor painted
   // (selectMeshBrushMinFoldDeg).
   meshBrushIgnoreSoftEdges: true,
+  // « Pinceau » (3D, edges) with « Créer une annotation »: what an edge
+  // becomes — "POLYLINE" (a line) or "STRIP" (a band along the edge, of the
+  // armed template's width) — and, for a band, its side (1: left of travel,
+  // -1: right; hotkey S flips it, the hover previews it). Choosing "STRIP"
+  // turns « Créer une annotation » on: a paint row cannot carry a band.
+  meshBrushEdgeAnnotationType: "POLYLINE",
+  meshBrushStripOrientation: 1,
   // « Pinceau » (3D, facets): a click paints EVERY bare face of the host
   // annotation at once (one side per face, faces already painted left
   // alone); a click on a face carrying the armed template removes all of
@@ -568,6 +575,14 @@ export const mapEditorSlice = createSlice({
     },
     setMeshBrushIgnoreSoftEdges: (state, action) => {
       state.meshBrushIgnoreSoftEdges = Boolean(action.payload);
+    },
+    setMeshBrushEdgeAnnotationType: (state, action) => {
+      const isStrip = action.payload === "STRIP";
+      state.meshBrushEdgeAnnotationType = isStrip ? "STRIP" : "POLYLINE";
+      if (isStrip) state.meshBrushCreateAnnotation = true;
+    },
+    setMeshBrushStripOrientation: (state, action) => {
+      state.meshBrushStripOrientation = action.payload < 0 ? -1 : 1;
     },
     setSurfaceLayoutOverlap: (state, action) => {
       state.surfaceLayoutOverlap = Boolean(action.payload);
@@ -1264,6 +1279,8 @@ export const {
   setMeshBrushPartMode,
   setMeshBrushCreateAnnotation,
   setMeshBrushIgnoreSoftEdges,
+  setMeshBrushEdgeAnnotationType,
+  setMeshBrushStripOrientation,
   setSurfaceLayoutOverlap,
   setSurfaceLayoutCorner,
   setSurfaceLayoutRotated,

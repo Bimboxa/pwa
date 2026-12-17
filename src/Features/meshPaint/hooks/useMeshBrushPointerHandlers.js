@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useRef } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
-import { Vector3 } from "three";
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+} from "three";
 
 import { setNewAnnotation } from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
-import { setEnabledDrawingMode } from "Features/mapEditor/mapEditorSlice";
+import {
+  setEnabledDrawingMode,
+  setMeshBrushStripOrientation,
+} from "Features/mapEditor/mapEditorSlice";
 
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 import {
+  selectIsMeshBrushStripMode,
   selectMeshBrushMinFoldDeg,
   selectMeshBrushPartType,
   selectMeshBrushTemplateId,
@@ -21,6 +33,7 @@ import useMeshPaints from "Features/meshPaint/hooks/useMeshPaints";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 
 import { OwnershipError } from "App/db/ownership";
+import { getStripDistancePx } from "Features/geometry/utils/getStripePolygons";
 import { buildMesh3dEdgeLines } from "Features/annotationMesh3d/services/pickMesh3dEdge";
 import {
   BRUSH_DRAG_PX,
@@ -41,6 +54,7 @@ import getMeshBrushAllPartsPlan from "Features/meshPaint/services/getMeshBrushAl
 import { createMeshBrushPicker } from "Features/meshPaint/services/meshBrushPick";
 import classifyMeshBrushLocalPart, {
   BRUSH_2D_KIND,
+  BRUSH_2D_REASON,
 } from "Features/meshPaint/utils/classifyMeshBrushLocalPart";
 import clipPaintGeometry from "Features/meshPaint/utils/clipPaintGeometry";
 import findMeshPaintMatches from "Features/meshPaint/utils/findMeshPaintMatches";
@@ -50,6 +64,7 @@ import {
   PAINT_REFUSAL,
   getPaintRefusalLabel,
 } from "Features/meshPaint/utils/getPaintHostRefusal";
+import { buildBrushStripRails } from "Features/meshPaint/utils/meshBrushStrip";
 import { canTemplatePaint } from "Features/meshPaint/utils/meshBrushTools";
 import { paintGeometryToLocal } from "Features/meshPaint/utils/meshPaintFrame";
 import planPaintToggle from "Features/meshPaint/utils/planPaintToggle";
@@ -70,6 +85,9 @@ const FACE_PREVIEW_STYLE = {
 };
 const PREVIEW_FACE_LIFT_M = 2 * PAINT_FACE_LIFT_M;
 const PREVIEW_EDGE_WIDTH_PX = PAINT_EDGE_WIDTH_PX + 2;
+// Band mode: light fill of the band a click creates, and its outline.
+const STRIP_PREVIEW_OPACITY = 0.35;
+const STRIP_PREVIEW_OUTLINE_PX = 2;
 
 const isLive = (row) => Boolean(row) && !row.deletedAt;
 
@@ -117,6 +135,12 @@ function disposeObject(object) {
 //   3D »); a thick wall facet without a floor polygon at its foot gets a
 //   toaster, nothing else, and so does a part whose annotation already
 //   exists (same template at the same place: no duplicate, no paint either);
+// - band mode (selectIsMeshBrushStripMode: edge brush, « Créer une
+//   annotation », type « Bande »): a bare edge becomes a STRIP annotation
+//   along it — the helper reads « Bande », the band is previewed (light fill)
+//   on the side of mapEditor.meshBrushStripOrientation and S flips that
+//   side; a sloped edge is accepted, a vertical one refused (VERTICAL_EDGE:
+//   no band, no paint either);
 // - host too dense for the part index (an imported heavy model,
 //   target.dense): its facets ALWAYS become an annotation, whatever the
 //   switch; « Peindre toutes les faces » is refused on it (TOO_DENSE);
@@ -138,7 +162,7 @@ function disposeObject(object) {
 //   host (« Retirer tout »); committed by commitMeshBrushAllPartsService in
 //   one undo step;
 // - the orbit pivot follows the cursor on press (like the selection mode);
-// - Escape (outside fields) leaves the brush.
+// - Escape (outside fields) leaves the brush; S flips the band (band mode).
 export default function useMeshBrushPointerHandlers() {
   const dispatch = useDispatch();
 
@@ -188,6 +212,11 @@ export default function useMeshBrushPointerHandlers() {
     isEdgeBrush && edgeScopeMode === EDGE_SCOPE_MODES.CONTINUOUS
       ? "LOOP"
       : "ANNOTATION";
+  // Band mode: a bare edge becomes a STRIP on this side (S flips it).
+  const stripMode = useSelector(selectIsMeshBrushStripMode);
+  const stripOrientation = useSelector(
+    (s) => s.mapEditor.meshBrushStripOrientation
+  );
   const templateProps = useSelector((s) => s.annotations.newAnnotation);
   const baseMaps = useBaseMaps()?.value;
   const createAnnotation = useCreateAnnotation();
@@ -253,6 +282,8 @@ export default function useMeshBrushPointerHandlers() {
       createAsAnnotation,
       paintAllParts,
       allPartsScope,
+      stripMode,
+      stripOrientation,
       templateProps,
       baseMaps,
       createAnnotation,
@@ -270,6 +301,8 @@ export default function useMeshBrushPointerHandlers() {
     createAsAnnotation,
     paintAllParts,
     allPartsScope,
+    stripMode,
+    stripOrientation,
     templateProps,
     baseMaps,
     createAnnotation,
@@ -288,6 +321,8 @@ export default function useMeshBrushPointerHandlers() {
     createAsAnnotation,
     paintAllParts,
     allPartsScope,
+    stripMode,
+    stripOrientation,
   ]);
 
   useEffect(() => {
@@ -446,6 +481,8 @@ export default function useMeshBrushPointerHandlers() {
           action: allParts.action,
           allParts,
           creates: null,
+          // Band mode: the bare edges become bands (previewed).
+          strip: Boolean(data.stripMode) && target.kind === "HOST",
           replacedLabel,
         };
       }
@@ -460,15 +497,29 @@ export default function useMeshBrushPointerHandlers() {
         target.kind === "HOST" &&
         action === "ADDED"
       ) {
-        const is2d =
-          classifyMeshBrushLocalPart(target.partType, target.localGeometry, {
+        const plan = classifyMeshBrushLocalPart(
+          target.partType,
+          target.localGeometry,
+          {
             isThickWallHost: isShrinkableAnnotation(
               sceneManager.annotationsManager?.getAnnotationSource?.(
                 target.hostId
               )
             ),
-          }).kind !== BRUSH_2D_KIND.PAINT;
-        if (is2d) creates = "2D";
+            asStrip: Boolean(data.stripMode),
+          }
+        );
+        // Band mode: a vertical edge has no band, and is not painted as a
+        // line instead.
+        if (plan.reason === BRUSH_2D_REASON.VERTICAL_EDGE) {
+          return {
+            kind: "REFUSED",
+            reason: PAINT_REFUSAL.VERTICAL_EDGE,
+            previewKey: `R:${PAINT_REFUSAL.VERTICAL_EDGE}`,
+          };
+        }
+        if (plan.kind === BRUSH_2D_KIND.STRIP_2D) creates = "STRIP";
+        else if (plan.kind !== BRUSH_2D_KIND.PAINT) creates = "2D";
         else if (target.partType === MESH_PAINT_PART_TYPES.FACE)
           creates = "MESH";
       }
@@ -558,11 +609,106 @@ export default function useMeshBrushPointerHandlers() {
         domElement: dom,
       });
       const clippingManager = sceneManager.clippingManager;
-      line.material.clippingPlanes =
+      const clippingPlanes =
         clippingManager?.enabled && clippingManager.planes?.length
           ? clippingManager.planes
           : null;
-      return line;
+      line.material.clippingPlanes = clippingPlanes;
+
+      const band = buildStripBands(target, color, matrix, clippingPlanes);
+      if (!band) return line;
+      const object = new Group();
+      object.add(band, line);
+      return object;
+    }
+
+    // Band mode: the bands a click creates along the previewed bare edges —
+    // light fill + outline of the far edge and of both ends (the edge itself
+    // is the preview line), on the side of the current strip orientation.
+    // Null when the click creates no band.
+    function buildStripBands(target, color, matrix, clippingPlanes) {
+      const data = dataRef.current;
+      let edges = null;
+      if (target.allParts) {
+        if (target.strip && target.allParts.action !== "REMOVED") {
+          // The clicked edge keeps the paint semantics when it replaces one.
+          edges = target.allParts.add
+            .filter((_, i) => i > 0 || target.allParts.action === "ADDED")
+            .map((item) => item.localGeometry);
+        }
+      } else if (target.creates === "STRIP") {
+        edges = [target.localGeometry];
+      }
+      if (!edges?.length) return null;
+      const meterByPx = getMeshPaintMetrics(
+        sceneManager.imagesManager?.baseMapsMap?.[target.baseMapId]
+      )?.meterByPx;
+      if (!meterByPx) return null;
+      const distancePx = getStripDistancePx(
+        { ...data.templateProps, stripOrientation: data.stripOrientation },
+        meterByPx
+      );
+
+      const positions = [];
+      const indices = [];
+      const outline = [];
+      const v = new Vector3();
+      const toWorld = (p) => {
+        v.set(p.x, p.y, p.z).applyMatrix4(matrix);
+        return [v.x, v.y, v.z];
+      };
+      for (const edge of edges) {
+        const rails = buildBrushStripRails({
+          points: edge?.points,
+          meterByPx,
+          distancePx,
+        });
+        if (!rails) continue;
+        const a = rails.railA.map(toWorld);
+        const b = rails.railB.map(toWorld);
+        const base = positions.length / 3;
+        for (let i = 0; i < a.length; i++) {
+          positions.push(...a[i], ...b[i]);
+          if (i === a.length - 1) break;
+          const k = base + 2 * i;
+          indices.push(k, k + 1, k + 3, k, k + 3, k + 2);
+          outline.push(...b[i], ...b[i + 1]);
+        }
+        outline.push(...a[0], ...b[0], ...a[a.length - 1], ...b[b.length - 1]);
+      }
+      if (!indices.length) return null;
+
+      const geometry = new BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new Float32BufferAttribute(positions, 3)
+      );
+      geometry.setIndex(indices);
+      // Seen through the host: the band may run inside it.
+      const fill = new Mesh(
+        geometry,
+        new MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: STRIP_PREVIEW_OPACITY,
+          side: DoubleSide,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+          clippingPlanes,
+        })
+      );
+      fill.renderOrder = 997;
+      fill.raycast = () => {};
+      const outlineLine = buildMesh3dEdgeLines(outline, {
+        color,
+        linewidth: STRIP_PREVIEW_OUTLINE_PX,
+        domElement: dom,
+      });
+      outlineLine.material.clippingPlanes = clippingPlanes;
+      const group = new Group();
+      group.add(fill, outlineLine);
+      return group;
     }
 
     function applyPreview(target) {
@@ -575,7 +721,11 @@ export default function useMeshBrushPointerHandlers() {
       const key = actionable
         ? `${target.previewKey}|${target.action}|${target.creates ?? ""}|${
             target.allParts ? `ALL${target.allParts.generation}` : ""
-          }|${color}`
+          }|${color}|${
+            target.strip || target.creates === "STRIP"
+              ? `S${dataRef.current.stripOrientation}`
+              : ""
+          }`
         : null;
       if (key === preview.key) return;
       disposePreview();
@@ -610,7 +760,11 @@ export default function useMeshBrushPointerHandlers() {
         tone = "REPLACE";
       } else if (target.creates) {
         label =
-          target.creates === "MESH" ? "Annotation mesh 3D" : "Annotation 2D";
+          target.creates === "MESH"
+            ? "Annotation mesh 3D"
+            : target.creates === "STRIP"
+              ? "Bande"
+              : "Annotation 2D";
         tone = "CREATE_2D";
       } else {
         label = target.allParts ? "Peindre tout" : "Peindre";
@@ -669,6 +823,8 @@ export default function useMeshBrushPointerHandlers() {
               templateProps: data.templateProps,
               baseMaps: data.baseMaps || [],
               createAnnotationFn: data.createAnnotation,
+              asStrip: Boolean(data.stripMode),
+              stripOrientation: data.stripOrientation,
             });
             if (!result?.action && result?.reason === "TOO_MANY_PARTS") {
               dispatch(
@@ -685,7 +841,11 @@ export default function useMeshBrushPointerHandlers() {
                 setToaster({
                   message: `${n} ${noun}${n > 1 ? "s" : ""} non peinte${
                     n > 1 ? "s" : ""
-                  } : pas de sol au pied, ou annotation de ce gabarit déjà en place`,
+                  } : ${
+                    data.stripMode
+                      ? "arête verticale (pas de bande)"
+                      : "pas de sol au pied"
+                  }, ou annotation de ce gabarit déjà en place`,
                   severity: "warning",
                 })
               );
@@ -706,6 +866,8 @@ export default function useMeshBrushPointerHandlers() {
             templateProps: data.templateProps,
             baseMaps: data.baseMaps || [],
             createAnnotationFn: data.createAnnotation,
+            asStrip: Boolean(data.stripMode),
+            stripOrientation: data.stripOrientation,
           });
           if (!result?.action && result?.reason === "NO_GROUND") {
             dispatch(
@@ -801,8 +963,20 @@ export default function useMeshBrushPointerHandlers() {
     }
 
     function onKeyDown(e) {
-      if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditableTarget(e.target)) return;
+      // S (band mode): flips the side of the band — the preview follows.
+      if ((e.key === "s" || e.key === "S") && dataRef.current.stripMode) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        const next = (dataRef.current.stripOrientation ?? 1) < 0 ? 1 : -1;
+        // The ref only syncs one render later.
+        dataRef.current.stripOrientation = next;
+        dispatch(setMeshBrushStripOrientation(next));
+        return;
+      }
+      if (e.key !== "Escape") return;
       dispatch(setEnabledDrawingMode(null));
       dispatch(setNewAnnotation({}));
     }

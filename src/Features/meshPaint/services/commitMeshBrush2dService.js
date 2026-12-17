@@ -11,10 +11,12 @@ import { isShrinkableAnnotation } from "Features/meshPaint/services/ensureUnshru
 import buildWallBandAnnotationFields from "Features/meshPaint/utils/buildWallBandAnnotationFields";
 import classifyMeshBrushLocalPart, {
   BRUSH_2D_KIND,
+  BRUSH_2D_REASON,
 } from "Features/meshPaint/utils/classifyMeshBrushLocalPart";
 import findSamePlace2dAnnotationService from "Features/meshPaint/services/findSamePlace2dAnnotationService";
 import getMeshPaintMetrics from "Features/meshPaint/utils/getMeshPaintMetrics";
 import matchWallFaceToGroundPolygons from "Features/meshPaint/utils/matchWallFaceToGroundPolygons";
+import { alignEdgeDirection } from "Features/meshPaint/utils/meshBrushStrip";
 import { commitDrawnFace } from "Features/threedDrawing/services/commitDrawnFaceService";
 import { commitDrawnPolyline } from "Features/threedDrawing/services/commitDrawnPolylineService";
 import insertOrReusePoints from "Features/threedDrawing/services/insertOrReusePoints";
@@ -34,6 +36,12 @@ import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnn
 //   FACE_2D     commitDrawnFace (PARALLEL polygon with cuts,
 //               exact vertical band, oblique polygon) → else FALLBACK.
 //   POLYLINE_2D commitDrawnPolyline (horizontal edge) → else FALLBACK.
+//   STRIP_2D    band mode (`asStrip`, edges only): commitDrawnPolyline with a
+//               STRIP draft — the edge (horizontal or sloped) is the stored
+//               edge of the band, `stripOrientation` its side as previewed
+//               on hover (the re-detected edge is first turned to run like
+//               `referenceGeometry`, the hovered one). A vertical edge has
+//               no band → NO_BAND (nothing written, no paint row either).
 //   PAINT       FALLBACK (curved / multi-polygon facet, sloped edge).
 //
 // Duplicate guard (every kind): before anything is written, the plan is
@@ -50,12 +58,14 @@ import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnn
 //
 // Returns { status: "CREATED", annotationIds }
 //       | { status: "NO_GROUND" }
+//       | { status: "NO_BAND" }
 //       | { status: "DUPLICATE", duplicateOfId }
 //       | { status: "FALLBACK", reason }.
 
 export const BRUSH_2D_STATUS = Object.freeze({
   CREATED: "CREATED",
   NO_GROUND: "NO_GROUND",
+  NO_BAND: "NO_BAND",
   DUPLICATE: "DUPLICATE",
   FALLBACK: "FALLBACK",
 });
@@ -79,6 +89,10 @@ export default async function commitMeshBrush2dService({
   baseMaps,
   projectId,
   createAnnotationFn = null,
+  // Band mode of the edge brush.
+  asStrip = false,
+  stripOrientation = 1,
+  referenceGeometry = null,
 }) {
   const sceneManager = editor?.sceneManager;
   const imagesManager = sceneManager?.imagesManager;
@@ -93,8 +107,13 @@ export default async function commitMeshBrush2dService({
   const source = annotationsManager?.getAnnotationSource?.(hostId) ?? host;
   const plan = classifyMeshBrushLocalPart(partType, localGeometry, {
     isThickWallHost: isShrinkableAnnotation(source),
+    asStrip,
   });
-  if (plan.kind === BRUSH_2D_KIND.PAINT) return fallback(plan.reason);
+  if (plan.kind === BRUSH_2D_KIND.PAINT) {
+    return plan.reason === BRUSH_2D_REASON.VERTICAL_EDGE
+      ? { status: BRUSH_2D_STATUS.NO_BAND }
+      : fallback(plan.reason);
+  }
 
   const listingId = template.listingId ?? templateProps.listingId ?? null;
   const layerId = host?.layerId ?? null;
@@ -175,10 +194,26 @@ export default async function commitMeshBrush2dService({
         : fallback(reason ?? "NO_2D_ENCODING");
     });
   } else {
-    const points = localGeometry.points || [];
+    const isStrip = plan.kind === BRUSH_2D_KIND.STRIP_2D;
+    // The side of a band is relative to the travel direction of its edge.
+    const points = isStrip
+      ? alignEdgeDirection(
+          localGeometry.points || [],
+          referenceGeometry?.points
+        )
+      : localGeometry.points || [];
     const vertices = (plan.closeLine ? points.slice(0, -1) : points).map(
       toWorld
     );
+    // The line type is the brush's choice, not the armed draft's (a brush
+    // armed from a band tool keeps a STRIP draft).
+    const lineTemplateProps = isStrip
+      ? {
+          ...templateProps,
+          type: "STRIP",
+          stripOrientation: stripOrientation < 0 ? -1 : 1,
+        }
+      : { ...templateProps, type: "POLYLINE" };
     result = await withUndoGroup(async () => {
       const { annotation, reason } = await commitDrawnPolyline({
         verticesInOrder: vertices,
@@ -186,6 +221,7 @@ export default async function commitMeshBrush2dService({
         ignoreTemplateHeight: true,
         checkBeforeCommit,
         ...common,
+        templateProps: lineTemplateProps,
       });
       if (annotation)
         return {
