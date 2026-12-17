@@ -6,6 +6,7 @@ import {
   ButtonBase,
   Divider,
   Popover,
+  Slider,
   Typography,
   IconButton,
   Menu,
@@ -92,6 +93,7 @@ export default function ToolbarDrawingDraft() {
   const paintS = "Peindre avec";
   const convertS = "Convertir avec";
   const duplicateS = "Dupliquer avec";
+  const opacityS = "Opacité";
 
   // state
 
@@ -293,6 +295,18 @@ export default function ToolbarDrawingDraft() {
         (tools.find((t) => (t.drawingMode ?? t.key) === enabledDrawingMode)
           ?.key ?? enabledDrawingMode);
 
+  // Opacity row of the colour popover: the line / fill opacity of the draft,
+  // when its shape carries one and the template does not lock it.
+  const opacityField = isFreeText
+    ? null
+    : isStrokeColor
+      ? "strokeOpacity"
+      : "fillOpacity";
+  const draftOpacity = opacityField ? newAnnotation?.[opacityField] : null;
+  const showOpacity =
+    typeof draftOpacity === "number" && !isFieldOverridden(opacityField);
+  const opacityPct = showOpacity ? Math.round(draftOpacity * 100) : 100;
+
   const colorPopoverTitle = isFreeText
     ? "Couleur du texte"
     : isStrokeColor
@@ -363,6 +377,12 @@ export default function ToolbarDrawingDraft() {
   function handleColorChange(hex) {
     dispatch(setNewAnnotation({ ...newAnnotation, [colorField]: hex }));
     rememberDraftProps({ [colorField]: hex });
+  }
+
+  function handleOpacityChange(pct) {
+    const next = { [opacityField]: pct / 100 };
+    dispatch(setNewAnnotation({ ...newAnnotation, ...next }));
+    rememberDraftProps(next);
   }
 
   // "Dessin" tool: switch the annotation type without leaving the draw. The
@@ -693,7 +713,33 @@ export default function ToolbarDrawingDraft() {
           color={color}
           onColorChange={handleColorChange}
           onClose={() => setColorAnchorEl(null)}
-        />
+        >
+          {showOpacity && (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ minWidth: 52 }}
+              >
+                {opacityS}
+              </Typography>
+              <Slider
+                size="small"
+                value={opacityPct}
+                min={0}
+                max={100}
+                onChange={(e, v) => handleOpacityChange(v)}
+                sx={{ flex: 1, color: "primary.main" }}
+              />
+              <Typography
+                variant="caption"
+                sx={{ fontWeight: "bold", minWidth: 34, textAlign: "right" }}
+              >
+                {opacityPct}%
+              </Typography>
+            </Box>
+          )}
+        </ColorPickerContent>
       </Popover>
     </PaperEditorBottomToolbar>
   );

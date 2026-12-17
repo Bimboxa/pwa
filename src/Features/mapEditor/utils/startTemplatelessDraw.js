@@ -43,11 +43,31 @@ export function resolveActiveToolForShape(
   return pickDrawingTool(tools, [selectedToolKey]);
 }
 
-export function getTemplatelessDraft(drawingShape, rememberedProps) {
+// Default stroke opacity of the lines DRAWN by the user without template
+// (« Dessin » commands, pencil, offset): slightly see-through so the base map
+// stays readable underneath. The surfaces already default to a 0.8 fill
+// (drawingShapeConfig). Generated traces (sections, vectorization) keep 1.
+export const TEMPLATELESS_DRAWN_LINE_OPACITY = 0.8;
+
+// options.drawn: the draft is drawn by the user (a « Dessin » command) — its
+// line gets TEMPLATELESS_DRAWN_LINE_OPACITY instead of the shape default,
+// unless the user picked another opacity in the toolbar (remembered props).
+export function getTemplatelessDraft(
+  drawingShape,
+  rememberedProps,
+  { drawn = false } = {}
+) {
   const draft = getNewAnnotationPropsFromAnnotationTemplate(
     { drawingShape },
     rememberedProps
   );
+  if (
+    drawn &&
+    draft.drawingShape === "POLYLINE" &&
+    rememberedProps?.strokeOpacity === undefined
+  ) {
+    draft.strokeOpacity = TEMPLATELESS_DRAWN_LINE_OPACITY;
+  }
   delete draft.annotationTemplateId;
   delete draft.listingId;
   Object.assign(draft, getImagePickDraftProps(drawingShape, draft));
@@ -91,7 +111,8 @@ export default function startTemplatelessDraw(
 
   const draft = getTemplatelessDraft(
     shape,
-    state.mapEditor.draftPropsByTemplateId?.[key]
+    state.mapEditor.draftPropsByTemplateId?.[key],
+    { drawn: true }
   );
   const locate = options.locate;
   if (locate?.businessObjectId && locate?.listingId) {

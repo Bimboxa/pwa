@@ -33,7 +33,8 @@ export default function startPencilDraw(
 
   const draft = getTemplatelessDraft(
     PENCIL_DRAWING_SHAPE,
-    state.mapEditor.draftPropsByTemplateId?.[PENCIL_SESSION_KEY]
+    state.mapEditor.draftPropsByTemplateId?.[PENCIL_SESSION_KEY],
+    { drawn: true }
   );
   draft.isPencil = true;
 
