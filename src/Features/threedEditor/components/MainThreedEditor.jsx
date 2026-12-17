@@ -300,9 +300,8 @@ import {
   getSelectedMesh3dParts,
   isMesh3dFaceSelected,
 } from "Features/annotationMesh3d/utils/mesh3dPartIds";
-import getMesh3dComponentParts, {
-  getMesh3dFacesEdges,
-} from "Features/annotationMesh3d/utils/getMesh3dComponentParts";
+import { getMesh3dFacesEdges } from "Features/annotationMesh3d/utils/getMesh3dComponentParts";
+import getMesh3dFacesBorderParts from "Features/annotationMesh3d/utils/getMesh3dFacesBorderParts";
 import useMoveBaseMapPointerHandlers from "Features/threedBaseMapMove/hooks/useMoveBaseMapPointerHandlers";
 import MoveBaseMapOverlayThreed from "Features/threedBaseMapMove/components/MoveBaseMapOverlayThreed";
 import MoveBaseMapToolbarThreed from "Features/threedBaseMapMove/components/MoveBaseMapToolbarThreed";
@@ -2460,10 +2459,12 @@ export default function MainThreedEditor() {
 
       const intersects = raycastScene(event, rect);
 
-      // Double-click on a face of an annotation: selects the whole connected
-      // block of that face — its faces AND their edges (no camera move;
-      // shift+click then removes / adds parts). The two clicks already
-      // selected the annotation, then that face. A mesh annotation reads the
+      // Double-click on a face of an annotation: adds the edges bounding that
+      // face to the selection — the face AND its own edges, not its
+      // neighbors (no camera move; shift+click then removes / adds parts).
+      // The two clicks already selected the annotation, then that face — or
+      // the facets of its smooth surface, kept together with their rim
+      // (getMesh3dFacesBorderParts). A mesh annotation reads the
       // face from the hit mesh, a surface host (lathe, shell: applySurfaceCuts
       // tags its pieces) its piece from the hit mesh — a piece has no edges
       // to select with it —, a regular one from the conversion of its
@@ -2516,7 +2517,15 @@ export default function MainThreedEditor() {
           }
         }
         if (faceIndex >= 0 || pieceId) {
-          const selected = store.getState().selection.selectedItems;
+          const { selectedItems: selected, selectedPartIds } =
+            store.getState().selection;
+          // Read before the selection below: the faces the clicks selected.
+          const selectedFaceIndices =
+            selected.length === 1 && selected[0].id === nodeId
+              ? getSelectedMesh3dParts(selected[0], selectedPartIds)
+                  .filter((part) => part.partType === MESH3D_FACE_PART)
+                  .map((part) => part.faceIndex)
+              : [];
           if (selected.length !== 1 || selected[0].id !== nodeId) {
             dispatch(
               setSelectedItem({
@@ -2543,7 +2552,11 @@ export default function MainThreedEditor() {
               dispatch,
               annotationId: nodeId,
               faceIndex,
-              ...getMesh3dComponentParts(facesEdges, faceIndex),
+              ...getMesh3dFacesBorderParts(
+                facesEdges,
+                faceIndex,
+                selectedFaceIndices
+              ),
             });
           }
           dispatch(clearSubSelection());

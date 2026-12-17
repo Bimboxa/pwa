@@ -136,12 +136,12 @@ export function selectMesh3dEdgeChain({
   });
 }
 
-// Selects the whole connected block of a face (double-click on a face): all
-// its faces and all their edges (getMesh3dComponentParts). The clicked face
-// is the representative part, the others join it in the multi selection.
-// Shift+click then removes / adds any of them (selectMesh3dPart, additive).
+// Selects a face with the edges bounding it (double-click on a face,
+// getMesh3dFacesBorderParts). The clicked face is the representative part,
+// the others join it in the multi selection. Shift+click then removes / adds
+// any of them (selectMesh3dPart, additive).
 //
-// faceIndices / edges: the block's faces and its edges as vertex pairs.
+// faceIndices / edges: the faces and their edges as vertex pairs.
 export function selectMesh3dComponent({
   dispatch,
   annotationId,
