@@ -35,6 +35,7 @@ const initialState = {
   // « Nouveau gabarit » (CREATE_ANNOTATION_TEMPLATE): its dialog is open
   // (DialogCreateAnnotationTemplateFromCommand, mounted by the toolbar).
   createAnnotationTemplateDialogOpen: false,
+  createAnnotationTemplateDialogSource: null,
   // « Nouvel objet » (CREATE_BUSINESS_OBJECT, business-objects modules):
   // creation dialog open (DialogCreateBusinessObjectFromCommand).
   createBusinessObjectDialogOpen: false,
@@ -91,8 +92,15 @@ const commandsToolbarSlice = createSlice({
     setCommandsDialogOpen: (state, action) => {
       state.commandsDialogOpen = Boolean(action.payload);
     },
+    // payload: boolean, or { open, source } — source "HOTKEY" when the
+    // dialog is opened from the N hotkey (it then opens on the quick text).
     setCreateAnnotationTemplateDialogOpen: (state, action) => {
-      state.createAnnotationTemplateDialogOpen = Boolean(action.payload);
+      const payload = action.payload;
+      const open = Boolean(payload?.open ?? payload);
+      state.createAnnotationTemplateDialogOpen = open;
+      state.createAnnotationTemplateDialogSource = open
+        ? (payload?.source ?? null)
+        : null;
     },
     setCreateBusinessObjectDialogOpen: (state, action) => {
       state.createBusinessObjectDialogOpen = Boolean(action.payload);
@@ -125,6 +133,8 @@ export const selectCommandsDialogOpen = (s) =>
 
 export const selectCreateAnnotationTemplateDialogOpen = (s) =>
   s.commandsToolbar.createAnnotationTemplateDialogOpen;
+export const selectCreateAnnotationTemplateDialogSource = (s) =>
+  s.commandsToolbar.createAnnotationTemplateDialogSource;
 export const selectCreateBusinessObjectDialogOpen = (s) =>
   s.commandsToolbar.createBusinessObjectDialogOpen;
 
