@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Box, ButtonBase, Typography } from "@mui/material";
 
@@ -7,12 +7,16 @@ import {
   QUICK_TEXT_SHAPE_CODES,
   getQuickTextCodeForTemplate,
 } from "../constants/quickTextShapeCodes";
+import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools.jsx";
 
 const LINE_HEIGHT = 24;
 const PADDING_Y = 8;
 const MIN_LINES = 8;
 const MAX_LINES = 18;
 const SWATCH_SIZE = 16;
+const TOOL_BUTTON_SIZE = 20;
+// widest tool toggle: 3 tools
+const TOOLS_WIDTH = 3 * TOOL_BUTTON_SIZE + 8;
 
 const PLACEHOLDER = ["Ouvrages", "- (L) Mur ép. 20cm", "- (S) Dalle"].join(
   "\n"
@@ -24,7 +28,9 @@ const CODES_LEGEND = Object.entries(QUICK_TEXT_SHAPE_CODES)
 
 // « Saisie rapide » tab of the « Nouveau gabarit » dialog: a multi-line text,
 // one template per line, and — facing each template line — the colours of the
-// palette, one click to pick. State and rules: useAnnotationTemplatesQuickText.
+// palette, one click to pick, then — for the lines and the surfaces — the
+// default drawing tool (clic-clic / rectangle / circle, clic-clic / strip /
+// strip segment). State and rules: useAnnotationTemplatesQuickText.
 //
 // The text does not wrap and both columns share the same line height, so a
 // row of swatches always faces its line; the swatches follow the vertical
@@ -39,6 +45,9 @@ export default function SectionQuickTextAnnotationTemplates({
     lines,
     lineColors,
     setLineColor,
+    lineToolKeys,
+    lineTools,
+    setLineTool,
     palette,
     templates,
     refToId,
@@ -50,12 +59,13 @@ export default function SectionQuickTextAnnotationTemplates({
   const helperS =
     "Une ligne par gabarit : - (code) libellé. Une ligne sans code est un groupe, une ligne vide termine le groupe.";
   const existingHelperS =
-    "[n] désigne un gabarit existant : libellé, groupe, couleur et ordre sont modifiables.";
+    "[n] désigne un gabarit existant : libellé, groupe, couleur, outil par défaut et ordre sont modifiables.";
   const noChangeS = "Aucune modification";
 
   // state
 
   const [scrollTop, setScrollTop] = useState(0);
+  const textareaRef = useRef(null);
 
   // helpers
 
@@ -88,6 +98,17 @@ export default function SectionQuickTextAnnotationTemplates({
     setScrollTop(e.target.scrollTop);
   }
 
+  // A tool may rewrite the code of its line: the caret stays where it was
+  // (the codes swapped have the same length).
+  function handleToolChange(lineIndex, toolKey) {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart;
+    const end = textarea?.selectionEnd;
+    setLineTool(lineIndex, toolKey);
+    if (textarea && start != null)
+      requestAnimationFrame(() => textarea.setSelectionRange(start, end));
+  }
+
   // render
 
   return (
@@ -105,6 +126,7 @@ export default function SectionQuickTextAnnotationTemplates({
       >
         <Box
           component="textarea"
+          ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onScroll={handleScroll}
@@ -158,7 +180,8 @@ export default function SectionQuickTextAnnotationTemplates({
                   gap: "2px",
                   height: LINE_HEIGHT,
                   px: 1,
-                  minWidth: palette.length * (SWATCH_SIZE + 2) + 16,
+                  minWidth:
+                    palette.length * (SWATCH_SIZE + 2) + 16 + TOOLS_WIDTH,
                   ...(errorLines.has(line.lineIndex) && {
                     borderLeft: "3px solid",
                     borderColor: "error.main",
@@ -170,6 +193,15 @@ export default function SectionQuickTextAnnotationTemplates({
                     palette={palette}
                     value={lineColors[line.lineIndex]}
                     onChange={(color) => setLineColor(line.lineIndex, color)}
+                  />
+                )}
+                {lineToolKeys[line.lineIndex] && (
+                  <ToolToggle
+                    toolKeys={lineToolKeys[line.lineIndex]}
+                    value={lineTools[line.lineIndex]}
+                    onChange={(toolKey) =>
+                      handleToolChange(line.lineIndex, toolKey)
+                    }
                   />
                 )}
               </Box>
@@ -252,6 +284,47 @@ function ColorSwatches({ palette, value, onChange }) {
   });
 }
 
+// Default drawing tool of the line, at the right end of the row. No button
+// is selected when the template has a tool that is none of the offered ones.
+function ToolToggle({ toolKeys, value, onChange }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexShrink: 0,
+        ml: "auto",
+        pl: 1,
+      }}
+    >
+      {toolKeys.map((toolKey) => {
+        const tool = getDrawingToolByKey(toolKey);
+        if (!tool) return null;
+        const { Icon, label } = tool;
+        const selected = toolKey === value;
+        return (
+          <ButtonBase
+            key={toolKey}
+            onClick={() => onChange(toolKey)}
+            title={label}
+            // the text keeps the focus (and its caret) on a click
+            onMouseDown={(e) => e.preventDefault()}
+            tabIndex={-1}
+            sx={{
+              width: TOOL_BUTTON_SIZE,
+              height: TOOL_BUTTON_SIZE,
+              borderRadius: 0.5,
+              color: selected ? "text.primary" : "text.disabled",
+              bgcolor: selected ? "action.selected" : "transparent",
+            }}
+          >
+            <Icon sx={{ fontSize: 16 }} />
+          </ButtonBase>
+        );
+      })}
+    </Box>
+  );
+}
+
 function getSummary(counts) {
   const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
   const parts = [];
@@ -264,6 +337,8 @@ function getSummary(counts) {
     );
   if (counts.recolored)
     parts.push(plural(counts.recolored, "recoloré", "recolorés"));
+  if (counts.retooled)
+    parts.push(plural(counts.retooled, "outil modifié", "outils modifiés"));
   if (counts.groupsCreated)
     parts.push(plural(counts.groupsCreated, "groupe créé", "groupes créés"));
   if (counts.reordered) parts.push("ordre modifié");

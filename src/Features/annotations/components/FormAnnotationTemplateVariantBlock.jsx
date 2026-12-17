@@ -230,10 +230,15 @@ export default function FormAnnotationTemplateVariantBlock({
 
   function handleDrawingShapeChange(newDrawingShape) {
     const defaults = getDefaultsForShape(newDrawingShape);
+    // the default tool only follows when the new shape offers it too
+    const keepsDefaultTool = getDrawingToolsByShape(newDrawingShape).some(
+      (tool) => tool.key === annotationTemplate?.defaultTool
+    );
     onChange({
       ...annotationTemplate,
       drawingShape: newDrawingShape,
       ...defaults,
+      ...(keepsDefaultTool ? {} : { defaultTool: null }),
     });
   }
 
@@ -850,7 +855,9 @@ export default function FormAnnotationTemplateVariantBlock({
             </WhiteSectionGeneric>
           )}
 
-          {!compact && hasTools && (
+          {/* Default drawing tool — shown in the creation dialog too (not
+              gated by compact). */}
+          {hasTools && (
             <FieldAnnotationTemplateDefaultTool
               value={defaultTool}
               onChange={handleDefaultToolChange}

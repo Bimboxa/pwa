@@ -271,7 +271,7 @@ export default function DialogCreateAnnotationTemplate({
     <DialogGeneric
       open={open}
       onClose={onClose}
-      width={isQuickText ? "720px" : "350px"}
+      width={isQuickText ? "790px" : "350px"}
     >
       <DialogTitle>{title}</DialogTitle>
       {withListingPicker && (
