@@ -8,6 +8,7 @@ import getGridEdgeThresholdDeg, {
   CREASE_TIE_EPS_DEG,
 } from "Features/threedEditor/utils/getGridEdgeThresholdDeg";
 
+import { MESH_PAINT_PART_TYPES } from "../constants/meshPaintConstants";
 import {
   getEffectiveMeshBrushPartType,
   isMeshBrushDrawingMode,
@@ -65,6 +66,18 @@ export function selectMeshBrushTemplateId(s) {
   return selectIsMeshBrushActive(s)
     ? s.annotations.newAnnotation.annotationTemplateId
     : null;
+}
+
+// Band mode of the edge brush: « Créer une annotation » on, annotation type
+// "Bande" (mapEditor.meshBrushEdgeAnnotationType) — a bare edge becomes a
+// STRIP annotation of the armed template instead of a line, previewed on
+// hover on the side of mapEditor.meshBrushStripOrientation (hotkey S).
+export function selectIsMeshBrushStripMode(s) {
+  return (
+    selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE &&
+    Boolean(s.mapEditor.meshBrushCreateAnnotation) &&
+    s.mapEditor.meshBrushEdgeAnnotationType === "STRIP"
+  );
 }
 
 // « Ignorer les arêtes de facettes » (mapEditor.meshBrushIgnoreSoftEdges):

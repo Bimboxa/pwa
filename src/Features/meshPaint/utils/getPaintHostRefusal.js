@@ -14,6 +14,8 @@ export const PAINT_REFUSAL = Object.freeze({
   // an imported model (GLB) of hundreds of thousands of triangles would
   // freeze the first hover. Decided by the picker (it has the object).
   TOO_DENSE: "TOO_DENSE",
+  // Band mode of the edge brush: a vertical edge has no band (no plan width).
+  VERTICAL_EDGE: "VERTICAL_EDGE",
   // part rules (picking)
   CURVED_SURFACE: "CURVED_SURFACE", // no planar facet under the cursor
   INNER_FACE: "INNER_FACE", // inner side of a closed solid
@@ -39,6 +41,7 @@ export const PAINT_REFUSAL_LABELS = Object.freeze({
   MESH_CELL: "Maille non peignable",
   OWN_TEMPLATE: "Annotation du gabarit actif",
   TOO_DENSE: "Objet trop dense pour le pinceau",
+  VERTICAL_EDGE: "Arête verticale : pas de bande",
   CURVED_SURFACE: "Surface courbe",
   INNER_FACE: "Face intérieure",
   NOT_SOLID: "Partie non peignable",

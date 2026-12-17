@@ -15,6 +15,11 @@ import { MESH_PAINT_PART_TYPES } from "../constants/meshPaintConstants.js";
 //   FACE_2D      any other planar facet: commitDrawnFace decides the plan
 //                encoding (PARALLEL polygon, exact vertical band, OBLIQUE).
 //   POLYLINE_2D  horizontal edge: a POLYLINE at its level.
+//   STRIP_2D     band mode (`asStrip`, mapEditor.meshBrushEdgeAnnotationType):
+//                a horizontal OR sloped edge becomes a STRIP along it (the
+//                band is offset in the plan, each station at its altitude).
+//                A vertical edge has no plan width: PAINT / VERTICAL_EDGE —
+//                the callers refuse it instead of painting a line.
 //   PAINT        no 2D encoding (curved surface, multi-polygon facet, sloped
 //                or vertical edge): the paint row stands.
 //
@@ -24,6 +29,7 @@ export const BRUSH_2D_KIND = Object.freeze({
   WALL_BAND: "WALL_BAND",
   FACE_2D: "FACE_2D",
   POLYLINE_2D: "POLYLINE_2D",
+  STRIP_2D: "STRIP_2D",
   PAINT: "PAINT",
 });
 
@@ -31,6 +37,7 @@ export const BRUSH_2D_REASON = Object.freeze({
   CURVED: "CURVED",
   MULTI_POLYGON: "MULTI_POLYGON",
   SLOPED_EDGE: "SLOPED_EDGE",
+  VERTICAL_EDGE: "VERTICAL_EDGE",
   NO_GEOMETRY: "NO_GEOMETRY",
 });
 
@@ -93,13 +100,13 @@ export function getFaceZRange(polygons) {
  * @param {"FACE"|"EDGE"} partType
  * @param {Object} localGeometry - LocalFace {polygons, normal, curved?} or
  *   LocalEdge {points, sides?, angleDeg?} (base-map-local meters)
- * @param {{isThickWallHost?: boolean}} options
+ * @param {{isThickWallHost?: boolean, asStrip?: boolean}} options
  * @returns {{kind: string, reason?: string, footprint?: {a, b}, sideNormal2d?: {x, y}, topZ?: number, bottomZ?: number, closeLine?: boolean}}
  */
 export default function classifyMeshBrushLocalPart(
   partType,
   localGeometry,
-  { isThickWallHost = false } = {}
+  { isThickWallHost = false, asStrip = false } = {}
 ) {
   if (!localGeometry) return paint(BRUSH_2D_REASON.NO_GEOMETRY);
 
@@ -112,13 +119,26 @@ export default function classifyMeshBrushLocalPart(
       if (p.z < min) min = p.z;
       if (p.z > max) max = p.z;
     }
-    if (max - min > EDGE_FLAT_TOL_M) return paint(BRUSH_2D_REASON.SLOPED_EDGE);
     const first = points[0];
     const last = points[points.length - 1];
     const closeLine =
       points.length > 3 &&
       Math.hypot(first.x - last.x, first.y - last.y, first.z - last.z) <
         CLOSE_TOL_M;
+    if (asStrip) {
+      // A band needs a plan run: its width is an offset in the plan.
+      let planLength = 0;
+      for (let i = 1; i < points.length; i++) {
+        planLength += Math.hypot(
+          points[i].x - points[i - 1].x,
+          points[i].y - points[i - 1].y
+        );
+      }
+      if (planLength <= EDGE_FLAT_TOL_M)
+        return paint(BRUSH_2D_REASON.VERTICAL_EDGE);
+      return { kind: BRUSH_2D_KIND.STRIP_2D, closeLine };
+    }
+    if (max - min > EDGE_FLAT_TOL_M) return paint(BRUSH_2D_REASON.SLOPED_EDGE);
     return { kind: BRUSH_2D_KIND.POLYLINE_2D, closeLine };
   }
 

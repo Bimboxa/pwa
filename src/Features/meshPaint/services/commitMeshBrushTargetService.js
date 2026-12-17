@@ -35,6 +35,8 @@ import { matchPaintPartToIndex } from "Features/meshPaint/utils/planPaintResync"
  *   nothing written, reason "NO_GROUND" (the caller shows a toaster);
  *   DUPLICATE (a live annotation of the same template and type already at
  *   that place) → nothing written, reason "DUPLICATE" (toaster too);
+ *   NO_BAND (`asStrip`, band mode of the edge brush, on a vertical edge) →
+ *   nothing written, reason "VERTICAL_EDGE";
  *   FALLBACK (no plan encoding) → a FACET becomes a new annotation mesh
  *   (commitMeshBrushMeshService: action "CREATED_MESH", or reason
  *   "DUPLICATE"); an edge, or a facet the mesh builder gives up on, gets the
@@ -59,6 +61,8 @@ import { matchPaintPartToIndex } from "Features/meshPaint/utils/planPaintResync"
  * @param {object} [params.templateProps] - the armed newAnnotation draft
  * @param {object[]} [params.baseMaps] - resolved base maps (2D commit host)
  * @param {Function} [params.createAnnotationFn] - useCreateAnnotation's fn
+ * @param {boolean} [params.asStrip] - band mode: a bare edge becomes a STRIP
+ * @param {number} [params.stripOrientation] - side of that band (1 | -1)
  * @returns {Promise<{action: string|null, id: string|null, deletedIds: string[], annotationIds?: string[], reason?: string}>}
  *   paintMeshPartService result (db guard errors are thrown), or
  *   {action: "CREATED_2D" | "CREATED_MESH", annotationIds}.
@@ -73,6 +77,8 @@ export default async function commitMeshBrushTargetService({
   templateProps = null,
   baseMaps = [],
   createAnnotationFn = null,
+  asStrip = false,
+  stripOrientation = 1,
 }) {
   const sceneManager = editor?.sceneManager;
   const imagesManager = sceneManager?.imagesManager;
@@ -165,7 +171,14 @@ export default async function commitMeshBrushTargetService({
       baseMaps,
       projectId: projectId ?? host?.projectId ?? null,
       createAnnotationFn,
+      asStrip,
+      stripOrientation,
+      // The hovered edge: the band was previewed along its travel direction.
+      referenceGeometry: target.localGeometry,
     });
+    if (result.status === BRUSH_2D_STATUS.NO_BAND) {
+      return refuse("VERTICAL_EDGE");
+    }
     if (result.status === BRUSH_2D_STATUS.CREATED) {
       return created("CREATED_2D", result.annotationIds);
     }

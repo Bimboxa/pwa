@@ -118,3 +118,24 @@ test("edges: flat → POLYLINE_2D (closed curve detected), sloped / vertical →
     BRUSH_2D_REASON.NO_GEOMETRY
   );
 });
+
+test("band mode: horizontal and sloped edges → STRIP_2D, vertical refused", () => {
+  const strip = (points) =>
+    classifyMeshBrushLocalPart("EDGE", { points }, { asStrip: true });
+  assert.deepEqual(strip([v(0, 0, 1), v(4, 0, 1)]), {
+    kind: BRUSH_2D_KIND.STRIP_2D,
+    closeLine: false,
+  });
+  assert.deepEqual(strip([v(0, 0, 0), v(4, 0, 1)]), {
+    kind: BRUSH_2D_KIND.STRIP_2D,
+    closeLine: false,
+  });
+  const square = [v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1), v(0, 0, 1)];
+  assert.deepEqual(strip(square), {
+    kind: BRUSH_2D_KIND.STRIP_2D,
+    closeLine: true,
+  });
+  const vertical = strip([v(0, 0, 0), v(0, 0, 2.5)]);
+  assert.equal(vertical.kind, BRUSH_2D_KIND.PAINT);
+  assert.equal(vertical.reason, BRUSH_2D_REASON.VERTICAL_EDGE);
+});

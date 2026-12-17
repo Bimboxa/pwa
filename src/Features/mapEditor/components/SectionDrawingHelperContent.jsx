@@ -19,6 +19,7 @@ import {
   setCoplanarPoints3d,
   setJoinMergeIfPossible,
   setMeshBrushCreateAnnotation,
+  setMeshBrushEdgeAnnotationType,
   setMeshBrushPaintAllFaces,
   setMeshBrushPartMode,
   setRepairMode,
@@ -31,7 +32,10 @@ import SwitchIgnoreSoftEdges from "Features/meshPaint/components/SwitchIgnoreSof
 import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
 import SectionOffsetHelper from "Features/offset/components/SectionOffsetHelper";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
-import { selectMeshBrushPartType } from "Features/meshPaint/utils/meshBrushSelectors";
+import {
+  selectIsMeshBrushStripMode,
+  selectMeshBrushPartType,
+} from "Features/meshPaint/utils/meshBrushSelectors";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
 import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
@@ -365,6 +369,9 @@ export default function SectionDrawingHelperContent() {
   const meshBrushFaceS = "Facette";
   const meshBrushEdgeS = "Arête";
   const meshBrushCreateAnnotationS = "Créer une annotation";
+  const meshBrushEdgeAnnotationS = "Annotation créée";
+  const meshBrushLineS = "Ligne";
+  const meshBrushStripS = "Bande";
   const meshBrushPaintAllFacesS = "Peindre toutes les faces de l'annotation";
   const meshBrushEdgeScopeS = "Arêtes peintes";
   const templateBrushConvertS =
@@ -449,6 +456,12 @@ export default function SectionDrawingHelperContent() {
     (s) => s.mapEditor.meshBrushPaintAllFaces
   );
   const isMeshBrushFace = meshBrushPartType === MESH_PAINT_PART_TYPES.FACE;
+  // Edge brush with « Créer une annotation »: a bare edge becomes a line or
+  // a band (S flips the band's side, previewed on hover).
+  const meshBrushEdgeAnnotationType = useSelector(
+    (s) => s.mapEditor.meshBrushEdgeAnnotationType
+  );
+  const isMeshBrushStripMode = useSelector(selectIsMeshBrushStripMode);
   // « Calepinage surface » (RECTANGLE template, 3D): one click lays the
   // plates over the hovered surface of revolution.
   const isSurfaceLayout = useSelector(selectIsSurfaceLayoutActive);
@@ -569,9 +582,10 @@ export default function SectionDrawingHelperContent() {
                 : isThreedCircleRadiusDraw
                   ? THREED_CIRCLE_RADIUS_SHORTCUTS
                   : THREED_DRAWING_SHORTCUTS;
-  const threedShortcuts = isThreedStripDraw
-    ? [...threedBaseShortcuts, THREED_STRIP_FLIP_SHORTCUT]
-    : threedBaseShortcuts;
+  const threedShortcuts =
+    isThreedStripDraw || isMeshBrushStripMode
+      ? [...threedBaseShortcuts, THREED_STRIP_FLIP_SHORTCUT]
+      : threedBaseShortcuts;
   const autoMergeOnCommit = useSelector((s) => s.mapEditor.autoMergeOnCommit);
   const autoOffsetsOnCommit = useSelector(
     (s) => s.mapEditor.autoOffsetsOnCommit
@@ -869,6 +883,50 @@ export default function SectionDrawingHelperContent() {
                 }
               />
             </Box>
+            {!isMeshBrushFace && (
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  {meshBrushEdgeAnnotationS}
+                </Typography>
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={
+                    meshBrushCreateAnnotation
+                      ? meshBrushEdgeAnnotationType
+                      : null
+                  }
+                  onChange={(e, value) => {
+                    if (!value) return;
+                    // A paint row carries no annotation type: choosing one
+                    // turns « Créer une annotation » on.
+                    dispatch(setMeshBrushEdgeAnnotationType(value));
+                    if (!meshBrushCreateAnnotation)
+                      dispatch(setMeshBrushCreateAnnotation(true));
+                  }}
+                >
+                  <ToggleButton
+                    value="POLYLINE"
+                    sx={{ py: 0.25, px: 1, textTransform: "none" }}
+                  >
+                    {meshBrushLineS}
+                  </ToggleButton>
+                  <ToggleButton
+                    value="STRIP"
+                    sx={{ py: 0.25, px: 1, textTransform: "none" }}
+                  >
+                    {meshBrushStripS}
+                  </ToggleButton>
+                </ToggleButtonGroup>
+              </Box>
+            )}
             <SectionMeshBrushPaintedTotal />
           </Box>
         </WhiteSectionGeneric>

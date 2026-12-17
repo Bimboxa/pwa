@@ -40,7 +40,8 @@ const isLive = (row) => row && !row.deletedAt;
  * - `createAsAnnotation`: every bare part first goes through
  *   commitMeshBrush2dService, like a plain click — a 2D annotation when the
  *   plan can hold it (no paint row), skipped when it has no floor
- *   (NO_GROUND) or already exists (DUPLICATE); a facet without plan encoding
+ *   (NO_GROUND), already exists (DUPLICATE) or — band mode, `asStrip` — is a
+ *   vertical edge (NO_BAND); a facet without plan encoding
  *   becomes an annotation mesh (commitMeshBrushMeshService, skipped when it
  *   already exists); a paint row otherwise.
  *
@@ -63,10 +64,12 @@ const isLive = (row) => row && !row.deletedAt;
  * @param {object} [params.templateProps] - the armed newAnnotation draft
  * @param {object[]} [params.baseMaps] - resolved base maps (2D commit host)
  * @param {Function} [params.createAnnotationFn] - useCreateAnnotation's fn
+ * @param {boolean} [params.asStrip] - band mode: bare edges become STRIPs
+ * @param {number} [params.stripOrientation] - side of those bands (1 | -1)
  * @returns {Promise<{action: "ADDED"|"REPLACED"|"REMOVED"|null,
  *   paintIds: string[], annotationIds: string[], deletedIds: string[],
  *   skippedCount: number, reason?: string}>} skippedCount: bare parts the
- *   annotation commit refused (NO_GROUND / DUPLICATE).
+ *   annotation commit refused (NO_GROUND / DUPLICATE / NO_BAND).
  */
 export default async function commitMeshBrushAllPartsService({
   editor,
@@ -81,6 +84,8 @@ export default async function commitMeshBrushAllPartsService({
   templateProps = null,
   baseMaps = [],
   createAnnotationFn = null,
+  asStrip = false,
+  stripOrientation = 1,
 }) {
   const sceneManager = editor?.sceneManager;
   const done = (action, extra = {}) => ({
@@ -198,6 +203,8 @@ export default async function commitMeshBrushAllPartsService({
           baseMaps,
           projectId: projectId ?? host.projectId ?? null,
           createAnnotationFn,
+          asStrip,
+          stripOrientation,
         });
         if (result.status === BRUSH_2D_STATUS.CREATED) {
           annotationIds.push(...result.annotationIds);
