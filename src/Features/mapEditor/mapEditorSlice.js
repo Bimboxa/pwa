@@ -437,6 +437,10 @@ const mapEditorInitialState = {
   autoLineMaxCm: 30, // thickest wall read
   autoLineVisibleZoneOnly: true, // true → only the vectors of the visible zone are read
   autoLineTemplateId: null, // template armed when the command was launched (null → annotations without template)
+  // Hover « Ligne auto » of the polyline / band drawing tools (base map with
+  // vectors): the wall under the cursor flashes, Space creates it.
+  autoLineHoverEnabled: false, // switch of the drawing helper (S)
+  autoLineHoverJoin: true, // true → the created line is joined with the existing annotations
   wallVectorizationRequestId: 0, // bumped by the « Lancer la détection » button (CardWallVectorization); InteractionLayer runs the V vectorization on change
 
   // strip detection multi-band (used by STRIP + smart, POLYLINE_CLICK + smart)
@@ -1162,6 +1166,8 @@ export const mapEditorSlice = createSlice({
     setSmartDetectEnabled: (state, action) => {
       state.smartDetectEnabled = action.payload;
       if (action.payload) {
+        // One hover detection at a time (same green layer, same Space).
+        state.autoLineHoverEnabled = false;
         if (state.loupeAspect === "SQUARE") state.loupeAspect = "LANDSCAPE";
       } else {
         state.loupeAspect = "SQUARE";
@@ -1170,6 +1176,7 @@ export const mapEditorSlice = createSlice({
     toggleSmartDetectEnabled: (state) => {
       state.smartDetectEnabled = !state.smartDetectEnabled;
       if (state.smartDetectEnabled) {
+        state.autoLineHoverEnabled = false;
         if (state.loupeAspect === "SQUARE") state.loupeAspect = "LANDSCAPE";
       } else {
         state.loupeAspect = "SQUARE";
@@ -1198,6 +1205,19 @@ export const mapEditorSlice = createSlice({
       if (typeof visibleZoneOnly === "boolean")
         state.autoLineVisibleZoneOnly = visibleZoneOnly;
       if (templateId !== undefined) state.autoLineTemplateId = templateId;
+    },
+
+    // Hover « Ligne auto »: on, it takes over from the image detection
+    // (smartDetect) — one hover detection at a time.
+    setAutoLineHoverEnabled: (state, action) => {
+      state.autoLineHoverEnabled = Boolean(action.payload);
+      if (state.autoLineHoverEnabled) {
+        state.smartDetectEnabled = false;
+        state.loupeAspect = "SQUARE";
+      }
+    },
+    setAutoLineHoverJoin: (state, action) => {
+      state.autoLineHoverJoin = Boolean(action.payload);
     },
 
     // loupe aspect
@@ -1487,6 +1507,8 @@ export const {
   setGlobalDetectionRunning,
   requestWallVectorization,
   setAutoLineOptions,
+  setAutoLineHoverEnabled,
+  setAutoLineHoverJoin,
 
   // loupe aspect
   setLoupeAspect,

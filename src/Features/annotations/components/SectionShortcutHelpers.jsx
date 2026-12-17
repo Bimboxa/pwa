@@ -6,6 +6,7 @@ import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
 import KeyChip from './KeyChip';
 
 import { RECTANGLE_PLACEMENT_MODES } from "Features/rectangles/utils/rectanglePlacement";
+import useAutoLineHoverOffered from "Features/vectorImport/hooks/useAutoLineHoverOffered";
 
 // `shortcuts` prop overrides the drawing-mode-derived list (e.g. the 3D
 // OBJECT_3D placement mode shows its own rotation shortcuts).
@@ -17,6 +18,14 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
     const isReassignMode = enabledDrawingMode === "REASSIGN_TEMPLATE";
     const isLocalizedRepair = enabledDrawingMode === "LOCALIZED_REPAIR";
     const isJoinAnnotations = enabledDrawingMode === "JOIN_ANNOTATIONS";
+    // Hover « Ligne auto » offered (base map with vectors): S toggles its
+    // switch until the band has its first point — the flip row is shown as
+    // disabled meanwhile.
+    const autoLineHoverOffered = useAutoLineHoverOffered();
+    const drawingHasFirstPoint = useSelector(
+        (s) => s.mapEditor.drawingHasFirstPoint
+    );
+    const stripFlipDisabled = autoLineHoverOffered && !drawingHasFirstPoint;
 
     // Note: loupe size / constraint-length shortcuts are shown inline inside
     // CardLoupe and SectionDrawingConstraints respectively — no longer here.
@@ -39,7 +48,11 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
             label: "Terminer / Quitter le dessin",
         },
         ...(newAnnotationType === "STRIP"
-            ? [{ key: "S", label: "Inverser le sens de la bande" }]
+            ? [{
+                key: "S",
+                label: "Inverser le sens de la bande",
+                disabled: stripFlipDisabled,
+            }]
             : []),
         // RECTANGLE annotation being placed (1-click or 2-click tool): the
         // arrows rotate it instead of panning (InteractionLayer).
@@ -100,11 +113,19 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
                             gap: 2
                         }}
                     >
-                        <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.85rem' }}>
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                color: shortcut.disabled ? 'text.disabled' : 'text.primary',
+                                fontSize: '0.85rem',
+                            }}
+                        >
                             {shortcut.label}
                         </Typography>
 
-                        <KeyChip>{shortcut.key}</KeyChip>
+                        <Box sx={{ display: 'flex', opacity: shortcut.disabled ? 0.35 : 1 }}>
+                            <KeyChip>{shortcut.key}</KeyChip>
+                        </Box>
                     </Box>
                 ))}
             </Stack>

@@ -186,6 +186,7 @@ import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClic
 import useBaseMapVectorBrushClick from "Features/vectorImport/hooks/useBaseMapVectorBrushClick";
 import useBaseMapVectorPicker from "Features/vectorImport/hooks/useBaseMapVectorPicker";
 import useAutoLineDetection from "Features/vectorImport/hooks/useAutoLineDetection";
+import useAutoLineHover from "Features/vectorImport/hooks/useAutoLineHover";
 import { getBaseMapVectorPackFileName } from "Features/vectorImport/utils/vectorImportSource";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
@@ -1455,6 +1456,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     vectorPicker: baseMapVectorPicker,
     enabled: isActiveViewer,
   });
+  // « Ligne auto » switch of the line drawing tools: the wall under the
+  // cursor, created with Space and joined with the existing annotations.
+  const { handleAutoLineHover, commitHoverAutoLine } = useAutoLineHover({
+    baseMap,
+    annotations,
+    vectorPicker: baseMapVectorPicker,
+    enabled: isActiveViewer,
+  });
   const handleCopyStyleClick = useApplyCopiedAnnotationStyle();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
   const createAnnotationsFromColorZones = useCreateAnnotationsFromColorZones();
@@ -1576,6 +1585,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
     // « Ligne auto »: the candidates are already joined lines, created as
     // one batch by their own service.
+    if (sourceAnnotation?.isAutoLineHover) {
+      await commitHoverAutoLine(strips);
+      return;
+    }
     if (sourceAnnotation?.isAutoLine) {
       await commitAutoLines(strips);
       return;
@@ -3587,6 +3600,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onHostPartBrushClick={handleHostPartBrushClick}
               onBaseMapVectorBrushClick={handleBaseMapVectorBrushClick}
               baseMapVectorPicker={baseMapVectorPicker}
+              onAutoLineHover={handleAutoLineHover}
               onCopyStyleClick={handleCopyStyleClick}
               baseMapImageSize={
                 baseMap?.getImageSize?.() || baseMap?.getImageSize?.()

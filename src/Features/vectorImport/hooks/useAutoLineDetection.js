@@ -7,45 +7,19 @@ import { setToaster } from "Features/layout/layoutSlice";
 
 import { getBaseMapReferenceSize } from "Features/baseMaps/js/getBaseMapRenderScale";
 import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
-import { expandArcsInPath } from "Features/geometry/utils/arcSampling";
-import getPolylineContourPoints from "Features/geometry/utils/getPolylineContourPoints";
-import getStripePolygons from "Features/geometry/utils/getStripePolygons";
 
 import db from "App/db/db";
 import editor from "App/editor";
 
 import createAutoLineAnnotationsService from "../services/createAutoLineAnnotationsService";
 import detectAutoLines from "../utils/detectAutoLines";
+import getAutoLinePolygon from "../utils/getAutoLinePolygon";
 
 const NO_RESULT_MESSAGES = {
   NO_SCALE: "Le plan n'a pas d'échelle : impossible de mesurer les murs",
   NO_WALL: "Aucun mur détecté dans les vecteurs",
   MASKED: "Aucun nouveau mur : tout est déjà couvert par des annotations",
 };
-
-// Chords per arc of the flashing preview.
-const PREVIEW_ARC_SAMPLES = 16;
-
-// Footprint of a detected line, for the flashing preview.
-function getLinePolygon(line, meterByPx) {
-  if (line.type === "STRIP") {
-    const polygons = getStripePolygons(
-      {
-        type: "STRIP",
-        points: line.points,
-        strokeWidth: line.strokeWidthCm,
-        strokeWidthUnit: "CM",
-        stripOrientation: line.stripOrientation,
-      },
-      meterByPx
-    );
-    return polygons?.[0]?.points ?? [];
-  }
-  return getPolylineContourPoints(
-    expandArcsInPath(line.points, PREVIEW_ARC_SAMPLES, false),
-    (line.strokeWidthCm * 0.01) / meterByPx
-  );
-}
 
 // « Ligne auto » (AUTO_LINE command) in the 2D editor: detection of the walls
 // drawn by the vectors of the main base map, and creation of the proposed
@@ -146,7 +120,7 @@ export default function useAutoLineDetection({
       const strips = lines
         .map((line) => ({
           centerline: line.points,
-          polygon: getLinePolygon(line, meterByPx),
+          polygon: getAutoLinePolygon(line, meterByPx),
           ...(line.type === "STRIP" && {
             stripOrientation: line.stripOrientation,
             mainLine: line.points,

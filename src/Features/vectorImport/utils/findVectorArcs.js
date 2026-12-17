@@ -5,7 +5,8 @@
 // of each chain with the code of the « Détecter les arcs » command
 // (geometry/utils/fitArcSplineThroughPolyline.js). The segments of an arc
 // leave the straight segments: they would otherwise be read, chord by chord,
-// as short straight walls.
+// as short straight walls. Only finely and evenly chorded runs are arcs
+// (isChordedCurve): a few wall lines with small turns stay straight lines.
 //
 // `flat`: [ax, ay, bx, by, …] in pixels. With `rect` ({ x, y, width,
 // height }), only the segments crossing it are read.
@@ -30,6 +31,31 @@ const NODE_GRID = 50;
 const MAX_TURN_COS = Math.cos((40 * Math.PI) / 180);
 // The arc fit grows a window point by point: long chains are read by blocks.
 const MAX_CHAIN_POINTS = 300;
+
+// A curve of a vector file is chorded FINELY and EVENLY. A few wall lines
+// following each other with small turns (a long wall, a short chamfer, the
+// next wall) also lie on one circle within the tolerance — but with a few
+// long, uneven chords. An arc is only read from a run of at least
+// MIN_ARC_CHORDS chords, each one spanning at most MAX_CHORD_SPAN of the
+// circle (unless its sagitta is within the tolerance: small coarse curves)
+// and none longer than MAX_CHORD_RATIO times the median chord.
+const MIN_ARC_CHORDS = 5;
+const MAX_CHORD_SPAN = (12 * Math.PI) / 180;
+const MAX_CHORD_RATIO = 4;
+
+function isChordedCurve(chords, r, tol) {
+  if (chords.length < MIN_ARC_CHORDS || !(r > 0)) return false;
+  const sorted = [...chords].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  for (const chord of chords) {
+    if (chord > MAX_CHORD_RATIO * median) return false;
+    const half = Math.min(1, chord / (2 * r));
+    const span = 2 * Math.asin(half);
+    const sagitta = r * (1 - Math.sqrt(1 - half * half));
+    if (span > MAX_CHORD_SPAN && sagitta > tol) return false;
+  }
+  return true;
+}
 
 const nodeKey = (x, y) =>
   `${Math.round(x * NODE_GRID)}:${Math.round(y * NODE_GRID)}`;
@@ -132,7 +158,9 @@ export default function findVectorArcs(flat, { tol = 0.75, rect = null } = {}) {
       }
       if (end < 0) return;
       const circle = fitCircleArcThroughPoints(points.slice(vertex, end + 1));
-      if (circle) {
+      const chords = [];
+      for (let k = vertex; k < end; k++) chords.push(segs[indexes[k]].len);
+      if (circle && isChordedCurve(chords, circle.r, tol)) {
         const startPoint = circle.chainPoints[0];
         arcs.push({
           cx: circle.center.x,
