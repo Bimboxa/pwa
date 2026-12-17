@@ -3,6 +3,8 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setHiddenListingsIds } from "Features/listings/listingsSlice";
 import { setSelectedItem } from "Features/selection/selectionSlice";
+import { setCreateAnnotationTemplateDialogOpen } from "Features/commandsToolbar/commandsToolbarSlice";
+import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 
 import {
   Box,
@@ -36,7 +38,6 @@ import { CSS } from "@dnd-kit/utilities";
 import AvatarListing from "Features/listings/components/AvatarListing";
 import ButtonCountPill from "./ButtonCountPill";
 import SoloIconToggle from "Features/mapEditor/components/SoloIconToggle";
-import DialogChooseListingSource from "Features/listings/components/DialogChooseListingSource";
 import MenuMoreActionsActiveListing from "Features/panelDrawing/components/MenuMoreActionsActiveListing";
 
 import useLinkedListings from "Features/listings/hooks/useLinkedListings";
@@ -44,6 +45,7 @@ import useReorderListings from "Features/listings/hooks/useReorderListings";
 import useSelectActiveListing from "Features/panelDrawing/hooks/useSelectActiveListing";
 
 import activeListingCardSx from "../utils/activeListingCardSx";
+import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/businessObjectModuleKeys";
 
 // ---------------------------------------------------------------------------
 // SectionPopperListings — listings panel of the Dessin popper, expanded from
@@ -60,7 +62,9 @@ import activeListingCardSx from "../utils/activeListingCardSx";
 // listing SOLO toggle (same affordance as the template rows' icon): click =
 // select the listing AND hide every other listing's annotations; ringed
 // while the listing is the only visible one. With no listing at all, the
-// section is the create CTA.
+// section is the create CTA: "+ Gabarit", the « Nouveau gabarit » command
+// (CREATE_ANNOTATION_TEMPLATE, hotkey N shown as a key cap) — its dialog
+// creates the listing along with the first template.
 // ---------------------------------------------------------------------------
 
 // -- Sortable row --
@@ -300,7 +304,8 @@ export default function SectionPopperListings({
 
   // strings
 
-  const createListingS = "+ Liste de gabarits";
+  const createTemplateS = "+ Gabarit";
+  const createTemplateHotkeyS = "N";
   const emptyS = "Aucune liste d'annotations.";
 
   // data
@@ -311,12 +316,15 @@ export default function SectionPopperListings({
   const selectListing = useSelectActiveListing(listings);
   const reorderListings = useReorderListings();
   const { isLinkedListing, getSourceScope } = useLinkedListings();
+  // In the business-objects modules N creates an object of the module, not
+  // a template: no key cap there.
+  const viewerKey = useSelector(selectEffectiveViewerKey);
+  const showHotkey = !isBusinessObjectsModuleKey(viewerKey);
 
   // state
 
   // "..." menu: one menu for the section, anchored on the clicked row.
   const [menuState, setMenuState] = useState(null);
-  const [openCreateListing, setOpenCreateListing] = useState(false);
 
   // helpers
 
@@ -383,9 +391,31 @@ export default function SectionPopperListings({
             fullWidth
             variant="contained"
             color="secondary"
-            onClick={() => setOpenCreateListing(true)}
+            onClick={() =>
+              dispatch(setCreateAnnotationTemplateDialogOpen(true))
+            }
           >
-            {createListingS}
+            {createTemplateS}
+            {/* Hotkey cap, same recipe as the "Ctrl + S" of the top bar
+                save button. */}
+            {showHotkey && (
+              <Typography
+                variant="caption"
+                sx={{
+                  ml: 1,
+                  fontSize: "0.6rem",
+                  lineHeight: 1,
+                  px: 0.5,
+                  py: 0.25,
+                  border: "1px solid currentColor",
+                  borderRadius: 0.5,
+                  opacity: 0.7,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {createTemplateHotkeyS}
+              </Typography>
+            )}
           </Button>
         ) : (
           <Typography
@@ -394,12 +424,6 @@ export default function SectionPopperListings({
           >
             {emptyS}
           </Typography>
-        )}
-        {openCreateListing && (
-          <DialogChooseListingSource
-            open={openCreateListing}
-            onClose={() => setOpenCreateListing(false)}
-          />
         )}
       </Box>
     );
@@ -443,13 +467,6 @@ export default function SectionPopperListings({
         onClose={() => setMenuState(null)}
         listing={menuState?.listing ?? null}
       />
-
-      {openCreateListing && (
-        <DialogChooseListingSource
-          open={openCreateListing}
-          onClose={() => setOpenCreateListing(false)}
-        />
-      )}
     </Box>
   );
 }

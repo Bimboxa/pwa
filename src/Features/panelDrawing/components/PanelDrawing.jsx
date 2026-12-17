@@ -10,7 +10,6 @@ import BandBaseMapsSummary from "Features/popperMapListings/components/BandBaseM
 import ToggleContentMode from "Features/popperMapListings/components/ToggleContentMode";
 import SectionBaseMapsList from "Features/baseMaps/components/SectionBaseMapsList";
 import BandActiveListing from "./BandActiveListing";
-import FieldActiveListing from "./FieldActiveListing";
 import ListPanelDrawingTemplates from "./ListPanelDrawingTemplates";
 import RowTemplatelessAnnotations from "Features/mapEditor/components/RowTemplatelessAnnotations";
 import SectionRevolutionAxes from "Features/revolutionAxes/components/SectionRevolutionAxes";
@@ -501,23 +500,15 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
 
               {/* Active listing block — same as the Dessin popper: the "Liste
               active" band and, below it, the expandable listings panel
-              ("Listes" header). The LISTE ACTIVE field stays for the
-              empty state (its CTA creates the first listing). No rule
-              under it: the grey continues down to the templates card. */}
+              ("Listes" header). With no listing, the header stays and
+              the panel is the create CTA. No rule under it: the grey
+              continues down to the templates card. */}
               <Box sx={{ flexShrink: 0 }}>
-                {displayedListings.length === 0 ? (
-                  <FieldActiveListing
-                    listings={displayedListings}
-                    activeListing={activeListing}
-                    countsByListingId={countsByListingId}
-                  />
-                ) : (
-                  <BandActiveListing
-                    listings={displayedListings}
-                    activeListing={activeListing}
-                    countsByListingId={countsByListingId}
-                  />
-                )}
+                <BandActiveListing
+                  listings={displayedListings}
+                  activeListing={activeListing}
+                  countsByListingId={countsByListingId}
+                />
               </Box>
 
               <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pb: 1 }}>
