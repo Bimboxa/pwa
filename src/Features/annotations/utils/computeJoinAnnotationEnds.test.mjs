@@ -293,14 +293,14 @@ test("three ends: closest pair joined as a corner, leftover T-joined", () => {
   near(m.C_1, -19, 0); // enters A's band [-20, 20] from the left by 1 px
 });
 
-test("PX widths are skipped, no scale → NO_SCALE", () => {
+test("PX strips are skipped, no scale → NO_SCALE", () => {
   const A = wall(
     "A",
     [
       [0, 100],
       [0, 0],
     ],
-    { strokeWidthUnit: "PX" }
+    { type: "STRIP", strokeWidthUnit: "PX" }
   );
   const B = wall("B", [
     [100, 0],
@@ -948,4 +948,118 @@ test("new segment: no fusion with another template, width, a T contact or beyond
     }),
     []
   );
+});
+
+// Thin lines — POLYLINEs with a PX width are joined as zero-width lines.
+
+const line = (id, pts, extra = {}) =>
+  wall(id, pts, { strokeWidth: 2, strokeWidthUnit: "PX", ...extra });
+
+const userThinExample = (extra1 = {}, extra2 = {}) => [
+  line(
+    "A",
+    [
+      [886.736, 2239.342],
+      [886.736, 1850.933],
+      [906.038, 1715.157],
+      [1244.622, 1715.157],
+      [1244.622, 1789.957],
+    ],
+    { annotationTemplateId: "tpl", ...extra1 }
+  ),
+  line(
+    "B",
+    [
+      [1258.165, 1805.014],
+      [1429.214, 1823.145],
+    ],
+    { annotationTemplateId: "tpl", ...extra2 }
+  ),
+];
+
+const USER_THIN_RECT = { x: 1200, y: 1750, width: 100, height: 100 };
+const USER_THIN_MBP = 0.014767441860465117;
+// Intersection of x = 1244.622 with the line through B's two points.
+const USER_THIN_JUNCTION = {
+  x: 1244.622,
+  y: 1805.014 - (13.543 * 18.131) / 171.049,
+};
+
+test("thin lines: both ends are extended up to the intersection", () => {
+  const { moves, merges, skipped } = computeJoinAnnotationEnds({
+    annotations: userThinExample(),
+    rect: USER_THIN_RECT,
+    meterByPx: USER_THIN_MBP,
+  });
+  assert.equal(skipped.length, 0);
+  assert.equal(merges.length, 0);
+  assert.equal(moves.length, 2);
+  const m = byPoint(moves);
+  near(m.A_4, USER_THIN_JUNCTION.x, USER_THIN_JUNCTION.y, 1e-3);
+  near(m.B_0, USER_THIN_JUNCTION.x, USER_THIN_JUNCTION.y, 1e-3);
+});
+
+test("thin lines: merged when same template and width, or both templateless", () => {
+  const run = (annotations) =>
+    computeJoinAnnotationEnds({
+      annotations,
+      rect: USER_THIN_RECT,
+      meterByPx: USER_THIN_MBP,
+      mergeIfPossible: true,
+    });
+
+  const same = run(userThinExample());
+  assert.equal(same.moves.length, 0);
+  assert.equal(same.merges.length, 1);
+  const [merge] = same.merges;
+  assert.equal(merge.keepId, "A");
+  assert.equal(merge.keepEndPointId, "A_4");
+  assert.equal(merge.dropId, "B");
+  assert.equal(merge.dropEndPointId, "B_0");
+  assert.equal(merge.attachAtStart, false);
+  assert.equal(merge.reverseDropped, false);
+  near(merge.junction, USER_THIN_JUNCTION.x, USER_THIN_JUNCTION.y, 1e-3);
+
+  const none = { annotationTemplateId: undefined };
+  assert.equal(run(userThinExample(none, none)).merges.length, 1);
+
+  // Fallback to the plain extension.
+  for (const annotations of [
+    userThinExample({}, { annotationTemplateId: "other" }),
+    userThinExample({}, none),
+    userThinExample({}, { strokeWidth: 4 }),
+  ]) {
+    const r = run(annotations);
+    assert.equal(r.merges.length, 0);
+    assert.equal(r.moves.length, 2);
+  }
+});
+
+test("thin line end stops on the centerline of a crossing line (T)", () => {
+  const host = line("H", [
+    [-100, 0],
+    [100, 0],
+  ]);
+  const end = line("E", [
+    [10, 80],
+    [10, 15],
+  ]);
+  const { moves } = computeJoinAnnotationEnds({
+    annotations: [host, end],
+    rect: rectAround(10, 10),
+    meterByPx: MBP,
+  });
+  assert.equal(moves.length, 1);
+  near(byPoint(moves).E_1, 10, 0);
+});
+
+test("thin lines are not merged on creation (computeMergesForAnnotation)", () => {
+  const [A, B] = userThinExample();
+  const merges = computeMergesForAnnotation({
+    annotation: B,
+    annotations: [A, B],
+    meterByPx: USER_THIN_MBP,
+    reachPx: 50,
+  });
+  assert.equal(merges.length, 0);
 });

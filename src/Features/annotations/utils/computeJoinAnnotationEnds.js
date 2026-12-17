@@ -31,6 +31,13 @@
 // along the PATH direction. An end at the FIRST vertex walks the path
 // backwards, so its band interval is mirrored.
 //
+// Thin lines: a POLYLINE whose width is NOT physical (strokeWidthUnit "PX")
+// has no band — it is a zero-width line. Whenever a pair involves a thin line,
+// both ends are simply extended / shortened along their own end segment up to
+// the intersection of the two centerlines (T: the end stops on the host
+// centerline). With `mergeIfPossible`, two thin lines of the same width and
+// the same template — or both without any template — are merged.
+//
 // The input points are never mutated. No alias imports: this module is unit
 // tested with `node --test`.
 
@@ -97,6 +104,12 @@ const getPathBand = (annotation, meterByPx) => {
   }
   return [-w / 2, w / 2];
 };
+
+// A POLYLINE with a non-physical (PX) width: joined as a zero-width line.
+const isThinLine = (annotation) =>
+  annotation?.type === "POLYLINE" && annotation?.strokeWidthUnit !== "CM";
+
+const THIN_BAND = [0, 0];
 
 const mirrorBand = (band) => [-band[1], -band[0]];
 const bandWidth = (band) => band[1] - band[0];
@@ -175,12 +188,26 @@ const enterBand = (y, x, I, overlapPx, xEnd = null) => {
 const projectOnLine = (m, p, d) =>
   add(p, d, dot({ x: m.x - p.x, y: m.y - p.y }, d));
 
+// True when moving `end` onto `pos` would fold its end segment back behind
+// the neighbouring vertex.
+const foldsBack = (end, pos) =>
+  dot({ x: pos.x - end.point.x, y: pos.y - end.point.y }, end.dir) <=
+  -end.segmentLength + EPS;
+
 const joinCorner = (e1, e2, overlapPx) => {
   const sinT = Math.abs(cross(e1.dir, e2.dir));
   const I =
     sinT >= PARALLEL_SIN_EPS
       ? lineIntersection(e1.point, e1.dir, e2.point, e2.dir)
       : null;
+  // Thin line involved: both ends meet at the centerline intersection.
+  if (I && (e1.thin || e2.thin)) {
+    if (foldsBack(e1, I) || foldsBack(e2, I)) return [];
+    return [
+      { end: e1, pos: I },
+      { end: e2, pos: I },
+    ];
+  }
   if (!I) {
     const m = {
       x: (e1.point.x + e2.point.x) / 2,
@@ -221,9 +248,14 @@ const getMergeJunction = (e1, e2, collinearTolPx) => {
   const a2 = e2.ann;
   if (!a1 || !a2) return null;
   if (a1.type !== a2.type) return null;
-  if (!a1.annotationTemplateId || !a2.annotationTemplateId) return null;
-  if (a1.annotationTemplateId !== a2.annotationTemplateId) return null;
-  if (a1.strokeWidthUnit !== a2.strokeWidthUnit) return null;
+  if (e1.thin !== e2.thin) return null;
+  // Thin lines may also merge when NEITHER has a template.
+  const t1 = a1.annotationTemplateId || null;
+  const t2 = a2.annotationTemplateId || null;
+  if (t1 !== t2) return null;
+  if (!t1 && !e1.thin) return null;
+  if ((a1.strokeWidthUnit || null) !== (a2.strokeWidthUnit || null))
+    return null;
   if (Math.abs(Number(a1.strokeWidth) - Number(a2.strokeWidth)) > 1e-6)
     return null;
 
@@ -297,11 +329,18 @@ const joinT = (end, host, overlapPx) => {
   if (sinT < PARALLEL_SIN_EPS) return null;
   const I = lineIntersection(end.point, end.dir, host.a, host.dir);
   if (!I) return null;
+  if (end.thin || host.thin) return foldsBack(end, I) ? null : I;
   return enterBand(end, host, I, overlapPx);
 };
 
-// Open POLYLINE / STRIP walls with a physical (CM) width.
-const getEligibleWalls = (annotations, meterByPx, skipped = []) => {
+// Open POLYLINE / STRIP walls with a physical (CM) width — plus, with
+// `includeThin`, the open POLYLINEs with a PX width (zero-width lines).
+const getEligibleWalls = (
+  annotations,
+  meterByPx,
+  skipped = [],
+  { includeThin = false } = {}
+) => {
   const walls = [];
   for (const a of annotations) {
     if (!a || (a.type !== "POLYLINE" && a.type !== "STRIP")) continue;
@@ -311,12 +350,13 @@ const getEligibleWalls = (annotations, meterByPx, skipped = []) => {
     const first = points[0];
     const last = points[points.length - 1];
     if (a.type === "STRIP" && dist(first, last) < EPS) continue;
-    const band = getPathBand(a, meterByPx);
+    const thin = includeThin && isThinLine(a);
+    const band = thin ? THIN_BAND : getPathBand(a, meterByPx);
     if (!band) {
       skipped.push({ annotationId: a.id, reason: "PX_WIDTH" });
       continue;
     }
-    walls.push({ id: a.id, ann: a, points, band });
+    walls.push({ id: a.id, ann: a, points, band, thin });
   }
   return walls;
 };
@@ -335,6 +375,7 @@ const getWallEnds = (wall) => {
       ends.push({
         wallId: wall.id,
         ann: wall.ann,
+        thin: Boolean(wall.thin),
         pointId: first.id,
         point: first,
         dir,
@@ -351,6 +392,7 @@ const getWallEnds = (wall) => {
       ends.push({
         wallId: wall.id,
         ann: wall.ann,
+        thin: Boolean(wall.thin),
         pointId: last.id,
         point: last,
         dir,
@@ -425,7 +467,9 @@ export default function computeJoinAnnotationEnds({
   const segmentCrossesRect = makeSegmentCrossesRect(rect);
 
   // 1. Eligible walls.
-  const walls = getEligibleWalls(annotations, meterByPx, skipped);
+  const walls = getEligibleWalls(annotations, meterByPx, skipped, {
+    includeThin: true,
+  });
 
   // 2. Ends inside the rectangle.
   const ends = walls.flatMap(getWallEnds).filter((end) => inRect(end.point));
@@ -467,11 +511,11 @@ export default function computeJoinAnnotationEnds({
         if (!segmentCrossesRect(a, b)) continue;
         const dir = unit(a, b);
         if (!dir) continue;
-        const host = { a, b, dir, band: wall.band };
+        const host = { a, b, dir, band: wall.band, thin: wall.thin };
         const I = lineIntersection(end.point, end.dir, a, dir);
         if (!I) continue;
         // The intersection must fall on the host segment (band tolerance).
-        const tol = bandWidth(wall.band);
+        const tol = Math.max(bandWidth(wall.band), overlapPx);
         const u = dot({ x: I.x - a.x, y: I.y - a.y }, dir);
         if (u < -tol || u > dist(a, b) + tol) continue;
         const along = Math.abs(
