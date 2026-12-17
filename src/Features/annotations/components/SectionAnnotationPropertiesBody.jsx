@@ -155,6 +155,9 @@ export default function SectionAnnotationPropertiesBody({
           !annotation.isOffsetZone &&
           annotation.type !== "BASE_MAP_LINK" && (
           <>
+            {/* Zone / segment painted on a host with the 2D brush (« Partie »
+                target): its link to the host, first. Self-hiding otherwise. */}
+            <SectionAnnotationHostPart annotation={annotation} />
             <SectionAnnotationPropertiesContent
               annotation={annotation}
               hideOverview={hideOverview}
@@ -186,9 +189,6 @@ export default function SectionAnnotationPropertiesBody({
             {/* Mesh 3D — annotation converted to a mesh: revert to its
                 original 2D geometry. Self-hiding otherwise. */}
             <SectionAnnotationMesh3d annotation={annotation} />
-            {/* Zone / segment painted on a host with the 2D brush (« Partie »
-                target): its link to the host. Self-hiding otherwise. */}
-            <SectionAnnotationHostPart annotation={annotation} />
             {/* Surface cuts (3D « Découpe horizontale / verticale » on a
                 lathe / shell): remove them all. Self-hiding otherwise. */}
             <SectionAnnotationSurfaceCuts annotation={annotation} />

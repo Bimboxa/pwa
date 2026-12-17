@@ -1,7 +1,10 @@
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { Box, Button, Typography } from "@mui/material";
+import { Box, ButtonBase, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 
+import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
+import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import useSelectAnnotationFromPanel from "Features/panelDrawing/hooks/useSelectAnnotationFromPanel";
 
 import db from "App/db/db";
@@ -10,18 +13,19 @@ import { HOST_PART_KIND_ZONE } from "../constants/hostPartConstants";
 import isHostPartAnnotation from "../utils/isHostPartAnnotation";
 
 // Properties panel of an annotation painted on a part of a host (2D brush,
-// « Partie » target): which host it is linked to, and a shortcut to select
-// it. Self-hiding for any other annotation.
+// « Partie » target), first section of the panel: what the part is, then
+// its host on a line of its own — template icon + name, a click selects the
+// host. Self-hiding for any other annotation.
 export default function SectionAnnotationHostPart({ annotation }) {
   // strings
 
   const titleS = "Partie peinte";
-  const zoneS = "Zone reliée à";
-  const segmentS = "Segment relié à";
+  const zoneS = "Zone reliée à son annotation hôte.";
+  const segmentS = "Segment relié à son annotation hôte.";
   const hostFallbackS = "Annotation hôte";
+  const hostTitleS = "Sélectionner l'annotation hôte";
   const helperS =
     "Sa géométrie suit l'annotation hôte : elle ne se modifie pas directement.";
-  const selectS = "Sélectionner l'hôte";
   const tabHintS = "Raccourci clavier pour atteindre l'annotation hôte : Tab";
 
   // data
@@ -32,12 +36,24 @@ export default function SectionAnnotationHostPart({ annotation }) {
     async () => (hostId ? ((await db.annotations.get(hostId)) ?? null) : null),
     [hostId]
   );
+  const hostTemplateId = host?.annotationTemplateId ?? null;
+  const hostTemplate = useLiveQuery(
+    async () =>
+      hostTemplateId
+        ? ((await db.annotationTemplates.get(hostTemplateId)) ?? null)
+        : null,
+    [hostTemplateId]
+  );
+  const spriteImage = useAnnotationSpriteImage();
   const selectAnnotationFromPanel = useSelectAnnotationFromPanel();
 
   // helpers
 
   const isZone = annotation?.hostPart?.kind === HOST_PART_KIND_ZONE;
-  const hostLabel = host?.label || hostFallbackS;
+  const hostLabel = host?.label || hostTemplate?.label || hostFallbackS;
+  const hostColor =
+    hostTemplate?.fillColor || hostTemplate?.strokeColor || "#cccccc";
+  const hostDisabled = !host || Boolean(host.deletedAt);
 
   // handlers
 
@@ -51,7 +67,7 @@ export default function SectionAnnotationHostPart({ annotation }) {
 
   if (!isHostPart) return null;
   return (
-    <Box sx={{ borderTop: "1px solid", borderColor: "panel.border" }}>
+    <Box sx={{ borderBottom: "1px solid", borderColor: "panel.border" }}>
       <Box
         sx={{
           px: 1.5,
@@ -68,17 +84,15 @@ export default function SectionAnnotationHostPart({ annotation }) {
       <Box
         sx={{
           display: "flex",
-          alignItems: "center",
+          flexDirection: "column",
           gap: 1,
           px: 1.5,
           py: 1,
           bgcolor: "background.paper",
         }}
       >
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="body2" noWrap>
-            {`${isZone ? zoneS : segmentS} « ${hostLabel} »`}
-          </Typography>
+        <Box>
+          <Typography variant="body2">{isZone ? zoneS : segmentS}</Typography>
           <Typography
             variant="caption"
             color="text.secondary"
@@ -96,14 +110,54 @@ export default function SectionAnnotationHostPart({ annotation }) {
             {tabHintS}
           </Typography>
         </Box>
-        <Button
-          size="small"
+        {/* The host, on a line of its own: a click selects it. */}
+        <ButtonBase
           onClick={handleSelectHost}
-          disabled={!host || Boolean(host.deletedAt)}
-          sx={{ flexShrink: 0, textTransform: "none" }}
+          disabled={hostDisabled}
+          title={hostTitleS}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-start",
+            gap: 1,
+            width: 1,
+            p: 0.75,
+            borderRadius: 1,
+            border: "1px solid",
+            borderColor: "divider",
+            textAlign: "left",
+            opacity: hostDisabled ? 0.5 : 1,
+            "&:hover": { bgcolor: "action.hover" },
+          }}
         >
-          {selectS}
-        </Button>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 32,
+              height: 32,
+              borderRadius: 1.5,
+              flexShrink: 0,
+              bgcolor: alpha(hostColor, 0.2),
+            }}
+          >
+            {hostTemplate && (
+              <AnnotationTemplateIcon
+                template={hostTemplate}
+                size={18}
+                spriteImage={spriteImage}
+              />
+            )}
+          </Box>
+          <Typography
+            variant="body2"
+            noWrap
+            sx={{ fontWeight: 700, minWidth: 0 }}
+          >
+            {hostLabel}
+          </Typography>
+        </ButtonBase>
       </Box>
     </Box>
   );
