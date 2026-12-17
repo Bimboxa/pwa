@@ -8,7 +8,8 @@ import {
 
 // New template of a « Saisie rapide » line: the draft of the « Nouveau
 // gabarit » form for the shape of the code, plus the code overrides and the
-// colour of the line. `mainQtyKey` is always written: the default derived at
+// colour of the line, and the default tool picked on the line when it is not
+// the one of the code. `mainQtyKey` is always written: the default derived at
 // read time is wrong for the shapes without a `type` mapping (RECTANGLE,
 // POINT).
 export default function buildQuickTextAnnotationTemplate({
@@ -16,6 +17,7 @@ export default function buildQuickTextAnnotationTemplate({
   label,
   groupLabel,
   color,
+  defaultTool,
 }) {
   const config = QUICK_TEXT_SHAPE_CODES[code];
   if (!config) return null;
@@ -30,6 +32,12 @@ export default function buildQuickTextAnnotationTemplate({
     mainQtyKey: config.mainQtyKey,
   };
   if (groupLabel) template.groupLabel = groupLabel;
+  if (
+    defaultTool &&
+    defaultTool !== config.defaultToolKey &&
+    config.toolKeys?.includes(defaultTool)
+  )
+    template.defaultTool = defaultTool;
   if (color) config.colorFields.forEach((field) => (template[field] = color));
 
   return template;

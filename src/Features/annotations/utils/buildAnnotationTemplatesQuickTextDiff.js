@@ -14,6 +14,8 @@ import normalizeGroupLabel from "./normalizeGroupLabel";
 //
 //   lines       parseAnnotationTemplatesQuickText(text)
 //   lineColors  colour picked for each line (by line index, null = none)
+//   lineTools   default tool of each line (by line index, null = no choice —
+//               resolveQuickTextLineTool)
 //   templates   live templates of the listing when the text was generated,
 //               sorted (sortAnnotationTemplatesByOrder)
 //   groups      listing registry (`listing.annotationTemplateGroups`)
@@ -21,8 +23,9 @@ import normalizeGroupLabel from "./normalizeGroupLabel";
 //
 // Rules:
 // - a line without `[n]` creates a template;
-// - a `[n]` line updates its template: label, group, colour, position. Its
-//   shape code is not applied (warning when it was edited);
+// - a `[n]` line updates its template: label, group, colour, default tool,
+//   position. Its shape code is not applied (warning when it was edited) —
+//   but the code that follows the default tool: (L) ↔ (B);
 // - nothing is deleted: a template whose line was removed is left as is, at
 //   the same place.
 //
@@ -37,6 +40,7 @@ const sameColor = (a, b) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
 export default function buildAnnotationTemplatesQuickTextDiff({
   lines,
   lineColors,
+  lineTools,
   templates,
   groups,
   refToId,
@@ -50,6 +54,7 @@ export default function buildAnnotationTemplatesQuickTextDiff({
     renamed: 0,
     regrouped: 0,
     recolored: 0,
+    retooled: 0,
     groupsCreated: 0,
     reordered: false,
   };
@@ -99,6 +104,7 @@ export default function buildAnnotationTemplatesQuickTextDiff({
     const groupKey = normalizeGroupLabel(line.groupLabel);
     const groupLabel = groupKey ? textLabelByKey.get(groupKey) : "";
     const color = lineColors?.[line.lineIndex] ?? null;
+    const tool = lineTools?.[line.lineIndex] ?? null;
 
     // new template
 
@@ -108,6 +114,7 @@ export default function buildAnnotationTemplatesQuickTextDiff({
         label: line.label,
         groupLabel,
         color,
+        defaultTool: tool,
       });
       entries.push({ kind: "new", draft, groupKey, isNew: true });
       counts.created += 1;
@@ -169,10 +176,26 @@ export default function buildAnnotationTemplatesQuickTextDiff({
       }
     }
 
-    if (line.code && line.code !== code) {
+    // default tool: only one of the tools offered for the code (the
+    // template may have another one, left as is)
+    let nextCode = code;
+    if (
+      tool &&
+      config?.toolKeys?.includes(tool) &&
+      tool !== (template.defaultTool ?? config.defaultToolKey)
+    ) {
+      fields.defaultTool = tool;
+      counts.retooled += 1;
+      nextCode = getQuickTextCodeForTemplate({
+        ...template,
+        defaultTool: tool,
+      });
+    }
+
+    if (line.code && line.code !== nextCode) {
       warnings.push({
         lineIndex: line.lineIndex,
-        message: `la forme d'un gabarit existant ne se modifie pas ici, (${code}) est conservé`,
+        message: `la forme d'un gabarit existant ne se modifie pas ici, (${nextCode}) est conservé`,
       });
     }
 
