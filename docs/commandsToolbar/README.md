@@ -104,7 +104,13 @@ listing, with a selector over the scope's own annotation listings
 another scope), or, while none is selected, the editable name (« Repérage »
 by default) of a listing created with the template. The target listing
 becomes the selected one, and the annotations panel is shown again when it
-was hidden (`setPopperHidden(false)`), so the new template is seen. Not a
+was hidden (`setPopperHidden(false)`), so the new template is seen. The
+dialog has two tabs, « Gabarit » and « Saisie rapide »: run from the N hotkey
+(`run`'s 4th argument `{ fromHotkey: true }`, passed by `useCommandsHotkeys`
+and stored as `createAnnotationTemplateDialogSource: "HOTKEY"`) it opens on
+« Saisie rapide » (`initialKind`), from a button on « Gabarit ». On
+« Gabarit », a new group picked while the label is empty turns the button
+into « Créer le groupe », which adds the empty group to the listing. Not a
 `DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
 
 « Dessiner un trait de coupe » (`DRAW_SECTION_LINE`) arms the two-click draw

@@ -77,7 +77,7 @@ export default function useCommandsHotkeys({
         const commandState = getCommandState(command, currentCtx);
         if (!commandState.enabled) continue;
         if (hotkey.yieldWhen?.(state, currentCtx)) continue;
-        command.run(currentCtx, deps);
+        command.run(currentCtx, deps, undefined, { fromHotkey: true });
         e.preventDefault();
         e.stopImmediatePropagation();
         return;

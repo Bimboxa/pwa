@@ -15,6 +15,8 @@ import { isBusinessObjectsModuleKey } from "Features/businessObjects/utils/busin
 // DRAWING_COMMAND: templates can be prepared before the scope has a base map.
 // Not offered in the business-objects modules, where N creates an object of
 // the module instead (CREATE_BUSINESS_OBJECT).
+// Run from the N hotkey (`options.fromHotkey`), the dialog opens on its
+// « Saisie rapide » tab; from the button, on « Gabarit ».
 export default {
   key: "CREATE_ANNOTATION_TEMPLATE",
   usesSelection: false,
@@ -32,7 +34,12 @@ export default {
     if (ctx.readOnly) return { enabled: false, reason: ctx.readOnlyReason };
     return { enabled: true };
   },
-  run(ctx, { dispatch }) {
-    dispatch(setCreateAnnotationTemplateDialogOpen(true));
+  run(ctx, { dispatch }, variantKey, options) {
+    dispatch(
+      setCreateAnnotationTemplateDialogOpen({
+        open: true,
+        source: options?.fromHotkey ? "HOTKEY" : null,
+      })
+    );
   },
 };
