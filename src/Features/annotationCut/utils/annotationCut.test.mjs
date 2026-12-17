@@ -405,6 +405,62 @@ test("splitSolidBySurface: a stepped sheet whose risers lie flush on the host", 
   assert.equal(splitSolidBySurface(host, flush)?.notCrossed, true);
 });
 
+// The user case: a stepped sheet (5 steps of 0.6 × 0.6 m) exactly as wide,
+// deep and high as the 3 m cube it cuts — its whole boundary lies on the skin
+// of the cube, its first riser and its last tread flush IN two faces. As the
+// scene builds them: y up, and the cube a few µm larger than the sheet
+// (float32 of the pixel coordinates). Nothing of the sheet may stay in the
+// pieces outside the cube (the margin it reaches past its boundary for the
+// computation), nor in its faces.
+test("splitSolidBySurface: a stepped sheet inscribed in a cube", () => {
+  const SIDE = 3.000002384185791;
+  const box = new BoxGeometry(SIDE, 3, SIDE);
+  box.translate(SIDE / 2, 1.5, -SIDE / 2);
+  const host = soup(box);
+  const profile = [[0, 0]];
+  for (let step = 0; step < 5; step++) {
+    profile.push([0.6 * step, 0.6 * (step + 1)]);
+    profile.push([0.6 * (step + 1), 0.6 * (step + 1)]);
+  }
+  const positions = [];
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [ax, ay] = profile[i];
+    const [bx, by] = profile[i + 1];
+    positions.push(bx, by, -3, ax, ay, -3, ax, ay, 0);
+    positions.push(ax, ay, 0, bx, by, 0, bx, by, -3);
+  }
+  // The noise of a stored mesh: the flush riser a hair out of its plane.
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i] === 0 && positions[i + 2] === 0) positions[i] = -5.8e-15;
+  }
+  const stairs = soupOf(positions);
+
+  const result = splitSolidBySurface(host, stairs);
+  weldSoupPositions(result.inside);
+  weldSoupPositions(result.outside);
+  const [inside, outside] = assertSplitsSolid(host, result);
+  assert.ok(near(Math.min(inside, outside), 10.8, 1e-2));
+  for (const piece of [result.inside, result.outside]) {
+    const array = piece.getAttribute("position").array;
+    for (let i = 0; i < array.length; i += 3) {
+      assert.ok(
+        array[i] > -1e-3 &&
+          array[i] < SIDE + 1e-3 &&
+          array[i + 1] > -1e-3 &&
+          array[i + 1] < 3 + 1e-3 &&
+          array[i + 2] > -SIDE - 1e-3 &&
+          array[i + 2] < 1e-3,
+        "nothing outside the cube"
+      );
+    }
+  }
+  // No doubled skin: the faces of the cube once, and the 8 steps strictly
+  // inside it (0.6 × 3 m each) once per piece.
+  assert.ok(
+    near(areaOf(result.inside) + areaOf(result.outside), 54 + 2 * 8 * 1.8, 0.05)
+  );
+});
+
 test("splitSolidBySurface: an L wall and a tilted folded sheet cut a box", () => {
   const host = soup(new BoxGeometry(4, 4, 2));
   const corner = soupOf(

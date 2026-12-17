@@ -69,7 +69,10 @@ Same headless recipe as « Soustraire définitivement »
    Where the surface lies flush ON a face of the host (the riser of a
    stepped sheet against the side of a wall), that part of the skin goes to
    the piece the host is behind it (told by the two normals) and the surface
-   gives no cap there: the skin already closes the piece.
+   gives no cap there: the skin already closes the piece. The cap is only
+   what lies strictly inside the host (centre of each triangle, parity
+   rays): the booleans sort the part of the surface lying in a face of the
+   host, and its 1 cm margin with it, at random.
 4. `weldSoupPositions` puts the vertices of the cut back on the plane and
    merges the float32 twins of the booleans (else the pieces never read as
    closed meshes).
