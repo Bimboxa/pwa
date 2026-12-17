@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { Box, Paper, Typography } from "@mui/material";
 
 import ConstraintValueChip from "Features/mapEditor/components/ConstraintValueChip";
-import ConstraintShortcutRow from "Features/mapEditor/components/ConstraintShortcutRow";
+import ConstraintShortcutsLine from "Features/mapEditor/components/ConstraintShortcutsLine";
 
 import PATTERN_REPEAT_DRAWING_MODES from "Features/mapEditor/constants/patternRepeatDrawingModes";
 import { parsePatternRepeatCount } from "Features/mapEditor/utils/patternRepeat";
@@ -74,9 +74,13 @@ export default function SectionDrawingPatternRepeat() {
           value={pending ? `×${count}` : "—"}
           locked={pending}
         />
-        <ConstraintShortcutRow label={repeatS} keys={["*", "0-9"]} />
-        <ConstraintShortcutRow label={validateS} keys={["Clic"]} />
-        <ConstraintShortcutRow label={cancelS} keys={["Esc"]} />
+        <ConstraintShortcutsLine
+          items={[
+            { label: repeatS, keys: ["*", "0-9"] },
+            { label: validateS, keys: ["Clic"] },
+            { label: cancelS, keys: ["Esc"] },
+          ]}
+        />
       </Box>
     </Paper>
   );

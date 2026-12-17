@@ -201,7 +201,6 @@ import repairOrthoJunctions, { buildJunctionNeighbors } from 'Features/smartDete
 import buildWallLineMasks from 'Features/smartDetect/utils/buildWallLineMasks';
 import detectRoomAtPoint, { getFrameRectangle } from 'Features/smartDetect/utils/detectRoomAtPoint';
 import runGlobalFloorPlanDetection from 'Features/smartDetect/utils/runGlobalFloorPlanDetection';
-import runWallSegmentVectorization from 'Features/smartDetect/utils/runWallSegmentVectorization';
 import useCreateAnnotationsFromDetectedMatches from 'Features/annotations/hooks/useCreateAnnotationsFromDetectedMatches';
 import detectPolygonFromAnnotations from 'Features/smartDetect/utils/detectPolygonFromAnnotations';
 import detectStripFromLoupe from 'Features/smartDetect/utils/detectStripFromLoupe';
@@ -4105,83 +4104,6 @@ const InteractionLayer = forwardRef(({
     onCommitDetectedFeaturesRef.current = onCommitDetectedFeatures;
   }, [onCommitDetectedFeatures]);
 
-  // ── Wall vectorization (V key / « Lancer la détection » button) ─────────
-  // Vectorizes the black wall bands of the baseMap whose thickness matches
-  // the drawn stroke width into 2-point segments
-  // (runWallSegmentVectorization → detectWallCenterlinesAsync worker).
-  // Plain clic-clic polyline only (not the ruler / openings / surface cut
-  // sharing POLYLINE_CLICK). Shares the GLOBAL plumbing: spinner + abort
-  // controller during the run, green flash via transientDetectedStripsRef,
-  // Space commits, Escape aborts / drops. Returns true when a run started.
-  const launchWallVectorization = () => {
-    if (enabledDrawingModeRef.current !== "POLYLINE_CLICK") return false;
-    if (!showSmartDetectRef.current || globalDetectionRunningRef.current) return false;
-    const na = newAnnotationRef.current;
-    if (!na || na.type !== "POLYLINE" || na.isOpening || isSurfaceCutDraft(na)) return false;
-    const meterByPx = meterByPxRef.current ?? 0;
-    const imageScale = baseMapImageScaleRef.current || 1;
-    const imageOffset = baseMapImageOffsetRef.current || { x: 0, y: 0 };
-    const baseMap = calibrationBaseMapRef.current;
-    if (!baseMap || !(meterByPx > 0)) {
-      console.warn("[smartDetect] vector run skipped — missing baseMap / scale");
-      return false;
-    }
-    dispatch(setGlobalDetectionRunning(true));
-    screenCursorRef.current?.showSpinner();
-    const controller = new AbortController();
-    globalDetectionAbortRef.current = controller;
-    runWallSegmentVectorization({
-      signal: controller.signal,
-      baseMap,
-      annotations: annotationsRef.current || [],
-      newAnnotation: na,
-      imageScale,
-      imageOffset,
-      meterByPx,
-      orthoSnapAngleOffsetDeg: orthoSnapAngleOffsetRef.current || 0,
-    })
-      .then(({ features }) => {
-        if (controller.signal.aborted) return;
-        screenCursorRef.current?.hideSpinner();
-        globalDetectionAbortRef.current = null;
-        dispatch(setGlobalDetectionRunning(false));
-        if (!features?.length) {
-          console.log("[smartDetect] vector run: no segments detected");
-          detectedGlobalFeaturesRef.current = null;
-          transientDetectedStripsRef.current?.clear();
-          syncSmartDetectionPresent();
-          return;
-        }
-        detectedGlobalFeaturesRef.current = { features, sourceAnnotation: na };
-        transientDetectedStripsRef.current?.updateStrips(
-          features.map((f) => ({ polygon: f.polygon })),
-        );
-        syncSmartDetectionPresent();
-      })
-      .catch((err) => {
-        if (err?.name === "AbortError") return;
-        console.warn("[smartDetect] vector run failed", err);
-        screenCursorRef.current?.hideSpinner();
-        globalDetectionAbortRef.current = null;
-        dispatch(setGlobalDetectionRunning(false));
-      });
-    return true;
-  };
-  const launchWallVectorizationRef = useRef(launchWallVectorization);
-  useEffect(() => {
-    launchWallVectorizationRef.current = launchWallVectorization;
-  });
-
-  // The helper card button bumps the request id (mapEditorSlice
-  // requestWallVectorization) — same run as the V key.
-  const wallVectorizationRequestId = useSelector(
-    (s) => s.mapEditor.wallVectorizationRequestId,
-  );
-  useEffect(() => {
-    if (!wallVectorizationRequestId) return;
-    launchWallVectorizationRef.current?.();
-  }, [wallVectorizationRequestId]);
-
   const onCommitLocalizedRepairRef = useRef(onCommitLocalizedRepair);
   useEffect(() => {
     onCommitLocalizedRepairRef.current = onCommitLocalizedRepair;
@@ -6679,21 +6601,6 @@ const InteractionLayer = forwardRef(({
                 dispatch(setGlobalDetectionRunning(false));
               });
           }
-          break;
-
-        case "v":
-          // VECTOR smart-detect: vectorizes the black wall bands of the
-          // baseMap into 2-point segments of the drawn thickness
-          // (runWallSegmentVectorization → detectWallCenterlinesAsync).
-          // Shares the GLOBAL plumbing: spinner + abort controller during
-          // the worker run, results flash green via
-          // transientDetectedStripsRef, Space commits them all as new
-          // POLYLINE annotations, Escape aborts. Plain clic-clic polyline
-          // only — matches the « Détection auto » card visibility
-          // (CardWallVectorization in SectionDrawingHelperContent). The
-          // card's « Lancer la détection » button goes through the same
-          // launcher (wallVectorizationRequestId effect).
-          if (launchWallVectorization()) e.preventDefault();
           break;
 
         case "f":

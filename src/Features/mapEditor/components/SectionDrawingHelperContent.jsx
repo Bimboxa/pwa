@@ -60,10 +60,10 @@ import { getFaceCutLockedPart } from "Features/threedFaceCut/utils/resolveFaceCu
 import { selectIsLoupeEnabled } from "Features/scopeConfig/utils/scopeConfigSelectors";
 
 import CardLoupe from "Features/smartDetect/components/CardLoupe";
+import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
 import SectionDrawingShape3D from "Features/revolutionAxes/components/SectionDrawingShape3D";
 import SmartDetectContainer from "Features/smartDetect/components/SmartDetectContainer";
 import CardSmartDetect from "Features/smartDetect/components/CardSmartDetect";
-import CardWallVectorization from "Features/smartDetect/components/CardWallVectorization";
 import SectionSurfaceDropOptions from "Features/smartDetect/components/SectionSurfaceDropOptions";
 import SectionRoomOptions from "Features/smartDetect/components/SectionRoomOptions";
 import SectionColorDetectOptions from "Features/smartDetect/components/SectionColorDetectOptions";
@@ -629,17 +629,6 @@ export default function SectionDrawingHelperContent() {
     !isSurfaceCut &&
     !isSectionMarkDraw &&
     SMART_DETECT_UI_MODES.includes(enabledDrawingMode);
-  // « Détection auto » of the plain clic-clic polyline (wall vectorization,
-  // V): not for the tools sharing POLYLINE_CLICK — the ruler (RULER draft)
-  // and the openings (isOpening), nor the surface cut.
-  const isPlainPolylineDraft = useSelector((s) => {
-    const na = s.annotations.newAnnotation;
-    return na?.type === "POLYLINE" && !na?.isOpening;
-  });
-  const showWallVectorizationCard =
-    enabledDrawingMode === "POLYLINE_CLICK" &&
-    !isSurfaceCut &&
-    isPlainPolylineDraft;
   const showAutoMerge =
     enabledDrawingMode === "POLYGON_RECTANGLE" ||
     enabledDrawingMode === "POLYGON_CLICK";
@@ -1321,10 +1310,7 @@ export default function SectionDrawingHelperContent() {
       <SectionDrawingPatternRepeat />
       {/* 2D image detection: meaningless in the 3D editor */}
       {showSmartDetectCard && !isThreedToggledEditor && <CardSmartDetect />}
-      {showWallVectorizationCard && !isThreedToggledEditor && (
-        <CardWallVectorization />
-      )}
-      {/* « Ligne auto » switch (S): the wall drawn by the vectors of the
+      {/* « Détection au survol » switch (S): the wall drawn by the vectors of the
           base map under the cursor — null without vectors or for the tools
           that do not draw a line. */}
       {!isThreedToggledEditor && <SectionAutoLineHover />}
@@ -1345,91 +1331,80 @@ export default function SectionDrawingHelperContent() {
       {/* « Ne pas découper » of the opening / surface cut tools — null
           otherwise. */}
       {!isThreedToggledEditor && <SectionHeightCutDrawingOptions />}
-      {showAutoMerge && (
+      {/* Commit options of the surface tools, one white card (same gauge as
+          the cards above). */}
+      {(showAutoMerge || showAvoidVisibleAnnotations || showAutoOffsets) && (
         <Paper
-          elevation={0}
-          sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
-          }}
+          variant="outlined"
+          sx={{ p: 1, borderRadius: 1, bgcolor: "background.paper" }}
         >
-          <Typography variant="caption" color="text.secondary">
-            Fusion automatique
-          </Typography>
-          <Switch
-            size="small"
-            checked={Boolean(autoMergeOnCommit)}
-            onChange={(e) => dispatch(setAutoMergeOnCommit(e.target.checked))}
-          />
-        </Paper>
-      )}
-      {showAvoidVisibleAnnotations && (
-        <Paper
-          elevation={0}
-          sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
-            Eviter les annotations visibles
-          </Typography>
-          <Switch
-            size="small"
-            checked={Boolean(avoidVisibleAnnotationsOnCommit)}
-            onChange={(e) =>
-              dispatch(setAvoidVisibleAnnotationsOnCommit(e.target.checked))
-            }
-          />
-        </Paper>
-      )}
-      {showAutoOffsets && (
-        <Paper
-          elevation={0}
-          sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <Typography variant="caption" color="text.secondary">
-              Rampe auto
-            </Typography>
+          {showAutoMerge && (
             <Box
               sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
                 px: 0.5,
-                py: 0,
-                borderRadius: 0.5,
-                bgcolor: "action.hover",
-                color: "text.secondary",
-                fontSize: "0.65rem",
-                fontWeight: 600,
-                lineHeight: 1.4,
+                py: 0.25,
               }}
             >
-              O
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                Fusion automatique
+              </Typography>
+              <Switch
+                size="small"
+                checked={Boolean(autoMergeOnCommit)}
+                onChange={(e) =>
+                  dispatch(setAutoMergeOnCommit(e.target.checked))
+                }
+              />
             </Box>
-          </Box>
-          <Switch
-            size="small"
-            checked={Boolean(autoOffsetsOnCommit)}
-            onChange={(e) => dispatch(setAutoOffsetsOnCommit(e.target.checked))}
-          />
+          )}
+          {showAvoidVisibleAnnotations && (
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                px: 0.5,
+                py: 0.25,
+              }}
+            >
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                Eviter les annotations visibles
+              </Typography>
+              <Switch
+                size="small"
+                checked={Boolean(avoidVisibleAnnotationsOnCommit)}
+                onChange={(e) =>
+                  dispatch(setAvoidVisibleAnnotationsOnCommit(e.target.checked))
+                }
+              />
+            </Box>
+          )}
+          {showAutoOffsets && (
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                px: 0.5,
+                py: 0.25,
+              }}
+            >
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                Rampe auto
+              </Typography>
+              <ShortcutBadge>O</ShortcutBadge>
+              <Switch
+                size="small"
+                checked={Boolean(autoOffsetsOnCommit)}
+                onChange={(e) =>
+                  dispatch(setAutoOffsetsOnCommit(e.target.checked))
+                }
+              />
+            </Box>
+          )}
         </Paper>
       )}
       {isSectionMarkLocate && !isThreedToggledEditor && (
