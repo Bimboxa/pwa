@@ -18,6 +18,8 @@ export const REMEMBERABLE_DRAFT_KEYS = [
   "strokeWidthUnit",
   "fillColor",
   "strokeColor",
+  "fillOpacity",
+  "strokeOpacity",
   "isLayer",
   "dashLength",
   "dashGap",

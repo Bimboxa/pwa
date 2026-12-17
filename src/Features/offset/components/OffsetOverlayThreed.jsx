@@ -488,7 +488,8 @@ function Overlay() {
         "POLYLINE",
         store.getState().mapEditor.draftPropsByTemplateId?.[
           getTemplatelessDraftKey("POLYLINE")
-        ]
+        ],
+        { drawn: true }
       );
       let created = 0;
       await withUndoGroup(async () => {
