@@ -16,6 +16,12 @@ gabarit armé est créée sur la partie, **reliée à son hôte**.
     intérieure, la zone est la surface entière (trous compris) ;
   - gabarit **Ligne** → un **segment** : arête du contour, arête d'ouverture,
     ligne intérieure.
+- Gabarit **Ligne** : mêmes options que le pinceau 3D (carte « Options de
+  peinture ») — la **portée** « Arêtes peintes » (`mapEditor.edgeScopeMode` :
+  un segment / le contour ou l'ouverture / toutes les arêtes) et **« Créer une
+  annotation »** (une ligne indépendante au lieu d'une partie reliée). Les
+  segments des **lignes et bandes** sont aussi des cibles. Voir
+  `segmentBrush/README.md`.
 - Survol : la partie est surlignée en vert fluo `#76ff03` (bord 1 px + fond
   transparent pour une zone, trait pour un segment).
 - Clic : partie nue → annotation créée ; déjà peinte avec le **même** gabarit
@@ -124,7 +130,9 @@ d'écriture. Pour chaque hôte, `utils/planHostPartsSync` (pur) :
 
 ## Limites V1
 
-- Hôte : POLYGON plat uniquement (pas `isMesh3d`, pas POLYLINE / STRIP).
+- Hôte d'une partie reliée : POLYGON plat uniquement (pas `isMesh3d`). Une
+  POLYLINE / STRIP n'héberge pas de partie : son segment prend le gabarit
+  (`segmentBrush`).
 - Arcs : une arête courbe est traitée par sa corde (survol et zone).
 - Deux lignes qui se croisent sans point commun : la zone n'est pas peignable
   (toaster).

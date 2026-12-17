@@ -13,6 +13,8 @@ Même outil, même clé `MESH_BRUSH`, même icône, même raccourci **P** : dans
 - **la convertit** vers le modèle armé (`annotations/hooks/useChangeAnnotationTemplate` : patch diff-only, le type reste dans sa shape — une Bande reste une Bande sous un modèle Ligne, devient une Surface sous un modèle Surface) ;
 - **ou la duplique** avec le modèle armé quand le switch « **Dupliquer l'annotation cible** » du DrawingHelper est actif (raccourci **D**, état `mapEditor.templateBrushDuplicateTarget`, persistant) : la cible garde son modèle, la copie est indépendante (nouveaux `db.points`, `useCloneAnnotationAndEntity` avec un brouillon explicite construit depuis le modèle comme le menu « Dupliquer » ; peintures 3D et ouvertures collées non copiées).
 
+Avec la cible « Partie » (`hostParts/README.md`) et un gabarit Ligne, le pinceau 2D suit les options du pinceau 3D (portée des arêtes, « Créer une annotation ») et vise aussi les segments des lignes / bandes — en 3D également, pour les lignes plates et les bandes : voir `segmentBrush/README.md`.
+
 Règles (`utils/getTemplateBrushRefusal.js`, toaster en cas de refus) :
 
 - **jamais vers le modèle que l'annotation porte déjà** : une copie serait un doublon indétectable, une conversion un no-op (« Cette annotation porte déjà ce modèle ») ;

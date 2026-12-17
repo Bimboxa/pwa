@@ -3,7 +3,13 @@
 // click handler (useHostPartBrushClick): a module-level value, not React
 // state — it changes on every mouse move.
 //
-//   { hostId, kind: "ZONE" | "SEGMENT", partKey, valid } | null
+//   { hostId, kind: "ZONE" | "SEGMENT", partKey, valid,
+//     hostType,                    type of the host ("POLYGON", or a line:
+//                                  "POLYLINE" / "STRIP" — segmentBrush)
+//     startPointId, endPointId,    ends of the hovered segment
+//     scopeKeys }                  keys of the segments the click covers
+//                                  (edge scope), the hovered one first
+//   | null
 //
 // `owner` identifies the layer that set it: a layer only clears its own
 // value (two map editors may be mounted).

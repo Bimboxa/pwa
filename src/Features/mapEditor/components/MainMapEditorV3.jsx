@@ -1446,7 +1446,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const handleCommitLocalizedRepair = useCommitLocalizedRepair();
   // « Pinceau » armed in 2D: convert / duplicate the clicked annotation.
   const handleTemplateBrushClick = useTemplateBrushClick();
-  const handleHostPartBrushClick = useHostPartBrushClick();
+  const handleHostPartBrushClick = useHostPartBrushClick({ baseMap });
   const handleBaseMapVectorBrushClick = useBaseMapVectorBrushClick();
   const baseMapVectorPicker = useBaseMapVectorPicker(baseMap);
   // « Ligne auto »: walls read from those vectors (AUTO_LINE command).

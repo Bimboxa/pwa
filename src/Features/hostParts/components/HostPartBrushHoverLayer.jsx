@@ -4,7 +4,14 @@ import { useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
+import { normalizeEdgeScopeMode } from "Features/meshPaint/constants/edgeScopeModes";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+import {
+  buildBrushHostModel,
+  getBrushLineReachPx,
+  getBrushScopeSegments,
+  isBrushLineHost,
+} from "Features/segmentBrush/utils/brushLineHosts";
 
 import db from "App/db/db";
 
@@ -31,7 +38,10 @@ import pickHostPart from "../utils/pickHostPart";
 
 // 2D brush armed with the « Partie » target (see ../README.md): finds the
 // zone (surface template) or the segment (line template) of a POLYGON under
-// the cursor and outlines it in neon green. The host is the TOPMOST polygon
+// the cursor and outlines it in neon green. With a line template, the
+// segments of the POLYLINE / STRIP annotations are picked too
+// (Features/segmentBrush), and the outline covers every segment the click
+// takes under the edge scope (mapEditor.edgeScopeMode). The host is the TOPMOST polygon
 // under the cursor — a painted part included (a part can host another one) —
 // among the candidates of the armed template (utils/isBrushHostCandidate). Mounted in the annotations group
 // of StaticMapContent: its local frame is the pixel frame of the resolved
@@ -40,7 +50,7 @@ import pickHostPart from "../utils/pickHostPart";
 // Pure overlay (no pointer events): the hovered part is published to
 // hoveredHostPartStore, read by the click of the brush
 // (useHostPartBrushClick).
-export default function HostPartBrushHoverLayer({ annotations }) {
+export default function HostPartBrushHoverLayer({ annotations, meterByPx }) {
   // data
 
   const enabledDrawingMode = useSelector((s) => s.mapEditor.enabledDrawingMode);
@@ -76,6 +86,7 @@ export default function HostPartBrushHoverLayer({ annotations }) {
       annotations={annotations}
       kind={kind}
       template={template}
+      meterByPx={meterByPx}
     />
   );
 }
@@ -83,8 +94,16 @@ export default function HostPartBrushHoverLayer({ annotations }) {
 const toPath = (ring) =>
   ring.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ") + " Z";
 
-function TemplateHoverLayer({ annotations, kind, template }) {
+function TemplateHoverLayer({ annotations, kind, template, meterByPx }) {
+  // data
+
+  const edgeScopeMode = useSelector((s) =>
+    normalizeEdgeScopeMode(s.mapEditor.edgeScopeMode)
+  );
+
   // helpers
+
+  const isSegment = kind === HOST_PART_KIND_SEGMENT;
 
   const templateId = template?.id;
   const hostTemplateIdsKey = getBrushHostTemplateIds(template).join(",");
@@ -98,17 +117,33 @@ function TemplateHoverLayer({ annotations, kind, template }) {
     };
     return (annotations ?? []).filter(
       (annotation) =>
-        isVisibleFlatPolygon(annotation) &&
-        // imported vectors of the base map are never hosts: a click on one
-        // creates an independent annotation (useBaseMapVectorBrushClick)
-        !annotation.isBaseMapAnnotation &&
-        isBrushHostCandidate(annotation, armed)
+        (isVisibleFlatPolygon(annotation) &&
+          // imported vectors of the base map are never hosts: a click on one
+          // creates an independent annotation (useBaseMapVectorBrushClick)
+          !annotation.isBaseMapAnnotation &&
+          isBrushHostCandidate(annotation, armed)) ||
+        // line template: the segments of the lines / bands too
+        (isSegment && isBrushLineHost(annotation, armed))
     );
-  }, [annotations, templateId, hostTemplateIdsKey]);
+  }, [annotations, templateId, hostTemplateIdsKey, isSegment]);
+
+  const getReach = useMemo(
+    () => (host) => getBrushLineReachPx(host, meterByPx),
+    [meterByPx]
+  );
 
   // render
 
-  return <HostPartHoverLayer hosts={hosts} kind={kind} />;
+  return (
+    <HostPartHoverLayer
+      hosts={hosts}
+      kind={kind}
+      edgeScopeMode={isSegment ? edgeScopeMode : null}
+      buildModel={buildBrushHostModel}
+      getScopeSegments={getBrushScopeSegments}
+      getReach={getReach}
+    />
+  );
 }
 
 // Hover of the part (kind: zone / segment) under the cursor among `hosts` —
@@ -119,11 +154,19 @@ function TemplateHoverLayer({ annotations, kind, template }) {
 // segment it covers is outlined (getHostPartScopeSegments).
 // buildModel (optional): model of a host — the link brush also reads the
 // segments of polylines (buildLinkHostModel).
+// getScopeSegments (optional): (segments, clickedKey, edgeScopeMode, model)
+// → the segments of the scope, when the hosts are not all polygons.
+// getReach (optional): host → how far its drawn body reaches from its
+// segments (model units), added to the pick tolerance (thick line, band).
+// The published part carries `hostType`, the ends of the clicked segment and
+// `scopeKeys` (keys of the outlined segments, the clicked one first).
 export function HostPartHoverLayer({
   hosts,
   kind,
   edgeScopeMode = null,
   buildModel = buildHostPartsModel,
+  getScopeSegments = getHostPartScopeSegments,
+  getReach = null,
 }) {
   // state
 
@@ -148,6 +191,7 @@ export function HostPartHoverLayer({
       if (!parts) {
         const model = buildModel(host);
         parts = {
+          model,
           zones: kind === HOST_PART_KIND_ZONE ? computePolygonZones(model) : [],
           segments:
             kind === HOST_PART_KIND_SEGMENT ? getPolygonSegments(model) : [],
@@ -163,8 +207,25 @@ export function HostPartHoverLayer({
       hoveredKeyRef.current = key;
       setHovered(next);
       if (next) {
-        const { hostId, partKey, valid } = next;
-        setHoveredHostPart({ hostId, kind, partKey, valid }, owner);
+        const { hostId, partKey, valid, hostType, segment } = next;
+        setHoveredHostPart(
+          {
+            hostId,
+            kind,
+            partKey,
+            valid,
+            hostType,
+            startPointId: segment?.startPointId ?? null,
+            endPointId: segment?.endPointId ?? null,
+            scopeKeys: segment
+              ? (next.scopeSegments?.length
+                  ? next.scopeSegments
+                  : [segment]
+                ).map((s) => s.key)
+              : null,
+          },
+          owner
+        );
       } else {
         clearHoveredHostPart(owner);
       }
@@ -195,11 +256,18 @@ export function HostPartHoverLayer({
       let best = null;
       for (const host of hostsRef.current) {
         const { zones, segments } = getParts(host);
-        const hit = pickHostPart({ kind, point, zones, segments, tolerance });
+        const reach = getReach ? getReach(host) || 0 : 0;
+        const hit = pickHostPart({
+          kind,
+          point,
+          zones,
+          segments,
+          tolerance: tolerance + reach,
+        });
         if (!hit) continue;
         // zone: the topmost host under the cursor (the last drawn) wins;
         // segment: the nearest one, the topmost between equal distances
-        const score = hit.zone ? 0 : hit.distance;
+        const score = hit.zone ? 0 : Math.max(0, hit.distance - reach);
         if (!best || score <= best.score + tolerance * 1e-3)
           best = { host, hit, score: Math.min(score, best?.score ?? score) };
       }
@@ -209,20 +277,23 @@ export function HostPartHoverLayer({
         hit.zone
           ? {
               hostId: host.id,
+              hostType: host.type,
               partKey: hit.zone.key ?? `invalid:${hit.zone.vertexIds.length}`,
               valid: hit.zone.valid,
               zone: hit.zone,
             }
           : {
               hostId: host.id,
+              hostType: host.type,
               partKey: hit.segment.key,
               valid: true,
               segment: hit.segment,
               scopeSegments: edgeScopeMode
-                ? getHostPartScopeSegments(
+                ? getScopeSegments(
                     getParts(host).segments,
                     hit.segment.key,
-                    edgeScopeMode
+                    edgeScopeMode,
+                    getParts(host).model
                   )
                 : null,
             }
@@ -241,7 +312,7 @@ export function HostPartHoverLayer({
       hoveredKeyRef.current = null;
       clearHoveredHostPart(owner);
     };
-  }, [kind, partsCache, edgeScopeMode, buildModel]);
+  }, [kind, partsCache, edgeScopeMode, buildModel, getScopeSegments, getReach]);
 
   // render
 

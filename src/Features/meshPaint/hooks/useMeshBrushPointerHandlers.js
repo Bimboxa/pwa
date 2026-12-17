@@ -11,7 +11,10 @@ import {
   Vector3,
 } from "three";
 
-import { setNewAnnotation } from "Features/annotations/annotationsSlice";
+import {
+  setNewAnnotation,
+  triggerAnnotationsUpdate,
+} from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import {
   setEnabledDrawingMode,
@@ -26,6 +29,7 @@ import {
   selectMeshBrushTemplateId,
 } from "Features/meshPaint/utils/meshBrushSelectors";
 
+import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useCreateAnnotation from "Features/annotations/hooks/useCreateAnnotation";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
@@ -71,6 +75,9 @@ import planPaintToggle from "Features/meshPaint/utils/planPaintToggle";
 import triangulatePaintFace from "Features/meshPaint/utils/triangulatePaintFace";
 import { buildStippleOverlayFromPositions } from "Features/threedEditor/js/utilsAnnotationsManager/faceHoverHighlight";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
+import brushLineHostService from "Features/segmentBrush/services/brushLineHostService";
+import createLineSegmentPicker3d from "Features/segmentBrush/services/createLineSegmentPicker3d";
+import getSegmentBrushRefusalLabel from "Features/segmentBrush/utils/segmentBrushMessages";
 
 // Preview of the part a click paints: the template colour ("Retirer": grey),
 // a stipple for a face (above an existing paint: 2 × its lift), a thick line
@@ -161,6 +168,13 @@ function disposeObject(object) {
 //   a part of the armed template removes all its parts of that type on that
 //   host (« Retirer tout »); committed by commitMeshBrushAllPartsService in
 //   one undo step;
+// - Ligne template on a LINE (edge mode — a flat POLYLINE, a STRIP: target
+//   kind "LINE_SEGMENT", Features/segmentBrush): the segment under the
+//   cursor — or the whole line, after the edge scope — takes the armed
+//   template, the line being cut around it (helper « Changer le gabarit »);
+//   with « Créer une annotation », an independent annotation is created on
+//   it instead (« Annotation 2D »). A wall (POLYLINE with a height) keeps
+//   the edge / facet rules above;
 // - the orbit pivot follows the cursor on press (like the selection mode);
 // - Escape (outside fields) leaves the brush; S flips the band (band mode).
 export default function useMeshBrushPointerHandlers() {
@@ -282,6 +296,7 @@ export default function useMeshBrushPointerHandlers() {
       createAsAnnotation,
       paintAllParts,
       allPartsScope,
+      edgeScopeMode,
       stripMode,
       stripOrientation,
       templateProps,
@@ -301,6 +316,7 @@ export default function useMeshBrushPointerHandlers() {
     createAsAnnotation,
     paintAllParts,
     allPartsScope,
+    edgeScopeMode,
     stripMode,
     stripOrientation,
     templateProps,
@@ -333,6 +349,10 @@ export default function useMeshBrushPointerHandlers() {
     if (!sceneManager?.scene || !dom) return;
 
     const picker = createMeshBrushPicker(sceneManager);
+    // Segments of the lines of the scene (Ligne template, edge mode).
+    const linePicker = createLineSegmentPicker3d(sceneManager, {
+      onLoaded: () => scheduleHover(),
+    });
     let rafId = null;
     let lastEvent = null;
     let downPos = null;
@@ -401,6 +421,28 @@ export default function useMeshBrushPointerHandlers() {
 
     // Picked target + what a click does on it (action of the toggle).
     function resolveTarget(e) {
+      // Ligne template over a line (flat polyline, band): its segment.
+      if (
+        partType === MESH_PAINT_PART_TYPES.EDGE &&
+        resolveDrawingShape(dataRef.current.armedTemplate) === "POLYLINE"
+      ) {
+        const line = linePicker.pick(e, {
+          armedTemplateId: templateId,
+          edgeScopeMode: dataRef.current.edgeScopeMode,
+        });
+        if (line) {
+          const reason = dataRef.current.contextRefusal;
+          if (reason)
+            return { kind: "REFUSED", reason, previewKey: `R:${reason}` };
+          return {
+            ...line,
+            action: "ADDED",
+            creates: dataRef.current.createAsAnnotation
+              ? "LINE_COPY"
+              : "LINE_CONVERT",
+          };
+        }
+      }
       const picked = picker.pick(e, {
         partType,
         armedTemplateId: templateId,
@@ -758,6 +800,10 @@ export default function useMeshBrushPointerHandlers() {
           target.allParts ? " et peindre tout" : ""
         }`;
         tone = "REPLACE";
+      } else if (target.kind === "LINE_SEGMENT") {
+        const copy = target.creates === "LINE_COPY";
+        label = copy ? "Annotation 2D" : "Changer le gabarit";
+        tone = copy ? "CREATE_2D" : "REPLACE";
       } else if (target.creates) {
         label =
           target.creates === "MESH"
@@ -807,6 +853,34 @@ export default function useMeshBrushPointerHandlers() {
       if (!template) return;
       queue = queue.then(async () => {
         try {
+          if (target.kind === "LINE_SEGMENT") {
+            const result = await brushLineHostService({
+              hostId: target.hostId,
+              pointIdA: target.pointIdA,
+              pointIdB: target.pointIdB,
+              edgeScopeMode: data.edgeScopeMode,
+              template,
+              createAnnotation: target.creates === "LINE_COPY",
+              lineType: data.stripMode ? "STRIP" : "POLYLINE",
+              stripOrientation: data.stripOrientation,
+              metrics: getMeshPaintMetrics(
+                sceneManager.imagesManager?.baseMapsMap?.[target.baseMapId]
+              ),
+            });
+            if (result.status !== "done") {
+              dispatch(
+                setToaster({
+                  message: getSegmentBrushRefusalLabel(result.reason),
+                  severity: "warning",
+                })
+              );
+            } else {
+              linePicker.invalidate();
+              dispatch(triggerAnnotationsUpdate());
+            }
+            scheduleHover();
+            return;
+          }
           if (target.allParts) {
             const noun =
               target.partType === MESH_PAINT_PART_TYPES.EDGE ? "arête" : "face";
@@ -988,6 +1062,7 @@ export default function useMeshBrushPointerHandlers() {
       sceneManager.annotationsManager?.subscribeAnnotationReady?.(() => {
         // The faces of the rebuilt host are read again.
         allPartsCache.key = null;
+        linePicker.invalidate();
         scheduleHover();
       }) ?? null;
 
@@ -1009,6 +1084,7 @@ export default function useMeshBrushPointerHandlers() {
       window.removeEventListener("keydown", onKeyDown, true);
       unsubscribePaints?.();
       unsubscribeReady?.();
+      linePicker.dispose();
       if (rafId != null) cancelAnimationFrame(rafId);
       disposePreview();
       clearMeshBrushOverlay();

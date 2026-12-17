@@ -43,27 +43,17 @@ const KEPT_ONLY_FIELDS = [
 
 const PIECE_KEYS = ["before", "isolated", "after"];
 
-// « Isoler un segment » — the POLYLINE / STRIP `annotation` (RAW db row) is
-// cut at both ends of the segment starting at `segmentStartPointId` (an
-// S-C-S arc is isolated whole). The pieces share the cut vertices (same
-// db.points, no new point). The longest remaining piece in plan keeps the
-// annotation (id, relations); the isolated segment and the other remaining
-// piece (if any) are created with the original's fields (getSplitPieceProps).
-// Per-segment flags follow their segment; glued openings are re-hosted on
-// the piece carrying their anchor segment, then reflowed; painted parts
-// (« Pinceau ») are distributed. One undo group.
-//
-// imageSize / meterByPx: of the annotation's base map (plan lengths, reflow,
-// paints). Returns { status: "done", isolatedId, keptId, newIds } or
-// { status: "refused", reason } (ISOLATE_SEGMENT_REASONS).
-export default async function isolateSegmentService({
+// The writes of « Isoler un segment », computed without touching the
+// database (reads only) — shared with the « Pinceau » on a segment of a
+// line (Features/segmentBrush), which writes them in its own transaction.
+// Returns { status: "refused", reason } or { status: "planned", keptUpdate
+// (the full row of the piece keeping the annotation), newRows (full rows of
+// the other pieces), newIds, relUpdates ([{ id, hostAnnotationId }] of the
+// glued openings to re-host), isolatedId }.
+export async function planIsolateSegment({
   annotation,
   segmentStartPointId,
-  projectId,
   imageSize,
-  meterByPx,
-  createAnnotationFn,
-  updateAnnotationFn,
 }) {
   const refused = (reason) => ({ status: "refused", reason });
 
@@ -179,6 +169,48 @@ export default async function isolateSegmentService({
   });
   const newIds = newRows.map((row) => row.id);
 
+  return {
+    status: "planned",
+    keptUpdate,
+    newRows,
+    newIds,
+    relUpdates,
+    isolatedId: idByKey.isolated,
+  };
+}
+
+// « Isoler un segment » — the POLYLINE / STRIP `annotation` (RAW db row) is
+// cut at both ends of the segment starting at `segmentStartPointId` (an
+// S-C-S arc is isolated whole). The pieces share the cut vertices (same
+// db.points, no new point). The longest remaining piece in plan keeps the
+// annotation (id, relations); the isolated segment and the other remaining
+// piece (if any) are created with the original's fields (getSplitPieceProps).
+// Per-segment flags follow their segment; glued openings are re-hosted on
+// the piece carrying their anchor segment, then reflowed; painted parts
+// (« Pinceau ») are distributed. One undo group.
+//
+// imageSize / meterByPx: of the annotation's base map (plan lengths, reflow,
+// paints). Returns { status: "done", isolatedId, keptId, newIds } or
+// { status: "refused", reason } (ISOLATE_SEGMENT_REASONS).
+export default async function isolateSegmentService({
+  annotation,
+  segmentStartPointId,
+  projectId,
+  imageSize,
+  meterByPx,
+  createAnnotationFn,
+  updateAnnotationFn,
+}) {
+  const refused = (reason) => ({ status: "refused", reason });
+
+  const plan = await planIsolateSegment({
+    annotation,
+    segmentStartPointId,
+    imageSize,
+  });
+  if (plan.status !== "planned") return plan;
+  const { keptUpdate, newRows, newIds, relUpdates } = plan;
+
   try {
     // One Ctrl+Z undoes the whole isolation (the opening re-hosts are not
     // undoable: rel tables are outside the undo manager — accepted).
@@ -226,7 +258,7 @@ export default async function isolateSegmentService({
 
   return {
     status: "done",
-    isolatedId: idByKey.isolated,
+    isolatedId: plan.isolatedId,
     keptId: annotation.id,
     newIds,
   };
