@@ -153,10 +153,10 @@ const THREED_PLACEMENT_SHORTCUTS = [
   { key: "Esc", label: "Quitter le mode dessin" },
 ];
 
-// Shortcuts of the 3D line / face drawing (useDrawingPointerHandlers).
+// Shortcuts of the 3D line / face drawing (useDrawingPointerHandlers). Esc
+// (« Terminer / Quitter ») is shown in the header of the helper.
 const THREED_DRAWING_SHORTCUTS = [
   { key: "Entrée", label: "Terminer le dessin" },
-  { key: "Esc", label: "Terminer / Quitter le dessin" },
 ];
 
 // A line drawn click by click in 3D: T toggles its last point to an arc
@@ -943,20 +943,18 @@ export default function SectionDrawingHelperContent() {
       )}
       {isThreedToggledEditor && isThreedPolylineClickDraw && (
         <Paper
-          elevation={0}
+          variant="outlined"
           sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
+            p: 1,
+            borderRadius: 1,
+            bgcolor: "background.paper",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
           }}
         >
-          <Typography variant="caption" color="text.secondary">
-            {coplanarPointsS}
-          </Typography>
+          <Typography variant="body2">{coplanarPointsS}</Typography>
           <Switch
             size="small"
             checked={Boolean(coplanarPoints3d)}
@@ -1016,20 +1014,18 @@ export default function SectionDrawingHelperContent() {
       )}
       {isTemplateBrush2d && (
         <Paper
-          elevation={0}
+          variant="outlined"
           sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
+            p: 1,
+            borderRadius: 1,
+            bgcolor: "background.paper",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
           }}
         >
-          <Typography variant="caption" color="text.secondary">
-            {templateBrushTargetS}
-          </Typography>
+          <Typography variant="body2">{templateBrushTargetS}</Typography>
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -1057,20 +1053,18 @@ export default function SectionDrawingHelperContent() {
       )}
       {isTemplateBrush2d && isTemplateBrushPart && (
         <Paper
-          elevation={0}
+          variant="outlined"
           sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
+            p: 1,
+            borderRadius: 1,
+            bgcolor: "background.paper",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
           }}
         >
-          <Typography variant="caption" color="text.secondary">
-            {templateBrushPartModeS}
-          </Typography>
+          <Typography variant="body2">{templateBrushPartModeS}</Typography>
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -1100,11 +1094,11 @@ export default function SectionDrawingHelperContent() {
       )}
       {isTemplateBrush2d && !isTemplateBrushPart && (
         <Paper
-          elevation={0}
+          variant="outlined"
           sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
+            p: 1,
+            borderRadius: 1,
+            bgcolor: "background.paper",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -1112,9 +1106,7 @@ export default function SectionDrawingHelperContent() {
           }}
         >
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <Typography variant="caption" color="text.secondary">
-              {templateBrushSwitchS}
-            </Typography>
+            <Typography variant="body2">{templateBrushSwitchS}</Typography>
             <Box
               sx={{
                 px: 0.5,
@@ -1253,20 +1245,18 @@ export default function SectionDrawingHelperContent() {
       )}
       {enabledDrawingMode === "JOIN_ANNOTATIONS" && (
         <Paper
-          elevation={0}
+          variant="outlined"
           sx={{
-            px: 1,
-            py: 0.5,
-            bgcolor: "background.default",
+            p: 1,
+            borderRadius: 1,
+            bgcolor: "background.paper",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
           }}
         >
-          <Typography variant="caption" color="text.secondary">
-            Fusionner si possible
-          </Typography>
+          <Typography variant="body2">Fusionner si possible</Typography>
           <Switch
             size="small"
             checked={Boolean(joinMergeIfPossible)}

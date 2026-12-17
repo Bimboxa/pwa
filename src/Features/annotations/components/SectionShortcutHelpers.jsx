@@ -27,6 +27,8 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
     );
     const stripFlipDisabled = autoLineHoverOffered && !drawingHasFirstPoint;
 
+    // Esc (« Terminer / Quitter ») is shown in the header of the helper
+    // (SectionPanelDrawingHelper / PopperDrawingHelper) — not repeated here.
     // Note: loupe size / constraint-length shortcuts are shown inline inside
     // CardLoupe and SectionDrawingConstraints respectively — no longer here.
     const derivedShortcuts = isLocalizedRepair
@@ -43,10 +45,6 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
                 key: <KeyboardReturnIcon sx={{ fontSize: '1rem' }} />,
                 label: "Terminer le dessin",
             }]),
-        {
-            key: "Esc",
-            label: "Terminer / Quitter le dessin",
-        },
         ...(newAnnotationType === "STRIP"
             ? [{
                 key: "S",
@@ -76,6 +74,9 @@ export default function SectionShortcutHelpers({ shortcuts: shortcutsProp }) {
     ];
 
     const shortcuts = shortcutsProp ?? derivedShortcuts;
+
+    // No shortcut left (e.g. template reassignment: Esc is in the header).
+    if (!shortcuts.length) return null;
 
     return (
         <Box
