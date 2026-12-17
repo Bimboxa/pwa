@@ -9,6 +9,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import db from "App/db/db";
 
 import SectionDrawingHelperContent from "./SectionDrawingHelperContent";
+import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
 import useExitDrawingMode from "../hooks/useExitDrawingMode";
 import useRelsBusinessObjectAnnotation from "Features/businessObjects/hooks/useRelsBusinessObjectAnnotation";
@@ -26,6 +27,7 @@ export default function PopperDrawingHelper() {
   // strings
 
   const drawS = "Mode dessin";
+  const escS = "Terminer / Quitter";
   const quitS = "Quitter le dessin";
 
   // data — "Localiser" draw (Ouvrages module): the draft carries the
@@ -132,6 +134,10 @@ export default function PopperDrawingHelper() {
         >
           {titleS}
         </Typography>
+        <Typography variant="caption" sx={{ color: "panel.textMuted" }}>
+          {escS}
+        </Typography>
+        <ShortcutBadge>Esc</ShortcutBadge>
         <IconButton
           size="small"
           title={quitS}

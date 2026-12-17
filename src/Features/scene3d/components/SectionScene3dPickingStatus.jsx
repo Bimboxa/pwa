@@ -44,10 +44,11 @@ export default function SectionScene3dPickingStatus() {
   return (
     <Box
       sx={{
-        px: 1,
-        py: 0.75,
+        p: 1,
         borderRadius: 1,
-        bgcolor: "background.default",
+        border: "1px solid",
+        borderColor: "divider",
+        bgcolor: "background.paper",
         display: "flex",
         flexDirection: "column",
         gap: 0.5,

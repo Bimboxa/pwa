@@ -29,11 +29,11 @@ export default function SectionDrawingShape3D() {
 
   return (
     <Paper
-      elevation={0}
+      variant="outlined"
       sx={{
-        px: 1,
-        py: 0.75,
-        bgcolor: "background.default",
+        p: 1,
+        borderRadius: 1,
+        bgcolor: "background.paper",
         display: "flex",
         flexDirection: "column",
         gap: 0.25,
