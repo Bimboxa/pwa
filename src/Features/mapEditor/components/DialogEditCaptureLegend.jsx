@@ -5,10 +5,9 @@ import { useDispatch, useSelector } from "react-redux";
 import { setImageModeLegendOverlay } from "../mapEditorSlice";
 
 import { Box, IconButton, Typography } from "@mui/material";
-import { Visibility, VisibilityOff } from "@mui/icons-material";
+import { Numbers, Visibility, VisibilityOff } from "@mui/icons-material";
 
 import DialogGeneric from "Features/layout/components/DialogGeneric";
-import FieldCheck from "Features/form/components/FieldCheck";
 import FieldTextV2 from "Features/form/components/FieldTextV2";
 import AnnotationTemplateIcon from "Features/annotations/components/AnnotationTemplateIcon";
 import LegendFillSwatch from "Features/legend/components/LegendFillSwatch";
@@ -29,12 +28,18 @@ import { normalizeLegendGroupLabel } from "Features/legend/utils/getLegendGroupH
 // deviation label can grow under the qty without shifting them.
 const FIELD_HEIGHT = 40;
 
+// Width of a small IconButton (16px icon + 5px padding each side): the
+// spacer of the header line that keeps the legend-wide qty button in the
+// column of the rows' qty buttons.
+const ICON_BUTTON_WIDTH = 26;
+
 // Legend editor of the capture tool, opened by the Edit button drawn on the
 // legend (ImageModeOverlay). One row per template having an annotation on the
 // displayed base map(s) — the templates hidden in the legend included, greyed
 // — grouped by listing in the legend order:
 //   icon | legend label (template.labelLegend, committed on blur)
 //        | manual qty (imageModeLegendOverlay.hardCodedQtiesById) | unit
+//        | qty button (imageModeLegendOverlay.qtyHiddenById)
 //        | eye (template.hiddenInLegend)
 // Each listing title carries its own eye: it flags / unflags every template
 // of the listing at once (one batched write). A listing whose templates are
@@ -44,13 +49,16 @@ const FIELD_HEIGHT = 40;
 // the group label as placeholder) | eye (groupLabelHiddenInLegend — hides the
 // group TITLE of the legend, its rows stay). Both are written on every
 // template of the group in the listing (one batched write).
-// A switch above the rows toggles the quantities column of the legend
-// (imageModeLegendOverlay.showQty, shared with the condensed toolbar and the
-// "Export rapide" panel): the manual qty cells are dropped while it is off.
+// A qty button above the rows, in the column of the rows' qty buttons,
+// toggles the quantities column of the legend (imageModeLegendOverlay.showQty,
+// shared with the condensed toolbar and the "Export rapide" panel). The qty
+// button of a row hides the quantity of that row only (its cell is drawn
+// empty in the legend). The manual qty cells are blanked — kept in the
+// layout, so the columns stay aligned — while their quantity is hidden.
 // While a business objects listing is the legend of the editors (rows
 // flagged `isBusinessObject`), the section lists its OBJECTS instead:
 //   swatch (colour + texture) | name of the object (read only)
-//        | manual qty | unit | eye (businessObject.hiddenInLegend)
+//        | manual qty | unit | qty button | eye (businessObject.hiddenInLegend)
 // under the titles of their parents (row.groupName); the listing eye flags
 // every listed object at once.
 // Rows come from the Redux mirror written by ImageModeOverlay
@@ -68,7 +76,9 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
   const labelPlaceholderS = "Libellé légende";
   const showGroupS = "Afficher le titre du groupe dans la légende";
   const hideGroupS = "Masquer le titre du groupe de la légende";
+  const qtiesS = "Quantités";
   const showQtyS = "Afficher les quantités";
+  const hideQtyS = "Masquer les quantités";
 
   // data
 
@@ -91,6 +101,7 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
   );
 
   const hardCodedQtiesById = overlay?.hardCodedQtiesById ?? {};
+  const qtyHiddenById = overlay?.qtyHiddenById ?? {};
   const showQty = overlay?.showQty ?? true;
 
   // rows grouped by listing section (legend order)
@@ -208,10 +219,15 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
   }
 
   // setImageModeLegendOverlay replaces the whole object: spread the current one
-  function handleToggleShowQty(checked) {
-    dispatch(
-      setImageModeLegendOverlay({ ...overlay, showQty: Boolean(checked) })
-    );
+  function handleToggleShowQty() {
+    dispatch(setImageModeLegendOverlay({ ...overlay, showQty: !showQty }));
+  }
+
+  function handleToggleQtyHidden(rowId) {
+    const next = { ...qtyHiddenById };
+    if (next[rowId]) delete next[rowId];
+    else next[rowId] = true;
+    dispatch(setImageModeLegendOverlay({ ...overlay, qtyHiddenById: next }));
   }
 
   function handleHardCodedQtyChange(templateId, value) {
@@ -234,14 +250,34 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
       // keep the editor shortcuts (V, D, Backspace…) out of the inputs
       onKeyDown={(e) => e.stopPropagation()}
     >
-      {/* legend-wide switch, kept above the scrollable rows */}
-      <Box sx={{ px: 1, pb: 1 }}>
-        <FieldCheck
-          value={showQty}
-          onChange={handleToggleShowQty}
-          label={showQtyS}
-          options={{ type: "switch", showAsInline: true }}
-        />
+      {/* legend-wide qty button, kept above the scrollable rows, in the
+          column of the rows' qty buttons (the spacer stands for their eye) */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 1,
+          px: 2,
+          pb: 1,
+        }}
+      >
+        <Typography variant="caption" color="text.secondary">
+          {qtiesS}
+        </Typography>
+        <IconButton
+          size="small"
+          onClick={handleToggleShowQty}
+          title={showQty ? hideQtyS : showQtyS}
+        >
+          <Numbers
+            sx={{
+              fontSize: 16,
+              color: showQty ? "action.active" : "text.disabled",
+            }}
+          />
+        </IconButton>
+        <Box sx={{ width: ICON_BUTTON_WIDTH, flexShrink: 0 }} />
       </Box>
 
       <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 2, pb: 2 }}>
@@ -315,6 +351,8 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
                       row={row}
                       showQty={showQty}
                       manualQty={hardCodedQtiesById[row.id]}
+                      isQtyHidden={Boolean(qtyHiddenById[row.id])}
+                      onToggleQtyHidden={() => handleToggleQtyHidden(row.id)}
                       onToggleHiddenInLegend={() =>
                         updateBusinessObject(row.id, {
                           hiddenInLegend: !row.hiddenInLegend,
@@ -366,6 +404,10 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
                           spriteImage={spriteImage}
                           showQty={showQty}
                           manualQty={hardCodedQtiesById[row.id]}
+                          isQtyHidden={Boolean(qtyHiddenById[row.id])}
+                          onToggleQtyHidden={() =>
+                            handleToggleQtyHidden(row.id)
+                          }
                           labelPlaceholder={template.label || labelPlaceholderS}
                           onLabelLegendChange={(v) =>
                             handleLabelLegendChange(template, v)
@@ -451,6 +493,8 @@ function RowLegendTemplate({
   spriteImage,
   showQty,
   manualQty,
+  isQtyHidden,
+  onToggleQtyHidden,
   labelPlaceholder,
   onLabelLegendChange,
   onToggleHiddenInLegend,
@@ -464,6 +508,8 @@ function RowLegendTemplate({
       isHidden={Boolean(template.hiddenInLegend)}
       showQty={showQty}
       manualQty={manualQty}
+      isQtyHidden={isQtyHidden}
+      onToggleQtyHidden={onToggleQtyHidden}
       onToggleHiddenInLegend={onToggleHiddenInLegend}
       onManualQtyChange={onManualQtyChange}
       icon={
@@ -495,6 +541,8 @@ function RowLegendBusinessObject({
   row,
   showQty,
   manualQty,
+  isQtyHidden,
+  onToggleQtyHidden,
   onToggleHiddenInLegend,
   onManualQtyChange,
 }) {
@@ -506,6 +554,8 @@ function RowLegendBusinessObject({
       isHidden={Boolean(row.hiddenInLegend)}
       showQty={showQty}
       manualQty={manualQty}
+      isQtyHidden={isQtyHidden}
+      onToggleQtyHidden={onToggleQtyHidden}
       onToggleHiddenInLegend={onToggleHiddenInLegend}
       onManualQtyChange={onManualQtyChange}
       icon={
@@ -528,18 +578,23 @@ function RowLegendBusinessObject({
   );
 }
 
-// Shared row: icon | children (label cell) | manual qty + unit | eye.
+// Shared row: icon | children (label cell) | manual qty + unit | qty button
+// | eye.
 function RowLegendItem({
   row,
   icon,
   isHidden,
   showQty,
   manualQty,
+  isQtyHidden,
+  onToggleQtyHidden,
   onToggleHiddenInLegend,
   onManualQtyChange,
   children,
 }) {
   // helpers
+
+  const qtyIsShown = showQty && !isQtyHidden;
 
   const deviationLabel = getManualQtyDeviationLabel(
     manualQty,
@@ -575,53 +630,76 @@ function RowLegendItem({
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
 
       {/* manual qty (placeholder = computed value) + deviation vs the
-          computed value underneath once a manual value is set — dropped
-          with the legend's quantities column */}
-      {showQty && (
+          computed value underneath once a manual value is set — blanked
+          (kept in the layout) while the quantity of the row is hidden */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-end",
+          flexShrink: 0,
+          visibility: qtyIsShown ? "visible" : "hidden",
+        }}
+      >
         <Box
           sx={{
             display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-end",
-            flexShrink: 0,
+            alignItems: "center",
+            gap: 1,
+            height: FIELD_HEIGHT,
           }}
         >
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              height: FIELD_HEIGHT,
-            }}
+          <InputManualQty
+            row={row}
+            value={manualQty}
+            onChange={onManualQtyChange}
+          />
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            title={`Calculé : ${row.computedLabel || "-"}`}
+            sx={{ width: 22, flexShrink: 0 }}
           >
-            <InputManualQty
-              row={row}
-              value={manualQty}
-              onChange={onManualQtyChange}
-            />
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              title={`Calculé : ${row.computedLabel || "-"}`}
-              sx={{ width: 22, flexShrink: 0 }}
-            >
-              {row.unit}
-            </Typography>
-          </Box>
-          {Boolean(deviationLabel) && (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              title={`Écart par rapport à la valeur calculée (${
-                row.computedLabel || "-"
-              })`}
-              sx={{ pr: "30px", lineHeight: 1.2 }}
-            >
-              {deviationLabel}
-            </Typography>
-          )}
+            {row.unit}
+          </Typography>
         </Box>
-      )}
+        {Boolean(deviationLabel) && (
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            title={`Écart par rapport à la valeur calculée (${
+              row.computedLabel || "-"
+            })`}
+            sx={{ pr: "30px", lineHeight: 1.2 }}
+          >
+            {deviationLabel}
+          </Typography>
+        )}
+      </Box>
+
+      {/* qty button of the row — off with the legend-wide one */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          height: FIELD_HEIGHT,
+          flexShrink: 0,
+        }}
+      >
+        <IconButton
+          size="small"
+          disabled={!showQty}
+          onClick={onToggleQtyHidden}
+          title={isQtyHidden ? "Afficher la quantité" : "Masquer la quantité"}
+        >
+          <Numbers
+            sx={{
+              fontSize: 16,
+              color: qtyIsShown ? "action.active" : "text.disabled",
+            }}
+          />
+        </IconButton>
+      </Box>
 
       <Box
         sx={{

@@ -45,6 +45,7 @@ import useBusinessObjectLegendQtiesById from "Features/businessObjects/hooks/use
 import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
 import applyHardCodedQties from "Features/legend/utils/applyHardCodedQties";
+import applyHiddenQties from "Features/legend/utils/applyHiddenQties";
 import filterHiddenLegendItems from "Features/legend/utils/filterHiddenLegendItems";
 import parseMainQtyLabel from "Features/legend/utils/parseMainQtyLabel";
 import getCaptureRectBounds from "../utils/getCaptureRectBounds";
@@ -523,9 +524,9 @@ export default function ImageModeOverlay({
                   fontSize: overlay.fontSize,
                 }}
                 showQty={overlay.showQty}
-                qtiesById={applyHardCodedQties(
-                  qtiesById,
-                  overlay.hardCodedQtiesById
+                qtiesById={applyHiddenQties(
+                  applyHardCodedQties(qtiesById, overlay.hardCodedQtiesById),
+                  overlay.qtyHiddenById
                 )}
                 onSizeChange={handleLegendSizeChange}
                 // opaque: the printed legend must not take the tint of the plan
