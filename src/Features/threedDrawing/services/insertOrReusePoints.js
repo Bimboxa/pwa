@@ -30,6 +30,13 @@ export const POINT_REUSE_EPS = 5e-4;
 // reuseExistingPoints is false, and the points minted here join them — two
 // neighbor parts of the batch share their corner without sharing the
 // source's points.
+//
+// pointsBatch ({ rows: [], candidatesByBaseMapId: new Map() }, mutated):
+// DEFERRED writes of one batch. Nothing is written here: the new rows are
+// pushed on `rows`, for the caller to add in the transaction of its
+// annotations (useCreateAnnotation `pointRowsToSave`), and the reusable
+// points of a base map are read once for the whole batch — the points minted
+// by its previous calls included. One batch = one `reuseExistingPoints`.
 export default async function insertOrReusePoints({
   projectedPoints,
   baseMap,
@@ -37,6 +44,62 @@ export default async function insertOrReusePoints({
   listingId,
   reuseExistingPoints = true,
   batchPointIds = null,
+  pointsBatch = null,
+}) {
+  let liveExisting = pointsBatch?.candidatesByBaseMapId.get(baseMap.id);
+  if (!liveExisting) {
+    liveExisting = await loadReusablePoints({
+      baseMap,
+      reuseExistingPoints,
+      batchPointIds,
+    });
+    pointsBatch?.candidatesByBaseMapId.set(baseMap.id, liveExisting);
+  }
+
+  const pointRefs = [];
+  const newRows = [];
+  for (const p of projectedPoints) {
+    let matchId = null;
+    for (const ep of liveExisting) {
+      if (
+        Math.abs(ep.x - p.x) < POINT_REUSE_EPS &&
+        Math.abs(ep.y - p.y) < POINT_REUSE_EPS
+      ) {
+        matchId = ep.id;
+        break;
+      }
+    }
+    if (!matchId) {
+      matchId = nanoid();
+      newRows.push({
+        id: matchId,
+        x: p.x,
+        y: p.y,
+        projectId,
+        baseMapId: baseMap.id,
+        listingId,
+      });
+      liveExisting.push({ id: matchId, x: p.x, y: p.y });
+      batchPointIds?.add(matchId);
+    }
+    pointRefs.push({
+      id: matchId,
+      type: p.type === "circle" ? "circle" : "square",
+      offsetBottom: p.offsetBottom ?? 0,
+      offsetTop: p.offsetTop ?? 0,
+    });
+  }
+
+  if (pointsBatch) pointsBatch.rows.push(...newRows);
+  else if (newRows.length) await db.points.bulkAdd(newRows);
+  return pointRefs;
+}
+
+// The points of a base map a new vertex may reuse (see above).
+async function loadReusablePoints({
+  baseMap,
+  reuseExistingPoints,
+  batchPointIds,
 }) {
   const [existing, hostAnnotations] = await Promise.all([
     db.points.where("baseMapId").equals(baseMap.id).toArray(),
@@ -53,45 +116,9 @@ export default async function insertOrReusePoints({
       if (ref?.id) meshPointIds.add(ref.id);
     }
   }
-  const liveExisting = reuseExistingPoints
+  return reuseExistingPoints
     ? existing.filter((p) => !p.deletedAt && !meshPointIds.has(p.id))
     : batchPointIds
       ? existing.filter((p) => !p.deletedAt && batchPointIds.has(p.id))
       : [];
-
-  const pointRefs = [];
-  await db.transaction("rw", db.points, async () => {
-    for (const p of projectedPoints) {
-      let matchId = null;
-      for (const ep of liveExisting) {
-        if (
-          Math.abs(ep.x - p.x) < POINT_REUSE_EPS &&
-          Math.abs(ep.y - p.y) < POINT_REUSE_EPS
-        ) {
-          matchId = ep.id;
-          break;
-        }
-      }
-      if (!matchId) {
-        matchId = nanoid();
-        await db.points.add({
-          id: matchId,
-          x: p.x,
-          y: p.y,
-          projectId,
-          baseMapId: baseMap.id,
-          listingId,
-        });
-        liveExisting.push({ id: matchId, x: p.x, y: p.y });
-        batchPointIds?.add(matchId);
-      }
-      pointRefs.push({
-        id: matchId,
-        type: p.type === "circle" ? "circle" : "square",
-        offsetBottom: p.offsetBottom ?? 0,
-        offsetTop: p.offsetTop ?? 0,
-      });
-    }
-  });
-  return pointRefs;
 }
