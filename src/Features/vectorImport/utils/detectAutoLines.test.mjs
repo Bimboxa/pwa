@@ -503,3 +503,90 @@ test("round wall: two concentric circles", () => {
   for (const p of lines[0].points)
     assert.ok(Math.abs(radiusOf(p, 1000, 1000) - 300) < 1);
 });
+
+// A long wall: one continuous face, the other face open at each wall that
+// butts against it (the vectors of the rooms stop at the partitions).
+const butted = (
+  wallThickness,
+  partitionThickness,
+  rooms = 5,
+  roomWidth = 400
+) => {
+  const lines = [
+    [
+      [0, 0],
+      [rooms * (roomWidth + partitionThickness), 0],
+    ],
+  ];
+  let x = 0;
+  for (let k = 0; k < rooms; k++) {
+    lines.push(
+      [
+        [x, wallThickness],
+        [x + roomWidth, wallThickness],
+      ],
+      [
+        [x, wallThickness],
+        [x, wallThickness + 500],
+      ],
+      [
+        [x + roomWidth, wallThickness],
+        [x + roomWidth, wallThickness + 500],
+      ]
+    );
+    x += roomWidth + partitionThickness;
+  }
+  return flat(lines);
+};
+
+test("a face open at each butting partition still gives ONE long wall", () => {
+  for (const joinMode of ["ALL", "COLLINEAR"]) {
+    const { lines } = detectAutoLines({
+      segments: butted(20, 20),
+      meterByPx: MBP,
+      lineType: "STRIP",
+      joinMode,
+    });
+    const long = lines.filter((line) => {
+      const b = bbox(line.points);
+      return b.maxX - b.minX > 2000;
+    });
+    assert.equal(long.length, 1, joinMode);
+    assert.equal(long[0].strokeWidthCm, 20);
+    // the partitions too
+    assert.equal(lines.length, 5, joinMode);
+  }
+});
+
+test("a long wall followed by two small bends is not read as an arc", () => {
+  // Each face: 15 m straight, then two short runs turning by 30° and 5° —
+  // four points lying on one circle within the arc tolerance.
+  const face = (x, y, offset) => {
+    const run = (angle, length, from) => [
+      from[0] + length * Math.cos((angle * Math.PI) / 180),
+      from[1] + length * Math.sin((angle * Math.PI) / 180),
+    ];
+    const a = [x, y];
+    const b = [x + 1500 - offset, y];
+    const c = run(30, 150, b);
+    const d = run(35, 80, c);
+    return [
+      [a, b],
+      [b, c],
+      [c, d],
+    ];
+  };
+  const { lines } = detectAutoLines({
+    segments: flat([...face(0, 0, 0), ...face(0, 20, 5.36)]),
+    meterByPx: MBP,
+    lineType: "POLYLINE",
+    joinMode: "COLLINEAR",
+  });
+  const long = lines.filter((line) => {
+    const b = bbox(line.points);
+    return b.maxX - b.minX > 1400;
+  });
+  assert.equal(long.length, 1);
+  assert.equal(long[0].strokeWidthCm, 20);
+  assert.ok(long[0].points.every((p) => p.type !== "circle"));
+});

@@ -277,7 +277,9 @@ const offsetAt = (proj, t) =>
     ? proj.o0
     : proj.o0 + ((t - proj.t0) / (proj.t1 - proj.t0)) * (proj.o1 - proj.o0);
 
-function findPieces(segments, minPx, maxPx, tolPx) {
+// `onReject` (diagnostic, explainAutoLinesAt): called with each facing pair
+// that gives no piece, and why.
+function findPieces(segments, minPx, maxPx, tolPx, onReject = null) {
   const cellSize = Math.max(maxPx + tolPx, 4);
   const grid = createStampGrid(cellSize);
   const forEachCell = (s, visit) => {
@@ -319,17 +321,27 @@ function findPieces(segments, minPx, maxPx, tolPx) {
       if (other.len > ref.len || (other.len === ref.len && j < i)) continue;
       const t0 = Math.max(0, proj.t0);
       const t1 = Math.min(ref.len, proj.t1);
-      if (t1 - t0 < minPx) continue;
       const o0 = offsetAt(proj, t0);
       const o1 = offsetAt(proj, t1);
-      if (o0 * o1 <= 0) continue;
       const thickness = Math.abs(o0 + o1) / 2;
-      if (thickness < minPx - tolPx || thickness > maxPx + tolPx) continue;
+      const reject = (reason) =>
+        onReject?.({ reason, ref, proj, thickness, t0, t1 });
+      if (t1 - t0 < minPx) {
+        reject("SHORT");
+        continue;
+      }
+      if (o0 * o1 <= 0) continue;
+      if (thickness < minPx - tolPx || thickness > maxPx + tolPx) {
+        reject("THICKNESS");
+        continue;
+      }
       if (
         Math.abs(o0 - o1) >
         Math.max(DIVERGENCE_MIN_PX, DIVERGENCE_RATIO * thickness)
-      )
+      ) {
+        reject("DIVERGENT");
         continue;
+      }
       const side = o0 > 0 ? 1 : -1;
 
       // A parallel line between the two cuts the piece.
@@ -347,10 +359,20 @@ function findPieces(segments, minPx, maxPx, tolPx) {
         if (intervals.length === 0) break;
       }
 
+      let pushed = false;
       for (const [from, to] of intervals) {
         if (to - from < Math.max(thickness, minPx)) continue;
         pieces.push({ i, j, ref, proj, side, thickness, t0: from, t1: to });
+        pushed = true;
       }
+      if (!pushed)
+        reject(
+          intervals.length === 1 &&
+            intervals[0][0] === t0 &&
+            intervals[0][1] === t1
+            ? "SHORT"
+            : "BETWEEN"
+        );
     }
   }
   return pieces;
@@ -685,7 +707,9 @@ function flipStrip(wall, meterByPx) {
   return { ...wall, stripOrientation: -so, points: flipped };
 }
 
-function joinWalls(walls, meterByPx, maxPx) {
+// `collinearOnly`: stops after the collinear merges (4a) — each wall stays
+// one straight (or tangent) run, no corner nor T junction.
+function joinWalls(walls, meterByPx, maxPx, { collinearOnly = false } = {}) {
   const overlapPx = JOIN_OVERLAP_M / meterByPx;
   const collinearTolPx = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1);
   const byId = new Map(walls.map((wall) => [wall.id, wall]));
@@ -827,6 +851,8 @@ function joinWalls(walls, meterByPx, maxPx) {
     }
   );
 
+  if (collinearOnly) return [...byId.values()];
+
   // 4b. Corners: the two end lines cross next to both ends.
   const getCorner = (a, b) => {
     const den = cross(a.dir.x, a.dir.y, b.dir.x, b.dir.y);
@@ -949,22 +975,23 @@ function simplifyPath(points, tolerance) {
   return out;
 }
 
-// main
-
-export default function detectAutoLines({
+// Stages 0 → 2 (arcs, pairing, thicknesses): the wall pieces of the vectors,
+// before the mask. They only depend on the vectors and on the thickness
+// range, so a caller running the detection again and again on the same
+// vectors (hover « Ligne auto ») computes them once and hands the result
+// back as `prepared`.
+export function prepareAutoLines({
   segments,
   meterByPx,
   minThicknessCm = AUTO_LINE_DEFAULT_MIN_CM,
   maxThicknessCm = AUTO_LINE_DEFAULT_MAX_CM,
-  lineType = "STRIP",
-  maskAnnotations = [],
   rect = null,
 }) {
-  if (!(meterByPx > 0)) return { lines: [], reason: "NO_SCALE" };
+  if (!(meterByPx > 0)) return { pieces: [], reason: "NO_SCALE" };
   const minCm = Math.min(minThicknessCm, maxThicknessCm);
   const maxCm = Math.max(minThicknessCm, maxThicknessCm);
   if (!(minCm > 0) || !segments?.length)
-    return { lines: [], reason: "NO_WALL" };
+    return { pieces: [], reason: "NO_WALL" };
 
   const minPx = (minCm * 0.01) / meterByPx;
   const maxPx = (maxCm * 0.01) / meterByPx;
@@ -981,8 +1008,195 @@ export default function detectAutoLines({
     ...dropPatternPieces(findPieces(segs, minPx, maxPx, tolPx), segs),
     ...findArcPieces(found.arcs, minPx, maxPx, tolPx),
   ];
-  if (pieces.length === 0) return { lines: [], reason: "NO_WALL" };
+  if (pieces.length === 0) return { pieces, reason: "NO_WALL" };
   snapThicknesses(pieces, meterByPx);
+  return { pieces, meterByPx, minPx, maxPx, arcTol };
+}
+
+// Diagnostic: why a wall is, or is not, read at `point` (pixels). Replays the
+// stages of the detection on the same inputs and names the first one that
+// loses the wall under the point. Returns { code, ... }:
+//   NO_VECTOR      no vector line around the point
+//   SHORT_SEGMENTS only segments shorter than the minimal thickness
+//   ARC            the lines are read as arcs with no concentric twin
+//   NO_PARALLEL    no parallel line facing the one under the point
+//   THICKNESS      parallel lines out of the thickness range (thicknessCm)
+//   DIVERGENT      the two lines are not parallel enough
+//   SHORT          the two lines do not face each other long enough
+//   BETWEEN        a parallel line between the two cuts the wall
+//   PATTERN        regular pattern (same spacing on both sides of a line)
+//   MASKED         read, but covered by a visible annotation (maskedBy:
+//                  [{ id, type, label, pointCount }] at the point)
+//   OK             a wall is read (thicknessCm)
+export function explainAutoLinesAt({
+  segments,
+  meterByPx,
+  minThicknessCm = AUTO_LINE_DEFAULT_MIN_CM,
+  maxThicknessCm = AUTO_LINE_DEFAULT_MAX_CM,
+  maskAnnotations = [],
+  point,
+}) {
+  if (!(meterByPx > 0)) return { code: "NO_SCALE" };
+  const minCm = Math.min(minThicknessCm, maxThicknessCm);
+  const maxCm = Math.max(minThicknessCm, maxThicknessCm);
+  const minPx = (minCm * 0.01) / meterByPx;
+  const maxPx = (maxCm * 0.01) / meterByPx;
+  const tolPx = (THICKNESS_STEP_CM * 0.005) / meterByPx;
+  const arcTol = Math.max(0.75, 0.005 / meterByPx);
+  const toCm = (px) => Math.round(px * meterByPx * 1000) / 10;
+
+  // Vector lines around the point.
+  const reach = 1.5 * maxPx;
+  const countAround = (flat, minLength = 0) => {
+    let count = 0;
+    for (let i = 0; i + 3 < (flat?.length ?? 0); i += 4) {
+      const dx = flat[i + 2] - flat[i];
+      const dy = flat[i + 3] - flat[i + 1];
+      const lengthSq = dx * dx + dy * dy;
+      if (lengthSq < minLength * minLength) continue;
+      const t =
+        lengthSq < 1e-12
+          ? 0
+          : Math.max(
+              0,
+              Math.min(
+                1,
+                ((point.x - flat[i]) * dx + (point.y - flat[i + 1]) * dy) /
+                  lengthSq
+              )
+            );
+      if (
+        Math.hypot(
+          point.x - flat[i] - dx * t,
+          point.y - flat[i + 1] - dy * t
+        ) <= reach
+      )
+        count += 1;
+    }
+    return count;
+  };
+  const around = countAround(segments);
+  if (around === 0) return { code: "NO_VECTOR" };
+
+  const found = findVectorArcs(segments, { tol: arcTol });
+  const straightAround = countAround(found.segments);
+  const longAround = countAround(found.segments, minPx - tolPx);
+  const base = { around, straightAround, longAround };
+
+  // The point lies in the band between a line and the line facing it.
+  const margin = Math.max(2, maxPx / 4);
+  const isNear = ({ ref, proj, t0, t1 }) => {
+    const t = (point.x - ref.ax) * ref.dx + (point.y - ref.ay) * ref.dy;
+    if (t < t0 - margin || t > t1 + margin) return false;
+    const o = cross(ref.dx, ref.dy, point.x - ref.ax, point.y - ref.ay);
+    const face = offsetAt(proj, Math.max(t0, Math.min(t1, t)));
+    return o >= Math.min(0, face) - margin && o <= Math.max(0, face) + margin;
+  };
+
+  const segs = readSegments(found.segments, minPx - tolPx);
+  const rejects = [];
+  const raw = findPieces(segs, minPx, maxPx, tolPx, (reject) => {
+    if (isNear(reject)) rejects.push(reject);
+  });
+  const arcPieces = findArcPieces(found.arcs, minPx, maxPx, tolPx);
+  const rawNear = raw.filter(isNear);
+  if (rawNear.length === 0) {
+    for (const reason of ["BETWEEN", "DIVERGENT", "THICKNESS", "SHORT"]) {
+      const reject = rejects
+        .filter((r) => r.reason === reason)
+        .sort((a, b) => b.t1 - b.t0 - (a.t1 - a.t0))[0];
+      if (reject)
+        return {
+          ...base,
+          code: reason,
+          thicknessCm: toCm(reject.thickness),
+          lengthCm: toCm(reject.t1 - reject.t0),
+        };
+    }
+    if (straightAround < around)
+      return { ...base, code: arcPieces.length ? "ARC_WALL" : "ARC" };
+    if (longAround === 0) return { ...base, code: "SHORT_SEGMENTS" };
+    return { ...base, code: "NO_PARALLEL" };
+  }
+
+  const kept = new Set(dropPatternPieces(raw, segs));
+  const keptNear = rawNear.filter((piece) => kept.has(piece));
+  const thicknessCm = toCm(rawNear[0].thickness);
+  if (keptNear.length === 0) return { ...base, code: "PATTERN", thicknessCm };
+
+  const pieces = [...kept, ...arcPieces];
+  snapThicknesses(pieces, meterByPx);
+  const coverage = createCoverage(Math.max(4 * maxPx, 16));
+  addMaskAnnotations(coverage, maskAnnotations, meterByPx);
+  const parts = clipPieces(pieces, coverage, minPx);
+  const partNear = parts.find(
+    (part) =>
+      !part.piece.arc && isNear({ ...part.piece, t0: part.t0, t1: part.t1 })
+  );
+  if (!partNear) {
+    // Which annotations cover the axis of the wall next to the point.
+    const piece = keptNear[0];
+    const t = Math.max(
+      piece.t0,
+      Math.min(
+        piece.t1,
+        (point.x - piece.ref.ax) * piece.ref.dx +
+          (point.y - piece.ref.ay) * piece.ref.dy
+      )
+    );
+    const axis = pointOnAxis(piece, t);
+    const maskedBy = (maskAnnotations || [])
+      .filter((annotation) => {
+        const own = createCoverage(Math.max(4 * maxPx, 16));
+        addMaskAnnotations(own, [annotation], meterByPx);
+        return own.has(axis.x, axis.y);
+      })
+      .map((annotation) => ({
+        id: annotation.id,
+        type: annotation.type,
+        label: annotation.label ?? null,
+        pointCount: annotation.points?.length ?? 0,
+      }));
+    return { ...base, code: "MASKED", thicknessCm, maskedBy };
+  }
+  return {
+    ...base,
+    code: "OK",
+    thicknessCm: partNear.piece.thicknessCm,
+    lengthCm: toCm(partNear.t1 - partNear.t0),
+  };
+}
+
+// main
+
+// `joinMode` "COLLINEAR": the pieces are only merged with the collinear
+// pieces of the same thickness — one line per straight wall, no corner, no T
+// junction (hover « Ligne auto »: the line is joined with the EXISTING
+// annotations afterwards). `prepared`: result of prepareAutoLines for the
+// same vectors and thickness range (the vector arguments are then ignored).
+export default function detectAutoLines({
+  segments,
+  meterByPx,
+  minThicknessCm = AUTO_LINE_DEFAULT_MIN_CM,
+  maxThicknessCm = AUTO_LINE_DEFAULT_MAX_CM,
+  lineType = "STRIP",
+  maskAnnotations = [],
+  rect = null,
+  joinMode = "ALL",
+  prepared = null,
+}) {
+  const stage =
+    prepared ??
+    prepareAutoLines({
+      segments,
+      meterByPx,
+      minThicknessCm,
+      maxThicknessCm,
+      rect,
+    });
+  if (stage.reason) return { lines: [], reason: stage.reason };
+  const { pieces, minPx, maxPx, arcTol } = stage;
+  meterByPx = stage.meterByPx;
 
   const coverage = createCoverage(Math.max(4 * maxPx, 16));
   addMaskAnnotations(coverage, maskAnnotations, meterByPx);
@@ -990,7 +1204,9 @@ export default function detectAutoLines({
   if (parts.length === 0) return { lines: [], reason: "MASKED" };
 
   const type = lineType === "POLYLINE" ? "POLYLINE" : "STRIP";
-  const walls = joinWalls(createWalls(parts, type), meterByPx, maxPx);
+  const walls = joinWalls(createWalls(parts, type), meterByPx, maxPx, {
+    collinearOnly: joinMode === "COLLINEAR",
+  });
   const tolerance = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1) / 2;
 
   const lines = [];

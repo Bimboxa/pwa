@@ -45,6 +45,7 @@ import {
   cycleLoupeAspect,
   setSmartDetectionPresent,
   setSmartDetectMode,
+  setAutoLineHoverEnabled,
   setGlobalDetectionRunning,
   setAutoOffsetsOnCommit,
   setTemplateBrushDuplicateTarget,
@@ -253,6 +254,7 @@ import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotatio
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
 import { AUTO_LINE_MODE } from 'Features/commandsToolbar/commands/autoLine/autoLineMode';
+import { selectAutoLineHoverOffered } from 'Features/vectorImport/utils/autoLineHover';
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { fireOffsetClick } from "Features/offset/services/offsetSessionStore";
 import { COPY_ANNOTATION_STYLE_MODE } from 'Features/annotations/constants/copyAnnotationStyleMode';
@@ -487,6 +489,9 @@ const InteractionLayer = forwardRef(({
   // pointer queries on the imported vectors of the base map
   // (useBaseMapVectorPicker), null without displayed vectors
   baseMapVectorPicker,
+  // hover « Ligne auto » (useAutoLineHover): called with the cursor position
+  // in local pixels on each move while a tool is armed
+  onAutoLineHover,
   onCopyStyleClick,
   onCommitImageDrop,
   onCommitImageFileDrop,
@@ -4192,6 +4197,13 @@ const InteractionLayer = forwardRef(({
   }, [onHostPartBrushClick]);
   const baseMapVectorPickerRef = useRef(baseMapVectorPicker);
   baseMapVectorPickerRef.current = baseMapVectorPicker;
+  const onAutoLineHoverRef = useRef(onAutoLineHover);
+  onAutoLineHoverRef.current = onAutoLineHover;
+  const autoLineHoverEnabled = useSelector(
+    (s) => s.mapEditor.autoLineHoverEnabled
+  );
+  const autoLineHoverEnabledRef = useRef(autoLineHoverEnabled);
+  autoLineHoverEnabledRef.current = autoLineHoverEnabled;
   const onBaseMapVectorBrushClickRef = useRef(onBaseMapVectorBrushClick);
   useEffect(() => {
     onBaseMapVectorBrushClickRef.current = onBaseMapVectorBrushClick;
@@ -6449,6 +6461,7 @@ const InteractionLayer = forwardRef(({
             // state + DrawingLayer's imperative preview, which setPoints
             // alone doesn't hide).
             if (
+              !sourceAnnotation?.isAutoLineHover &&
               SEGMENT_SNAP_MODES.includes(enabledDrawingModeRef.current) &&
               drawingPointsRef.current?.length
             ) {
@@ -6731,6 +6744,24 @@ const InteractionLayer = forwardRef(({
         case "s": {
           if (!isActiveViewerRef.current) break;
           const na = newAnnotationRef.current;
+          // « Ligne auto » switch of the line drawing tools (base map with
+          // vectors): same toggle as the drawing helper. A band keeps S for
+          // its side once its first point is placed.
+          if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+            const state = store.getState();
+            const stripStarted =
+              na?.type === "STRIP" && drawingPointsRef.current?.length > 0;
+            if (
+              !stripStarted &&
+              selectAutoLineHoverOffered(state) &&
+              baseMapVectorPickerRef.current
+            ) {
+              dispatch(
+                setAutoLineHoverEnabled(!state.mapEditor.autoLineHoverEnabled)
+              );
+              break;
+            }
+          }
           if (enabledDrawingMode && na?.type === "STRIP") {
             const newOrientation = (na.stripOrientation ?? 1) * -1;
             dispatch(setNewAnnotation({
@@ -9984,6 +10015,12 @@ const InteractionLayer = forwardRef(({
           r: radiusInImage
         }]);
       }
+    }
+
+    // --- Hover « Ligne auto » (walls read from the vectors of the base
+    // map): the hook decides whether it runs (switch of the drawing helper).
+    if (enabledDrawingMode && autoLineHoverEnabledRef.current) {
+      onAutoLineHoverRef.current?.(toLocalCoords(worldPos));
     }
 
     // --- LOGIQUE SMART DETECT (Optimisée) ---

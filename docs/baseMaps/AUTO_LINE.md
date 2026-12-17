@@ -100,6 +100,51 @@ The created annotations carry `createdFromAutoLine: true` and the measured
 thickness (`strokeWidth` in cm) — a template that locks its stroke width
 (padlock) still wins at read time.
 
+## Hover « Ligne auto » while drawing a line
+
+While a polyline / band tool is armed (`AUTO_LINE_HOVER_MODES`, draft of type
+`POLYLINE` or `STRIP`) on a base map carrying vectors, the drawing helper
+shows a one-line section « Ligne auto » (`SectionAutoLineHover`): a switch,
+toggled with **S**. A band tool shares S with « Inverser le sens de la
+bande »: S toggles the switch before the first point of the band, and flips
+the side of the band once a point is placed.
+
+- On, the wall under the cursor flashes in green: the **longest straight
+  line** lying between two parallel vector lines. It is read by the same
+  detection with `joinMode: "COLLINEAR"` (collinear pieces merged, no corner,
+  no T junction), on the whole base map, with the thickness range of the
+  command and the visible annotations as the mask. A band tool gives a
+  `STRIP`, a polyline tool a `POLYLINE` on the axis.
+- **Space** creates the line with the armed template (measured thickness).
+  The drawing in progress is left as it is.
+- « Joindre aux annotations existantes » (checked by default): the new line
+  is joined with the walls already drawn around it
+  (`utils/computeAutoLineJoin.js`, pure, unit tested) — an end of the new
+  line against an end of an existing wall (merged when template, type and
+  width match, one merge at most; corner rule otherwise), the free ends of
+  the existing walls lying on the new line (T junction, 1 cm inside), the
+  free ends of the new line facing an existing wall.
+- The switch and the image detection (S / J) exclude each other: they share
+  the green layer and the Space key.
+
+Performance: the wall pieces of the vectors (`prepareAutoLines`) are computed
+once per vectors + thickness range, the masked lines once per annotations
+change; a mouse move is a pick among the lines (`pickAutoLineEntry`).
+
+One write: the rows of the new line are built in memory
+(`buildAutoLineRecords`), the joins are computed in memory, then
+`applyJoinAnnotationsService` adds the new rows (`pendingRecords`) and
+applies the moves / merges in ONE transaction — one undo step, one refresh.
+
+| Piece                | File                                                          |
+| -------------------- | ------------------------------------------------------------- |
+| State                | `mapEditorSlice`: `autoLineHoverEnabled`, `autoLineHoverJoin` |
+| Offered modes, pick  | `vectorImport/utils/autoLineHover.js`                         |
+| Helper section       | `vectorImport/components/SectionAutoLineHover.jsx`            |
+| Hover + commit       | `vectorImport/hooks/useAutoLineHover.js`                      |
+| Join pass            | `vectorImport/utils/computeAutoLineJoin.js`                   |
+| Mouse move, S hotkey | `mapEditor/components/InteractionLayer.jsx`                   |
+
 ## Known limits
 
 - Windows drawn as several parallel lines inside a wall, or furniture made of

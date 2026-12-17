@@ -44,6 +44,15 @@ import { withUndoGroup } from "App/db/undoManager";
 //
 // Coordinates are written NORMALIZED vs the base map image size; rotation
 // metadata of a reshaped annotation is baked in and cleared.
+//
+// `pendingRecords` ({ points, annotations, rels }, rows built in memory and
+// NOT yet in the db — hover « Ligne auto »): annotations created by the same
+// batch. Their rows are added first, inside the same transaction, so a new
+// annotation and the joins it triggers land as one write (their resolved
+// version must be in `annotations`). A pending annotation absorbed by a merge
+// is never written (its point rows are: the survivor reuses them). The result
+// carries `pendingWritten`: false when nothing was joined — the caller then
+// writes the pending rows itself.
 
 const toRef = ({ x, y, ...ref }) => ref; // eslint-disable-line no-unused-vars
 
@@ -67,8 +76,14 @@ export default async function applyJoinAnnotationsService({
   annotations,
   meterByPx,
   dispatch,
+  pendingRecords = null,
 }) {
-  const none = { ok: true, movedCount: 0, mergedCount: 0 };
+  const none = {
+    ok: true,
+    movedCount: 0,
+    mergedCount: 0,
+    pendingWritten: false,
+  };
   if (!moves?.length && !merges?.length) return none;
 
   const resolvedById = new Map((annotations || []).map((a) => [a.id, a]));
@@ -115,6 +130,12 @@ export default async function applyJoinAnnotationsService({
   const work = new Map();
   rows.forEach((row) => {
     if (row && !row.deletedAt)
+      work.set(row.id, { row: { ...row }, changes: {}, merged: false });
+  });
+  const pendingAnnotations = pendingRecords?.annotations ?? [];
+  const pendingIds = new Set(pendingAnnotations.map((row) => row.id));
+  pendingAnnotations.forEach((row) => {
+    if (!work.has(row.id))
       work.set(row.id, { row: { ...row }, changes: {}, merged: false });
   });
 
@@ -374,11 +395,31 @@ export default async function applyJoinAnnotationsService({
 
   // --- One transaction, one undo step -------------------------------------
 
+  // The pending rows are added as they stand after the batch (`w.row`); the
+  // existing ones are updated.
   const annotationUpdates = [...work.values()]
     .filter(
-      (w) => !droppedIds.has(w.row.id) && Object.keys(w.changes).length > 0
+      (w) =>
+        !pendingIds.has(w.row.id) &&
+        !droppedIds.has(w.row.id) &&
+        Object.keys(w.changes).length > 0
     )
     .map((w) => ({ key: w.row.id, changes: w.changes }));
+  const pendingAnnotationAdds = pendingAnnotations
+    .filter((row) => !droppedIds.has(row.id))
+    .map((row) => work.get(row.id).row);
+  const pendingPointAdds = (pendingRecords?.points ?? []).map((point) => {
+    const moved = pointUpdates.get(point.id);
+    if (!moved) return point;
+    pointUpdates.delete(point.id);
+    return { ...point, ...moved };
+  });
+  const pendingRelAdds = (pendingRecords?.rels ?? []).filter(
+    (rel) => !droppedIds.has(rel.annotationId)
+  );
+  const existingDroppedIds = [...droppedIds].filter(
+    (id) => !pendingIds.has(id)
+  );
   const pointUpdateList = [...pointUpdates].map(([key, changes]) => ({
     key,
     changes,
@@ -400,9 +441,15 @@ export default async function applyJoinAnnotationsService({
         db.annotations,
         db.points,
         db.listings,
+        db.relAnnotationMappingCategory,
         ...new Set(REL_TABLES.map(([table]) => db[table])),
       ],
       async () => {
+        if (pendingPointAdds.length) await db.points.bulkAdd(pendingPointAdds);
+        if (pendingAnnotationAdds.length)
+          await db.annotations.bulkAdd(pendingAnnotationAdds);
+        if (pendingRelAdds.length)
+          await db.relAnnotationMappingCategory.bulkAdd(pendingRelAdds);
         if (pointAdds.length) await db.points.bulkAdd(pointAdds);
         if (pointUpdateList.length) await db.points.bulkUpdate(pointUpdateList);
         if (annotationUpdates.length)
@@ -413,7 +460,8 @@ export default async function applyJoinAnnotationsService({
           await db[table].bulkDelete([...ids]);
         }
         if (listingUpdates.length) await db.listings.bulkUpdate(listingUpdates);
-        if (droppedIds.size) await db.annotations.bulkDelete([...droppedIds]);
+        if (existingDroppedIds.length)
+          await db.annotations.bulkDelete(existingDroppedIds);
 
         // Best-effort: the absorbed end vertices are now unreferenced (unless
         // another annotation shares them).
@@ -456,5 +504,11 @@ export default async function applyJoinAnnotationsService({
     }
   }
 
-  return { ok: true, movedCount, mergedCount };
+  return {
+    ok: true,
+    movedCount,
+    mergedCount,
+    pendingWritten: Boolean(pendingRecords),
+    droppedIds: [...droppedIds],
+  };
 }

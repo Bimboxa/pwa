@@ -24,7 +24,15 @@ import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplateless
 // carries the measured thickness of its wall (strokeWidth in cm).
 //
 // Returns { annotations }.
-export default async function createAutoLineAnnotationsService({
+//
+// Two steps, exported for the callers that write the rows inside their own
+// batch (hover « Ligne auto »: the new line is joined with the existing
+// annotations in the same transaction):
+//   - buildAutoLineRecords: every row in memory ({ points, annotations,
+//     rels }), nothing written. A line may carry its own `id` and its points
+//     their own `id` (ids known before the write, for the join pass).
+//   - writeAutoLineRecords: one transaction, one undo step.
+export async function buildAutoLineRecords({
   lines,
   baseMapId,
   projectId,
@@ -35,7 +43,7 @@ export default async function createAutoLineAnnotationsService({
 }) {
   const { width, height } = imageSize ?? {};
   if (!lines?.length || !baseMapId || !(width > 0) || !(height > 0))
-    return { annotations: [] };
+    return { points: [], annotations: [], rels: [] };
 
   let baseProps;
   if (template) {
@@ -66,7 +74,7 @@ export default async function createAutoLineAnnotationsService({
   for (const line of lines) {
     if (!(line?.points?.length >= 2)) continue;
     const refs = line.points.map((point) => {
-      const id = nanoid();
+      const id = point.id ?? nanoid();
       points.push({
         id,
         x: point.x / width,
@@ -81,7 +89,7 @@ export default async function createAutoLineAnnotationsService({
     const type = line.type === "STRIP" ? "STRIP" : "POLYLINE";
     const annotation = {
       ...baseProps,
-      id: nanoid(),
+      id: line.id ?? nanoid(),
       projectId,
       baseMapId,
       type,
@@ -104,8 +112,6 @@ export default async function createAutoLineAnnotationsService({
     }
     annotations.push(annotation);
   }
-  if (!annotations.length) return { annotations };
-
   const rels = [];
   for (const entry of template?.mappingCategories ?? []) {
     if (typeof entry !== "string") continue;
@@ -123,6 +129,11 @@ export default async function createAutoLineAnnotationsService({
     }
   }
 
+  return { points, annotations, rels };
+}
+
+export async function writeAutoLineRecords({ points, annotations, rels }) {
+  if (!annotations?.length) return;
   await withUndoGroup(() =>
     db.transaction(
       "rw",
@@ -130,10 +141,17 @@ export default async function createAutoLineAnnotationsService({
       async () => {
         await db.points.bulkAdd(points);
         await db.annotations.bulkAdd(annotations);
-        if (rels.length) await db.relAnnotationMappingCategory.bulkAdd(rels);
+        if (rels?.length) await db.relAnnotationMappingCategory.bulkAdd(rels);
       }
     )
   );
+}
+
+export default async function createAutoLineAnnotationsService(args) {
+  const records = await buildAutoLineRecords(args);
+  const { annotations } = records;
+  if (!annotations.length) return { annotations };
+  await writeAutoLineRecords(records);
 
   // « Soustraire au contact »: each new annotation is subtracted from what
   // it touches.

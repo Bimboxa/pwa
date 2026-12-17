@@ -132,6 +132,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
 import SectionVectorBrushOptions from "Features/vectorImport/components/SectionVectorBrushOptions";
 import SectionAutoLineOptions from "Features/vectorImport/components/SectionAutoLineOptions";
+import SectionAutoLineHover from "Features/vectorImport/components/SectionAutoLineHover";
 import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
 
 // Modes that select existing geometry — no smart detect needed
@@ -1323,6 +1324,10 @@ export default function SectionDrawingHelperContent() {
       {showWallVectorizationCard && !isThreedToggledEditor && (
         <CardWallVectorization />
       )}
+      {/* « Ligne auto » switch (S): the wall drawn by the vectors of the
+          base map under the cursor — null without vectors or for the tools
+          that do not draw a line. */}
+      {!isThreedToggledEditor && <SectionAutoLineHover />}
       {enabledDrawingMode === "SURFACE_DROP" && <SectionSurfaceDropOptions />}
       {enabledDrawingMode === "ROOM_CLICK" && <SectionRoomOptions />}
       {enabledDrawingMode === COLOR_DETECT_MODE && (
