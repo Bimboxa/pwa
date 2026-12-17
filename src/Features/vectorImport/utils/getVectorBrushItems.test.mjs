@@ -20,15 +20,30 @@ test("FACE on a filled vector keeps its contour and holes", () => {
   assert.deepEqual(items[0].cuts, [{ points: refs("d", "e", "f") }]);
 });
 
-test("a line vector is never a face, even closed", () => {
-  const { items } = getVectorBrushItems({
+test("a closed line encloses a face, an open line never does", () => {
+  const closed = getVectorBrushItems({
     vector: { type: "POLYLINE", closeLine: true, points: refs("a", "b", "c") },
     partType: "FACE",
     edgeScopeMode: "CONTINUOUS",
   });
-  assert.equal(items[0].isFace, false);
-  assert.equal(items[0].key, "RING:0");
-  assert.equal(items[0].closeLine, true);
+  assert.equal(closed.items[0].isFace, true);
+  assert.equal(closed.items[0].key, "FACE");
+  assert.deepEqual(closed.items[0].cuts, []);
+  // its edges stay reachable with the « Arête » part type
+  const edges = getVectorBrushItems({
+    vector: { type: "POLYLINE", closeLine: true, points: refs("a", "b", "c") },
+    partType: "EDGE",
+    edgeScopeMode: "CONTINUOUS",
+  });
+  assert.equal(edges.items[0].key, "RING:0");
+  assert.equal(edges.items[0].closeLine, true);
+  const open = getVectorBrushItems({
+    vector: { type: "POLYLINE", points: refs("a", "b", "c") },
+    partType: "FACE",
+    edgeScopeMode: "CONTINUOUS",
+  });
+  assert.equal(open.items[0].isFace, false);
+  assert.equal(open.items[0].key, "RING:0");
 });
 
 test("edge scope: segment, ring, every ring", () => {

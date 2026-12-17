@@ -4,6 +4,8 @@ import useSheetDrag from "../hooks/useSheetDrag";
 
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
+import LayerBaseMapVectors from "Features/vectorImport/components/LayerBaseMapVectors";
+import { getBaseMapVectorPackFileName } from "Features/vectorImport/utils/vectorImportSource";
 
 import {
   MapZoomContext,
@@ -240,6 +242,15 @@ export default memo(function BaseMapSheetSvg({
                   height={imageSize.height}
                   opacity={imageOpacity}
                   grayScale={grayScale}
+                />
+              )}
+              {/* vectors imported with the base map (DXF / SVG…), batched */}
+              {getBaseMapVectorPackFileName(baseMap) && (
+                <LayerBaseMapVectors
+                  baseMap={baseMap}
+                  imageSize={imageSize}
+                  meterByPx={meterByPx}
+                  containerK={containerK}
                 />
               )}
               {nonLabelAnnotations?.map((annotation) => (

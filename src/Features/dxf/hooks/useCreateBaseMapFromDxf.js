@@ -1,14 +1,11 @@
 import useCreateBaseMapFromVectorDrawing from "Features/vectorImport/hooks/useCreateBaseMapFromVectorDrawing";
 
-import buildDxfRecords from "../utils/buildDxfRecords.js";
-
 const DXF_SOURCE = {
   label: "DXF",
   flag: "fromDXF",
   provenanceKey: "dxf",
   sourceFileKey: "dxfSource",
   logSource: "dxf",
-  buildRecords: buildDxfRecords,
 };
 
 export default function useCreateBaseMapFromDxf() {

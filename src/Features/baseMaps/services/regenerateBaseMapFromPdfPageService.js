@@ -27,6 +27,7 @@ import baseMapLocalToWorld from "Features/baseMaps/js/baseMapLocalToWorld";
 import { attachMeshPaintPointsUpdatedAt } from "Features/meshPaint/services/copyMeshPaintsService";
 import mapPaintGeometryXY from "Features/meshPaint/utils/mapPaintGeometryXY";
 import { isMeshPaintStale } from "Features/meshPaint/utils/resolveMeshPaints";
+import { buildPdfPageVectorPack } from "Features/pdfVectors/services/pdfPageVectorsService";
 
 GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -135,6 +136,11 @@ export default async function regenerateBaseMapFromPdfPageService({
   let viewportOld;
   let viewport1;
   let newDpi;
+  // Vectors of the page joined to the base map (`pdf` provenance): rebuilt
+  // for the new crop / dpi with the filters stored at creation.
+  const vectorFilters = record.pdf?.filters ?? null;
+  const oldVectorsFileName = record.pdf?.vectors?.fileName ?? null;
+  let vectorPack = null;
   try {
     const pdfPage = await pdfDocument.getPage(createdFrom.pageNumber ?? 1);
     viewport1 = pdfPage.getViewport({ scale: 1, rotation });
@@ -153,6 +159,24 @@ export default async function regenerateBaseMapFromPdfPageService({
       rotate: rotation,
     });
     rendered.k = newDpi / oldDpi;
+    if (vectorFilters) {
+      const pack = await buildPdfPageVectorPack({
+        pdfDocument,
+        pageNumber: createdFrom.pageNumber ?? 1,
+        rotation,
+        filters: vectorFilters,
+        bboxInRatio: newBbox,
+        dpi: newDpi,
+        imageSize: { width: rendered.width, height: rendered.height },
+        blueprintScale: createdFrom.blueprintScale,
+      });
+      if (pack?.tooLarge) {
+        throw new Error(
+          "Trop de vecteurs dans ce cadre : réduisez-le pour régénérer ce fond de plan."
+        );
+      }
+      vectorPack = pack;
+    }
   } finally {
     pdfDocument.destroy();
   }
@@ -543,6 +567,30 @@ export default async function regenerateBaseMapFromPdfPageService({
       regeneratedAt: new Date().toISOString(),
     },
   };
+  // New vector pack (none when the new crop holds no kept vector).
+  let newVectorsFileRecord = null;
+  if (vectorFilters) {
+    if (vectorPack) {
+      newVectorsFileRecord = {
+        fileName: `vectorPack_${nanoid()}_${baseMapId}.kvec`,
+        fileMime: "application/octet-stream",
+        srcFileName: `${record.name}.kvec`,
+        fileArrayBuffer: vectorPack.buffer,
+        projectId: record.projectId,
+        listingId: record.listingId,
+        entityId: baseMapId,
+        listingTable: "baseMaps",
+      };
+    }
+    baseMapChanges.pdf = {
+      ...record.pdf,
+      layers: vectorPack?.layers ?? [],
+      vectors: newVectorsFileRecord
+        ? { fileName: newVectorsFileRecord.fileName }
+        : null,
+      objectCount: vectorPack?.objectCount ?? 0,
+    };
+  }
   const oldMeterByPx = Number(record.meterByPx);
   if (Number.isFinite(oldMeterByPx) && oldMeterByPx > 0) {
     baseMapChanges.meterByPx = oldMeterByPx / k;
@@ -593,6 +641,10 @@ export default async function regenerateBaseMapFromPdfPageService({
           await db.files.put(newFileRecord);
           if (oldFileName && !oldFileStillUsed) {
             await db.files.delete(oldFileName);
+          }
+          if (baseMapChanges.pdf) {
+            if (newVectorsFileRecord) await db.files.put(newVectorsFileRecord);
+            if (oldVectorsFileName) await db.files.delete(oldVectorsFileName);
           }
           await db.baseMapVersions.update(pdfVersion.id, {
             image: newImage,

@@ -2,13 +2,14 @@ import { useEffect } from "react"
 import { useSelector, useDispatch } from "react-redux"
 
 import { setPageNumber } from "Features/baseMapCreator/baseMapCreatorSlice"
-import { setRotate, setPdfFile, setTempBaseMaps, setBlueprintScale, setBaseMapName, setOrientation, setOneBaseMapPerPage, setCreating } from "Features/baseMapCreator/baseMapCreatorSlice"
+import { setRotate, setPdfFile, setTempBaseMaps, setBlueprintScale, setBaseMapName, setOrientation, setOneBaseMapPerPage, setCreating, setCreatorLeftTab, resetPdfVectors } from "Features/baseMapCreator/baseMapCreatorSlice"
 
 import usePdfDocument from "Features/pdf/hooks/usePdfDocument"
 import usePdfThumbnails from "Features/pdf/hooks/usePdfThumbnails"
 import usePdfPageIntrinsicRotation from "Features/pdf/hooks/usePdfPageIntrinsicRotation"
 import usePdfPageImageUrl from "../hooks/usePdfPageImageUrl"
 import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings"
+import usePdfVectorSelection from "Features/pdfVectors/hooks/usePdfVectorSelection"
 
 // Ajout de Skeleton dans les imports
 import { Box, Typography, Skeleton, IconButton, Chip, CircularProgress, LinearProgress, ToggleButton, ToggleButtonGroup } from "@mui/material"
@@ -24,6 +25,8 @@ import SectionPreviewBaseMaps from "./SectionPreviewBaseMaps"
 import ButtonAddTempImage from "./ButtonAddTempImage"
 import SectionRegenerateBaseMap from "./SectionRegenerateBaseMap"
 import FieldTextV2 from "Features/form/components/FieldTextV2"
+import SectionPdfVectors from "Features/pdfVectors/components/SectionPdfVectors"
+import LayerPdfVectorsPreview from "Features/pdfVectors/components/LayerPdfVectorsPreview"
 
 
 export default function PageBaseMapCreator({ onClose }) {
@@ -70,6 +73,20 @@ export default function PageBaseMapCreator({ onClose }) {
     );
     const sourceKey = `${pageNumber}_${rotate}`;
 
+    // Vectors of the page (Features/pdfVectors): read once the page image
+    // is on screen, filtered live from the « Vecteurs » mode of the left
+    // column (what is taken from the PDF: the page, then its lines). Not in
+    // regenerate mode: the stored filters are replayed by the service.
+    const leftTab = useSelector(s => s.baseMapCreator.leftTab);
+    const isVectorsTab = !isRegenerate && leftTab === "VECTORS";
+    const vectorsEnabled = useSelector(s => s.baseMapCreator.vectorsEnabled);
+    const vectorPreviewImageOpacity = useSelector(s => s.baseMapCreator.vectorPreviewImageOpacity);
+    const vectorSelection = usePdfVectorSelection(
+        !isRegenerate && rotateResolved && imageUrl ? pdfDocument : null
+    );
+    const showVectorsPreview = isVectorsTab && Boolean(vectorSelection.kept);
+    const vectorCount = vectorSelection.vectors?.paths.length ?? 0;
+
     // Use the page thumbnail (200 px JPEG, generated for the left panel) as
     // an immediate fallback while the editor-quality render (36 → 72 DPI) is
     // still in flight. Avoids the long gray-Skeleton gap on heavy vector PDFs.
@@ -115,6 +132,7 @@ export default function PageBaseMapCreator({ onClose }) {
             dispatch(setOrientation("HORIZONTAL"));
             dispatch(setOneBaseMapPerPage(false));
             dispatch(setCreating(false));
+            dispatch(resetPdfVectors());
         }
     }, [])
 
@@ -130,8 +148,54 @@ export default function PageBaseMapCreator({ onClose }) {
                 <Box sx={{ display: "flex", width: 1, height: 1 }}>
                     {/* Colonne de gauche : Miniatures (une seule page en régénération) */}
                     {!isRegenerate && (
-                        <Box sx={{ overflow: "auto", minWidth: 0, width: 150 }}>
-                            <SelectorPdfPage pageNumber={pageNumber} thumbnails={thumbnails} onPageNumberChange={handlePageChange} />
+                        <Box sx={{
+                            minWidth: 0, flexShrink: 0,
+                            // same width in both modes: the centre does not jump
+                            width: 300,
+                            display: "flex", flexDirection: "column",
+                            borderRight: theme => `1px solid ${theme.palette.divider}`,
+                        }}>
+                            {/* Pages / Vecteurs */}
+                            <ToggleButtonGroup
+                                exclusive
+                                fullWidth
+                                size="small"
+                                value={leftTab}
+                                onChange={(_e, value) => { if (value) dispatch(setCreatorLeftTab(value)); }}
+                                sx={{ p: 0.5, flexShrink: 0 }}
+                            >
+                                <ToggleButton value="PAGES" sx={{ textTransform: "none", py: 0.25 }}>
+                                    Pages
+                                </ToggleButton>
+                                <ToggleButton
+                                    value="VECTORS"
+                                    sx={{
+                                        textTransform: "none", py: 0.25, whiteSpace: "nowrap", gap: 0.75,
+                                        ...(vectorsEnabled ? { fontWeight: "bold" } : {}),
+                                    }}
+                                >
+                                    Vecteurs
+                                    {/* number of vectors detected on the page */}
+                                    {vectorCount > 0 && (
+                                        <Chip
+                                            label={vectorCount.toLocaleString("fr-FR")}
+                                            size="small"
+                                            color="secondary"
+                                            sx={{ height: 20, fontSize: "0.75rem", fontWeight: "bold", cursor: "pointer" }}
+                                        />
+                                    )}
+                                </ToggleButton>
+                            </ToggleButtonGroup>
+                            {/* thumbnails kept mounted (scroll position) */}
+                            <Box sx={{
+                                flex: 1, minHeight: 0, overflow: "auto",
+                                display: isVectorsTab ? "none" : "block",
+                            }}>
+                                <SelectorPdfPage pageNumber={pageNumber} thumbnails={thumbnails} onPageNumberChange={handlePageChange} />
+                            </Box>
+                            {isVectorsTab && (
+                                <SectionPdfVectors selection={vectorSelection} />
+                            )}
                         </Box>
                     )}
 
@@ -209,7 +273,7 @@ export default function PageBaseMapCreator({ onClose }) {
                                 </ToggleButtonGroup>
                             )}
                             {!isRegenerate && (
-                                <ButtonAddTempImage pdfFile={pdfFile} pdfDocument={pdfDocument} blueprintScale={blueprintScale} />
+                                <ButtonAddTempImage pdfFile={pdfFile} pdfDocument={pdfDocument} blueprintScale={blueprintScale} vectorSelection={vectorSelection} />
                             )}
                         </Box>
 
@@ -223,6 +287,17 @@ export default function PageBaseMapCreator({ onClose }) {
                                     imageUrl={displayImageUrl}
                                     sourceKey={isRegenerate ? `regen_${regenerate.baseMapId}_${sourceKey}` : sourceKey}
                                     initialBboxInRatio={isRegenerate ? regenerate.createdFrom?.bboxInRatio ?? undefined : undefined}
+                                    imageOpacity={showVectorsPreview ? vectorPreviewImageOpacity / 100 : 1}
+                                    renderOverlay={showVectorsPreview
+                                        ? ({ width, height }) => (
+                                            <LayerPdfVectorsPreview
+                                                kept={vectorSelection.kept}
+                                                pageSize={vectorSelection.vectors.pageSize}
+                                                width={width}
+                                                height={height}
+                                            />
+                                        )
+                                        : undefined}
                                 />
                             ) : (
                                 <Box sx={{

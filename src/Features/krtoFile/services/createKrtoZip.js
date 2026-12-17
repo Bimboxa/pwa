@@ -4,7 +4,6 @@ import sanitizeName from "Features/misc/utils/sanitizeName";
 import parseDexieExportBlob from "Features/krtoFile/utils/parseDexieExportBlob";
 import getScopeRelevantListings from "Features/krtoFile/utils/getScopeRelevantListings";
 import collectReferencedPointIds from "Features/annotations/utils/collectReferencedPointIds";
-import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
 import { isScopeBoundAnnotationInScope } from "Features/annotations/utils/templatelessAnnotations";
 import { isOffsetZone } from "Features/offsetZones/utils/offsetZonePredicates";
 import upsertCurrentUserInDirectory from "Features/usersDirectory/services/upsertCurrentUserInDirectory";
@@ -152,10 +151,10 @@ export default async function createKrtoZip(scopeId, options) {
             .filter((b) => listingIds.has(b.listingId))
             .map((b) => b.id)
     );
-    // Same for the vectors imported with a base map (Features/vectorImport).
+    // (The vectors imported with a base map are one of its files — the
+    // vector pack, Features/vectorImport — and ship with them.)
     const isExportedOffsetZone = (a) =>
-        (isOffsetZone(a) || isBaseMapVectorAnnotation(a)) &&
-        exportedBaseMapIds.has(a.baseMapId);
+        isOffsetZone(a) && exportedBaseMapIds.has(a.baseMapId);
 
     const exportedAnnotations = (
         await db.annotations.where("projectId").equals(projectId).toArray()

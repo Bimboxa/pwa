@@ -10,13 +10,13 @@ The DXF source card and file-drop entry open a preparation dialog. Parsing is
 performed in a worker; no records are created until the user confirms.
 
 An import atomically creates the source file, a base map (`fromDXF: true`,
-`dxf` provenance) with a single version (the raster of the visible drawing),
-normalized points and the imported vectors. No annotation listing and no
-application layer are created: the vectors are annotations owned by the base map
-(`isBaseMapAnnotation: true`, no `listingId`), see
-[SVG_IMPORT.md](SVG_IMPORT.md) for their display rules.
+`dxf` provenance) with a single version (the raster of the visible drawing)
+and the imported vectors, stored as ONE binary file of the base map — the
+vector pack, see [VECTOR_PACK.md](VECTOR_PACK.md). No annotation, no
+annotation listing and no application layer are created; see
+[SVG_IMPORT.md](SVG_IMPORT.md) for the display rules.
 
-The format-independent parts (drawing model, frame, renderer, records,
+The format-independent parts (drawing model, frame, renderer, vector pack,
 persistence, dialog) live in `src/Features/vectorImport/` and are shared with
 the SVG import: see [SVG_IMPORT.md](SVG_IMPORT.md). The vectors button of
 the base maps list shows / hides the imported vectors.

@@ -4,8 +4,9 @@
 // the vector is refused. Same options as the brush of the 3D editor:
 //
 //   - part type (« Partie peinte »): "FACE" → the surface of a FILLED vector
-//     (contour + holes); "EDGE" → lines along its edges. A line vector has no
-//     face: it is always read as edges, whatever the part type;
+//     (contour + holes) or the surface enclosed by a CLOSED line (outline of
+//     a room, of a hatched zone); "EDGE" → lines along its edges. An open
+//     line has no face: it is always read as edges, whatever the part type;
 //   - edge scope (« Arêtes peintes », meshPaint/constants/edgeScopeModes):
 //     SEGMENT → the clicked segment, CONTINUOUS → the whole ring it belongs
 //     to (contour, hole, or the whole line), ANNOTATION → every ring.
@@ -14,8 +15,8 @@
 // "RING:<ring>", "SEG:<ring>:<segment>"): the service refuses to create the
 // same part twice with the same template.
 //
-// Pure (node-tested), no imports: works on point refs ({ id }); only
-// getNearestVectorSegment reads coordinates.
+// Pure (node-tested), no imports: works on the points of a vector of the
+// pack ({ id, x, y }); only getNearestVectorSegment reads coordinates.
 
 export const VECTOR_BRUSH_REFUSAL = Object.freeze({
   NOT_A_SHAPE: "NOT_A_SHAPE", // text or any vector without a path
@@ -33,8 +34,8 @@ const PART_FACE = "FACE";
 const SCOPE_SEGMENT = "SEGMENT";
 const SCOPE_ANNOTATION = "ANNOTATION";
 
-// A path that comes back to its first point: coincident points of an import
-// share their id (buildVectorImportRecords), so the ids tell.
+// A path that comes back to its first point. The vector pack already stores
+// such a path closed, without the repeated point (utils/vectorPack.js).
 function getLineRing(vector) {
   const points = vector.points ?? [];
   const last = points[points.length - 1];
@@ -96,7 +97,7 @@ export function getNearestVectorSegment(vector, point) {
 
 /**
  * @param {object} args
- * @param {object} args.vector - the vector row (type, points, cuts, closeLine)
+ * @param {object} args.vector - the vector (type, points, cuts, closeLine)
  * @param {string} args.partType - "FACE" | "EDGE" (brush part type)
  * @param {string} [args.edgeScopeMode] - SEGMENT | CONTINUOUS | ANNOTATION
  * @param {{ringIndex: number, segmentIndex: number}} [args.clicked] - the
@@ -114,8 +115,11 @@ export default function getVectorBrushItems({
   if (!rings.length) return { refusal: VECTOR_BRUSH_REFUSAL.NOT_A_SHAPE };
   if (!partType) return { refusal: VECTOR_BRUSH_REFUSAL.INCOMPATIBLE };
 
-  // Only a filled vector has a face.
-  if (partType === PART_FACE && vector.type === "POLYGON") {
+  // A filled vector has a face, and so does a closed line.
+  if (
+    partType === PART_FACE &&
+    (vector.type === "POLYGON" || rings[0].closed)
+  ) {
     return {
       items: [
         {

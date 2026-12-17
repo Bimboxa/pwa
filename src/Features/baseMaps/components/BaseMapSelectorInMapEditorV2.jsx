@@ -29,6 +29,9 @@ import EditIcon from "@mui/icons-material/Edit";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import LayersIcon from "@mui/icons-material/Layers";
+import ContentCutIcon from "@mui/icons-material/ContentCut";
+import PolylineIcon from "@mui/icons-material/Polyline";
+import ViewInArIcon from "@mui/icons-material/ViewInAr";
 
 // Redux & Hooks
 import { setSelectedMainBaseMapId, setSelectedBaseMapsListingId, setShowCreateBaseMapSection } from "Features/mapEditor/mapEditorSlice";
@@ -39,12 +42,16 @@ import useDetailBaseMaps from "../hooks/useDetailBaseMaps";
 import useProjectBaseMapListings from "../hooks/useProjectBaseMapListings";
 import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnotationsCountByBaseMapId";
 import useMainBaseMapVisibilityToggles from "../hooks/useMainBaseMapVisibilityToggles";
+import useBaseMapComponentToggles from "../hooks/useBaseMapComponentToggles";
 import useBlocksBaseMaps from "Features/blocks/hooks/useBlocksBaseMaps";
 
 // Mirrors the main row of the base maps list (SectionBaseMapsList) for the
 // main baseMap: a layers "eye" toggling the image visibility in the DISPLAYED
 // editor, 2D or 3D (`showImageToggle`), the name, and a badge with its
 // annotations count toggling their visibility (same shared state as the list).
+// When the main baseMap carries other components — imported vectors, a
+// clipping plane, a 3D model — their toggles follow the eye, with the icons
+// and the state of the list row (useBaseMapComponentToggles).
 // Editing a baseMap is done from the BaseMaps module, not from this popover.
 export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }) {
     // strings
@@ -53,6 +60,16 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
     const showImageS = "Afficher l'image du fond de plan";
     const hideAnnotationsS = "Masquer les annotations";
     const showAnnotationsS = "Afficher les annotations";
+    const hideVectorS = "Masquer les données vectorielles du fond de plan";
+    const showVectorS = "Afficher les données vectorielles du fond de plan";
+    const clipOnS = "Désactiver la coupe par ce fond de plan";
+    const clipOffS =
+        "Activer la coupe par ce fond de plan (masque les annotations et le nuage de points hors de sa tranche)";
+    const clipBoxOnS = "Masquer la boîte de coupe";
+    const clipBoxOffS = "Afficher la boîte de coupe";
+    const hideScanS = "Masquer la 3D du fond de plan (scan ou maillage)";
+    const showScanS = "Afficher la 3D du fond de plan (scan ou maillage)";
+    const scanOffS = "3D non affichée (Affichage 3D : projection / masqué)";
 
     const dispatch = useDispatch();
 
@@ -79,6 +96,8 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
     const annotationsCount = annotationsCountByBaseMapId[activeBaseMap?.id] ?? 0;
     const { imageOn, annotationsOn, toggleImage, toggleAnnotations } =
         useMainBaseMapVisibilityToggles();
+    const { getScanButton, getVectorButton, getClipButton, getClipBoxButton } =
+        useBaseMapComponentToggles();
 
     const [anchorEl, setAnchorEl] = useState(null);
     const [editingMapId, setEditingMapId] = useState(null);
@@ -127,13 +146,56 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
         return ordered;
     }, [baseMaps, listings, detailBaseMaps, blocksBaseMaps]);
 
+    // Round chips of the components the main baseMap carries, after the eye.
+    const vectorButton = getVectorButton(activeBaseMap);
+    const clipButton = getClipButton(activeBaseMap);
+    const clipBoxButton = getClipBoxButton(activeBaseMap);
+    const scanButton = getScanButton(activeBaseMap);
+    const componentChips = [
+        showImageToggle && {
+            key: "image",
+            on: imageOn,
+            onToggle: toggleImage,
+            title: imageOn ? hideImageS : showImageS,
+            icon: <LayersIcon sx={{ fontSize: 14 }} />,
+        },
+        vectorButton && {
+            ...vectorButton,
+            key: "vector",
+            title: vectorButton.on ? hideVectorS : showVectorS,
+            icon: <PolylineIcon sx={{ fontSize: 14 }} />,
+        },
+        clipButton && {
+            ...clipButton,
+            key: "clip",
+            title: clipButton.on ? clipOnS : clipOffS,
+            icon: <ContentCutIcon sx={{ fontSize: 13 }} />,
+        },
+        clipBoxButton && {
+            ...clipBoxButton,
+            key: "clipBox",
+            title: clipBoxButton.on ? clipBoxOnS : clipBoxOffS,
+            icon: <ViewInArIcon sx={{ fontSize: 14 }} />,
+        },
+        scanButton && {
+            ...scanButton,
+            key: "scan",
+            title: scanButton.disabled
+                ? (scanButton.disabledTooltip ?? scanOffS)
+                : scanButton.on
+                    ? hideScanS
+                    : showScanS,
+            label: "3D",
+        },
+    ].filter(Boolean);
+
     // --- Handlers ---
     const handleOpen = (event) => setAnchorEl(event.currentTarget);
     const handleClose = () => { setAnchorEl(null); setEditingMapId(null); };
     const handleCreate = () => dispatch(setShowCreateBaseMapSection(true));
-    const handleToggleImage = (e) => {
+    const handleToggleChip = (e, chip) => {
         e.stopPropagation();
-        toggleImage();
+        if (!chip.disabled) chip.onToggle?.();
     };
     const handleToggleAnnotations = (e) => {
         e.stopPropagation();
@@ -177,39 +239,51 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                         onClick={handleOpen}
                         sx={{
                             height: "100%",
-                            pl: showImageToggle ? 0.5 : 2,
+                            pl: componentChips.length > 0 ? 0.5 : 2,
                             pr: 1.5,
                             borderRadius: "20px 0 0 20px",
                         }}
                     >
-                        {showImageToggle && (
-                            <Tooltip title={imageOn ? hideImageS : showImageS}>
+                        {componentChips.map((chip, index) => (
+                            <Tooltip key={chip.key} title={chip.title}>
                                 <Box
                                     component="span"
                                     role="button"
-                                    aria-label={imageOn ? hideImageS : showImageS}
-                                    onClick={handleToggleImage}
+                                    aria-label={chip.title}
+                                    aria-disabled={chip.disabled || undefined}
+                                    onClick={(e) => handleToggleChip(e, chip)}
                                     sx={{
                                         display: "inline-flex",
                                         alignItems: "center",
                                         justifyContent: "center",
-                                        width: 24,
+                                        // icon chips are round, the « 3D » label chip a pill
+                                        minWidth: 24,
                                         height: 24,
-                                        mr: 1,
+                                        px: chip.label ? 0.75 : 0,
+                                        mr: index === componentChips.length - 1 ? 1 : 0.5,
                                         flexShrink: 0,
-                                        borderRadius: "50%",
-                                        bgcolor: imageOn ? secondaryMain : "grey.700",
-                                        color: imageOn ? secondaryContrast : "grey.400",
+                                        borderRadius: "12px",
+                                        bgcolor: chip.on ? secondaryMain : "grey.700",
+                                        color: chip.on ? secondaryContrast : "grey.400",
                                         border: "1px solid",
-                                        borderColor: imageOn ? "transparent" : "rgba(255,255,255,0.25)",
+                                        borderColor: chip.on ? "transparent" : "rgba(255,255,255,0.25)",
+                                        opacity: chip.disabled ? 0.6 : 1,
+                                        cursor: chip.disabled ? "default" : "pointer",
                                         transition: "0.2s",
-                                        "&:hover": { filter: "brightness(1.15)" },
+                                        "&:hover": { filter: chip.disabled ? "none" : "brightness(1.15)" },
                                     }}
                                 >
-                                    <LayersIcon sx={{ fontSize: 14 }} />
+                                    {chip.icon ?? (
+                                        <Typography
+                                            variant="caption"
+                                            sx={{ fontWeight: 600, lineHeight: 1, color: "inherit" }}
+                                        >
+                                            {chip.label}
+                                        </Typography>
+                                    )}
                                 </Box>
                             </Tooltip>
-                        )}
+                        ))}
                         <Typography
                             variant="body2"
                             sx={{

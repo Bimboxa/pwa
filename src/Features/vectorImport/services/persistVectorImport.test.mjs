@@ -10,8 +10,6 @@ function database(name) {
     baseMaps: "id",
     baseMapVersions: "id,baseMapId",
     files: "fileName",
-    points: "id",
-    annotations: "id",
   });
   return db;
 }
@@ -27,9 +25,8 @@ const records = () => ({
       fileName: "source.dxf",
       fileArrayBuffer: new TextEncoder().encode("source").buffer,
     },
+    { fileName: "vectors.kvec", fileArrayBuffer: new ArrayBuffer(8) },
   ],
-  points: [{ id: "point", x: 0.5, y: 0.5 }],
-  annotations: [{ id: "annotation", points: [{ id: "point" }] }],
 });
 
 test("commits and reloads the complete import including source bytes", async () => {
@@ -40,7 +37,7 @@ test("commits and reloads the complete import including source bytes", async () 
     await db.open();
     assert.equal((await db.baseMaps.get("map")).fromDXF, true);
     assert.equal(await db.baseMapVersions.count(), 1);
-    assert.equal(await db.annotations.count(), 1);
+    assert.equal(await db.files.count(), 2);
     assert.equal(
       new TextDecoder().decode(
         (await db.files.get("source.dxf")).fileArrayBuffer
@@ -52,11 +49,11 @@ test("commits and reloads the complete import including source bytes", async () 
   }
 });
 
-test("a late annotation write failure rolls back files, map and points", async () => {
+test("a late version write failure rolls back files and map", async () => {
   const db = database("dxf-rollback");
   try {
     const batch = records();
-    batch.annotations.push({ id: "annotation" });
+    batch.versions.push({ id: "raster" });
     await assert.rejects(persistVectorImport(db, batch));
     for (const table of db.tables)
       assert.equal(await table.count(), 0, table.name);

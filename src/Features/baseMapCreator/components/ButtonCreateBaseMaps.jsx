@@ -31,6 +31,7 @@ import getDebugAuthFromLocalStorage from "Features/auth/services/getDebugAuthFro
 import renderTempBaseMapImage from "../utils/renderTempBaseMapImage";
 import buildBaseMapNameForPage from "../utils/buildBaseMapNameForPage";
 import computeBaseMapsPlacements from "../utils/computeBaseMapsPlacements";
+import { buildPdfPageVectorPack, getImageFileSize, toPdfVectorPackData } from "Features/pdfVectors/services/pdfPageVectorsService";
 
 export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
     const dispatch = useDispatch();
@@ -49,6 +50,8 @@ export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
     const baseMapName = useSelector((s) => s.baseMapCreator.baseMapName);
     const orientation = useSelector((s) => s.baseMapCreator.orientation);
     const creating = useSelector((s) => s.baseMapCreator.creating);
+    const vectorsEnabled = useSelector((s) => s.baseMapCreator.vectorsEnabled);
+    const vectorFilters = useSelector((s) => s.baseMapCreator.vectorFilters);
     const projectId = useSelector((s) => s.projects.selectedProjectId);
     const userProfile = useSelector((s) => s.auth.userProfile);
 
@@ -95,8 +98,33 @@ export default function ButtonCreateBaseMaps({ pdfDocument, pdfFile }) {
                 resolution: null, // AUTO
             });
 
-            dispatch(updateTempBaseMap({ id, updates: { imageFile, name, meterByPx, orientation } }));
-            temps.push({ id, name, imageFile, meterByPx, page, bboxInRatio: null, rotate, dpi, orientation });
+            // Vectors of the page, with the filters of the « Vecteurs » panel.
+            // A page without vectors (or with too many) gets none.
+            let vectorPack = null;
+            if (vectorsEnabled) {
+                try {
+                    const pack = await buildPdfPageVectorPack({
+                        pdfDocument,
+                        pageNumber: page,
+                        rotation: rotate,
+                        filters: vectorFilters,
+                        bboxInRatio: null,
+                        dpi,
+                        imageSize: await getImageFileSize(imageFile),
+                        blueprintScale,
+                    });
+                    if (pack && !pack.tooLarge) {
+                        vectorPack = toPdfVectorPackData({ pack, name, filters: pack.filters });
+                    } else if (pack?.tooLarge) {
+                        console.warn("[baseMapCreator] too many vectors, page", page, pack.objectCount);
+                    }
+                } catch (e) {
+                    console.warn("[baseMapCreator] vectors unavailable", page, e);
+                }
+            }
+
+            dispatch(updateTempBaseMap({ id, updates: { imageFile, name, meterByPx, orientation, vectorPack } }));
+            temps.push({ id, name, imageFile, meterByPx, page, bboxInRatio: null, rotate, dpi, orientation, vectorPack });
             setProgress({ done: page, total });
         }
         return temps;
