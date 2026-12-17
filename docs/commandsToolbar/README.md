@@ -632,8 +632,8 @@ variants), `utils/createPolygonLineCommand.js`, `utils/createViewToggleCommand.j
 
 `ctx.mesh3dParts` (`{ annotationId, faceIndices, edges }`, null without any)
 holds the faces / edges selected in 3D on the single selected annotation: one
-face by a second click, the whole connected block of a face by a double-click
-(`getMesh3dComponentParts`), then shift+clicks to remove / add parts. The
+face by a second click, that face with the edges bounding it by a double-click
+(`getMesh3dFacesBorderParts`), then shift+clicks to remove / add parts. The
 selection toolbar (`ToolbarEditMesh3dParts`) shows them as two sections,
 « Faces » and « Arêtes », each with a cross dropping that kind.
 
