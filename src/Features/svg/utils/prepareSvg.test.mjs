@@ -143,17 +143,17 @@ test("the frame is the viewBox, Y down, and records are normalized", () => {
     drawing,
     frame,
     baseMapId: "map",
-    listingId: "list",
     projectId: "project",
-    scopeId: "scope",
-    layersMode: "BASE_MAP",
     hiddenLayers: new Set(["b"]),
     metersPerUnit: 0.1,
   });
-  assert.equal(records.hiddenLayerIds.length, 1);
-  assert.equal(records.layers[1].svgInitiallyHidden, true);
-  assert.equal(records.layers[0].svgBaseMapId, "map");
+  // source layers are described, no application layer row is built
+  assert.equal(records.layers[1].initiallyHidden, true);
+  assert.equal(records.layers[0].id, undefined);
   const [line, text] = records.annotations;
+  assert.equal(line.vectorLayerName, records.layers[0].name);
+  assert.equal(line.layerId, undefined);
+  assert.equal(line.isBaseMapAnnotation, true);
   assert.equal(line.fromSVG, true);
   assert.equal(line.fromDXF, undefined);
   // 2 units wide at 0.1 m per unit

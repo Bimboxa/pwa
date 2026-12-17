@@ -10,7 +10,6 @@ import getSvgFrame from "../utils/svgFrame.js";
 
 const STRINGS = {
   title: "Importer un fond de plan SVG",
-  formatLabel: "SVG",
   timeout:
     "La lecture du SVG a dépassé 30 secondes. Exportez une sélection plus petite.",
   readError: "Impossible de lire le SVG. Vérifiez le fichier et réessayez.",

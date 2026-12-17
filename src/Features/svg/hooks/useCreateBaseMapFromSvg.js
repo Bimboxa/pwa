@@ -8,7 +8,6 @@ const SVG_SOURCE = {
   label: "SVG",
   flag: "fromSVG",
   provenanceKey: "svg",
-  listingBaseMapIdKey: "svgBaseMapId",
   sourceFileKey: "svgSource",
   logSource: "svg",
   buildRecords: buildSvgRecords,

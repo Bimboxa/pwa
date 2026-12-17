@@ -26,18 +26,83 @@ under `baseMap.dxf` or `baseMap.svg` (same shape); read it through
 ## What an import creates
 
 Same records as a DXF import: source file, base map (`fromSVG: true`, `svg`
-provenance), a dedicated **SVG — name** annotation listing, layers, normalized
-points and two versions with the same coordinates:
+provenance) with a single version (**SVG — Image**: the top view rasterized by
+the browser from the file itself — fonts, patterns and line widths as
+authored — without the layers hidden in the dialog), normalized points and
+the imported vectors.
 
-- **SVG — Annotations** (active): blank sheet + the imported annotations;
-- **SVG — Image de référence**: the top view image, rasterized by the browser
-  from the file itself (fonts, patterns and line widths as authored), without
-  the layers hidden in the dialog.
+**No application layer is created** (`db.layers` / `db.globalLayers` are not
+touched). Each vector keeps the name of its layer in the source file
+(`vectorLayerName`), and the provenance lists those layers:
+`baseMap.svg.layers = [{ name, initiallyHidden, count }]`.
 
-The **Vecteur** chip of the base maps list (DXF and SVG imports) flips
-between the two: on = vectors, off = their image. It activates the matching
-version; `isVectorImportAnnotationVisible` hides the imported annotations
-while the reference image is active.
+**No annotation listing is created.** The vectors are annotations owned by the
+base map: `isBaseMapAnnotation: true`, no `listingId`, flagged `fromSVG` /
+`fromDXF` (`isBaseMapVectorAnnotation` in `vectorImportSource.js`). As base
+map annotations they stay out of the listings, counters, quantities, exports
+of quantities, phasing, duplicates detection…
+
+## Display
+
+- The round vectors button of a base map row (`RowBaseMapInList`, next to the
+  image button) shows / hides the vectors, like the « 3D » chip of a point
+  cloud. State: `baseMaps.hiddenVectorsBaseMapIds` (Redux, session only).
+  Image and vectors are independent: image off + vectors on = vectors alone.
+- `useAnnotationsV2` only returns them to the callers passing
+  `includeBaseMapVectors: true` (2D editor, 3D editor, base maps grid),
+  whatever `hideBaseMapAnnotations` says. They survive the « Afficher les
+  annotations » switch of the Fonds de plan module.
+- **Layers of the source file**: the small arrow next to the vectors button
+  opens a menu of checkboxes (one per layer, « Tout afficher / Tout
+  masquer »). State: `baseMaps.hiddenVectorLayerNamesById` (Redux, session
+  only); untouched, the layers hidden in the import dialog are the hidden
+  ones (`utils/getHiddenVectorLayerNames`). The layers eyes of the
+  application do not apply to vectors.
+- **Read-only**: the vectors mirror the source file. In the 2D editor their
+  nodes ignore the pointer (`StaticMapContent`: no hover, selection, drag nor
+  context menu) unless the brush is armed, the lasso skips them, and
+  `useAnnotationPermissions` refuses any edit of a vector or of one of its
+  points. In the 3D editor their objects are out of every pick ray
+  (`AnnotationsManager` finishing pass: `raycast` disabled, so no selection,
+  hover, move, hide…) and of the lasso (`userData.isReadOnlyVector`).
+- A Krto zip ships them with their base map (`createKrtoZip`).
+
+## Turning vectors into annotations (« Pinceau »)
+
+The 2D brush (`MESH_BRUSH`, see `src/Features/meshPaint/README.md`) detects
+the imported vectors: a click on one creates the annotation(s) of the armed
+template on it, in both target modes (« Partie » / « Annotation ») and
+whatever the « Dupliquer » switch — the vector is reference data, it is never
+converted and never a host of painted parts.
+
+The options are the ones of the brush of the 3D editor, on the same state
+(`mapEditor` slice), shown in the drawing helper by
+`components/SectionVectorBrushOptions` while the base map is a vector import:
+
+- **Partie peinte** (`meshBrushPartMode`, default after the template shape):
+  « Facette » → a POLYGON on a FILLED vector (contour + holes); « Arête » →
+  lines along its edges. A line vector has no facet: it always gives edges,
+  whatever the part type.
+- **Arêtes peintes** (`edgeScopeMode`): the clicked segment, the ring it
+  belongs to (contour, hole, or the whole line), or every ring of the vector.
+- **Annotation créée** (`meshBrushEdgeAnnotationType`): a line or a band
+  (inside a closed ring, else on the side of `meshBrushStripOrientation`).
+- « Créer une annotation » and « Ignorer les arêtes de facettes » are not
+  shown: a vector always gives an annotation and has no facet seams.
+
+The annotations are ordinary ones (listing of the template, points of their
+own copied from `db.points`), tagged `createdFromVectorId` +
+`createdFromVectorPart` ("FACE", "RING:n", "SEG:n:i"): the same part cannot
+be created twice with the same template. All rows of a click are written in
+one transaction. Texts are refused. Code: `utils/getVectorBrushItems` (rules
++ nearest segment, node-tested),
+`services/createAnnotationsFromBaseMapVectorService`,
+`hooks/useBaseMapVectorBrushClick` (wired in `InteractionLayer`).
+
+Imports made before this model keep a dedicated listing and two versions
+(provenance with `listingId`, `annotationsVersionId`, `referenceVersionId`):
+for them the same button flips the active version (`getVectorImportDisplay`,
+`isVectorImportAnnotationVisible`).
 
 ## Scale
 

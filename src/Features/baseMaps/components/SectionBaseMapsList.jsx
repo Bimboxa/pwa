@@ -27,6 +27,10 @@ import {
 } from "Features/threedEditor/threedEditorSlice";
 import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
 import {
+  setBaseMapHiddenVectorLayerNames,
+  toggleBaseMapVectorsHidden,
+} from "Features/baseMaps/baseMapsSlice";
+import {
   toggleBaseMapVisibleIn2d,
   toggleBaseMapAnnotationsIn2d,
 } from "Features/viewers/viewersSlice";
@@ -105,6 +109,8 @@ import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/util
 import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
 import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants";
 import getVectorImportDisplay from "Features/vectorImport/utils/getVectorImportDisplay";
+import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
+import getHiddenVectorLayerNames from "Features/vectorImport/utils/getHiddenVectorLayerNames";
 import activateBaseMapVersion from "../utils/activateBaseMapVersion";
 
 // ---------------------------------------------------------------------------
@@ -258,6 +264,12 @@ export default function SectionBaseMapsList({
   const clipBoxIds = useSelector((s) => s.threedEditor.clipBoxBaseMapIdsIn3d);
   const hiddenScanIds = useSelector(
     (s) => s.threedEditor.hiddenScene3dBaseMapIdsIn3d
+  );
+  const hiddenVectorsBaseMapIds = useSelector(
+    (s) => s.baseMaps.hiddenVectorsBaseMapIds
+  );
+  const hiddenVectorLayerNamesById = useSelector(
+    (s) => s.baseMaps.hiddenVectorLayerNamesById
   );
   // Bottom bar « Scan 3D » selector: an explicit « Masqué » (with the
   // « Zmap » off) hides every scan whatever the chips, which are then
@@ -591,16 +603,52 @@ export default function SectionBaseMapsList({
     };
   }
 
-  // « Vecteur » chip of the base maps imported from a vector file (DXF,
-  // SVG): on = the imported annotations over a blank sheet, off = their
-  // rasterized image. It flips the active version of the import.
+  // Vectors button of the base maps imported from a vector file (DXF, SVG):
+  // shows / hides the imported vectors, drawn over the image of the base
+  // map. Imports made before the vectors belonged to the base map keep them
+  // in a listing: the button flips their active version instead (blank
+  // sheet + annotations / rasterized image).
   function getVectorButton(map) {
-    const display = getVectorImportDisplay(map);
-    if (!display) return null;
+    if (!getBaseMapVectorImport(map)) return null;
+    const legacyDisplay = getVectorImportDisplay(map);
+    if (legacyDisplay) {
+      return {
+        on: legacyDisplay.vectorsShown,
+        onToggle: () =>
+          activateBaseMapVersion(
+            map.id,
+            legacyDisplay.toggleVersionId,
+            dispatch
+          ),
+      };
+    }
+    // legacy import that lost one of its two versions: nothing to flip
+    if (getBaseMapVectorImport(map).listingId) return null;
+    // Layers of the source file (no application layer): shown / hidden
+    // from the menu next to the button.
+    const hiddenNames = getHiddenVectorLayerNames(
+      map,
+      hiddenVectorLayerNamesById
+    );
+    const setHiddenNames = (names) =>
+      dispatch(setBaseMapHiddenVectorLayerNames({ baseMapId: map.id, names }));
+    const layers = (getBaseMapVectorImport(map).layers ?? []).map((layer) => ({
+      name: layer.name,
+      count: layer.count,
+      on: !hiddenNames.includes(layer.name),
+    }));
     return {
-      on: display.vectorsShown,
-      onToggle: () =>
-        activateBaseMapVersion(map.id, display.toggleVersionId, dispatch),
+      on: !hiddenVectorsBaseMapIds.includes(map.id),
+      onToggle: () => dispatch(toggleBaseMapVectorsHidden(map.id)),
+      layers,
+      onToggleLayer: (name) =>
+        setHiddenNames(
+          hiddenNames.includes(name)
+            ? hiddenNames.filter((n) => n !== name)
+            : [...hiddenNames, name]
+        ),
+      onSetAllLayers: (on) =>
+        setHiddenNames(on ? [] : layers.map((layer) => layer.name)),
     };
   }
 

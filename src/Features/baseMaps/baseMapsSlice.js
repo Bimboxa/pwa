@@ -20,6 +20,13 @@ const baseMapsInitialState = {
   // (PrintZoneLayer) + px / pt sizes in page points (usePxSizing). On by
   // default, toggled from the bottom bar or the base map properties panel.
   showPrintZone: true,
+  // Base maps imported from a vector file (Features/vectorImport) whose
+  // vectors are hidden: toggled from the base maps list. Session state.
+  hiddenVectorsBaseMapIds: [],
+  // Layers of the source file hidden per base map, once the user touched
+  // them: { [baseMapId]: [layerName] }. No entry = the layers hidden in the
+  // import dialog (vectorImport/utils/getHiddenVectorLayerNames).
+  hiddenVectorLayerNamesById: {},
   // Point picked by the « Altitude d'un point du fond de plan » command
   // (Features/baseMapPointHeight), waiting for its dialog:
   // { baseMapId, worldY } (worldY: current absolute altitude, m) or null.
@@ -41,6 +48,17 @@ export const baseMapsSlice = createSlice({
     //
     triggerBaseMapsUpdate: (state) => {
       state.baseMapsUpdatedAt = Date.now();
+    },
+    toggleBaseMapVectorsHidden: (state, action) => {
+      const id = action.payload;
+      const i = state.hiddenVectorsBaseMapIds.indexOf(id);
+      if (i === -1) state.hiddenVectorsBaseMapIds.push(id);
+      else state.hiddenVectorsBaseMapIds.splice(i, 1);
+    },
+    // { baseMapId, names }
+    setBaseMapHiddenVectorLayerNames: (state, action) => {
+      const { baseMapId, names } = action.payload;
+      state.hiddenVectorLayerNamesById[baseMapId] = names ?? [];
     },
     setBaseMapPointHeightPick: (state, action) => {
       state.baseMapPointHeightPick = action.payload ?? null;
@@ -126,6 +144,8 @@ export const {
   //
   setSelectedBaseMapId,
   triggerBaseMapsUpdate,
+  toggleBaseMapVectorsHidden,
+  setBaseMapHiddenVectorLayerNames,
   setBaseMapPointHeightPick,
   //
   createMap,

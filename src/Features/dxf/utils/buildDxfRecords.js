@@ -5,11 +5,6 @@ export default function buildDxfRecords({ baseMapId, ...args }) {
   return buildVectorImportRecords({
     ...args,
     baseMapId,
-    tagLayer: (layer, { initiallyHidden }) => ({
-      dxfBaseMapId: baseMapId,
-      dxfLayerName: layer.name,
-      dxfInitiallyHidden: initiallyHidden,
-    }),
     tagAnnotation: (object) => ({
       dxfHandle: object.handle,
       dxfEntityType: object.sourceType,

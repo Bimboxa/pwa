@@ -140,6 +140,7 @@ import { setLinkingBusinessObjectId, setLinkingWorkPackageId, triggerRelsWorkPac
 import pickHostPartForBusinessObjectLinkService from 'Features/businessObjects/services/pickHostPartForBusinessObjectLinkService';
 import toggleAnnotationWorkPackageLinkService from 'Features/businessObjects/services/toggleAnnotationWorkPackageLinkService';
 import { isForeignFootprintId } from 'Features/annotations/constants/foreignFootprint';
+import { isBaseMapVectorAnnotation } from 'Features/vectorImport/utils/vectorImportSource';
 import prepareFootprintCloneSource from 'Features/annotations/utils/prepareFootprintCloneSource';
 import { createSweepAlongLineService, SWEEP_ERROR_MESSAGES } from 'Features/annotations/services/sweepAlongLineService';
 import buildAnnotationSelectionItem from 'Features/annotations/utils/buildAnnotationSelectionItem';
@@ -478,6 +479,7 @@ const InteractionLayer = forwardRef(({
   onCommitLocalizedRepair,
   onTemplateBrushClick,
   onHostPartBrushClick,
+  onBaseMapVectorBrushClick,
   onCopyStyleClick,
   onCommitImageDrop,
   onCommitImageFileDrop,
@@ -3009,7 +3011,12 @@ const InteractionLayer = forwardRef(({
   // Lasso selection
   function handleLassoSelection({ annotationIds: hitAnnotationIds, selectionBox, anchorPosition }) {
     // A generated annotation of a system instance stands for its source.
-    const annotationIds = resolveSystemSelectionIds(hitAnnotationIds, annotations);
+    // Imported vectors of the base map are read-only: never selected.
+    const vectorIds = new Set(
+      annotations.filter(isBaseMapVectorAnnotation).map((a) => a.id)
+    );
+    const annotationIds = resolveSystemSelectionIds(hitAnnotationIds, annotations)
+      .filter((id) => !vectorIds.has(id));
     const buildItem = (id) => {
       const ann = annotations.find((a) => a.id === id);
       return {
@@ -4150,6 +4157,10 @@ const InteractionLayer = forwardRef(({
   useEffect(() => {
     onHostPartBrushClickRef.current = onHostPartBrushClick;
   }, [onHostPartBrushClick]);
+  const onBaseMapVectorBrushClickRef = useRef(onBaseMapVectorBrushClick);
+  useEffect(() => {
+    onBaseMapVectorBrushClickRef.current = onBaseMapVectorBrushClick;
+  }, [onBaseMapVectorBrushClick]);
   const onTemplateBrushClickRef = useRef(onTemplateBrushClick);
   useEffect(() => {
     onTemplateBrushClickRef.current = onTemplateBrushClick;
@@ -7606,15 +7617,30 @@ const InteractionLayer = forwardRef(({
     // useTemplateBrushClick (rules + toaster). Edit rights on the target are
     // needed to convert it only; a duplicate leaves it untouched.
     if (enabledDrawingMode === "MESH_BRUSH") {
-      // « Partie » target: the click paints the part outlined by
-      // HostPartBrushHoverLayer (true = handled, whatever is under it).
-      if (onHostPartBrushClickRef.current?.()) return;
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
       const nodeId = hit?.dataset?.nodeId;
+      const annotation = nodeId
+        ? annotations?.find((a) => a.id === nodeId)
+        : null;
+      // Imported vector of the base map (DXF / SVG): reference data, never
+      // converted — the click creates the annotation(s) of the armed template
+      // on it, in both target modes (false = a part of an annotation is
+      // outlined in « Partie » mode: that part is the target).
+      if (
+        annotation &&
+        isBaseMapVectorAnnotation(annotation) &&
+        onBaseMapVectorBrushClickRef.current?.(
+          annotation,
+          toLocalCoords(worldPos)
+        )
+      )
+        return;
+      // « Partie » target: the click paints the part outlined by
+      // HostPartBrushHoverLayer (true = handled, whatever is under it).
+      if (onHostPartBrushClickRef.current?.()) return;
       if (!nodeId || isForeignFootprintId(nodeId)) return;
-      const annotation = annotations?.find((a) => a.id === nodeId);
-      if (!annotation) return;
+      if (!annotation || isBaseMapVectorAnnotation(annotation)) return;
       if (
         !templateBrushDuplicateTargetRef.current &&
         !permissions.canEditAnnotation(annotation.id)

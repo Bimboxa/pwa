@@ -298,9 +298,10 @@ export default function DialogVectorImport({
               />
             </Box>
             <Alert severity="info" sx={{ mt: 2 }}>
-              {drawing.objects.length} annotations, dont {visibleCount}{" "}
-              visibles. Un listing « {strings.formatLabel} — {name.trim()} »
-              sera créé avec une version éditable et une image de référence du
+              {drawing.objects.length} objets vectoriels, dont {visibleCount}{" "}
+              visibles. Ils seront rattachés au fond de plan (aucune liste
+              d’annotations créée) : un bouton de la liste des fonds de plan
+              permet de les afficher ou de les masquer par-dessus l’image du
               rendu visible.
             </Alert>
             {(skipped.length > 0 ||
@@ -354,7 +355,6 @@ DialogVectorImport.propTypes = {
   defaultName: PropTypes.string.isRequired,
   strings: PropTypes.shape({
     title: PropTypes.string.isRequired,
-    formatLabel: PropTypes.string.isRequired,
     timeout: PropTypes.string.isRequired,
     readError: PropTypes.string.isRequired,
     openError: PropTypes.string.isRequired,

@@ -11,7 +11,6 @@ import { DXF_UNITS } from "../utils/dxfUnits.js";
 
 const STRINGS = {
   title: "Importer un fond de plan DXF",
-  formatLabel: "DXF",
   timeout:
     "La lecture du DXF a dépassé 30 secondes. Exportez une sélection plus petite.",
   readError: "Impossible de lire le DXF. Vérifiez le fichier et réessayez.",

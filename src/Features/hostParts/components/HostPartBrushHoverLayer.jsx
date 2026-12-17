@@ -99,6 +99,9 @@ function TemplateHoverLayer({ annotations, kind, template }) {
     return (annotations ?? []).filter(
       (annotation) =>
         isVisibleFlatPolygon(annotation) &&
+        // imported vectors of the base map are never hosts: a click on one
+        // creates an independent annotation (useBaseMapVectorBrushClick)
+        !annotation.isBaseMapAnnotation &&
         isBrushHostCandidate(annotation, armed)
     );
   }, [annotations, templateId, hostTemplateIdsKey]);

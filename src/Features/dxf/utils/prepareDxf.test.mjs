@@ -294,10 +294,7 @@ test("normalized point records resolve to the raster positions at every resoluti
       drawing,
       frame,
       baseMapId: "map",
-      listingId: "list",
       projectId: "project",
-      scopeId: "scope",
-      layersMode: "BASE_MAP",
       hiddenLayers: new Set(["B"]),
     });
     assert.equal(records.points.length, 2);
@@ -308,7 +305,7 @@ test("normalized point records resolve to the raster positions at every resoluti
       records.annotations[1].points
     );
     assert.equal(
-      records.layers.find((layer) => layer.name === "B").dxfInitiallyHidden,
+      records.layers.find((layer) => layer.name === "B").initiallyHidden,
       true
     );
     const pointById = new Map(records.points.map((point) => [point.id, point]));
@@ -322,26 +319,11 @@ test("normalized point records resolve to the raster positions at every resoluti
       approx(stored.x * frame.width, pixel.x);
       approx(stored.y * frame.height, pixel.y);
     });
-    assert.equal(records.layers[0].baseMapId, "map");
+    assert.equal(records.annotations[1].vectorLayerName, "B");
+    assert.equal(records.annotations[1].layerId, undefined);
   }
 });
 
-test("global layers belong to the scope and keep their DXF provenance", () => {
-  const drawing = prepareDxf(file(line()));
-  const records = buildDxfRecords({
-    drawing,
-    frame: getVectorFrame(drawing.bounds),
-    baseMapId: "map",
-    listingId: "list",
-    projectId: "project",
-    scopeId: "scope",
-    layersMode: "GLOBAL",
-    hiddenLayers: new Set(),
-  });
-  assert.equal(records.layers[0].baseMapId, undefined);
-  assert.equal(records.layers[0].scopeId, "scope");
-  assert.equal(records.layers[0].dxfBaseMapId, "map");
-});
 
 test("reference version hides only the original imported annotations", () => {
   const baseMap = {
