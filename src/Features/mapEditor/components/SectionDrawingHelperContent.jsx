@@ -50,6 +50,7 @@ import {
   selectIsThreedAxisLockAvailable,
   isCircleRadiusDraftFor3d,
   selectIsThreedPolylineClickDraw,
+  selectIsThreedStripDraw,
 } from "Features/threedDrawing/utils/templateFaceDrawSelectors";
 import { getFaceCutLockedPart } from "Features/threedFaceCut/utils/resolveFaceCutLockedFace";
 import { selectIsLoupeEnabled } from "Features/scopeConfig/utils/scopeConfigSelectors";
@@ -163,6 +164,13 @@ const THREED_POLYLINE_SHORTCUTS = [
   ...THREED_DRAWING_SHORTCUTS,
   { key: "T", label: "Basculer le dernier point en arc" },
 ];
+
+// A band (STRIP) drawn in 3D: S flips its side (2D parity,
+// SectionShortcutHelpers).
+const THREED_STRIP_FLIP_SHORTCUT = {
+  key: "S",
+  label: "Inverser le sens de la bande",
+};
 
 // Shortcuts of « Couper une surface » (2D): the segment cuts at its 2nd click.
 const SURFACE_CUT_SHORTCUTS = [
@@ -493,6 +501,8 @@ export default function SectionDrawingHelperContent() {
   const isThreedPolylineClickDraw = useSelector(
     selectIsThreedPolylineClickDraw
   );
+  // A band (band tools of a line) drawn in the 3D editor: S flips its side.
+  const isThreedStripDraw = useSelector(selectIsThreedStripDraw);
   // A line / surface circle on its centre / radius tool in the 3D editor.
   const isThreedCircleRadiusDraw = useSelector((s) =>
     isCircleRadiusDraftFor3d(
@@ -542,7 +552,7 @@ export default function SectionDrawingHelperContent() {
               (isThreedCircleRadiusDraw
                 ? THREED_CIRCLE_RADIUS_MESSAGE
                 : "Cliquez pour poser les points du tracé"));
-  const threedShortcuts = isObject3DPlacement
+  const threedBaseShortcuts = isObject3DPlacement
     ? THREED_PLACEMENT_SHORTCUTS
     : isThreedCoteDraw
       ? THREED_COTE_SHORTCUTS
@@ -559,6 +569,9 @@ export default function SectionDrawingHelperContent() {
                 : isThreedCircleRadiusDraw
                   ? THREED_CIRCLE_RADIUS_SHORTCUTS
                   : THREED_DRAWING_SHORTCUTS;
+  const threedShortcuts = isThreedStripDraw
+    ? [...threedBaseShortcuts, THREED_STRIP_FLIP_SHORTCUT]
+    : threedBaseShortcuts;
   const autoMergeOnCommit = useSelector((s) => s.mapEditor.autoMergeOnCommit);
   const autoOffsetsOnCommit = useSelector(
     (s) => s.mapEditor.autoOffsetsOnCommit

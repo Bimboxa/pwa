@@ -144,6 +144,8 @@ import {
   isRevolutionAxisDraftFor3d,
   isTemplatelessDraft,
   isPolylineClickDraftFor3d,
+  isLineDraftType,
+  isStripDraftFor3d,
   selectIsThreedAxisLockAvailable,
 } from "../utils/templateFaceDrawSelectors";
 
@@ -385,7 +387,7 @@ export default function useDrawingPointerHandlers() {
       return Boolean(
         na?.annotationTemplateId &&
         (na?.type === "POLYGON" ||
-          na?.type === "POLYLINE" ||
+          isLineDraftType(na?.type) ||
           na?.type === "DISC")
       );
     }
@@ -1105,6 +1107,15 @@ export default function useDrawingPointerHandlers() {
       // eslint-disable-next-line no-unused-vars
       const { isPencil, ...lineDraft } = draft;
 
+      // A band is committed as drawn: it is neither an edge of a face nor a
+      // surface.
+      if (lineDraft.type === "STRIP") {
+        return await commitTemplatelessDraft(points, {
+          closed,
+          draft: lineDraft,
+        });
+      }
+
       if (points.length >= 2 && points.some((point) => point.nodeId)) {
         // A mesh edge is straight: the arcs of the trace (circle tool, arc
         // points) are cut along their chords.
@@ -1807,7 +1818,7 @@ export default function useDrawingPointerHandlers() {
         let created = null;
         if (na.type === "POLYGON" && pts.length >= 3) {
           created = await commitFace(pts);
-        } else if (na.type === "POLYLINE" && pts.length >= (closed ? 3 : 2)) {
+        } else if (isLineDraftType(na.type) && pts.length >= (closed ? 3 : 2)) {
           created = await commitPolyline(pts, { closeLine: closed });
         } else {
           console.warn(
@@ -1974,6 +1985,23 @@ export default function useDrawingPointerHandlers() {
       if (getLiveDrawing().inProgress.length === 0) return false;
       e.preventDefault();
       if (!e.repeat) dispatch(toggleLastDrawingVertexType());
+      return true;
+    }
+
+    // S (2D parity, InteractionLayer): flips the side of the band being
+    // drawn (STRIP draft) — DrawingOverlayThreed redraws its preview from
+    // the draft. True when consumed.
+    function onStripFlipKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      if (e.key !== "s" && e.key !== "S") return false;
+      const na = newAnnotationRef.current;
+      if (!isStripDraftFor3d(na, enabledDrawingMode)) return false;
+      e.preventDefault();
+      if (e.repeat) return true;
+      const next = { ...na, stripOrientation: (na.stripOrientation ?? 1) * -1 };
+      // The ref only syncs one render later.
+      newAnnotationRef.current = next;
+      dispatch(setNewAnnotation(next));
       return true;
     }
 
@@ -2569,6 +2597,7 @@ export default function useDrawingPointerHandlers() {
       if (onPatternRepeatKey(e)) return;
       if (onStepsKey(e)) return;
       if (onLengthKey(e)) return;
+      if (onStripFlipKey(e)) return;
       if (onArcToggleKey(e)) return;
       if (isCoteDraw() || isSectionLineDraw()) {
         // Keys never commit a cote / section mark (the 2nd click does). Escape drops the
