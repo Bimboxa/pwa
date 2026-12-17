@@ -1,4 +1,11 @@
+import { useState } from "react";
+
 import { useDispatch, useSelector } from "react-redux";
+
+import {
+  setNewVersionDialogOpen,
+  setNewVersionUpdating,
+} from "../appConfigSlice";
 
 import {
   Alert,
@@ -11,18 +18,32 @@ import {
   Typography,
 } from "@mui/material";
 
-import { setNewVersionDialogOpen } from "../appConfigSlice";
-import reloadApp from "../services/reloadApp";
+import updateApp, { UPDATE_ERROR_OFFLINE } from "../services/updateApp";
 
 const LAST_SEEN_VERSION_KEY = "appLastSeenVersion";
 
 export default function DialogNewVersion() {
   const dispatch = useDispatch();
 
+  // strings
+
+  const updateS = "Mettre à jour maintenant";
+  const updatingS = "Téléchargement de la mise à jour…";
+  const laterS = "Plus tard";
+  const offlineErrorS =
+    "Vous êtes hors ligne : la mise à jour sera possible une fois la connexion rétablie.";
+  const downloadErrorS =
+    "Le téléchargement de la mise à jour a échoué. Vérifiez votre connexion puis réessayez.";
+
   // data
 
   const open = useSelector((s) => s.appConfig.newVersionDialogOpen);
   const newVersion = useSelector((s) => s.appConfig.newVersionAvailable);
+  const updating = useSelector((s) => s.appConfig.newVersionUpdating);
+
+  // state
+
+  const [errorMessage, setErrorMessage] = useState(null);
 
   // helpers
 
@@ -33,14 +54,27 @@ export default function DialogNewVersion() {
   // handlers
 
   function handleLater() {
+    // The download cannot be cancelled: keep the dialog up until the reload.
+    if (updating) return;
     if (newVersion?.version) {
       localStorage.setItem(LAST_SEEN_VERSION_KEY, newVersion.version);
     }
+    setErrorMessage(null);
     dispatch(setNewVersionDialogOpen(false));
   }
 
-  function handleUpdateNow() {
-    reloadApp();
+  async function handleUpdateNow() {
+    setErrorMessage(null);
+    dispatch(setNewVersionUpdating(true));
+    try {
+      // Resolves only by reloading the page: no success branch here.
+      await updateApp({ version: newVersion?.version });
+    } catch (err) {
+      setErrorMessage(
+        err?.message === UPDATE_ERROR_OFFLINE ? offlineErrorS : downloadErrorS
+      );
+      dispatch(setNewVersionUpdating(false));
+    }
   }
 
   // render
@@ -62,11 +96,24 @@ export default function DialogNewVersion() {
         <Typography sx={{ whiteSpace: "pre-wrap" }}>
           {newVersion.description}
         </Typography>
+        {errorMessage && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {errorMessage}
+          </Alert>
+        )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleLater}>Plus tard</Button>
-        <Button onClick={handleUpdateNow} variant="contained" color="primary">
-          Mettre à jour maintenant
+        <Button onClick={handleLater} disabled={updating}>
+          {laterS}
+        </Button>
+        <Button
+          onClick={handleUpdateNow}
+          variant="contained"
+          color="primary"
+          loading={updating}
+          loadingPosition="start"
+        >
+          {updating ? updatingS : updateS}
         </Button>
       </DialogActions>
     </Dialog>

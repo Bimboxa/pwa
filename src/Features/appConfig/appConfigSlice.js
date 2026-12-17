@@ -7,6 +7,7 @@ const appConfigSlice = createSlice({
     configCode: null, // updated by useInitAppConfig
     newVersionAvailable: null, // { version, description, mainWarningMessage } | null
     newVersionDialogOpen: false,
+    newVersionUpdating: false, // true while the new version is being downloaded
     value: null,
     openAppConfig: false,
     forceUpdateAt: null,
@@ -38,6 +39,9 @@ const appConfigSlice = createSlice({
     },
     setNewVersionDialogOpen: (state, action) => {
       state.newVersionDialogOpen = action.payload;
+    },
+    setNewVersionUpdating: (state, action) => {
+      state.newVersionUpdating = action.payload;
     },
     forceUpdate: (state) => {
       state.forceUpdateAt = Date.now();
@@ -73,6 +77,7 @@ export const {
   setOpenAppConfig,
   setNewVersionAvailable,
   setNewVersionDialogOpen,
+  setNewVersionUpdating,
   forceUpdate,
   setUseDefault,
   setEnableMapEditorLegacy,
