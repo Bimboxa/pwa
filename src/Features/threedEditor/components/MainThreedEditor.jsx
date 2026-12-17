@@ -8,6 +8,7 @@ import { getSelectedAnnotationIds } from "Features/annotations/utils/annotationL
 import useAutoLoadMapsInThreedEditor from "../hooks/useAutoLoadMapsInThreedEditor";
 import useAutoLoadPhotoPlansInThreedEditor from "../hooks/useAutoLoadPhotoPlansInThreedEditor";
 import useAutoLoadAnnotationsInThreedEditor from "../hooks/useAutoLoadAnnotationsInThreedEditor";
+import useAutoLoadBaseMapVectorsInThreedEditor from "../hooks/useAutoLoadBaseMapVectorsInThreedEditor";
 import useDeleteAnnotationOnKeyboardInThreedEditor from "../hooks/useDeleteAnnotationOnKeyboardInThreedEditor";
 import useCycleSelectionHotkeyInThreedEditor, {
   THREED_PICK_STACK_VIEWER,
@@ -1360,6 +1361,12 @@ export default function MainThreedEditor() {
     rendererIsReady,
   });
 
+  // vectors imported with the base maps (DXF / SVG…): merged geometries
+  useAutoLoadBaseMapVectorsInThreedEditor({
+    threedEditor: threedEditorRef.current,
+    rendererIsReady,
+  });
+
   useAnnotationLabelDragHandlers({ rendererIsReady, annotations });
 
   // Photos (IMAGE annotations): display numbering shared with the 3D cards /
@@ -2661,7 +2668,7 @@ export default function MainThreedEditor() {
   // placeholder whose GLB hasn't loaded yet).
   const objectHitsLassoRect = useCallback(
     (object3D, camera, canvasRect, rect, plane = null) => {
-      // Imported vectors of a base map are read-only (AnnotationsManager).
+      // Imported vectors of a base map are read-only (attachVectorPackToBaseMapGroup).
       if (object3D?.userData?.isReadOnlyVector) return false;
       const box = new Box3();
       box.makeEmpty();

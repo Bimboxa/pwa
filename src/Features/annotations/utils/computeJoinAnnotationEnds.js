@@ -545,3 +545,8 @@ export default function computeJoinAnnotationEnds({
     reason: moves.length === 0 && merges.length === 0 ? "NO_TARGET" : undefined,
   };
 }
+
+// Building blocks of the join rules, for the callers that join walls held in
+// memory without a selection rectangle (« Ligne auto »:
+// Features/vectorImport/utils/detectAutoLines.js).
+export { getEligibleWalls, getWallEnds, getMergeJunction, joinCorner, joinT };

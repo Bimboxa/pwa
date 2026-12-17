@@ -12,7 +12,7 @@
 //   - arc   → "square", "circle", "square" (sub-arcs each < 180°)
 // Shared endpoints between consecutive primitives appear only once.
 
-import fitCircleArcThroughPoints from "./fitCircleArcThroughPoints";
+import fitCircleArcThroughPoints from "./fitCircleArcThroughPoints.js";
 
 const EPS = 1e-6;
 

@@ -164,6 +164,9 @@ export default class BaseMap {
     // (vectorImport/utils/vectorImportSource.js).
     fromSVG,
     svg,
+    // Vectors read from the PDF page the base map was made of
+    // (Features/pdfVectors), same reader as `dxf` / `svg`.
+    pdf,
     // Print zone (« Zone d'impression »): { format, orientation, scale, x, y,
     // width, height } — sheet rect in REFERENCE image px, see
     // baseMaps/utils/printZone.js. null = resolved at read time (getPrintZone).
@@ -220,6 +223,7 @@ export default class BaseMap {
     this.dxf = dxf ?? null;
     this.fromSVG = Boolean(fromSVG);
     this.svg = svg ?? null;
+    this.pdf = pdf ?? null;
     // version system
     this.versions = versions || [];
     this.refWidth = refWidth || null;
@@ -620,6 +624,7 @@ export default class BaseMap {
       dxf: this.dxf ?? null,
       fromSVG: this.fromSVG,
       svg: this.svg ?? null,
+      pdf: this.pdf ?? null,
     };
 
     if (this.versions?.length > 0) {

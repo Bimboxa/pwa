@@ -6,6 +6,7 @@ import { Delete, ImageOutlined } from "@mui/icons-material";
 import ButtonCreateBaseMaps from "./ButtonCreateBaseMaps";
 
 import stringifyFileSize from "Features/files/utils/stringifyFileSize";
+import LayerVectorPackThumbnail from "Features/pdfVectors/components/LayerVectorPackThumbnail";
 
 export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
     const dispatch = useDispatch();
@@ -22,6 +23,9 @@ export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
             id: baseMap.id,
             name: baseMap.name,
             orientation: baseMap.orientation ?? "HORIZONTAL",
+            // vectors joined to the base map (« Vecteurs » panel)
+            vectorCount: baseMap.vectorPack?.objectCount ?? 0,
+            vectorPackFile: baseMap.vectorPack?.file ?? null,
         };
         if (baseMap.imageFile) {
             item.imageUrl = URL.createObjectURL(baseMap.imageFile);
@@ -165,16 +169,22 @@ export default function SectionPreviewBaseMaps({ pdfDocument, pdfFile }) {
                                 fontSize: 10,
                             }}>
                                 {item.fileSize}
+                                {item.vectorCount > 0 && ` · ${item.vectorCount.toLocaleString("fr-FR")} vecteurs`}
                             </Typography>
                         )}
 
                         {/* --- CONTENU (Image ou Loader) --- */}
                         {item.imageUrl ? (
-                            <img
-                                src={item.imageUrl}
-                                alt={item.name}
-                                style={{ display: "block", width: "100%" }}
-                            />
+                            <>
+                                <img
+                                    src={item.imageUrl}
+                                    alt={item.name}
+                                    style={{ display: "block", width: "100%" }}
+                                />
+                                {item.vectorPackFile && (
+                                    <LayerVectorPackThumbnail file={item.vectorPackFile} />
+                                )}
+                            </>
                         ) : (
                             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexDirection: "column", p: 2 }}>
                                 <Typography variant="body2">{item.name}</Typography>

@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import prepareSvg from "./prepareSvg.js";
 import getSvgFrame from "./svgFrame.js";
-import buildSvgRecords from "./buildSvgRecords.js";
+import {
+  buildVectorPack,
+  decodeVectorPack,
+  getPackObject,
+} from "../../vectorImport/utils/vectorPack.js";
 import { buildSvgForRaster } from "./rasterizeSvg.js";
 import { parseSvgPath } from "./svgPath.js";
 import { parseSvgTransform } from "./svgTransform.js";
@@ -139,30 +143,28 @@ test("the frame is the viewBox, Y down, and records are normalized", () => {
     x: 1000,
     y: 500,
   });
-  const records = buildSvgRecords({
+  const { buffer, layers } = buildVectorPack({
     drawing,
     frame,
-    baseMapId: "map",
-    projectId: "project",
     hiddenLayers: new Set(["b"]),
     metersPerUnit: 0.1,
   });
+  const pack = decodeVectorPack(buffer);
   // source layers are described, no application layer row is built
-  assert.equal(records.layers[1].initiallyHidden, true);
-  assert.equal(records.layers[0].id, undefined);
-  const [line, text] = records.annotations;
-  assert.equal(line.vectorLayerName, records.layers[0].name);
-  assert.equal(line.layerId, undefined);
-  assert.equal(line.isBaseMapAnnotation, true);
-  assert.equal(line.fromSVG, true);
-  assert.equal(line.fromDXF, undefined);
+  assert.equal(layers[1].initiallyHidden, true);
+  assert.equal(layers[0].id, undefined);
+  assert.equal(pack.objectCount, 1);
+  const line = getPackObject(pack, 0);
+  assert.equal(line.layerName, layers[0].name);
   // 2 units wide at 0.1 m per unit
-  assert.equal(line.strokeWidthUnit, "CM");
-  approx(line.strokeWidth, 20);
-  const last = records.points.find((p) => p.id === line.points[2].id);
-  assert.deepEqual([last.x, last.y], [1, 1]);
-  // screen rotation is kept as is for a Y-down source
-  approx(text.rotation, 90);
+  const style = pack.styles[pack.objectStyle[0]];
+  assert.equal(style.strokeWidthUnit, "CM");
+  approx(style.strokeWidth, 20);
+  assert.deepEqual([line.points[2].x, line.points[2].y], [1000, 500]);
+  // texts ride in the header; screen rotation is kept for a Y-down source
+  assert.equal(pack.texts.length, 1);
+  approx(pack.texts[0].rotation, 90);
+  assert.equal(pack.layers[pack.texts[0].layer], layers[1].name);
 });
 
 test("the raster source drops hidden layers and pins the frame", () => {

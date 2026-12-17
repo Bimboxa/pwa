@@ -5,7 +5,11 @@ import {
   getVectorFrame,
   vectorPointToPixel,
 } from "../../vectorImport/utils/vectorFrame.js";
-import buildDxfRecords from "./buildDxfRecords.js";
+import {
+  buildVectorPack,
+  decodeVectorPack,
+  getPackObject,
+} from "../../vectorImport/utils/vectorPack.js";
 import isVectorImportAnnotationVisible from "../../vectorImport/utils/isVectorImportAnnotationVisible.js";
 
 const entity = (type, pairs) => [0, type, ...pairs];
@@ -286,44 +290,35 @@ test("rejects binary, truncated, unsupported-only and empty drawings", () => {
   );
 });
 
-test("normalized point records resolve to the raster positions at every resolution", () => {
+test("the vector pack holds the raster positions at every resolution", () => {
   const drawing = prepareDxf(file([...line([8, "A"]), ...line([8, "B"])]));
   for (const size of [1200, 2400, 4800]) {
     const frame = getVectorFrame(drawing.bounds, size);
-    const records = buildDxfRecords({
+    const { buffer, layers } = buildVectorPack({
       drawing,
       frame,
-      baseMapId: "map",
-      projectId: "project",
       hiddenLayers: new Set(["B"]),
     });
-    assert.equal(records.points.length, 2);
-    assert.equal(records.annotations.length, 2);
-    assert.equal(records.annotations[0].type, "POLYLINE");
-    assert.deepEqual(
-      records.annotations[0].points,
-      records.annotations[1].points
-    );
+    const pack = decodeVectorPack(buffer);
+    assert.equal(pack.objectCount, 2);
+    assert.deepEqual(pack.size, { width: frame.width, height: frame.height });
     assert.equal(
-      records.layers.find((layer) => layer.name === "B").initiallyHidden,
+      layers.find((layer) => layer.name === "B").initiallyHidden,
       true
     );
-    const pointById = new Map(records.points.map((point) => [point.id, point]));
-    records.annotations[0].points.forEach((ref, i) => {
-      assert.deepEqual(Object.keys(ref), ["id"]);
-      const stored = pointById.get(ref.id),
-        pixel = vectorPointToPixel(drawing.objects[0].points[i], frame);
-      assert.ok(
-        stored.x >= 0 && stored.x <= 1 && stored.y >= 0 && stored.y <= 1
-      );
-      approx(stored.x * frame.width, pixel.x);
-      approx(stored.y * frame.height, pixel.y);
+    const [first, second] = [0, 1].map((i) => getPackObject(pack, i, "map"));
+    assert.equal(first.id, "map:0");
+    assert.equal(first.type, "POLYLINE");
+    assert.equal(second.layerName, "B");
+    first.points.forEach((point, i) => {
+      const pixel = vectorPointToPixel(drawing.objects[0].points[i], frame);
+      // Float32 pixels
+      assert.ok(Math.abs(point.x - pixel.x) < 1e-2);
+      assert.ok(Math.abs(point.y - pixel.y) < 1e-2);
+      assert.ok(Math.abs(second.points[i].x - pixel.x) < 1e-2);
     });
-    assert.equal(records.annotations[1].vectorLayerName, "B");
-    assert.equal(records.annotations[1].layerId, undefined);
   }
 });
-
 
 test("reference version hides only the original imported annotations", () => {
   const baseMap = {

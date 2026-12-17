@@ -88,6 +88,11 @@ export default function useCreateBaseMaps() {
                     // Print zone seeded by the creator (blank pages of a
                     // configuration); PDF pages resolve it at read time.
                     ...(baseMap.printZone && { printZone: baseMap.printZone }),
+                    // Vectors of the PDF page (Features/pdfVectors): one
+                    // binary file, stored with the files of the base map.
+                    ...(baseMap.vectorPack?.file && {
+                        vectorPack: { file: baseMap.vectorPack.file },
+                    }),
                 },
                 {
                     entityId,
@@ -99,7 +104,10 @@ export default function useCreateBaseMaps() {
             );
             if (!result) continue;
 
-            const { pureData, filesDataByKey } = result;
+            const { filesDataByKey } = result;
+            // the pack is referenced by the `pdf` provenance, like the
+            // vectors of a DXF / SVG import (vectorImportSource.js)
+            const { vectorPack: vectorPackData, ...pureData } = result.pureData;
 
             if (filesDataByKey) {
                 allFiles.push(...Object.values(filesDataByKey).flat());
@@ -110,6 +118,17 @@ export default function useCreateBaseMaps() {
                 createdBy: userEmail,
                 listingId: listing.id,
                 ...pureData,
+                ...(vectorPackData?.fileName && {
+                    pdf: {
+                        // layers of the PDF: { name, initiallyHidden, count }
+                        layers: baseMap.vectorPack.layers,
+                        vectors: { fileName: vectorPackData.fileName },
+                        // what was kept of the page, replayed by
+                        // « Régénérer depuis le PDF »
+                        filters: baseMap.vectorPack.filters,
+                        objectCount: baseMap.vectorPack.objectCount,
+                    },
+                }),
                 // stable key of the base map within a scope (configuration
                 // item `key`), see useCreateBaseMapFromImage
                 ...(baseMap.key && {

@@ -9,7 +9,6 @@ import requestSubtractOnContactSync from "Features/annotations/services/requestS
 import getVectorBrushItems, {
   VECTOR_BRUSH_REFUSAL,
 } from "../utils/getVectorBrushItems";
-import { isBaseMapVectorAnnotation } from "../utils/vectorImportSource";
 
 // Positive = counter-clockwise (normalized coordinates: same sign as pixels).
 function getSignedArea(points) {
@@ -24,8 +23,12 @@ function getSignedArea(points) {
 // « Pinceau » (2D) on an imported vector of a base map: creates the
 // annotation(s) of the armed template drawn on that vector. The vector is
 // reference data and stays untouched; the annotations are ordinary ones, with
-// points of their own (the vector's coordinates, read from db.points — never
-// from the editor's resolved pixels).
+// points of their own: the vector's coordinates, normalized against
+// `vector.imageSize`.
+//
+// `vector`: an object of the vector pack of the base map, as returned by the
+// picker (utils/createBaseMapVectorPicker) — { id, type, points, cuts,
+// closeLine, baseMapId, projectId, imageSize }, points in editor pixels.
 //
 // Same options as the brush of the 3D editor (utils/getVectorBrushItems):
 // `partType` "FACE" / "EDGE", `edgeScopeMode` and the `clicked` segment say
@@ -36,7 +39,7 @@ function getSignedArea(points) {
 //
 // Returns { annotations } or { refusal } (VECTOR_BRUSH_REFUSAL key).
 export default async function createAnnotationsFromBaseMapVectorService({
-  vectorId,
+  vector,
   template,
   partType,
   edgeScopeMode,
@@ -45,8 +48,8 @@ export default async function createAnnotationsFromBaseMapVectorService({
   stripOrientation = 1,
   layerId = null,
 }) {
-  const vector = vectorId ? await db.annotations.get(vectorId) : null;
-  if (!vector || vector.deletedAt || !isBaseMapVectorAnnotation(vector))
+  const { width, height } = vector?.imageSize ?? {};
+  if (!vector?.baseMapId || !(width > 0) || !(height > 0))
     return { refusal: VECTOR_BRUSH_REFUSAL.NOT_A_SHAPE };
 
   const { items: allItems, refusal } = getVectorBrushItems({
@@ -73,21 +76,14 @@ export default async function createAnnotationsFromBaseMapVectorService({
   const items = allItems.filter((item) => !createdKeys.has(item.key));
   if (!items.length) return { refusal: VECTOR_BRUSH_REFUSAL.ALREADY_CREATED };
 
-  const sourceIds = [
-    ...new Set(
-      items.flatMap((item) =>
-        [item.points, ...item.cuts.map((cut) => cut.points)]
-          .flat()
-          .map((ref) => ref.id)
-      )
-    ),
-  ];
+  // normalized coordinates of the points of the vector, by point id
   const sourceById = new Map();
-  (await db.points.bulkGet(sourceIds)).forEach((point) => {
-    if (point && !point.deletedAt) sourceById.set(point.id, point);
-  });
-  if (sourceById.size !== sourceIds.length)
-    return { refusal: VECTOR_BRUSH_REFUSAL.NOT_A_SHAPE };
+  for (const ring of [
+    vector.points,
+    ...(vector.cuts ?? []).map((c) => c.points),
+  ])
+    for (const point of ring ?? [])
+      sourceById.set(point.id, { x: point.x / width, y: point.y / height });
 
   const templateProps = getAnnotationTemplateProps(template);
   // Template-owned visibility flags are re-derived at read time.

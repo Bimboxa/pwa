@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setSelectedMainBaseMapId } from "Features/mapEditor/mapEditorSlice";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
-import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { triggerListingsUpdate } from "Features/listings/listingsSlice";
 
 import useUserEmail from "Features/auth/hooks/useUserEmail";
@@ -15,14 +14,13 @@ import db from "App/db/db";
 import getEntityPureDataAndFilesDataByKey from "Features/entities/utils/getEntityPureDataAndFilesDataByKey";
 import { renderVectorDrawingFile } from "../utils/drawVectorDrawing.js";
 import persistVectorImport from "../services/persistVectorImport.js";
-import {
-  createDefaultPrintZone,
-  getPrintZonePxPerPt,
-} from "Features/baseMaps/utils/printZone";
+import { buildVectorPack } from "../utils/vectorPack.js";
+import { createDefaultPrintZone } from "Features/baseMaps/utils/printZone";
 
 // Creates a base map from a prepared vector drawing, whatever its file
 // format: the image of the drawing (single version) and its vectors, stored
-// as annotations owned by the base map — no annotation listing is created.
+// as ONE binary file of the base map (the pack, utils/vectorPack.js) — no
+// annotation, no annotation listing.
 // `source` carries everything format-specific:
 // {
 //   label,                 // format name used in the version name
@@ -30,7 +28,6 @@ import {
 //   provenanceKey,         // base map field holding the import provenance
 //   sourceFileKey,         // key of the stored source file
 //   logSource,             // app log value
-//   buildRecords(args),    // → { layers, points, annotations }
 //   renderReferenceFile?,  // ({ drawing, frame, hiddenLayers, fileName }) → File
 //   provenance?,           // extra provenance fields
 // }
@@ -78,6 +75,15 @@ export default function useCreateBaseMapFromVectorDrawing() {
           args.hiddenLayers,
           args.fileName
         ));
+    const { buffer, layers } = buildVectorPack({
+      drawing,
+      frame,
+      hiddenLayers,
+      metersPerUnit,
+    });
+    const packFile = new File([buffer], `${name}.kvec`, {
+      type: "application/octet-stream",
+    });
     const imageFile = await renderReferenceFile({
       drawing,
       frame,
@@ -91,6 +97,7 @@ export default function useCreateBaseMapFromVectorDrawing() {
           name: name.trim(),
           image: { file: imageFile },
           [source.sourceFileKey]: { file },
+          vectorPack: { file: packFile },
         },
         {
           entityId: baseMapId,
@@ -100,21 +107,15 @@ export default function useCreateBaseMapFromVectorDrawing() {
           createdBy,
         }
       );
-    const { [source.sourceFileKey]: sourceFile, ...mapData } = pureData;
+    const {
+      [source.sourceFileKey]: sourceFile,
+      vectorPack,
+      ...mapData
+    } = pureData;
     const printZone = createDefaultPrintZone({
       format: "A3",
       orientation: "landscape",
       imageSize: frame,
-    });
-    const { layers, ...records } = source.buildRecords({
-      drawing,
-      frame,
-      baseMapId,
-      projectId,
-      scopeId,
-      hiddenLayers,
-      metersPerUnit,
-      pagePxPerPt: getPrintZonePxPerPt(printZone),
     });
     const baseMap = {
       ...mapData,
@@ -135,6 +136,8 @@ export default function useCreateBaseMapFromVectorDrawing() {
         // layers of the source file (no application layer is created):
         // { name, initiallyHidden, count }
         layers,
+        // the vectors themselves: one binary file (utils/vectorPack.js)
+        vectors: { fileName: vectorPack.fileName },
         skipped: drawing.skipped,
         curvedCount: drawing.curvedCount,
         warnings: drawing.warnings,
@@ -142,7 +145,6 @@ export default function useCreateBaseMapFromVectorDrawing() {
     };
     await persistVectorImport(db, {
       baseMap,
-      ...records,
       files: Object.values(filesDataByKey).flat(),
       versions: [
         {
@@ -160,7 +162,6 @@ export default function useCreateBaseMapFromVectorDrawing() {
     });
     dispatch(triggerListingsUpdate());
     dispatch(triggerEntitiesTableUpdate("baseMaps"));
-    dispatch(triggerAnnotationsUpdate());
     dispatch(setSelectedMainBaseMapId(baseMapId));
     // Save only after the whole import committed, including its source file.
     triggerInitialSave();

@@ -1,6 +1,8 @@
 import { createSlice } from "@reduxjs/toolkit";
 import theme from "Styles/theme";
 
+import { DEFAULT_PDF_VECTOR_FILTERS } from "Features/pdfVectors/utils/filterPdfVectorPaths";
+
 //import demoMarker from "./data/demoMarker";
 
 const baseMapCreatorInitialState = {
@@ -39,6 +41,14 @@ const baseMapCreatorInitialState = {
   // single-page PDF of an existing base map (crop pre-filled, rotation and
   // scale locked, dpi editable). null = normal creation flow.
   regenerate: null, // { baseMapId, baseMapName, dpi, createdFrom }
+  // Vectors of the PDF page (Features/pdfVectors). Left column mode:
+  // "PAGES" (page thumbnails) | "VECTORS" (filters, wider column).
+  leftTab: "PAGES",
+  // the next added base map takes the filtered vectors of its crop
+  vectorsEnabled: false,
+  vectorFilters: DEFAULT_PDF_VECTOR_FILTERS,
+  // opacity (%) of the page image under the vectors preview
+  vectorPreviewImageOpacity: 35,
 };
 
 export const baseMapCreatorSlice = createSlice({
@@ -125,6 +135,25 @@ export const baseMapCreatorSlice = createSlice({
     setTempBaseMaps: (state, action) => {
       state.tempBaseMaps = action.payload;
     },
+    setCreatorLeftTab: (state, action) => {
+      state.leftTab = action.payload;
+    },
+    setVectorsEnabled: (state, action) => {
+      state.vectorsEnabled = Boolean(action.payload);
+    },
+    // partial update
+    setVectorFilters: (state, action) => {
+      state.vectorFilters = { ...state.vectorFilters, ...action.payload };
+    },
+    setVectorPreviewImageOpacity: (state, action) => {
+      state.vectorPreviewImageOpacity = action.payload;
+    },
+    resetPdfVectors: (state) => {
+      state.leftTab = "PAGES";
+      state.vectorsEnabled = false;
+      state.vectorFilters = DEFAULT_PDF_VECTOR_FILTERS;
+      state.vectorPreviewImageOpacity = 35;
+    },
     setSourceContainer: (state, action) => {
       const { containerId, contentArea, pageId, portfolioId } = action.payload || {};
       state.sourceContainerId = containerId ?? null;
@@ -162,6 +191,11 @@ export const {
   clearSourceContainer,
   openRegenerateBaseMap,
   setRegenerateDpi,
+  setCreatorLeftTab,
+  setVectorsEnabled,
+  setVectorFilters,
+  setVectorPreviewImageOpacity,
+  resetPdfVectors,
 } = baseMapCreatorSlice.actions;
 
 export default baseMapCreatorSlice.reducer;

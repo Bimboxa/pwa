@@ -9,7 +9,6 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import getSelectScopeRequiredMessage from "Features/scopes/utils/getSelectScopeRequiredMessage";
 import getLinkedListingReadOnlyMessage from "Features/listings/utils/getLinkedListingReadOnlyMessage";
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
-import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
 
 /**
  * Hook central de vérification des permissions d'annotation.
@@ -22,10 +21,6 @@ import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImp
  * @param {{ annotations: Array }} params
  * @returns {{ currentUserId: string, canEditAnnotation: Function, checkPointPermission: Function }}
  */
-// Imported vectors of a base map (Features/vectorImport) mirror the source
-// file: never editable, whoever asks.
-const VECTOR_READ_ONLY_MESSAGE =
-  "Les vecteurs importés du fond de plan ne sont pas modifiables";
 const PERMISSION_MESSAGE =
   "Vous ne pouvez pas modifier une annotation dont vous n'êtes pas le créateur";
 
@@ -80,14 +75,6 @@ export default function useAnnotationPermissions({ annotations }) {
   const canEditAnnotation = useCallback(
     (annotationId, { silent = false } = {}) => {
       const ann = annotationsRef.current?.find((a) => a.id === annotationId);
-      if (isBaseMapVectorAnnotation(ann)) {
-        if (!silent) {
-          dispatch(
-            setToaster({ message: VECTOR_READ_ONLY_MESSAGE, isError: true })
-          );
-        }
-        return false;
-      }
       // Before the editor bypass: an edit grant does not replace a scope.
       if (!scopeIdRef.current && !ann?.isBaseMapAnnotation) {
         if (!silent) {
@@ -176,19 +163,6 @@ export default function useAnnotationPermissions({ annotations }) {
         }
       }
 
-      // Imported vector: read-only, block outright.
-      if (matched.some(isBaseMapVectorAnnotation)) {
-        dispatch(
-          setToaster({ message: VECTOR_READ_ONLY_MESSAGE, isError: true })
-        );
-        return {
-          allowed: false,
-          mustFork: false,
-          blocked: true,
-          myAnnotationIds: [],
-          foreignAnnotationIds: matched.map((a) => a.id),
-        };
-      }
       // No scope selected: block outright (no fork attempt — the db guard
       // would reject it anyway). Base map annotations stay editable.
       if (!scopeIdRef.current && matched.some((a) => !a.isBaseMapAnnotation)) {

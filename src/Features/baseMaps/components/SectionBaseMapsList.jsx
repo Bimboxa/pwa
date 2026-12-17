@@ -20,16 +20,9 @@ import { generateKeyBetween } from "fractional-indexing";
 
 import {
   toggleBaseMapVisibleIn3d,
-  toggleBaseMapClippingIn3d,
-  setBaseMapClipBoxShownIn3d,
-  toggleScene3dHiddenIn3d,
   setBaseMapAnnotationsModeIn3d,
 } from "Features/threedEditor/threedEditorSlice";
 import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
-import {
-  setBaseMapHiddenVectorLayerNames,
-  toggleBaseMapVectorsHidden,
-} from "Features/baseMaps/baseMapsSlice";
 import {
   toggleBaseMapVisibleIn2d,
   toggleBaseMapAnnotationsIn2d,
@@ -94,6 +87,7 @@ import createBaseMapVersionFromSource from "../services/createBaseMapVersionFrom
 import useBaseMaps from "../hooks/useBaseMaps";
 import useProjectBaseMapListings from "../hooks/useProjectBaseMapListings";
 import useMainBaseMapVisibilityToggles from "../hooks/useMainBaseMapVisibilityToggles";
+import useBaseMapComponentToggles from "../hooks/useBaseMapComponentToggles";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnotationsCountByBaseMapId";
@@ -107,11 +101,6 @@ import canTraceBaseMapIn2d from "Features/baseMapTraces/utils/canTraceBaseMapIn2
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
 import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
-import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants";
-import getVectorImportDisplay from "Features/vectorImport/utils/getVectorImportDisplay";
-import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
-import getHiddenVectorLayerNames from "Features/vectorImport/utils/getHiddenVectorLayerNames";
-import activateBaseMapVersion from "../utils/activateBaseMapVersion";
 
 // ---------------------------------------------------------------------------
 // SectionBaseMapsList — "Fonds de plan" side of the popper / PanelDrawing /
@@ -198,8 +187,6 @@ export default function SectionBaseMapsList({
   const othersS = "Autres";
   const blocksS = "Blocs";
   const versionS = "Version";
-  const scansHiddenGloballyS =
-    "3D masquée par le sélecteur Scan 3D de la barre du bas";
   const newBaseMapS = "Nouveau fond de plan";
   const autoVisibilityS = "Visibilité auto";
   const autoVisibilityTooltipS =
@@ -260,24 +247,10 @@ export default function SectionBaseMapsList({
   } = useMainBaseMapVisibilityToggles();
 
   const visibleIds = useSelector((s) => s.threedEditor.visibleBaseMapIdsIn3d);
-  const clippingIds = useSelector((s) => s.threedEditor.clippingBaseMapIdsIn3d);
-  const clipBoxIds = useSelector((s) => s.threedEditor.clipBoxBaseMapIdsIn3d);
-  const hiddenScanIds = useSelector(
-    (s) => s.threedEditor.hiddenScene3dBaseMapIdsIn3d
-  );
-  const hiddenVectorsBaseMapIds = useSelector(
-    (s) => s.baseMaps.hiddenVectorsBaseMapIds
-  );
-  const hiddenVectorLayerNamesById = useSelector(
-    (s) => s.baseMaps.hiddenVectorLayerNamesById
-  );
-  // Bottom bar « Scan 3D » selector: an explicit « Masqué » (with the
-  // « Zmap » off) hides every scan whatever the chips, which are then
-  // frozen (off, not editable).
-  const scansHiddenGlobally = useSelector(
-    (s) =>
-      s.viewers.baseMapsScanMode === "NONE" && !s.viewers.baseMapsZMapVisible
-  );
+  // 3D model / vectors / clipping plane toggles (shared with the top bar
+  // base map selector).
+  const { getScanButton, getVectorButton, getClipButton, getClipBoxButton } =
+    useBaseMapComponentToggles();
   const annotationsModeByBaseMapId = useSelector(
     (s) => s.threedEditor.annotationsModeByBaseMapIdIn3d
   );
@@ -535,32 +508,8 @@ export default function SectionBaseMapsList({
     const scanButton = getScanButton(map);
     const vectorButton = getVectorButton(map);
 
-    // Scissors: cut the 3D scene by the base map — only for the base maps
-    // whose « Plan de coupe » is enabled in their properties panel (which
-    // also holds the depths). The button is the cut itself, on / off.
-    const clipButton =
-      isThreedDisplayed && !map.isPhoto && map.clipping3d?.enabled
-        ? {
-            on: clippingIds.includes(map.id),
-            onToggle: () => dispatch(toggleBaseMapClippingIn3d(map.id)),
-          }
-        : null;
-
-    // Clip box toggle, next to the scissors while the cut is on: shows /
-    // hides the box of the cut and its drag handles (same state as the
-    // « Afficher la boîte de coupe » switch of the panel).
-    const clipBoxButton = clipButton?.on
-      ? {
-          on: clipBoxIds.includes(map.id),
-          onToggle: () =>
-            dispatch(
-              setBaseMapClipBoxShownIn3d({
-                baseMapId: map.id,
-                shown: !clipBoxIds.includes(map.id),
-              })
-            ),
-        }
-      : null;
+    const clipButton = getClipButton(map);
+    const clipBoxButton = getClipBoxButton(map);
 
     // The Viewer module has no version selector in the top bar.
     const versionChip =
@@ -580,75 +529,6 @@ export default function SectionBaseMapsList({
       clipButton,
       clipBoxButton,
       versionChip,
-    };
-  }
-
-  // « 3D » chip of the base maps carrying a 3D model: « Scène 3D » mesh
-  // (disabled unless displayed as a mesh) or local point cloud (shown with
-  // the bottom bar « Scan 3D » mode).
-  function getScanButton(map) {
-    if (!map.scene3d && !map.localScan) return null;
-    if (scansHiddenGlobally) {
-      return {
-        on: false,
-        disabled: true,
-        disabledTooltip: scansHiddenGloballyS,
-        onToggle: null,
-      };
-    }
-    return {
-      on: !hiddenScanIds.includes(map.id),
-      disabled: Boolean(map.scene3d) && getScene3dDisplay3d(map) !== "MESH",
-      onToggle: () => dispatch(toggleScene3dHiddenIn3d(map.id)),
-    };
-  }
-
-  // Vectors button of the base maps imported from a vector file (DXF, SVG):
-  // shows / hides the imported vectors, drawn over the image of the base
-  // map. Imports made before the vectors belonged to the base map keep them
-  // in a listing: the button flips their active version instead (blank
-  // sheet + annotations / rasterized image).
-  function getVectorButton(map) {
-    if (!getBaseMapVectorImport(map)) return null;
-    const legacyDisplay = getVectorImportDisplay(map);
-    if (legacyDisplay) {
-      return {
-        on: legacyDisplay.vectorsShown,
-        onToggle: () =>
-          activateBaseMapVersion(
-            map.id,
-            legacyDisplay.toggleVersionId,
-            dispatch
-          ),
-      };
-    }
-    // legacy import that lost one of its two versions: nothing to flip
-    if (getBaseMapVectorImport(map).listingId) return null;
-    // Layers of the source file (no application layer): shown / hidden
-    // from the menu next to the button.
-    const hiddenNames = getHiddenVectorLayerNames(
-      map,
-      hiddenVectorLayerNamesById
-    );
-    const setHiddenNames = (names) =>
-      dispatch(setBaseMapHiddenVectorLayerNames({ baseMapId: map.id, names }));
-    const layers = (getBaseMapVectorImport(map).layers ?? []).map((layer) => ({
-      name: layer.name,
-      count: layer.count,
-      on: !hiddenNames.includes(layer.name),
-    }));
-    return {
-      on: !hiddenVectorsBaseMapIds.includes(map.id),
-      onToggle: () => dispatch(toggleBaseMapVectorsHidden(map.id)),
-      layers,
-      onToggleLayer: (name) =>
-        setHiddenNames(
-          hiddenNames.includes(name)
-            ? hiddenNames.filter((n) => n !== name)
-            : [...hiddenNames, name]
-        ),
-      onSetAllLayers: (on) =>
-        setHiddenNames(on ? [] : layers.map((layer) => layer.name)),
     };
   }
 

@@ -1,6 +1,5 @@
 import useCreateBaseMapFromVectorDrawing from "Features/vectorImport/hooks/useCreateBaseMapFromVectorDrawing";
 
-import buildSvgRecords from "../utils/buildSvgRecords.js";
 import rasterizeSvgFile from "../utils/rasterizeSvg.js";
 import { renderVectorDrawingFile } from "Features/vectorImport/utils/drawVectorDrawing.js";
 
@@ -10,7 +9,6 @@ const SVG_SOURCE = {
   provenanceKey: "svg",
   sourceFileKey: "svgSource",
   logSource: "svg",
-  buildRecords: buildSvgRecords,
 };
 
 export default function useCreateBaseMapFromSvg() {

@@ -184,6 +184,9 @@ import useTemplateBrushClick from "Features/meshPaint/hooks/useTemplateBrushClic
 import useApplyCopiedAnnotationStyle from "Features/annotations/hooks/useApplyCopiedAnnotationStyle";
 import useHostPartBrushClick from "Features/hostParts/hooks/useHostPartBrushClick";
 import useBaseMapVectorBrushClick from "Features/vectorImport/hooks/useBaseMapVectorBrushClick";
+import useBaseMapVectorPicker from "Features/vectorImport/hooks/useBaseMapVectorPicker";
+import useAutoLineDetection from "Features/vectorImport/hooks/useAutoLineDetection";
+import { getBaseMapVectorPackFileName } from "Features/vectorImport/utils/vectorImportSource";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
 import useCreateAnnotationsFromColorZones from "Features/smartDetect/hooks/useCreateAnnotationsFromColorZones";
@@ -738,8 +741,6 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     onlyBaseMapLinks: baseMapLinksOnly,
     excludeListingsIds: hiddenListingsIds,
     hideBaseMapAnnotations,
-    // vectors imported with the base map (DXF / SVG), see the base maps list
-    includeBaseMapVectors: true,
     filterByMainBaseMap: true,
     filterBySelectedScope: true,
     sortByOrderIndex: true,
@@ -1446,6 +1447,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const handleTemplateBrushClick = useTemplateBrushClick();
   const handleHostPartBrushClick = useHostPartBrushClick();
   const handleBaseMapVectorBrushClick = useBaseMapVectorBrushClick();
+  const baseMapVectorPicker = useBaseMapVectorPicker(baseMap);
+  // « Ligne auto »: walls read from those vectors (AUTO_LINE command).
+  const { commitAutoLines } = useAutoLineDetection({
+    baseMap,
+    annotations,
+    vectorPicker: baseMapVectorPicker,
+    enabled: isActiveViewer,
+  });
   const handleCopyStyleClick = useApplyCopiedAnnotationStyle();
   const createAnnotationFromSurfaceDrop = useCreateAnnotationFromSurfaceDrop();
   const createAnnotationsFromColorZones = useCreateAnnotationsFromColorZones();
@@ -1564,6 +1573,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     pointEdits,
   }) => {
     if (!strips?.length) return;
+
+    // « Ligne auto »: the candidates are already joined lines, created as
+    // one batch by their own service.
+    if (sourceAnnotation?.isAutoLine) {
+      await commitAutoLines(strips);
+      return;
+    }
 
     // ── CLEAN-SEGMENTS PASS ──────────────────────────────────────────
     // Opt-in (default on — gated by `cleanOnCommit` in smartDetectSlice).
@@ -3570,6 +3586,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onTemplateBrushClick={handleTemplateBrushClick}
               onHostPartBrushClick={handleHostPartBrushClick}
               onBaseMapVectorBrushClick={handleBaseMapVectorBrushClick}
+              baseMapVectorPicker={baseMapVectorPicker}
               onCopyStyleClick={handleCopyStyleClick}
               baseMapImageSize={
                 baseMap?.getImageSize?.() || baseMap?.getImageSize?.()
@@ -3651,6 +3668,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                     showBgImage={showBgImage}
                     basePose={basePose}
                     baseMapImageUrl={baseMap?.getUrl()}
+                    vectorsBaseMap={
+                      getBaseMapVectorPackFileName(baseMap) ? baseMap : null
+                    }
                     orthophotoBaseMapId={
                       baseMap?.isOrthophoto ? baseMap.id : null
                     }

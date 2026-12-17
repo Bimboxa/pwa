@@ -26,7 +26,8 @@ import {
 
 import NodeSvgImage from "Features/mapEditorGeneric/components/NodeSvgImage";
 import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnotationStatic";
-import { isBaseMapVectorAnnotation } from "Features/vectorImport/utils/vectorImportSource";
+import LayerBaseMapVectors from "Features/vectorImport/components/LayerBaseMapVectors";
+import LayerBaseMapVectorBrushHover from "Features/vectorImport/components/LayerBaseMapVectorBrushHover";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
 import BusinessObjectPartLinksLayer2d from "Features/businessObjects/components/BusinessObjectPartLinksLayer2d";
 import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
@@ -94,6 +95,9 @@ function StaticMapContent({
   // id of the base map when it is an orthomosaic (baseMap.isOrthophoto):
   // its selected unit orthophoto is laid over the image
   orthophotoBaseMapId = null,
+  // the base map, when it carries imported vectors (DXF / SVG…): drawn from
+  // its vector pack by LayerBaseMapVectors
+  vectorsBaseMap = null,
 }) {
   // data
 
@@ -472,6 +476,18 @@ function StaticMapContent({
           basePose={basePose}
         />
 
+        {/* --- IMPORTED VECTORS OF THE BASE MAP (DXF / SVG…) ---
+            Read-only reference data, batched: above the image, under the
+            annotations. */}
+        {vectorsBaseMap && (
+          <LayerBaseMapVectors
+            baseMap={vectorsBaseMap}
+            imageSize={baseMapImageSize}
+            meterByPx={baseMapMeterByPx}
+            containerK={basePose.k}
+          />
+        )}
+
         {/* --- SELECTED UNIT ORTHOPHOTO (orthomosaic base maps) ---
             Above the main image, under the annotations. */}
         {orthophotoBaseMapId && (
@@ -577,14 +593,6 @@ function StaticMapContent({
               style={{
                 ...(hasPendingMove && { opacity: 0 }),
                 ...(isAnchorSource && { opacity: 0.3, filter: "grayscale(1)" }),
-                // Imported vectors of the base map are read-only: they
-                // mirror the source file. Inert to the pointer (no hover,
-                // selection, drag nor context menu) unless the brush is
-                // armed — its click turns a vector into an annotation.
-                ...(isBaseMapVectorAnnotation(annotation) &&
-                  enabledDrawingMode !== "MESH_BRUSH" && {
-                    pointerEvents: "none",
-                  }),
               }}
             >
               <NodeAnnotationStatic
@@ -697,6 +705,11 @@ function StaticMapContent({
 
         {/* part (zone / segment) under the 2D brush, « Partie » target */}
         <HostPartBrushHoverLayer annotations={annotations} />
+
+        {/* imported vector of the base map under the 2D brush */}
+        {vectorsBaseMap && (
+          <LayerBaseMapVectorBrushHover baseMap={vectorsBaseMap} />
+        )}
 
         {/* business objects « Lien par partie »: linked zones / segments,
             part under the link brush */}

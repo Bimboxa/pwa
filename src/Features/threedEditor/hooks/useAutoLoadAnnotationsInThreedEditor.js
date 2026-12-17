@@ -246,8 +246,6 @@ export default function useAutoLoadAnnotationsInThreedEditor({
     keepHiddenTemplates: gridDessin,
     ignoreSolo: gridDessin,
     hideBaseMapAnnotations: true,
-    // vectors imported with the base map (DXF / SVG), see the base maps list
-    includeBaseMapVectors: true,
     filterByMainBaseMap: true,
     extraBaseMapIds,
     filterByListingId: gridPinned ? scopeFilter.filterByListingId : undefined,

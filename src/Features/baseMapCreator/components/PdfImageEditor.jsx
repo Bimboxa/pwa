@@ -32,7 +32,10 @@ function centerAspectCrop(mediaWidth, mediaHeight, aspect) {
 
 // initialBboxInRatio: crop pre-filled on source load (regenerate mode);
 // undefined => full page.
-export default function PdfImageEditor({ imageUrl, sourceKey, initialBboxInRatio, onSave, onCancel }) {
+// renderOverlay({ width, height }): drawn over the page image, at its
+// displayed size (vectors preview); imageOpacity (0–1) fades the image
+// under it.
+export default function PdfImageEditor({ imageUrl, sourceKey, initialBboxInRatio, renderOverlay, imageOpacity = 1, onSave, onCancel }) {
     const dispatch = useDispatch();
 
     const imgRef = useRef(null);
@@ -151,11 +154,13 @@ export default function PdfImageEditor({ imageUrl, sourceKey, initialBboxInRatio
                     style={{ maxHeight: "100%" }}
                 // aspect={16 / 9} // Décommentez pour forcer un ratio
                 >
+                    <Box sx={{ position: "relative", display: "block", bgcolor: "white" }}>
                     <img
                         ref={imgRef}
                         alt="Crop me"
                         src={imageUrl}
                         style={{
+                            opacity: imageOpacity,
                             // Locked to (containerW × containerH) × aspect — stable
                             // across thumbnail / 36 DPI / 72 DPI upgrades.
                             width: displayW ? `${displayW}px` : "auto",
@@ -167,6 +172,10 @@ export default function PdfImageEditor({ imageUrl, sourceKey, initialBboxInRatio
                         }}
                         onLoad={onImageLoad}
                     />
+                    {displayW && displayH && renderOverlay
+                        ? renderOverlay({ width: displayW, height: displayH })
+                        : null}
+                    </Box>
                 </ReactCrop>
             </Box>
 

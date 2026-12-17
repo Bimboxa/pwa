@@ -104,6 +104,7 @@ import drawOffsetZoneCommand from "./drawOffsetZone/drawOffsetZoneCommand";
 import createSectionBaseMapCommand from "./createSectionBaseMap/createSectionBaseMapCommand";
 import cutLinesPromptIaCommand from "./cutLinesPromptIa/cutLinesPromptIaCommand";
 import autoDetectionCommand from "./autoDetection/autoDetectionCommand";
+import autoLineCommand from "./autoLine/autoLineCommand";
 import addMeshCommand from "./addMesh/addMeshCommand";
 import createMeshesCommand from "./createMeshes/createMeshesCommand";
 import deleteAllMeshesCommand from "./deleteAllMeshes/deleteAllMeshesCommand";
@@ -198,6 +199,7 @@ export const COMMANDS = [
   flipStripCommand,
   anchorCommand,
   detectSimilarStripsCommand,
+  autoLineCommand,
   cleanCommand,
   repairCommand,
   simplifyCommand,
