@@ -8,8 +8,8 @@ part entière, le reste devient un ou deux morceaux.
 
 | Éditeur | Ligne / touche           | Armement                                               | Clic                                                                |
 | ------- | ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------- |
-| 2D      | « Isoler un segment », S | mode de dessin `ISOLATE_SEGMENT` (groupe d'outils)     | un segment (`data-part-id` `…::SEG::i`, survol vert, comme Retirer) |
-| 3D      | « Isoler une face », S   | `threedEditor.isolateFaceMode` (S arme **et** désarme) | une face : côté, dessus ou about d'un mur / d'une bande             |
+| 2D      | « Isoler un segment »    | mode de dessin `ISOLATE_SEGMENT` (groupe d'outils)     | un segment (`data-part-id` `…::SEG::i`, survol vert, comme Retirer) |
+| 3D      | « Isoler une face »      | `threedEditor.isolateFaceMode` (le bouton arme **et** désarme) | une face : côté, dessus ou about d'un mur / d'une bande             |
 
 L'outil reste armé après un clic ; `Échap` le quitte. Le segment isolé est
 sélectionné après l'écriture.

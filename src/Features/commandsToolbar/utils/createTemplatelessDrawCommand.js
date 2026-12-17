@@ -43,7 +43,8 @@ export function getRememberedTemplatelessShapeKey(ctx) {
 // module with an active object of a located listing (locate mode) it is
 // written in that listing and LOCATES the object (ctx.locateBusinessObject).
 // They carry no hotkey by default: « D » is the « Crayon » command's
-// (DRAW_PENCIL); `hotkey` declares one (« Q » = Cote, 3D editor).
+// (DRAW_PENCIL); `hotkey` declares one (« L » = Ligne, « S » = Surface,
+// « Q » = Cote in the 3D editor).
 // `Icon` (a component) replaces the shape's icon
 // element in the toolbar only (the shape pickers keep their own icon).
 //

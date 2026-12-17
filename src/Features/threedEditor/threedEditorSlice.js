@@ -529,7 +529,7 @@ const threedEditorInitialState = {
   walkMode: {
     active: false,
   },
-  // « Isoler une face » (Dessin/MAP module, S): a click on a face of a
+  // « Isoler une face » (Dessin/MAP module): a click on a face of a
   // POLYLINE / STRIP wall cuts the annotation at both ends of that face's
   // segment (Features/isolateSegment). Mutually exclusive with the other 3D
   // tool modes.
