@@ -529,6 +529,15 @@ function buildSlopedStripGroup(annotation, baseMap, material, verticalLift) {
   return group;
 }
 
+// Drop the points coincident with their predecessor (same x / y).
+function dropCoincidentPoints(points) {
+  return (points || []).filter((p, i) => {
+    if (i === 0) return true;
+    const prev = points[i - 1];
+    return Math.hypot(p.x - prev.x, p.y - prev.y) > 1e-9;
+  });
+}
+
 // Extrude a CM-width STRIP as a wall: convert the stored band edge to its
 // centerline (same offset geometry as the "Basculer ligne ↔ bande" tool:
 // centerline = offset(edge, orientation * W/2)) and reuse extrudeWallPolygon,
@@ -567,9 +576,27 @@ function extrudeStripAsWall(
   // the 2D footprint path.
   const group = new Group();
   chunks.forEach((chunk) => {
-    const arcPts = expandArcsInPath(chunk, ARC_SAMPLES, false);
-    const centerline = offsetPolyline(arcPts, distance / 2);
-    if (!centerline || centerline.length < 2) return;
+    // Coincident consecutive points are dropped first: offsetPolyline skips
+    // zero-length segments, which would break the 1:1 edge → centerline index
+    // mapping the per-point offsets rely on below.
+    const arcPts = dropCoincidentPoints(
+      expandArcsInPath(chunk, ARC_SAMPLES, false)
+    );
+    const offsetPts = offsetPolyline(arcPts, distance / 2);
+    if (!offsetPts || offsetPts.length < 2) return;
+    // Each centerline point is the station of the edge point at the same
+    // index: carry its per-point elevation (offsetBottom / offsetTop) and break
+    // flag over, so a wall with sloped top / base renders as a wall (same
+    // convention as a CM polyline wall).
+    const centerline =
+      offsetPts.length === arcPts.length
+        ? offsetPts.map((p, i) => ({
+            ...p,
+            offsetBottom: arcPts[i].offsetBottom ?? 0,
+            offsetTop: arcPts[i].offsetTop ?? 0,
+            ...(arcPts[i].isBreak ? { isBreak: true } : {}),
+          }))
+        : offsetPts;
     const wall = extrudeWallPolygon(
       { ...annotation, points: centerline, closeLine: false },
       baseMap,
@@ -614,9 +641,12 @@ function extrudeStripPolygons(
   verticalLift,
   options
 ) {
-  // Sloped single-surface strip when points carry offsetTop; otherwise fall
-  // through to the flat footprint path (zero behavior change for flat strips).
-  if (stripHasElevation(annotation)) {
+  // Sloped single-surface strip ("nappe") when points carry offsetTop AND the
+  // strip has no height; otherwise fall through to the flat footprint path
+  // (zero behavior change for flat strips). A strip WITH a height is a volume:
+  // it takes the wall path below, where offsetTop raises the top of the wall
+  // instead of tilting a zero-thickness ribbon.
+  if (!(height > 0) && stripHasElevation(annotation)) {
     const sloped = buildSlopedStripGroup(
       annotation,
       baseMap,
