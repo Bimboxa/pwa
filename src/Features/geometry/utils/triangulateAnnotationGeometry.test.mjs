@@ -138,3 +138,73 @@ test("« U inversé » quantities: two side faces + the top face", () => {
     assert.ok(near(invertedU.surface, 7.2 * 0.6), invertedU.surface);
   }
 });
+
+// Footprint of a 20 cm wall along (0,0) → (2,0) → (2,3), top rising 0 / 1 /
+// 2 m: ring [left0, left1, left2, right2, right1, right0].
+const wallRing = [
+  { x: 0, y: 0.1, offsetTop: 0 },
+  { x: 1.9, y: 0.1, offsetTop: 1 },
+  { x: 1.9, y: 3, offsetTop: 2 },
+  { x: 2.1, y: 3, offsetTop: 2 },
+  { x: 2.1, y: -0.1, offsetTop: 1 },
+  { x: 0, y: -0.1, offsetTop: 0 },
+];
+const wallQuads = [
+  [0, 1, 4, 5],
+  [1, 2, 3, 4],
+];
+
+test("capQuads: the top of a wall folds on the joint between two segments", () => {
+  const plain = triangulateAnnotationGeometry({ contour: wallRing, height: 2 });
+  const tri = triangulateAnnotationGeometry({
+    contour: wallRing,
+    height: 2,
+    capQuads: wallQuads,
+  });
+  assert.equal(tri.topMesh.tris.length, 4);
+  // Every top triangle stays inside one segment.
+  for (const t of tri.topMesh.tris) {
+    assert.ok(
+      wallQuads.some((quad) => t.every((v) => quad.includes(v))),
+      `triangle ${t} crosses the joint`
+    );
+  }
+  // Same footprint, walls and winding as the earcut build.
+  assert.ok(near(tri.areaPlanar, plain.areaPlanar));
+  assert.ok(near(tri.areaSides, plain.areaSides));
+  assert.ok(near(tri.areaBottom, plain.areaBottom));
+  assert.deepEqual(tri.sideRange, plain.sideRange);
+  const signOf = ({ topMesh }) => {
+    const [a, b, c] = topMesh.tris[0].map((v) => topMesh.points[v]);
+    return Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  };
+  assert.equal(signOf(tri), signOf(plain));
+});
+
+test("capQuads: ignored with a hole or quads that do not tile the contour", () => {
+  const hole = [
+    { x: 0.5, y: -0.05 },
+    { x: 1, y: -0.05 },
+    { x: 1, y: 0.05 },
+    { x: 0.5, y: 0.05 },
+  ];
+  for (const args of [
+    { holes: [hole], capQuads: wallQuads },
+    { capQuads: [wallQuads[0]] },
+    { capQuads: [[0, 1, 4, 9], wallQuads[1]] },
+  ]) {
+    const { capQuads, ...rest } = args;
+    const plain = triangulateAnnotationGeometry({
+      contour: wallRing,
+      height: 2,
+      ...rest,
+    });
+    const tri = triangulateAnnotationGeometry({
+      contour: wallRing,
+      height: 2,
+      ...rest,
+      capQuads,
+    });
+    assert.deepEqual(tri.topMesh.tris, plain.topMesh.tris);
+  }
+});

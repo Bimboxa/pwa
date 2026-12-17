@@ -458,6 +458,9 @@ export default function extrudeClosedShape(
       openBottom: isOpenBottom,
       // The stepped build has no open bottom: not combined with it.
       heightFaces: hasHeightFaces && !isOpenBottom ? options.heightFaces : null,
+      // Wall footprint: one quad per segment of the line (indices over
+      // `points`, so only while the arc expansion added no point).
+      capQuads: expContour.length === points.length ? options.capQuads : null,
     });
     // The stepped builds (height faces, inner zones) duplicate the vertices
     // along their steps: T-junctions are split below like for the holes.
