@@ -53,6 +53,7 @@ import SectionListingPluginProcedures from "Features/plugins/components/SectionL
 import { isPluginModuleKey } from "Features/plugins/utils/pluginKeys";
 import DialogCreateAnnotationTemplate from "Features/annotations/components/DialogCreateAnnotationTemplate";
 import EmptyStateCreateAnnotationTemplate from "Features/annotations/components/EmptyStateCreateAnnotationTemplate";
+import HotkeyCap from "Features/commandsToolbar/components/HotkeyCap";
 import { useLiveQuery } from "dexie-react-hooks";
 import db from "App/db/db";
 import PopperSubtractHelper from "Features/mapEditor/components/PopperSubtractHelper";
@@ -986,6 +987,11 @@ function AnnotationTemplatesForListing({
   );
   const spriteImage = useAnnotationSpriteImage();
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
+  // N is the « Nouveau gabarit » hotkey, except in the business-objects
+  // modules where it creates an object of the module.
+  const showNewTemplateHotkey = useSelector(
+    (s) => !isBusinessObjectsModuleKey(selectEffectiveViewerKey(s))
+  );
   const isThreedViewer = useSelector((s) =>
     isThreedFamilyViewerKey(s.viewers.selectedViewerKey)
   );
@@ -1134,6 +1140,13 @@ function AnnotationTemplatesForListing({
           <Typography variant="body2" color="panel.textLight">
             Nouveau gabarit
           </Typography>
+          {/* Hotkey of the « Nouveau gabarit » command — not in the
+              business-objects modules, where N creates an object. */}
+          {showNewTemplateHotkey && (
+            <HotkeyCap sx={{ color: "panel.textLight", opacity: 1 }}>
+              N
+            </HotkeyCap>
+          )}
         </ListItemButton>
       )}
 

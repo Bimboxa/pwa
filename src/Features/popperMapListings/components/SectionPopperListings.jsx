@@ -37,6 +37,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import AvatarListing from "Features/listings/components/AvatarListing";
 import ButtonCountPill from "./ButtonCountPill";
+import HotkeyCap from "Features/commandsToolbar/components/HotkeyCap";
 import SoloIconToggle from "Features/mapEditor/components/SoloIconToggle";
 import MenuMoreActionsActiveListing from "Features/panelDrawing/components/MenuMoreActionsActiveListing";
 
@@ -398,24 +399,7 @@ export default function SectionPopperListings({
             {createTemplateS}
             {/* Hotkey cap, same recipe as the "Ctrl + S" of the top bar
                 save button. */}
-            {showHotkey && (
-              <Typography
-                variant="caption"
-                sx={{
-                  ml: 1,
-                  fontSize: "0.6rem",
-                  lineHeight: 1,
-                  px: 0.5,
-                  py: 0.25,
-                  border: "1px solid currentColor",
-                  borderRadius: 0.5,
-                  opacity: 0.7,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {createTemplateHotkeyS}
-              </Typography>
-            )}
+            {showHotkey && <HotkeyCap>{createTemplateHotkeyS}</HotkeyCap>}
           </Button>
         ) : (
           <Typography
