@@ -20,7 +20,7 @@ import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplateless
 //
 // With a `template` the annotations are ordinary ones of that template (its
 // listing, its style, its mapping categories); without one they are
-// annotations without template of the scope. Either way each annotation
+// annotations without template of the scope, at 80 % opacity. Either way each annotation
 // carries the measured thickness of its wall (strokeWidth in cm).
 //
 // Returns { annotations }.
@@ -50,7 +50,9 @@ export default async function createAutoLineAnnotationsService({
     delete baseProps.hiddenInLegend;
   } else {
     baseProps = {
-      ...getTemplatelessDraft("POLYLINE"),
+      // Same 0.8 opacity as the lines drawn without template (the band of a
+      // STRIP reads strokeOpacity too): the vectors stay readable underneath.
+      ...getTemplatelessDraft("POLYLINE", undefined, { drawn: true }),
       isTemplateless: true,
       scopeId,
       listingId: null,
