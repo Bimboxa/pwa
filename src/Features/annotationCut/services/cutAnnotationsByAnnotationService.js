@@ -14,7 +14,12 @@ import writeMesh3dService, {
   buildMesh3dStorage,
 } from "Features/annotationMesh3d/services/writeMesh3dService";
 import { getMesh3dSignedVolume } from "Features/annotationMesh3d/utils/getMesh3dQties";
-import isMesh3dClosed from "Features/annotationMesh3d/utils/isMesh3dClosed";
+import getMesh3dSolidPart from "Features/annotationMesh3d/utils/getMesh3dSolidPart";
+import isAnnotationConvertibleToMesh3d from "Features/annotationMesh3d/utils/isAnnotationConvertibleToMesh3d";
+import isMesh3dClosed, {
+  isMesh3dOriented,
+} from "Features/annotationMesh3d/utils/isMesh3dClosed";
+import { mesh3dToLocal } from "Features/annotationMesh3d/utils/mesh3dFrame";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { isForeignFootprintId } from "Features/annotations/constants/foreignFootprint";
 import { asClosedSolidOperand } from "Features/annotations/constants/shape3DConfig";
@@ -44,6 +49,10 @@ import { bumpSnapIndexEpoch } from "Features/threedEditor/threedEditorSlice";
 import getPlanarSoupPlane from "../utils/getPlanarSoupPlane";
 import getPlaneCrossing, { PLANE_CROSSING } from "../utils/getPlaneCrossing";
 import getSurfaceCrossing from "../utils/getSurfaceCrossing";
+import imprintMesh3dByContact, {
+  CONTACT_TOLERANCE_M,
+  doMesh3dsCross,
+} from "../utils/imprintMesh3dByContact";
 import splitSolidByBrush, {
   buildHalfSpaceGeometry,
   dropZeroThicknessMembranes,
@@ -68,6 +77,11 @@ import splitSolidBySurface, {
 //   its boundary never runs inside the host (splitSolidBySurface).
 // - A VOLUME cutter cuts along its envelope: the part of the host inside the
 //   volume, and the part outside.
+// - A VOLUME cutter that only TOUCHES a host (a staircase standing against a
+//   wall: faces lying on each other, nothing going through) leaves its
+//   IMPRINT on it: the outline of the contact area becomes edges of the mesh
+//   of the host, which stays ONE annotation (imprintMesh3dByContact — no
+//   boolean, two coincident faces are its worst case).
 //
 // Each cut host becomes TWO `isMesh3d` annotations: the larger piece keeps
 // the row (id, relations, mesh paints), the other one is created with its
@@ -83,7 +97,8 @@ import splitSolidBySurface, {
 //
 // cutter: the selected annotation (resolved). editor: the active ThreedEditor.
 //
-// Returns { status: "done", cutCount, skipped: { NOT_CROSSED, HOST, FAILED } }
+// Returns { status: "done", cutCount, imprintCount,
+//           skipped: { NOT_CROSSED, HOST, FAILED } }
 //       | { status: "refused", reason } (CUT_REFUSED_REASONS).
 
 export const CUT_REFUSED_REASONS = {
@@ -140,6 +155,29 @@ function convertPieceToMesh3d(geometry, frame, { hollow }) {
       z: vertex.z + center.z,
     })),
   };
+}
+
+// The face mesh of an annotation as the imprint reads it: { mesh (LOCAL, z
+// above baseOffsetZ), baseOffsetZ } or null. An `isMesh3d` annotation gives
+// its stored mesh (its faces keep their index: the painted parts follow), a
+// plain extrusion is converted from the object built here (never shrunk).
+async function readFaceMesh(annotationId, built, metrics, { allowOpen }) {
+  const row = await db.annotations.get(annotationId);
+  if (!row || row.deletedAt) return null;
+  if (row.isMesh3d) {
+    const mesh = mesh3dToLocal(row.mesh3d, metrics);
+    return mesh.faces.length
+      ? { mesh, baseOffsetZ: Number(row.offsetZ) || 0 }
+      : null;
+  }
+  if (!isAnnotationConvertibleToMesh3d(row)) return null;
+  const mesh = convertObject3DToMesh3d(built.object, built.frame, {
+    allowOpen,
+  });
+  if (!mesh || (allowOpen && !isMesh3dOriented(getMesh3dSolidPart(mesh)))) {
+    return null;
+  }
+  return { mesh, baseOffsetZ: 0 };
 }
 
 function disposeTree(object) {
@@ -315,6 +353,34 @@ export default async function cutAnnotationsByAnnotationService({
       }
     }
 
+    // The faces of a volume cutter (WORLD), for the hosts it only touches.
+    let cutterWorldMesh = null;
+    if (volumeBrushes) {
+      try {
+        const read = await readFaceMesh(cutter.id, cutterBuilt, cutterMetrics, {
+          allowOpen: false,
+        });
+        if (read) {
+          cutterWorldMesh = {
+            vertices: read.mesh.vertices.map((vertex) =>
+              cutterBuilt.frame.localToWorld(
+                new Vector3(vertex.x, vertex.y, vertex.z + read.baseOffsetZ)
+              )
+            ),
+            faces: read.mesh.faces,
+          };
+        }
+      } catch (error) {
+        console.warn(
+          "[cutAnnotationsByAnnotationService] cutter faces not read: no imprint",
+          error
+        );
+      }
+    }
+    const contactBox = cutterWorldMesh
+      ? cutterBox.clone().expandByScalar(CONTACT_TOLERANCE_M)
+      : cutterBox;
+
     // 2. The hosts: what the scene shows, the cutter aside.
     const hosts = [];
     for (const [id, object] of Object.entries(
@@ -379,8 +445,46 @@ export default async function cutAnnotationsByAnnotationService({
             new Sphere()
           );
           brushes = [track(buildHalfSpaceGeometry(plane, sphere))];
-        } else if (!hostGeometry.boundingBox.intersectsBox(cutterBox)) {
+        } else if (!hostGeometry.boundingBox.intersectsBox(contactBox)) {
           continue;
+        }
+
+        // A volume that touches the host without going through it leaves
+        // its imprint — the boolean is left out.
+        if (cutterWorldMesh) {
+          const read = await readFaceMesh(host.id, built, metrics, {
+            allowOpen: true,
+          });
+          if (read) {
+            const cutterMesh = {
+              vertices: cutterWorldMesh.vertices.map((vertex) => {
+                const local = built.frame.worldToLocal(vertex.clone());
+                return {
+                  x: local.x,
+                  y: local.y,
+                  z: local.z - read.baseOffsetZ,
+                };
+              }),
+              faces: cutterWorldMesh.faces,
+            };
+            const imprint = doMesh3dsCross(read.mesh, cutterMesh)
+              ? null
+              : imprintMesh3dByContact(read.mesh, cutterMesh);
+            tested += 1;
+            if (tested % YIELD_EVERY === 0) await yieldToBrowser();
+            if (imprint) {
+              if (relatedIds.has(host.id)) skipped.HOST += 1;
+              else {
+                plans.push({
+                  hostId: host.id,
+                  imprint: imprint.mesh,
+                  baseOffsetZ: read.baseOffsetZ,
+                  metrics,
+                });
+              }
+              continue;
+            }
+          }
         }
 
         const split = surface
@@ -450,14 +554,20 @@ export default async function cutAnnotationsByAnnotationService({
         skipped.FAILED += 1;
       }
     }
-    if (!plans.length) return { status: "done", cutCount: 0, skipped };
+    if (!plans.length) {
+      return { status: "done", cutCount: 0, imprintCount: 0, skipped };
+    }
 
     // 4. Write them as ONE undo step.
     let cutCount = 0;
+    let imprintCount = 0;
     await withUndoGroup(async () => {
       for (const plan of plans) {
         try {
-          if (await writeCut(plan)) cutCount += 1;
+          if (plan.imprint) {
+            if (await writeImprint(plan)) imprintCount += 1;
+            else skipped.FAILED += 1;
+          } else if (await writeCut(plan)) cutCount += 1;
           else skipped.FAILED += 1;
         } catch (error) {
           console.error(
@@ -468,15 +578,29 @@ export default async function cutAnnotationsByAnnotationService({
         }
       }
     });
-    if (cutCount) {
+    if (cutCount || imprintCount) {
       dispatch?.(triggerAnnotationsUpdate());
       dispatch?.(bumpSnapIndexEpoch());
     }
-    return { status: "done", cutCount, skipped };
+    return { status: "done", cutCount, imprintCount, skipped };
   } finally {
     frames.forEach((frame) => disposeTree(frame));
     geometries.forEach((geometry) => geometry.dispose?.());
   }
+}
+
+// The host keeps its row: its mesh gains the edges of the imprint (a plain
+// extrusion becomes an `isMesh3d` annotation, like under the « Crayon »).
+async function writeImprint({ hostId, imprint, baseOffsetZ, metrics }) {
+  const row = await db.annotations.get(hostId);
+  if (!row || row.deletedAt) return false;
+  const written = await writeMesh3dService({
+    annotation: row,
+    mesh: imprint,
+    baseOffsetZ,
+    metrics,
+  });
+  return Boolean(written);
 }
 
 // The larger piece replaces the host's geometry, the other one becomes a new

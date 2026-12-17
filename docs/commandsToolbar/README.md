@@ -577,7 +577,9 @@ does any other open surface (curved or multi-segment sheet wall, swept
 sheet, open mesh); a volume cutter splits what is inside it from what is
 outside; each piece is an `isMesh3d` annotation, the cutter is kept, one undo
 step. A plane or surface that stops inside an annotation does not cut it
-(toast). « C » used to
+(toast). A volume that only touches an annotation (faces lying on each
+other) leaves its imprint on it: the outline of the contact becomes edges of
+its mesh, same annotation. « C » used to
 be « Coupe face » (`FACE_CUT`), which has no hotkey any more; the command
 yields the letter to « Copier » of the 3D « Déplacer » and to « Ligne de
 coupe » in the Maillage module. Details: `src/Features/annotationCut/README.md`.

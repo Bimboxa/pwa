@@ -25,6 +25,11 @@ every annotation displayed in the 3D scene that it intercepts.
   round are put back.
 - **Volume cutter** (closed solid): each intercepted host becomes two
   annotations, the part inside the volume and the part outside.
+- **Volume cutter that only touches a host** (a staircase standing against a
+  wall — faces lying on each other, nothing going through): it leaves its
+  **imprint**. The outline of the contact area becomes edges of the mesh of
+  the host, which stays **one** annotation (an `isMesh3d` one: a plain
+  extrusion is converted, like under the « Crayon »). See « Imprint » below.
 - **Hosts** are the annotations the scene shows: the built objects of
   `AnnotationsManager` whose object chain is visible. Hiding an annotation,
   a listing or a base map before the command keeps it out of the cut.
@@ -85,6 +90,36 @@ Same headless recipe as « Soustraire définitivement »
 6. Writes in one `withUndoGroup`: `writeMesh3dService` on the host, a new row
    from `buildMesh3dStorage`, `copyMeshPaintsForSplit`.
 
+## Imprint (`utils/imprintMesh3dByContact.js`)
+
+Two faces lying on each other are the worst case of a 3D boolean (which side
+is a coplanar face on?): on a curved wall it left slivers at random
+altitudes. The contact is worked out face by face instead, in the 2D frame
+of each host face, on the face meshes of the host and of the cutter:
+
+1. A cutter face lies on a host face when their normals agree to 5°
+   (`CONTACT_MIN_DOT`) and for its part closer than 10 mm to the plane
+   (`CONTACT_TOLERANCE_M`). Two meshes of a round shape seldom share their
+   chords: where they differ the faces stand a few millimetres apart, at a
+   small angle. A solid host is touched from outside only (the faces look at
+   each other): a cutter face flush with a host face on the same side is a
+   cutter sitting in the host, left to the boolean.
+2. The union of those faces projected on the host plane, clipped to the host
+   face (`polygon-clipping`), is the imprint — the edges between two cutter
+   faces of one plane vanish.
+3. Its outline is snapped (1 mm) on the vertices and edges of the host face,
+   then drawn with `splitMesh3dFaceDetailed`: the faces keep their index
+   (mesh paints follow), the neighbours get the new vertices of a shared
+   edge. The host never moves.
+
+The service takes that path for a host when the cutter is a volume whose
+faces could be read (an `isMesh3d` annotation or a plain extrusion), the two
+surfaces do not go through each other (`doMesh3dsCross`: no edge of one
+pierces a face of the other more than 10 mm deep on each side) and there is
+a contact. Otherwise the boolean runs as before.
+
 ## Tests
+
+`node --test src/Features/annotationCut/utils/imprintMesh3dByContact.test.mjs`
 
 `node --test src/Features/annotationCut/utils/annotationCut.test.mjs`
