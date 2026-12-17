@@ -143,7 +143,9 @@ export default function SectionPdfVectors({ selection }) {
   const isPreset = (preset) =>
     Object.entries(preset).every(([key, value]) => rawFilters[key] === value);
   const minWidthMm = (filters?.minLineWidth ?? 0) / POINTS_PER_MM;
-  const hasMaxWidth = (filters?.maxLineWidth ?? 0) < NO_MAX_LINE_WIDTH;
+  // filters is null until the vectors of the page are read
+  const hasMaxWidth =
+    (filters?.maxLineWidth ?? NO_MAX_LINE_WIDTH) < NO_MAX_LINE_WIDTH;
   const maxWidthMm = hasMaxWidth
     ? Math.min(WIDTH_SLIDER_MAX, filters.maxLineWidth / POINTS_PER_MM)
     : WIDTH_SLIDER_MAX;
