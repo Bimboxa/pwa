@@ -37,6 +37,8 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 // so it survives the popper remount between the 2D and 3D editors.
 // `headerOnly` (compact mode of the popper): the header alone — the
 // host lists every listing itself, there is no active listing to pick.
+// With no listing at all, the header stays (the display mode toggle must
+// remain reachable) and the panel is the create CTA, in every display mode.
 // ---------------------------------------------------------------------------
 
 // The panel lives in the non-scrollable block of the popper, above the
@@ -84,6 +86,12 @@ export default function BandActiveListing({
   // helpers
 
   const activeListingId = activeListing?.id;
+  // No listing yet: the header stays (display mode toggle, "+") and the
+  // panel shows its create CTA whatever the display mode.
+  const hasNoListing = !listings?.length;
+  const showListingsPanel = hasNoListing
+    ? showAddListing || !headerOnly
+    : expanded && !headerOnly;
 
   const activeCount = activeListingId
     ? (countsByListingId?.[activeListingId] ?? 0)
@@ -182,7 +190,7 @@ export default function BandActiveListing({
       </Box>
 
       {/* Listings panel, between the header and the active listing band. */}
-      {expanded && !headerOnly && (
+      {showListingsPanel && (
         <Box
           sx={{
             maxHeight: PANEL_MAX_HEIGHT,

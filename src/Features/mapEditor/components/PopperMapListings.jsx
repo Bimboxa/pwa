@@ -140,7 +140,6 @@ import useListings from "Features/listings/hooks/useListings";
 import useLinkedListings from "Features/listings/hooks/useLinkedListings";
 import getLinkedListingReadOnlyMessage from "Features/listings/utils/getLinkedListingReadOnlyMessage";
 import { setToaster } from "Features/layout/layoutSlice";
-import FieldActiveListing from "Features/panelDrawing/components/FieldActiveListing";
 import BandActiveListing from "Features/panelDrawing/components/BandActiveListing";
 import useProjectPhotos from "Features/photos/hooks/useProjectPhotos";
 import SectionPopperPhotos from "Features/photos/components/SectionPopperPhotos";
@@ -2511,12 +2510,14 @@ export default function PopperMapListings() {
     !isCompact &&
     !isLocateBusinessObjectMode &&
     (selectorListings?.length > 0 || canAddListing);
-  // "Listes d'annotations" header (BandActiveListing): with the listings of
-  // the block above, and in the compact mode — where it is the only way
-  // out of the mode (header alone, the body lists every listing).
+  // "Listes d'annotations" header (BandActiveListing): with the block
+  // above — listings or not, so the display mode toggle stays reachable
+  // (no listing: the block is the header + the create CTA) — and in the
+  // compact mode, where it is the only way out of the mode (header alone,
+  // the body lists every listing).
   const showListingsHeader = isCompact
     ? hasListingsBlock
-    : showActiveListingBlock && selectorListings?.length > 0;
+    : showActiveListingBlock;
   const { isLinkedListing } = useLinkedListings();
   const activeListingAccent =
     activeListing && isLinkedListing(activeListing.id)
@@ -3006,28 +3007,19 @@ export default function PopperMapListings() {
             showActiveListingBlock. Kept out of the scrollable body so it
             stays in sight while the templates scroll. No rule under it: the
             grey continues into the body, up to the templates card. */}
-          {(showActiveListingBlock || showListingsHeader) && (
+          {showListingsHeader && (
             <Box sx={{ flexShrink: 0 }}>
-              {!showListingsHeader ? (
-                <FieldActiveListing
-                  listings={selectorListings}
-                  activeListing={activeListing}
-                  countsByListingId={selectorCountsById}
-                  showAddListing={canAddListing}
-                />
-              ) : (
-                <BandActiveListing
-                  listings={selectorListings}
-                  activeListing={activeListing}
-                  countsByListingId={selectorCountsById}
-                  showAddListing={canAddListing}
-                  showCompact
-                  headerOnly={isCompact}
-                  showMoreActions={
-                    showListingsMoreActions && !hasActiveObjectHeader
-                  }
-                />
-              )}
+              <BandActiveListing
+                listings={selectorListings}
+                activeListing={activeListing}
+                countsByListingId={selectorCountsById}
+                showAddListing={canAddListing}
+                showCompact
+                headerOnly={isCompact}
+                showMoreActions={
+                  showListingsMoreActions && !hasActiveObjectHeader
+                }
+              />
             </Box>
           )}
 

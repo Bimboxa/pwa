@@ -1041,6 +1041,8 @@ export default function MainThreedEditor() {
   }, []);
 
   // Hovered painted part (thick green line / blue stipple on the paint).
+  // True while ThreedHoverTooltip shows a painted part (setPaint).
+  const paintTooltipShownRef = useRef(false);
   const clearPaintHover = useCallback(() => {
     const { helper } = paintHoverRef.current;
     if (!helper) return;
@@ -3275,6 +3277,7 @@ export default function MainThreedEditor() {
       if (containerRect) {
         const { qties, partType, annotationTemplateId, hostAnnotationId } =
           paintHit.object.userData;
+        paintTooltipShownRef.current = true;
         tooltipApiRef.current?.setPaint(
           {
             paintId: paintHit.paintId,
@@ -3290,6 +3293,13 @@ export default function MainThreedEditor() {
       return;
     }
     clearPaintHover();
+    // Leaving a painted part: its tooltip goes with it. The paint hover
+    // resets lastHoveredIdRef to null, so leaving towards the empty space
+    // (hit id null as well) would never reach the tooltip clear below.
+    if (paintTooltipShownRef.current) {
+      paintTooltipShownRef.current = false;
+      tooltipApiRef.current?.clear();
+    }
 
     // A flat line of ANOTHER annotation drawn on the selected one wins over
     // the selected annotation's own edge / segment under the cursor.
