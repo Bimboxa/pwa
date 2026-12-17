@@ -441,7 +441,6 @@ const mapEditorInitialState = {
   // vectors): the wall under the cursor flashes, Space creates it.
   autoLineHoverEnabled: false, // switch of the drawing helper (S)
   autoLineHoverJoin: true, // true → the created line is joined with the existing annotations
-  wallVectorizationRequestId: 0, // bumped by the « Lancer la détection » button (CardWallVectorization); InteractionLayer runs the V vectorization on change
 
   // strip detection multi-band (used by STRIP + smart, POLYLINE_CLICK + smart)
   stripDetectionMultiple: false, // false → only the band closest to the loupe center; true → all parallel bands
@@ -1191,9 +1190,6 @@ export const mapEditorSlice = createSlice({
     setGlobalDetectionRunning: (state, action) => {
       state.globalDetectionRunning = action.payload;
     },
-    requestWallVectorization: (state) => {
-      state.wallVectorizationRequestId += 1;
-    },
     // « Ligne auto »: partial update of { type, minCm, maxCm,
     // visibleZoneOnly, templateId }.
     setAutoLineOptions: (state, action) => {
@@ -1505,7 +1501,6 @@ export const {
   setSmartDetectionPresent,
   setSmartDetectMode,
   setGlobalDetectionRunning,
-  requestWallVectorization,
   setAutoLineOptions,
   setAutoLineHoverEnabled,
   setAutoLineHoverJoin,

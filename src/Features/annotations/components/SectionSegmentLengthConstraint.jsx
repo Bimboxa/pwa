@@ -8,7 +8,7 @@ import segmentLengthPxRef from "Features/mapEditor/state/segmentLengthPxRef";
 import parseConstraintLengths from "Features/mapEditor/utils/parseConstraintLengths";
 import formatSegmentLengthDisplay from "Features/annotations/utils/formatSegmentLengthDisplay";
 import ConstraintValueChip from "Features/mapEditor/components/ConstraintValueChip";
-import ConstraintShortcutRow from "Features/mapEditor/components/ConstraintShortcutRow";
+import ConstraintShortcutsLine from "Features/mapEditor/components/ConstraintShortcutsLine";
 
 // ---------------------------------------------------------------------------
 // SectionSegmentLengthConstraint — « Contraintes » body of the segment
@@ -86,6 +86,11 @@ export default function SectionSegmentLengthConstraint() {
   const displayValue = locked
     ? constraintBuffer.split(";").join(" ; ")
     : liveDisplay;
+  const shortcuts = [
+    { label: constrainS, keys: ["0-9"] },
+    ...(isSingleSegment ? [] : [{ label: chainS, keys: [";"] }]),
+    { label: eraseS, keys: ["⌫"] },
+  ];
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
@@ -103,11 +108,7 @@ export default function SectionSegmentLengthConstraint() {
           {`= ${series.total.toFixed(hasScale ? 2 : 0)} ${unit} · ${series.lengths.length} segments`}
         </Typography>
       )}
-      <ConstraintShortcutRow label={constrainS} keys={["0-9"]} />
-      {!isSingleSegment && (
-        <ConstraintShortcutRow label={chainS} keys={[";"]} />
-      )}
-      <ConstraintShortcutRow label={eraseS} keys={["⌫"]} />
+      <ConstraintShortcutsLine items={shortcuts} />
     </Box>
   );
 }

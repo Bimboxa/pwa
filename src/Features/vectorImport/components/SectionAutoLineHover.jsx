@@ -14,7 +14,7 @@ import useAutoLineHoverOffered from "../hooks/useAutoLineHoverOffered";
 import { AUTO_LINE_HOVER_HOTKEY } from "../utils/autoLineHover";
 
 // Section of the drawing helper while a polyline / band is drawn on a base
-// map carrying vectors: the « Ligne auto » switch (S). On, the wall drawn by
+// map carrying vectors: the « Détection au survol » switch (S). On, the wall drawn by
 // the vectors under the cursor flashes in green and Space creates it
 // (hooks/useAutoLineHover) — joined with the existing annotations unless the
 // option is unchecked. Null otherwise.
@@ -23,7 +23,7 @@ export default function SectionAutoLineHover() {
 
   // strings
 
-  const labelS = "Ligne auto";
+  const labelS = "Détection au survol";
   const joinS = "Joindre aux annotations existantes";
   const validateS = "Créer la ligne détectée";
 
