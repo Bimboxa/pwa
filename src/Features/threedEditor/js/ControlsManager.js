@@ -22,6 +22,7 @@ import {
 } from "Features/threedEditor/js/utilsAnnotationsManager/clippingPick";
 import intersectScene3d from "Features/scene3d/services/intersectScene3d";
 import intersectLocalScanPoints from "Features/localScans/services/intersectLocalScanPoints";
+import pickDisplayedMeshPaint from "Features/meshPaint/services/pickDisplayedMeshPaint";
 
 import resolveNavigationMouseActions from "Features/threedEditor/utils/resolveNavigationMouseActions";
 
@@ -1398,6 +1399,12 @@ export default class ControlsManager {
     this._pivotNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this._pivotNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     this._pivotRaycaster.setFromCamera(this._pivotNdc, camera);
+    // Canvas-space cursor: the painted edges are picked by screen distance.
+    this._pivotRect = rect;
+    this._pivotCursor = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
     // Orthographic: setFromCamera starts the ray on the camera plane (NDC
     // z = 0 with the symmetric depth range), so the content displayed behind
     // that plane could never be hit and the pivot fell through to the
@@ -1514,6 +1521,8 @@ export default class ControlsManager {
   //       dimmed annotation never captures the pivot), the nearest point
   //       of a scan base map mesh or of a scan point cloud, whichever is
   //       closer,
+  //   (a5) a painted part (« Pinceau »: face skin or edge line) displayed in
+  //       front of (a) — it then stands for the mesh hit,
   //   (a4) the scale figure of the « Personnage » command (the character
   //       itself, not the margins of its card), when nearer than (a),
   //   (a3) the ground grid of the « Grille » command, where it is drawn,
@@ -1555,6 +1564,31 @@ export default class ControlsManager {
           break;
         }
       }
+    }
+
+    // (a5) Painted parts (« Pinceau »): their objects disable their own
+    // raycast (generic pickers skip them), so a paint lying on a see-through
+    // or hidden host let the ray through to whatever was behind. Picked like
+    // the hover does: a face skin under the cursor, an edge line within its
+    // screen tolerance, neither hidden by the opaque mesh hit. A dimmed
+    // paint is see-through like a dimmed annotation: it does not catch.
+    const paintHit =
+      scene && this._pivotRect && this._pivotCursor
+        ? pickDisplayedMeshPaint({
+            raycaster: ray,
+            camera: this.sceneManager.camera,
+            rect: this._pivotRect,
+            cursor: this._pivotCursor,
+            clippingPlane: getActiveClippingPlane(this.sceneManager),
+            sceneHit: meshHit,
+          })
+        : null;
+    if (paintHit?.point && paintHit.object?.userData?.visibility !== "DIMMED") {
+      meshHit = {
+        point: paintHit.point,
+        distance:
+          paintHit.distance ?? ray.ray.origin.distanceTo(paintHit.point),
+      };
     }
 
     // (a') Scan base maps (« Scène 3D » shown as a mesh): their meshes never
