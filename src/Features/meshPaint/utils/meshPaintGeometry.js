@@ -19,7 +19,9 @@ import { MESH_PAINT_PART_TYPES } from "../constants/meshPaintConstants.js";
 //   Curved LocalFace = { polygons, normal, curved: true, angleDeg } — a
 //     smooth surface: every polygon is ONE planar facet whose contour is CCW
 //     about ITS painted side (the winding is the side, facet by facet);
-//     `normal` is only indicative (area-weighted mean); angleDeg = the
+//     `normal` is only indicative (area-weighted mean); stopAtSplits: the
+//     surface was grown without crossing the edges drawn on a face (coplanar
+//     splits) and is re-grown the same way; angleDeg = the
 //     smoothing angle the surface was grown with.
 //   LocalEdge = { points: V[] } — 2 points (straight edge) or more (a planar
 //     curve; closed: first point repeated), with `angleDeg` when curved.
@@ -443,9 +445,14 @@ export function orientFaceLoops(localFace) {
     }
     const curved = { polygons, curved: true };
     const normal = getCurvedFaceNormal(curved) || AXIS_Z;
-    return Number.isFinite(localFace.angleDeg)
-      ? { ...curved, normal, angleDeg: localFace.angleDeg }
-      : { ...curved, normal };
+    return {
+      ...curved,
+      normal,
+      ...(Number.isFinite(localFace.angleDeg)
+        ? { angleDeg: localFace.angleDeg }
+        : {}),
+      ...(localFace.stopAtSplits ? { stopAtSplits: true } : {}),
+    };
   }
   let n = localFace?.normal ? normalize(localFace.normal) : null;
   if (!n || length(n) === 0) n = getFaceNewellNormal(localFace) || AXIS_Z;

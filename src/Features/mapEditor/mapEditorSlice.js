@@ -99,10 +99,9 @@ const mapEditorInitialState = {
   meshBrushEdgeAnnotationType: "POLYLINE",
   meshBrushStripOrientation: 1,
   // Face scope of the « Pinceau » in facet mode (3D): what one click on a
-  // face covers — "FACET" (the planar facet under the cursor, bounded by the
-  // edges drawn on the face), "SURFACE" (the facets around it folding by
-  // less than the « Sélection de face » angle: coplanar facets, a curved
-  // wall) or "ANNOTATION" (EVERY bare face of the host annotation at once,
+  // face covers — "FACET" (the surface under the cursor up to the edges
+  // added on it — coplanar splits —, facet seams of a curved surface
+  // crossed), "SURFACE" (the whole smooth surface, added edges crossed) or "ANNOTATION" (EVERY bare face of the host annotation at once,
   // one side per face, faces already painted left alone; a click on a face
   // carrying the armed template removes all of them — planPaintAllParts).
   // Drawing helper toggle ToggleFaceScope, see

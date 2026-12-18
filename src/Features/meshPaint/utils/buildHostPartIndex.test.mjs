@@ -383,3 +383,39 @@ test("probeNormalSide: outward, inward, undetermined", () => {
     0
   );
 });
+
+test("getSurfaces stopAtSplits: stops at coplanar splits, crosses facet seams", () => {
+  // Open sheet of two facets folding by 10° along the vertical seam x = 0,
+  // both cut by a horizontal line at z = 1: four faces.
+  const c = Math.cos((10 * Math.PI) / 180);
+  const s = Math.sin((10 * Math.PI) / 180);
+  const left = (z0, z1) => [
+    v(-2, 0, z0),
+    v(0, 0, z0),
+    v(0, 0, z1),
+    v(-2, 0, z1),
+  ];
+  const right = (z0, z1) => [
+    v(0, 0, z0),
+    v(2 * c, 2 * s, z0),
+    v(2 * c, 2 * s, z1),
+    v(0, 0, z1),
+  ];
+  const quads = [left(0, 1), left(1, 3), right(0, 1), right(1, 3)];
+  const exactFaces = quads.map((contour) => ({ contour, holes: [] }));
+  const triangles = quads.flatMap(([a, b, c2, d]) =>
+    [a, b, c2, a, c2, d].flatMap((p) => [p.x, p.y, p.z])
+  );
+  const index = buildHostPartIndex({ triangles, exactFaces });
+  assert.equal(index.islands.length, 4);
+  assert.equal(index.getSurfaces(25).surfaces.length, 1);
+  const bounded = index.getSurfaces(25, { stopAtSplits: true });
+  assert.equal(bounded.surfaces.length, 2);
+  const zOf = (i) => index.islands[i].centroid.z;
+  for (const surface of bounded.surfaces) {
+    assert.equal(surface.length, 2);
+    assert.equal(zOf(surface[0]) < 1, zOf(surface[1]) < 1);
+  }
+  // Below the seam's fold: every facet alone, either way.
+  assert.equal(index.getSurfaces(5, { stopAtSplits: true }).surfaces.length, 4);
+});

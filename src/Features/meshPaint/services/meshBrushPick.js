@@ -78,7 +78,9 @@ import { matchPaintPartToIndex } from "Features/meshPaint/utils/planPaintResync"
 //   ray. On a closed host the inner side is refused (ray parity on the host's
 //   solid triangles, 5 mm off the hit point). With smoothAngleDeg (the
 //   « Sélection de face » angle), the facet grows into the smooth surface
-//   around it (index.getSurfaces): a curved wall, a lathe, is ONE target.
+//   around it (index.getSurfaces): a curved wall, a lathe, is ONE target —
+//   with stopAtSplits (face scope « isolated »), up to the edges drawn on
+//   its faces.
 // - EDGE: feature edges of the hosts near the cursor (the chains of the host
 //   part index — T-junction repaired, merged into maximal straight edges,
 //   with the facets they border — chained into planar curves while they turn
@@ -348,7 +350,12 @@ export function createMeshBrushPicker(sceneManager) {
     return countSolidTriangles(host.root) > BRUSH_MAX_HOST_TRIANGLES;
   }
 
-  function pickHostFace(sceneHit, armedTemplateId, smoothAngleDeg) {
+  function pickHostFace(
+    sceneHit,
+    armedTemplateId,
+    smoothAngleDeg,
+    stopAtSplits
+  ) {
     const host = getHostContext(sceneHit.root);
     if (!host) return null;
     const refusal = getHostRefusal(host, armedTemplateId);
@@ -458,8 +465,10 @@ export function createMeshBrushPicker(sceneManager) {
       const grown = matchPaintPartToIndex(FACE, localFace, index, {
         allowFar: false,
         smoothAngleDeg,
+        stopAtSplits,
       });
       if (grown?.surfaceKey) {
+        // surfaceKey names the growth rule too (stopAtSplits).
         const key = `S:${host.hostId}:${data.hash}:${smoothAngleDeg}:${
           grown.surfaceKey
         }:${getClipKey(clip)}`;
@@ -669,11 +678,15 @@ export function createMeshBrushPicker(sceneManager) {
   /**
    * @param {{clientX: number, clientY: number}} event
    * @param {{partType: "FACE"|"EDGE", armedTemplateId: string|null,
-   *   smoothAngleDeg?: number, minFoldDeg?: number}} options -
+   *   smoothAngleDeg?: number, minFoldDeg?: number,
+   *   stopAtSplits?: boolean}} options -
    *   smoothAngleDeg: neighbors folding (facets) / turning (edges) by less
    *   are one surface / one curve; 0 = planar facets and straight edges
    *   only. minFoldDeg (edges): host edges folding by that angle or less —
    *   the facet seams of a curved surface — are not picked (0: all).
+   *   stopAtSplits (facets): the smooth surface never grows across an edge
+   *   drawn on a face (two coplanar facets): it stops at the added edges
+   *   only, the facet seams are still crossed.
    */
   function pick(
     event,
@@ -682,6 +695,7 @@ export function createMeshBrushPicker(sceneManager) {
       armedTemplateId = null,
       smoothAngleDeg = 0,
       minFoldDeg = 0,
+      stopAtSplits = false,
     } = {}
   ) {
     const smoothAngle = Math.max(0, Number(smoothAngleDeg) || 0);
@@ -710,7 +724,12 @@ export function createMeshBrushPicker(sceneManager) {
       if (!sceneHit) return null;
       if (sceneHit.kind === "MAILLE") return refused(PAINT_REFUSAL.OCCLUDED);
       if (sceneHit.kind === "SCENE") return pickSceneFace(sceneHit);
-      return pickHostFace(sceneHit, armedTemplateId, smoothAngle);
+      return pickHostFace(
+        sceneHit,
+        armedTemplateId,
+        smoothAngle,
+        Boolean(stopAtSplits)
+      );
     }
 
     if (partType !== EDGE) return null;

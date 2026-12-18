@@ -229,9 +229,13 @@ function matchPlanarFace(local, index, allowFar) {
 // The smooth surfaces (index.getSurfaces at angleDeg) holding the seed
 // islands, as ONE curved face: each surface is turned so that its seed
 // island faces the seed's `normal`.
-function buildSurfaceFace(index, seeds, angleDeg) {
-  const { surfaces, surfaceOfIsland, flipOfIsland } =
-    index.getSurfaces(angleDeg);
+// stopAtSplits: the surfaces stop at the edges drawn on a face (coplanar
+// splits); the face remembers it (`stopAtSplits`), like its angle.
+function buildSurfaceFace(index, seeds, angleDeg, stopAtSplits = false) {
+  const { surfaces, surfaceOfIsland, flipOfIsland } = index.getSurfaces(
+    angleDeg,
+    { stopAtSplits }
+  );
   const seedBySurface = new Map();
   for (const seed of seeds) {
     const id = surfaceOfIsland[seed.island];
@@ -255,8 +259,15 @@ function buildSurfaceFace(index, seeds, angleDeg) {
   }
   return {
     count,
-    key: ids.map((id, k) => `${id}${flips[k]}`).join(","),
-    face: orientFaceLoops({ polygons, curved: true, angleDeg }),
+    key: `${stopAtSplits ? "X:" : ""}${ids
+      .map((id, k) => `${id}${flips[k]}`)
+      .join(",")}`,
+    face: orientFaceLoops({
+      polygons,
+      curved: true,
+      angleDeg,
+      ...(stopAtSplits ? { stopAtSplits: true } : {}),
+    }),
   };
 }
 
@@ -279,21 +290,27 @@ function matchCurvedFace(local, index, allowFar) {
     }
   }
   if (!seeds.length) return null;
-  const grown = buildSurfaceFace(index, seeds, local.angleDeg ?? 0);
+  const grown = buildSurfaceFace(
+    index,
+    seeds,
+    local.angleDeg ?? 0,
+    Boolean(local.stopAtSplits)
+  );
   if (!grown.face.polygons.length) return null;
   return { geometry: grown.face, stage, surfaceKey: grown.key };
 }
 
 // smoothAngleDeg (the pick): a planar face found on the host grows into the
 // smooth surface around it, when there is one.
-function matchFace(local, index, allowFar, smoothAngleDeg) {
+function matchFace(local, index, allowFar, smoothAngleDeg, stopAtSplits) {
   if (isCurvedFace(local)) return matchCurvedFace(local, index, allowFar);
   const match = matchPlanarFace(local, index, allowFar);
   if (!match || !(smoothAngleDeg > 0)) return match;
   const grown = buildSurfaceFace(
     index,
     match.indexes.map((island) => ({ island, normal: local.normal })),
-    smoothAngleDeg
+    smoothAngleDeg,
+    Boolean(stopAtSplits)
   );
   if (grown.count <= match.indexes.length) return match;
   return { geometry: grown.face, stage: match.stage, surfaceKey: grown.key };
@@ -506,7 +523,9 @@ function matchStraightEdge(local, index, allowFar) {
  * `sides`, keep them in the stored row (localGeometryToPaint does).
  * smoothAngleDeg (the pick of a FACE): the planar facet found grows into the
  * host's smooth surface around it (a curved LocalFace, with `surfaceKey`
- * naming it) when its neighbors fold by less than that angle.
+ * naming it) when its neighbors fold by less than that angle — with
+ * stopAtSplits, never across an edge drawn on a face (coplanar split); the
+ * grown face carries `stopAtSplits`, so its re-sync grows it the same way.
  *
  * @returns {{geometry: LocalFace|LocalEdge, stage: 1|2|3,
  *   surfaceKey?: string} | null}
@@ -515,11 +534,11 @@ export function matchPaintPartToIndex(
   partType,
   localGeometry,
   index,
-  { allowFar = true, smoothAngleDeg = 0 } = {}
+  { allowFar = true, smoothAngleDeg = 0, stopAtSplits = false } = {}
 ) {
   if (!localGeometry || !index) return null;
   return isFace(partType)
-    ? matchFace(localGeometry, index, allowFar, smoothAngleDeg)
+    ? matchFace(localGeometry, index, allowFar, smoothAngleDeg, stopAtSplits)
     : matchEdge(localGeometry, index, allowFar);
 }
 

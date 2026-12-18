@@ -16,7 +16,7 @@ import {
 // STORED (row.geometry):
 //   FACE { polygons: [{ contour: P[], holes: P[][] }], normal: [x, y, z] }
 //   FACE, curved surface { vertices: P[], facets: [[contour, …holes], …],
-//     angleDeg } — an indexed mesh of planar facets: every loop is an array
+//     angleDeg, stopAtSplits? } — an indexed mesh of planar facets: every loop is an array
 //     of indices into `vertices` (shared vertices stored once). No normal:
 //     each contour is wound CCW seen from the painted side. angleDeg = the
 //     smoothing angle the surface was grown with (the re-sync re-grows it
@@ -46,10 +46,14 @@ const isFace = (partType) => partType === MESH_PAINT_PART_TYPES.FACE;
 // Shared vertices of a curved surface are stored once (codebase-wide weld).
 const VERTEX_WELD_M = 1e-4;
 
-const withAngle = (target, source) =>
-  Number.isFinite(source?.angleDeg)
-    ? { ...target, angleDeg: source.angleDeg }
-    : target;
+// Growth rule of a curved surface / curve, kept through both conversions:
+// its angle and, for a surface stopped at the edges drawn on a face,
+// `stopAtSplits`.
+const withAngle = (target, source) => ({
+  ...target,
+  ...(Number.isFinite(source?.angleDeg) ? { angleDeg: source.angleDeg } : {}),
+  ...(source?.stopAtSplits ? { stopAtSplits: true } : {}),
+});
 
 const toArrayPoint = (p) => (Array.isArray(p) ? p : [p?.x, p?.y, p?.z]);
 const toVector = (n) =>
