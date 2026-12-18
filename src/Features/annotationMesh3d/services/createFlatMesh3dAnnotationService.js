@@ -19,7 +19,8 @@ import createMesh3dAnnotationFromLocalMeshService from "./createMesh3dAnnotation
 // draft of the "Dessin" tool (the sheet belongs to the base map + `scopeId`
 // only). vertices: drawn world points [{x, y, z, baseMapId?}].
 // preferredBaseMapId: the base map selected in 2D, host of the sheet when
-// the vertices carry none (resolveHostBaseMap). `editor` is optional: without
+// the vertices carry none, or whatever they carry with
+// `preferSelectedBaseMap` (resolveHostBaseMap). `editor` is optional: without
 // the live scene (the clone flow in the 2D editor) the vertices are expressed
 // in the host's local frame from its stored pose, and the face is not
 // oriented toward a camera. Returns the created annotation, or null.
@@ -34,12 +35,18 @@ export default async function createFlatMesh3dAnnotationService({
   layerId,
   createAnnotationFn,
   preferredBaseMapId = null,
+  preferSelectedBaseMap = false,
 }) {
   const isTemplateless =
     Boolean(draftProps?.isTemplateless) && !draftProps?.annotationTemplateId;
   if (!isTemplateless && !draftProps?.annotationTemplateId) return null;
 
-  const host = resolveHostBaseMap({ vertices, baseMaps, preferredBaseMapId });
+  const host = resolveHostBaseMap({
+    vertices,
+    baseMaps,
+    preferredBaseMapId,
+    preferSelectedBaseMap,
+  });
   const sceneManager = editor?.sceneManager;
   const group = host ? sceneManager?.imagesManager?.getGroup?.(host.id) : null;
   const metrics = getBaseMapForRender(host);

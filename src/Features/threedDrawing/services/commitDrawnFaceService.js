@@ -62,6 +62,8 @@ export const FACE_COMMIT_NO_2D_ENCODING = "NO_2D_ENCODING";
 //     plan encoding (NO_2D_ENCODING)
 //   - preferredBaseMapId: the base map selected in 2D — hosts the face when
 //     its vertices carry no base map (resolveHostBaseMap)
+//   - preferSelectedBaseMap: that base map hosts the face even when its
+//     vertices were clicked on another plan (the drawing tool)
 //   - ignoreTemplateHeight: a PARALLEL face stays flat (height 0) instead of
 //     taking the template's extrusion height (a painted face is a coating)
 //   - extraFields: spread last on the annotation (provenance markers…)
@@ -94,6 +96,7 @@ export async function commitDrawnFace({
   createAnnotationFn = null,
   holes = [],
   preferredBaseMapId = null,
+  preferSelectedBaseMap = false,
   ignoreTemplateHeight = false,
   extraFields = null,
   checkBeforeCommit = null,
@@ -128,6 +131,7 @@ export async function commitDrawnFace({
     vertices: cornersInOrder,
     baseMaps,
     preferredBaseMapId,
+    preferSelectedBaseMap,
   });
   if (!host)
     return abort("no host base map (projection failed on every base map)");

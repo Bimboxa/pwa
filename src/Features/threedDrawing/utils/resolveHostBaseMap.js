@@ -1,6 +1,6 @@
-import worldToBaseMapNormalized from "Features/baseMaps/js/worldToBaseMapNormalized";
+import worldToBaseMapNormalized from "../../baseMaps/js/worldToBaseMapNormalized.js";
 
-import pickHostBaseMap from "./pickHostBaseMap";
+import pickHostBaseMap from "./pickHostBaseMap.js";
 
 // Host base map of a shape drawn in 3D, in order:
 //   1. a base map carried unanimously by the drawn vertices (PLANE / scan
@@ -14,14 +14,36 @@ import pickHostBaseMap from "./pickHostBaseMap";
 //      it re-hosted a face drawn 2 m above the selected plan on an upper
 //      floor's plan, where nothing showed on the plan being edited.
 //
+// `preferSelectedBaseMap` swaps 1 and 2 (the shapes of the drawing tool:
+// line, surface, rectangle, band): the selected base map hosts the shape
+// whatever plan the points were clicked on — a profile drawn on a section
+// plane shown as a drawing aid belongs to the plan being edited, with its
+// altitudes, not to the section. The carried base map only decides when no
+// base map is selected. Drawing on another plan = selecting it first.
+//
 // vertices: [{x, y, z, baseMapId?}] in world space. Returns a base map of
 // `baseMaps` or null.
 export default function resolveHostBaseMap({
   vertices,
   baseMaps,
   preferredBaseMapId = null,
+  preferSelectedBaseMap = false,
 }) {
   if (!vertices?.length || !baseMaps?.length) return null;
+
+  const getPreferred = () => {
+    if (!preferredBaseMapId) return null;
+    const preferred = baseMaps.find((b) => b.id === preferredBaseMapId) ?? null;
+    return preferred &&
+      vertices.every((v) => worldToBaseMapNormalized(v, preferred))
+      ? preferred
+      : null;
+  };
+
+  if (preferSelectedBaseMap) {
+    const preferred = getPreferred();
+    if (preferred) return preferred;
+  }
 
   const carriedIds = new Set(vertices.map((v) => v.baseMapId).filter(Boolean));
   if (carriedIds.size === 1) {
@@ -30,15 +52,8 @@ export default function resolveHostBaseMap({
     if (carried) return carried;
   }
 
-  if (preferredBaseMapId) {
-    const preferred = baseMaps.find((b) => b.id === preferredBaseMapId) ?? null;
-    if (
-      preferred &&
-      vertices.every((v) => worldToBaseMapNormalized(v, preferred))
-    ) {
-      return preferred;
-    }
-  }
+  const preferred = getPreferred();
+  if (preferred) return preferred;
 
   return pickHostBaseMap(vertices, baseMaps);
 }

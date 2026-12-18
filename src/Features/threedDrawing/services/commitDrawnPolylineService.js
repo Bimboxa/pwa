@@ -49,7 +49,9 @@ const OFFSET_EPS_M = 5e-3; // 5 mm — parallel-to-plane tolerance
 // Inputs mirror commitDrawnFaceService; `verticesInOrder` items are
 // {x, y, z, baseMapId?, type?} — a unanimous carried baseMapId wins, then the
 // base map selected in 2D (`preferredBaseMapId`), then the centroid
-// heuristic (resolveHostBaseMap).
+// heuristic (resolveHostBaseMap); with `preferSelectedBaseMap` the selected
+// base map comes first (a profile drawn on a section plane is stored on the
+// plan being edited, each vertex with its altitude).
 //
 // Templateless draft (3D "Dessin" tool, `templateProps.isTemplateless`
 // without annotationTemplateId): the annotation belongs to the base map +
@@ -75,6 +77,9 @@ export async function commitDrawnPolyline({
   scopeId = null,
   // The base map selected in 2D (resolveHostBaseMap).
   preferredBaseMapId = null,
+  // The selected base map hosts the line even when its points were clicked
+  // on another plan (the drawing tool — see resolveHostBaseMap).
+  preferSelectedBaseMap = false,
   // See commitDrawnFace: a painted edge stays a flat line (no template
   // extrusion height); extraFields are spread last (provenance markers…).
   ignoreTemplateHeight = false,
@@ -112,6 +117,7 @@ export async function commitDrawnPolyline({
     vertices: verticesInOrder,
     baseMaps,
     preferredBaseMapId,
+    preferSelectedBaseMap,
   });
   if (!host)
     return abort("no host base map (projection failed on every base map)");
