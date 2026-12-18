@@ -181,7 +181,9 @@ shadow frustum fit (`RenderModeManager`, base map groups contribute their
 swap (`applyAnnotationMaterialState`), vertex snap index (`useVertexSnap`),
 section contours (`SectionContourManager`), scene export
 (`buildExportScene`), 3D lasso (`MainThreedEditor`). It is cut by the
-clipping planes (`ClippingManager._applyMaterials` traverses the group).
+clipping planes (`ClippingManager._applyMaterials` traverses the group):
+the global plane and the base maps used as clipping planes
+(`setBaseMapClips`), like the annotations.
 
 « Distance de vue max » (`constants/viewDistances.js`) in `AUTO` widens the
 range to 3× the diagonal of the largest zone of the loaded scan base maps.
@@ -268,6 +270,9 @@ scene3d: {
     without host annotation (`target.sceneHost`) — it always becomes an
     annotation of the base map (2D if the plan can hold it, else an
     annotation mesh), see `src/Features/meshPaint/README.md`.
+    With a « Sélection de face » angle the facet grows into the smooth
+    surface around it (`getFaceRegion` at that angle, one curved face),
+    which becomes an annotation mesh.
 - **Not available** on a GLB scene: geometry clip by the zone, height map
   (2D altimetry, walk ground, Prompt IA relief — the stores answer
   `MISSING`), drawing lines on the surface (`intersectScene3d` has no pick
