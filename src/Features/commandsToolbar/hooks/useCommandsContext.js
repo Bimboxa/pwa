@@ -10,7 +10,10 @@ import {
 import { selectSelectedTraceBaseMapId } from "Features/baseMapTraces/baseMapTracesSlice";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
-import { selectShowSectionMarks } from "Features/popperMapListings/popperMapListingsSlice";
+import {
+  selectShowOffsetZones,
+  selectShowSectionMarks,
+} from "Features/popperMapListings/popperMapListingsSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
@@ -150,6 +153,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
   );
   // « Afficher les traits de coupe » (TOGGLE_SECTION_LINES).
   const showSectionMarks = useSelector(selectShowSectionMarks);
+  // « Afficher les zones décalées » (TOGGLE_OFFSET_ZONES).
+  const showOffsetZones = useSelector(selectShowOffsetZones);
   // « + fond de plan » of a section mark armed (Features/baseMapLinks).
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
@@ -389,6 +394,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       showSectionMarks,
+      showOffsetZones,
       blankBaseMapPlacementActive,
       revolveActive,
       rotateBaseMapModeActive,
@@ -472,6 +478,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       showSectionMarks,
+      showOffsetZones,
       blankBaseMapPlacementActive,
       revolveActive,
       rotateBaseMapModeActive,

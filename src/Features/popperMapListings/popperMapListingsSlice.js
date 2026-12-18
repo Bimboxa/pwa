@@ -88,6 +88,11 @@ const popperMapListingsSlice = createSlice({
     // Dessin modules, 2D and 3D. Arming a section line tool turns it back
     // on (startBaseMapLinkTools).
     showSectionMarks: true,
+    // « Afficher les zones décalées » command (TOGGLE_OFFSET_ZONES): the
+    // outlines of the offset zones are rendered in the Fonds de plan and
+    // Dessin modules, 2D and 3D. Arming the offset zone tool turns it back
+    // on (startOffsetZoneTools).
+    showOffsetZones: true,
     // « Gabarits » toggle of the commands toolbar (ButtonToggleTemplatesPopper):
     // the popper is not rendered any more. The helpers that replace it (drawing
     // helper, paste, subtract...) still show. Not persisted: a reload brings
@@ -100,6 +105,9 @@ const popperMapListingsSlice = createSlice({
     },
     setShowSectionMarks(state, action) {
       state.showSectionMarks = Boolean(action.payload);
+    },
+    setShowOffsetZones(state, action) {
+      state.showOffsetZones = Boolean(action.payload);
     },
     setCompact(state, action) {
       state.compact = Boolean(action.payload);
@@ -184,6 +192,7 @@ export const {
   setBaseMapsListDetached,
   setCompact,
   setShowSectionMarks,
+  setShowOffsetZones,
   setPopperHidden,
 } = popperMapListingsSlice.actions;
 
@@ -192,5 +201,8 @@ export const selectPopperHidden = (state) =>
 
 export const selectShowSectionMarks = (state) =>
   state.popperMapListings.showSectionMarks !== false;
+
+export const selectShowOffsetZones = (state) =>
+  state.popperMapListings.showOffsetZones !== false;
 
 export default popperMapListingsSlice.reducer;

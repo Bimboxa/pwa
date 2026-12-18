@@ -1,4 +1,4 @@
-import IconOffsetZone from "Features/icons/IconOffsetZone";
+import IconDrawOffsetZone from "Features/icons/IconDrawOffsetZone";
 import { OFFSET_ZONE_MODULE_KEYS } from "Features/offsetZones/utils/offsetZonePredicates";
 import {
   startDrawOffsetZone,
@@ -23,7 +23,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Dessiner une zone décalée",
-  Icon: IconOffsetZone,
+  Icon: IconDrawOffsetZone,
   editors: [EDITOR_2D],
   getState(ctx) {
     if (!OFFSET_ZONE_MODULE_KEYS.includes(ctx.viewerKey)) {

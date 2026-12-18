@@ -125,7 +125,8 @@ and shown / selectable in the Fonds de plan and Dessin modules, 2D and 3D
 a section line tool is armed) is on. The red traces of the vertical base maps
 are a separate matter: they are only drawn while « Vue de l'élévation »
 (`TOGGLE_ELEVATION_VIEW`, `baseMapTraces.elevationViewPinned`) is on; the
-offset zones are always shown. The base maps list has no eye row for any of
+outlines of the offset zones follow « Afficher les zones décalées »
+(`TOGGLE_OFFSET_ZONES`, `popperMapListings.showOffsetZones`, same rules). The base maps list has no eye row for any of
 these any more. It is **not** gated by `getDrawToolsGate` (that module forces the
 SELECT interaction mode for its listings popper). The mark is then located
 on a vertical base map from the « Traits de coupe » section of the listings

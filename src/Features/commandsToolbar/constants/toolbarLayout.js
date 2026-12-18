@@ -93,7 +93,7 @@ const SECTION_LINES_SECTION = {
 const OFFSET_ZONES_SECTION = {
   key: "OFFSET_ZONES",
   label: "Zones décalées",
-  entries: ["DRAW_OFFSET_ZONE"],
+  entries: ["DRAW_OFFSET_ZONE", "TOGGLE_OFFSET_ZONES"],
 };
 
 // « Nouveau gabarit » — head of the toolbar, glued to the templates popper

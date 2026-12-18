@@ -425,7 +425,10 @@ import { selectLayersMode } from "Features/scopeConfig/utils/scopeConfigSelector
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 import { getLayersAsync } from "Features/layers/utils/layersMode";
 import selectSoloWorkPackageId from "Features/businessObjects/utils/selectSoloWorkPackageId";
-import { selectShowSectionMarks } from "Features/popperMapListings/popperMapListingsSlice";
+import {
+  selectShowOffsetZones,
+  selectShowSectionMarks,
+} from "Features/popperMapListings/popperMapListingsSlice";
 import useWorkPackageSoloAnnotationIdSet from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
 import useWorkPackagePlayStatus from "Features/planning/hooks/useWorkPackagePlayStatus";
 import { PLAY_STATUS } from "Features/planning/utils/getWorkPackagePlayStatusById";
@@ -987,7 +990,8 @@ export default function useAnnotationsV2(options) {
     );
     // Fonds de plan and Dessin modules: the only ones that render the
     // section marks (while « Afficher les traits de coupe » is on,
-    // TOGGLE_SECTION_LINES) and the offset zones (always shown there).
+    // TOGGLE_SECTION_LINES) and the offset zones (while « Afficher les
+    // zones décalées » is on, TOGGLE_OFFSET_ZONES).
     const isSectionLinesModule = useSelector(
       (s) =>
         s.viewers.selectedViewerKey === "BASE_MAPS" ||
@@ -996,7 +1000,9 @@ export default function useAnnotationsV2(options) {
     const showSectionMarks = useSelector(selectShowSectionMarks);
     const showBaseMapLinks =
       includeBaseMapLinks && isSectionLinesModule && showSectionMarks;
-    const showOffsetZones = includeBaseMapLinks && isSectionLinesModule;
+    const showOffsetZonesOption = useSelector(selectShowOffsetZones);
+    const showOffsetZones =
+      includeBaseMapLinks && isSectionLinesModule && showOffsetZonesOption;
     // eye of the orphan annotations (« Annot. sans gabarit » row)
     const hideOrphans = useSelector((s) =>
       selectHiddenAnnotationTemplateIdSet(s).has(ORPHAN_TEMPLATE_ID)
@@ -1402,7 +1408,7 @@ export default function useAnnotationsV2(options) {
       if (!showBaseMapLinks) {
         _annotations = _annotations.filter((a) => !isBaseMapLinkAnnotation(a));
       }
-      // Offset zones (Features/offsetZones): same modules, no switch.
+      // Offset zones (Features/offsetZones): same modules, own switch.
       if (!showOffsetZones) {
         _annotations = _annotations.filter((a) => !isOffsetZone(a));
       }

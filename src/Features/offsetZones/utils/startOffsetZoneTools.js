@@ -4,6 +4,8 @@ import {
   setSmartDetectEnabled,
 } from "Features/mapEditor/mapEditorSlice";
 
+import { setShowOffsetZones } from "Features/popperMapListings/popperMapListingsSlice";
+
 import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools.jsx";
 
 import { OFFSET_ZONE_COLOR } from "./offsetZonePredicates";
@@ -36,6 +38,9 @@ export function buildOffsetZoneDraft() {
 export function startDrawOffsetZone(dispatch) {
   const tool = getDrawingToolByKey(TOOL_KEY);
   if (!tool) return;
+  // A zone drawn while « Afficher les zones décalées » is off would vanish
+  // at commit: the tool turns it back on.
+  dispatch(setShowOffsetZones(true));
   dispatch(setNewAnnotation(buildOffsetZoneDraft()));
   dispatch(setEnabledDrawingMode(tool.drawingMode ?? tool.key));
   // The zone is a mask of the image: never glued on the detected segments.
