@@ -7,6 +7,7 @@ import { selectSubtractPickAnnotationId } from "Features/mapEditor/utils/subtrac
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import { isLetterClaimed } from "Features/commandsToolbar/utils/hotkeyClaims";
 import isKeydownInsidePopup from "Features/commandsToolbar/utils/isKeydownInsidePopup";
 
@@ -78,6 +79,8 @@ export default function useRightPanelToolHotkeys() {
       if (selectIsBlankBaseMapPlacementActive(s)) return;
       // « Révolution » too (X / Y / Z / A / R).
       if (selectIsRevolveActive(s)) return;
+      // « Ouverture rectangulaire » too (L / H / P / R / N / A).
+      if (selectIsRectOpeningActive(s)) return;
       // A draw / paste / subtract owns its own letters (e.g. "B" = STRIP).
       if (s.mapEditor.enabledDrawingMode) return;
       if (s.mapEditor.pasteClipboard || selectSubtractPickAnnotationId(s))

@@ -16,6 +16,7 @@ import {
 } from "Features/popperMapListings/popperMapListingsSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import { selectReferencePointPlacementActive } from "Features/referencePoints/utils/referencePointPlacement";
 import { selectBaseMapPointHeightPickingActive } from "Features/baseMapPointHeight/utils/baseMapPointHeightPicking";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
@@ -165,6 +166,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
   );
   // « Révolution » command (Features/threedRevolve).
   const revolveActive = useSelector(selectIsRevolveActive);
+  // « Ouverture rectangulaire » command (Features/threedRectOpening).
+  const rectOpeningActive = useSelector(selectIsRectOpeningActive);
   const moveBaseMapModeActive = useSelector(
     (s) => s.threedEditor.moveBaseMapMode.active
   );
@@ -397,6 +400,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       showOffsetZones,
       blankBaseMapPlacementActive,
       revolveActive,
+      rectOpeningActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       axesPlacementBlockId,
@@ -481,6 +485,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       showOffsetZones,
       blankBaseMapPlacementActive,
       revolveActive,
+      rectOpeningActive,
       rotateBaseMapModeActive,
       axesPlacementModeActive,
       axesPlacementBlockId,

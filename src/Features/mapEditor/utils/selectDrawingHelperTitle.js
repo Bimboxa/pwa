@@ -17,6 +17,7 @@ import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sec
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import {
   isBaseMapLinkDraft,
   isBaseMapLinkLocateDraft,
@@ -44,6 +45,8 @@ export default function selectDrawingHelperTitle(s) {
   if (selectIsBlankBaseMapPlacementActive(s)) return "Nouveau fond de plan";
   // « Révolution » command (3D editor).
   if (selectIsRevolveActive(s)) return "Révolution";
+  // « Ouverture rectangulaire » command (3D editor).
+  if (selectIsRectOpeningActive(s)) return "Ouverture rectangulaire";
   // « Déplacer » on an offset zone (3D editor).
   if (selectOffsetZoneMoveActive(s)) return "Déplacer la zone";
   if (s.mapEditor.enabledDrawingMode === CHANGE_STYLE_MODE) {

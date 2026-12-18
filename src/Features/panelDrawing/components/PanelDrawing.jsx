@@ -44,6 +44,7 @@ import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/bl
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectDuplicatesDetectionActive } from "Features/duplicatesDetection/duplicatesDetectionSlice";
 
@@ -84,6 +85,8 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
   );
   // « Révolution » command (Features/threedRevolve).
   const revolveActive = useSelector(selectIsRevolveActive);
+  // « Ouverture rectangulaire » command (Features/threedRectOpening).
+  const rectOpeningActive = useSelector(selectIsRectOpeningActive);
   const referencePointPlacementThreedActive = useSelector(
     selectIsReferencePointPlacementThreedActive
   );
@@ -376,6 +379,7 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
           offsetZoneMoveActive ||
           blankBaseMapPlacementActive ||
           revolveActive ||
+          rectOpeningActive ||
           referencePointPlacementThreedActive ||
           blockLocalFramePlacementActive) &&
         helpersDocked ? (

@@ -234,6 +234,7 @@ const DEFAULT_SECTIONS = [
         commandKeys: ["SUBTRACT", "SUBTRACT_FROM"],
       },
       "HOLLOW_OUT",
+      "RECT_OPENING",
     ],
   },
   // faces (3D editor) + the profile sweep along a line (2D / 3D) + the
