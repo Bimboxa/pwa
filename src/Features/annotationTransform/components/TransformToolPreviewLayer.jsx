@@ -5,6 +5,7 @@ import TransientAnnotationLayer from "Features/mapEditorGeneric/components/Trans
 import {
   endTransformCommit,
   getTransformCopyCount,
+  getTransformRotateStepDeg,
   useTransformSession,
 } from "../services/transformSessionStore";
 import { getPivotBbox } from "../utils/getTransformPointUpdates";
@@ -57,16 +58,20 @@ export default function TransformToolPreviewLayer({
 
   const isRotate = kind === "ROTATE";
   const rotating = isRotate && Boolean(reference);
+  const showCarried = !isRotate || rotating;
+  const copyCount = showCarried ? getTransformCopyCount(session) : 0;
+  // ROTATE with copies: copy i sits at i × the step — the current angle
+  // (`*N`) or its share of the total sweep (`/N`).
+  const stepDeg =
+    isRotate && copyCount > 0 ? getTransformRotateStepDeg(session) : angleDeg;
   const deltaPos = isRotate
-    ? { x: angleDeg, y: 0 }
+    ? { x: stepDeg, y: 0 }
     : {
         x: (cursor?.x ?? anchor.x) - anchor.x,
         y: (cursor?.y ?? anchor.y) - anchor.y,
       };
   const partType = isRotate ? "ROTATE" : null;
   const wrapperBbox = isRotate ? getPivotBbox(anchor) : undefined;
-  const showCarried = !isRotate || rotating;
-  const copyCount = showCarried ? getTransformCopyCount(session) : 0;
   // Poses to draw: one per copy, or the single moved / turned pose.
   const poses =
     copyCount > 0
@@ -82,8 +87,8 @@ export default function TransformToolPreviewLayer({
   const px = (n) => n / k;
 
   // ROTATE: the current axis has the reference axis' length, turned by the
-  // current angle (the 1st copy's); the other copies get a thinner guide at
-  // i × the angle.
+  // current angle; the copies that do not sit on it get a thinner guide at
+  // i × the step.
   const axisEndAt = (deg) => {
     const rx = reference.x - anchor.x;
     const ry = reference.y - anchor.y;
@@ -98,7 +103,9 @@ export default function TransformToolPreviewLayer({
   if (rotating) {
     currentEnd = axisEndAt(angleDeg);
     copyAxisEnds = poses
-      .filter((pose) => pose.index > 1)
+      .filter(
+        (pose) => pose.index > 0 && Math.abs(pose.deltaPos.x - angleDeg) > 1e-9
+      )
       .map((pose) => ({ index: pose.index, end: axisEndAt(pose.deltaPos.x) }));
   }
 

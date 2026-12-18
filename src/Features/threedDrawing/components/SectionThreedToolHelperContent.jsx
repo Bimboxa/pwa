@@ -28,7 +28,10 @@ import {
   replayMoveOverlay,
 } from "Features/threedAnnotationMove/services/moveAnnotationSessionStore";
 import getVertexOffsetFieldLabel from "Features/threedVertexOffset/utils/getVertexOffsetFieldLabel";
-import { parseCopyCount } from "Features/annotationTransform/utils/copyBuffer";
+import {
+  parseCopyCount,
+  parseCopyDivide,
+} from "Features/annotationTransform/utils/copyBuffer";
 
 import SectionThreedAxisLockHelper from "./SectionThreedAxisLockHelper";
 
@@ -278,6 +281,7 @@ export default function SectionThreedToolHelperContent({ tool }) {
         carriedCount: rotateCarriedCount,
         referenceSet,
         copyCount: parseCopyCount(angleBuffer),
+        divide: parseCopyDivide(angleBuffer),
       })}
       shortcuts={ROTATE_TOOL_SHORTCUTS}
     >

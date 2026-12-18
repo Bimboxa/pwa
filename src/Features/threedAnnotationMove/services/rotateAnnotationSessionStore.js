@@ -15,6 +15,9 @@ let lastSnap = null;
 //   refPoint: Vector3 | null,    // 2nd click: point fixing the reference axis
 //   refBearing: number | null,   // reference bearing in LOCAL XY (rad)
 //   currentPhi: number,          // live rotation angle (rad, local +Z)
+//   mousePhiDeg: number | null,  // mouse-driven angle (deg) unwrapped across
+//                                // the half turn; currentPhi is its clamp to
+//                                // a full turn (unwrapMouseAngleDeg)
 //   angleBuffer: "",             // typed `<angle>[*<copies>]` ("45*3",
 //                                // degrees — see annotationTransform/utils/
 //                                // copyBuffer)

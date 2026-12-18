@@ -34,6 +34,7 @@ import setRotateAngleBufferService from "../services/setRotateAngleBufferService
 import {
   disposeCopyGhosts,
   getGrabCopyCount,
+  getGrabRotateStepPhi,
   holdCopyGhostsUntilBuilt,
   poseCopyGhostsRotated,
 } from "../services/moveCopyGhostsThreed";
@@ -49,7 +50,7 @@ const DRAG_THRESHOLD_PX = 4;
 
 // Characters accepted by the typed `<angle>[*<copies>]` buffer (degrees;
 // appendToRotateBuffer validates the grammar).
-const ANGLE_BUFFER_CHAR_RE = /^[0-9.,*-]$/;
+const ANGLE_BUFFER_CHAR_RE = /^[0-9.,*/-]$/;
 
 // Same guard as the 2D hotkeys: never steal keystrokes from a real field.
 const isEditableTarget = (el) => {
@@ -357,6 +358,7 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
       grab.refPoint = target.position.clone();
       grab.refBearing = Math.atan2(dy, dx);
       grab.currentPhi = 0;
+      grab.mousePhiDeg = 0;
       // The rotation phase starts: resync the targets with what is visible
       // now (the carried roots are still at their start pose).
       refreshRotateAnnotationGrabTargets(editor, grab);
@@ -381,6 +383,9 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
         return;
       }
       poseCopyGhostsRotated(grab, phi);
+      // Copy i is written at i × the step: `phi` itself (`*N`) or its share
+      // of the total sweep (`/N`). Read before the grab is cleared.
+      const stepPhi = getGrabRotateStepPhi(grab, phi);
       const ghostsHolder = { ghosts: grab.ghosts };
       grab.ghosts = [];
       clearRotateAnnotationGrab();
@@ -395,7 +400,7 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
             editor,
             annotationId: grab.annotationIds[0],
             baseMap: getBaseMapRow(grab.baseMapId),
-            transform: { kind: "ROTATE", pivot: grab.pivotLocal, phi },
+            transform: { kind: "ROTATE", pivot: grab.pivotLocal, phi: stepPhi },
             count,
             dispatch,
           });
@@ -412,7 +417,7 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
                 x: imageWidth / 2 + grab.pivotLocal.x / meterByPx,
                 y: imageHeight / 2 - grab.pivotLocal.y / meterByPx,
               },
-              angleDeg: (-phi * 180) / Math.PI,
+              angleDeg: (-stepPhi * 180) / Math.PI,
             },
             count,
             imageSize: { width: imageWidth, height: imageHeight },

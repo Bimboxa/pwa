@@ -11,6 +11,7 @@ import {
   formatMoveBadge,
   formatMoveLengthBuffer,
   formatRotateBadge,
+  parseCopyDivide,
 } from "../utils/copyBuffer";
 import { formatUserAngle } from "../utils/rotateAngle";
 
@@ -91,6 +92,7 @@ export default function TransformToolBadge({
       text = formatRotateBadge({
         angleLabel: typed ? `${typed}°` : formatUserAngle(angleDeg),
         count: copyCount,
+        divide: parseCopyDivide(session.angleBuffer),
       });
       locked = typed !== "";
     }

@@ -20,8 +20,13 @@ import intersectBaseMapPlane from "Features/threedBaseMapMove/utils/intersectBas
 import {
   formatAngleValueBuffer,
   formatRotateBadge,
+  parseCopyDivide,
   parseTypedAngleDeg,
 } from "Features/annotationTransform/utils/copyBuffer";
+import {
+  clampMouseAngleDeg,
+  unwrapMouseAngleDeg,
+} from "Features/annotationTransform/utils/rotateAngle";
 
 import applyRotateAnnotationsPose from "../utils/applyRotateAnnotationsPose";
 import { getGrabCopyCount } from "../services/moveCopyGhostsThreed";
@@ -192,6 +197,7 @@ export default function RotateAnnotationOverlayThreed() {
             ? `${typed}°`
             : `${((phi * 180) / Math.PI).toFixed(1)}°`,
           count: getGrabCopyCount(grab),
+          divide: parseCopyDivide(grab?.angleBuffer ?? ""),
         }),
         locked: typed !== "",
       });
@@ -563,6 +569,8 @@ export default function RotateAnnotationOverlayThreed() {
       const typedDeg = parseTypedAngleDeg(grab.angleBuffer);
       const typedPhi = typedDeg == null ? null : (typedDeg * Math.PI) / 180;
       if (typedPhi != null) {
+        // The mouse starts afresh when the typed angle is erased.
+        grab.mousePhiDeg = null;
         applyRotateAnnotationsPose(editor, grab, typedPhi);
         const endScreen = toScreen(
           pointAtBearing(group, grab, grab.refBearing + typedPhi, refRadius),
@@ -583,10 +591,16 @@ export default function RotateAnnotationOverlayThreed() {
         const dy = targetLocal.y - grab.pivotLocal.y;
         // Degenerate cursor on the pivot: keep the current angle.
         if (Math.hypot(dx, dy) > 1e-6) {
+          // Continuous across the half turn, held on the full turn (same
+          // rule as the 2D tool).
+          const rawDeg =
+            (normalizeAngle(Math.atan2(dy, dx) - grab.refBearing) * 180) /
+            Math.PI;
+          grab.mousePhiDeg = unwrapMouseAngleDeg(rawDeg, grab.mousePhiDeg);
           applyRotateAnnotationsPose(
             editor,
             grab,
-            normalizeAngle(Math.atan2(dy, dx) - grab.refBearing)
+            (clampMouseAngleDeg(grab.mousePhiDeg) * Math.PI) / 180
           );
         }
       }

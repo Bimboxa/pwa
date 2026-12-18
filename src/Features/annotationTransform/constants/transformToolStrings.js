@@ -48,11 +48,14 @@ export function getRotateToolHint({
   carriedCount,
   referenceSet,
   copyCount = 0,
+  divide = false,
 }) {
   if (carriedCount === 0)
     return "1/3 — Cliquez le centre de rotation : un point de l'annotation, ou n'importe où si les annotations à tourner sont sélectionnées";
   if (!referenceSet)
     return "2/3 — Cliquez un point pour fixer l'axe de référence";
+  if (copyCount > 0 && divide)
+    return `3/3 — Tournez ou tapez l'angle total à répartir (÷${copyCount + 1} : ${copyCount + 1} au total, l'originale comprise)`;
   if (copyCount > 0)
     return `3/3 — Tournez ou tapez l'angle de la 1re copie (×${copyCount + 1} au total, l'originale reste en place)`;
   return "3/3 — Tournez ou tapez l'angle, clic ou Entrée pour valider";

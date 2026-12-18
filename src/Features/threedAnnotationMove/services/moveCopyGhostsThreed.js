@@ -7,6 +7,7 @@ import {
 } from "Features/threedDrawing/utils/drawingOverlayLines";
 
 import {
+  getRotateCopyStepRatio,
   parseCopyCount,
   parseMoveLength,
 } from "Features/annotationTransform/utils/copyBuffer";
@@ -47,6 +48,15 @@ const HOLD_FALLBACK_MS = 2500;
 export function getGrabCopyCount(grab) {
   const count = parseCopyCount(grab?.copyBuffer ?? grab?.angleBuffer ?? "");
   return grab?.isPaste ? Math.max(count, 1) : count;
+}
+
+// Rotate grab with copies — angle (rad) of the 1st copy for a current angle
+// `phi` (copy i sits at i × that step): `phi` itself (`*N`), or its share
+// of the total sweep (`/N`, « répartition » — see getRotateCopyStepRatio).
+export function getGrabRotateStepPhi(grab, phi) {
+  return (
+    phi * getRotateCopyStepRatio(grab?.angleBuffer ?? "", (phi * 180) / Math.PI)
+  );
 }
 
 // Typed distance of the grab (metres), or null.
@@ -151,14 +161,16 @@ export function poseCopyGhosts(grab, delta) {
   }
 }
 
-// Poses every ghost turned by index × phi (rad) about the base map plane's
-// normal (local +Z) through grab.pivotLocal — same composition as
-// applyRotateAnnotationsPose. Does not render.
+// Poses every ghost turned by index × the step of the current angle `phi`
+// (rad — getGrabRotateStepPhi) about the base map plane's normal (local +Z)
+// through grab.pivotLocal — same composition as applyRotateAnnotationsPose.
+// Does not render.
 export function poseCopyGhostsRotated(grab, phi) {
   const pivot = grab?.pivotLocal;
   if (!pivot) return;
+  const stepPhi = getGrabRotateStepPhi(grab, phi);
   for (const ghost of grab.ghosts ?? []) {
-    const angle = phi * ghost.index;
+    const angle = stepPhi * ghost.index;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const dx = ghost.start.x - pivot.x;
