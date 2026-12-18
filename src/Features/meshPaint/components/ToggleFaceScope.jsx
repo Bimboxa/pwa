@@ -13,12 +13,12 @@ import { FACE_SCOPE_MODES } from "Features/meshPaint/constants/faceScopeModes";
 const OPTIONS = [
   {
     value: FACE_SCOPE_MODES.FACET,
-    label: "Facette isolée (délimitée par les arêtes)",
+    label: "Surface isolée (délimitée par les arêtes ajoutées)",
     Icon: IconFaceScopeFacet,
   },
   {
     value: FACE_SCOPE_MODES.SURFACE,
-    label: "Facettes continues (coplanaires, surface courbe)",
+    label: "Surface continue (arêtes ajoutées ignorées)",
     Icon: IconFaceScopeSurface,
   },
   {
@@ -29,7 +29,7 @@ const OPTIONS = [
 ];
 
 // Face scope toggle of the « Pinceau » in facet mode
-// (mapEditor.meshBrushFaceScopeMode): isolated facet / continuous facets /
+// (mapEditor.meshBrushFaceScopeMode): isolated surface / continuous surface /
 // every face of the annotation.
 export default function ToggleFaceScope() {
   const dispatch = useDispatch();

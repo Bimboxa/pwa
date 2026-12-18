@@ -2,11 +2,14 @@
 // mapEditor.meshBrushFaceScopeMode, ToggleFaceScope): what ONE click on a
 // face covers.
 //
-// - FACET: the planar facet under the cursor only, bounded by the edges
-//   drawn on the face — its coplanar neighbors are left alone;
-// - SURFACE: the smooth surface around it — the neighboring facets folding
-//   by less than the « Sélection de face » angle (coplanar facets split by
-//   an edge, a curved wall, a lathe);
+// - FACET (« surface isolée »): the surface under the cursor up to the
+//   edges ADDED on it. An added edge is one between two coplanar facets (a
+//   split drawn on a face, a break point): never a facet seam of a curved
+//   surface. The surface still grows across the seams folding by less than
+//   the « Sélection de face » angle, so a curved wall cut by a line gives
+//   the whole curved piece on one side of it, not one facet strip;
+// - SURFACE: the smooth surface around it, added edges crossed too (the
+//   whole curved wall, the whole flat face);
 // - ANNOTATION: every face of the annotation.
 export const FACE_SCOPE_MODES = {
   FACET: "FACET",

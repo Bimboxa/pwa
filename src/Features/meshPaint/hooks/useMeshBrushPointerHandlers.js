@@ -185,9 +185,10 @@ function disposeObject(object) {
 //   tout » limited to that loop — on a 3D mesh or an edge off such a loop,
 //   the picked curve alone; « annotation » = every edge, see below;
 // - face scope (mapEditor.meshBrushFaceScopeMode, ToggleFaceScope — facet
-//   mode only): « facette » picks the planar facet under the cursor, bounded
-//   by the edges drawn on the face (no growth, whatever the « Sélection de
-//   face » angle); « continu » grows it into the smooth surface around it;
+//   mode only): « isolée » grows the facet under the cursor into the smooth
+//   surface around it but stops at the edges drawn on its faces (coplanar
+//   splits — the facet seams of a curved surface are crossed); « continu »
+//   crosses those edges too;
 //   « annotation » = every face, see below;
 // - face scope « annotation » / edge scope « annotation »
 //   (mapEditor.meshBrushFaceScopeMode / .edgeScopeMode): the click
@@ -233,14 +234,20 @@ export default function useMeshBrushPointerHandlers() {
   const faceSelectionAngleDeg = useSelector(
     (s) => s.threedEditor.faceSelectionAngleDeg
   );
-  // Edge scope « segment »: straight edges only. Face scope « facet »: the
-  // planar facet only — no growth into the coplanar / smooth neighbors.
-  const isIsolatedScope = useSelector((s) =>
-    selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE
-      ? s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
-      : s.mapEditor.meshBrushFaceScopeMode === FACE_SCOPE_MODES.FACET
+  // Edge scope « segment »: straight edges only.
+  const isSegmentScope = useSelector(
+    (s) =>
+      selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE &&
+      s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
   );
-  const smoothAngleDeg = isIsolatedScope ? 0 : faceSelectionAngleDeg;
+  const smoothAngleDeg = isSegmentScope ? 0 : faceSelectionAngleDeg;
+  // Face scope « isolated »: the surface stops at the edges drawn on its
+  // faces (coplanar splits), its facet seams are still crossed.
+  const stopAtSplits = useSelector(
+    (s) =>
+      selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.FACE &&
+      s.mapEditor.meshBrushFaceScopeMode === FACE_SCOPE_MODES.FACET
+  );
   // « Ignorer les arêtes de facettes »: edges folding by this angle or less
   // are not paintable (0: every edge).
   const minFoldDeg = useSelector(selectMeshBrushMinFoldDeg);
@@ -356,6 +363,7 @@ export default function useMeshBrushPointerHandlers() {
       rowsById,
       contextRefusal,
       smoothAngleDeg,
+      stopAtSplits,
       minFoldDeg,
       createAsAnnotation,
       paintAllParts,
@@ -377,6 +385,7 @@ export default function useMeshBrushPointerHandlers() {
     rowsById,
     contextRefusal,
     smoothAngleDeg,
+    stopAtSplits,
     minFoldDeg,
     createAsAnnotation,
     paintAllParts,
@@ -398,6 +407,7 @@ export default function useMeshBrushPointerHandlers() {
     contextRefusal,
     armedTemplate,
     smoothAngleDeg,
+    stopAtSplits,
     minFoldDeg,
     createAsAnnotation,
     paintAllParts,
@@ -565,6 +575,7 @@ export default function useMeshBrushPointerHandlers() {
         partType,
         armedTemplateId: templateId,
         smoothAngleDeg: dataRef.current.smoothAngleDeg,
+        stopAtSplits: dataRef.current.stopAtSplits,
         minFoldDeg: dataRef.current.minFoldDeg,
       });
       if (!picked || picked.kind === "REFUSED") return picked;

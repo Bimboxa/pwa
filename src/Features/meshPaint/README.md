@@ -106,8 +106,8 @@ Conséquences de la clé commune : l'outil mémorisé par modèle (`selectedTool
 
 **Portée des faces** (`mapEditor.meshBrushFaceScopeMode`, `constants/faceScopeModes.js`, toggle « Faces peintes » `ToggleFaceScope` de la section « Options de peinture », mode Facette) — ce que couvre UN clic sur une face, comme la portée des arêtes :
 
-- `FACET` « Facette isolée » : la facette plane sous le curseur, délimitée par les arêtes tracées sur la face (`smoothAngleDeg` = 0 : aucune croissance vers les facettes coplanaires voisines) ;
-- `SURFACE` « Facettes continues » (défaut) : la surface lisse autour — facettes voisines pliant de moins que l'angle « Sélection de face » (facettes coplanaires séparées par une arête, paroi courbe) ;
+- `FACET` « Surface isolée » : la surface sous le curseur jusqu'aux arêtes **ajoutées**. Une arête ajoutée = arête entre deux facettes **coplanaires** (pli < `BRUSH_FACE_ANGLE_DEG` : découpe tracée sur une face, « Intersection », point de rupture) — jamais une jointure de facettes d'une surface courbe. La surface grandit toujours à travers les jointures pliant de moins que l'angle « Sélection de face » (`getSurfaces(angle, {stopAtSplits: true})`) : une paroi courbe coupée par une ligne donne tout le morceau courbe d'un côté, pas une bande. La peinture courbe mémorise `geometry.stopAtSplits` (comme `angleDeg`) pour que la re-synchro la refasse grandir avec la même règle ;
+- `SURFACE` « Surface continue » (défaut) : la surface lisse autour, arêtes ajoutées traversées (toute la paroi courbe, toute la face plane) ;
 - `ANNOTATION` « Toutes les faces de l'annotation » : voir ci-dessous.
 
 En 1ère personne, la touche E fait défiler les trois portées.

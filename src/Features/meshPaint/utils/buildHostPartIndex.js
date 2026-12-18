@@ -48,7 +48,9 @@ import {
 //   getSurfaces(angleDeg): smooth surfaces — islands joined across the edges
 //     they share while the fold between NEIGHBORS stays below angleDeg
 //     (getFaceRegion's rule: a tessellated curved wall, a lathe, is one
-//     surface), with a consistent orientation on open hosts;
+//     surface), with a consistent orientation on open hosts; with
+//     {stopAtSplits: true} the edges between two COPLANAR islands (drawn on
+//     a face on purpose: never a facet seam) stay borders;
 //   getCurves(angleDeg): chains joined end to end while the turn at the
 //     shared vertex stays below angleDeg and the curve stays planar.
 //   Both are lazy and memoized per angle: islands / chains never change.
@@ -751,7 +753,18 @@ function buildIslandPairs(tris, edgeMap, positions, islands) {
   return [...pairs.values()];
 }
 
-function buildSurfaces(pairs, islandCount, angleDeg, isClosed) {
+// stopAtSplits: two COPLANAR islands sharing an edge (fold below
+// BRUSH_FACE_ANGLE_DEG) never join — that edge is no facet seam of a curved
+// surface, it was drawn on the face on purpose (a split of an isMesh3d
+// face, a break point): the surface stops there, while it still grows across
+// the facet seams.
+function buildSurfaces(
+  pairs,
+  islandCount,
+  angleDeg,
+  isClosed,
+  stopAtSplits = false
+) {
   const parent = Array.from({ length: islandCount }, (_, i) => i);
   const find = (i) => {
     while (parent[i] !== i) {
@@ -765,6 +778,7 @@ function buildSurfaces(pairs, islandCount, angleDeg, isClosed) {
   if (angleDeg > 0) {
     for (const pair of pairs) {
       if (pair.cos < cosMin) continue;
+      if (stopAtSplits && pair.cos > COS_FACE) continue;
       parent[find(pair.i)] = find(pair.j);
       neighbors[pair.i].push({ to: pair.j, flip: pair.sameSpin });
       neighbors[pair.j].push({ to: pair.i, flip: pair.sameSpin });
@@ -996,7 +1010,7 @@ export function probeNormalSide(point, normal, isInside) {
  *   chains: Array<{points: [V, V], length, foldDeg, sides: V[]}>,
  *   isClosed: boolean,
  *   box: {min: V, max: V}, hash: string,
- *   getSurfaces: (angleDeg) => {surfaces: number[][], surfaceOfIsland:
+ *   getSurfaces: (angleDeg, {stopAtSplits}?) => {surfaces: number[][], surfaceOfIsland:
  *   number[], flipOfIsland: boolean[]},
  *   getCurves: (angleDeg, {minFoldDeg}?) => {curves: Array<{points: V[], length, sides: V[],
  *   chains: number[]}>, curveOfChain: number[]}}} — chain.sides: normals
@@ -1100,15 +1114,22 @@ export default function buildHostPartIndex({
   const angleKey = (angleDeg) => Math.round((Number(angleDeg) || 0) * 1e3);
   let islandPairs = null;
   const surfacesByAngle = new Map();
-  const getSurfaces = (angleDeg) => {
-    const key = angleKey(angleDeg);
+  const getSurfaces = (angleDeg, { stopAtSplits = false } = {}) => {
+    const angle = angleKey(angleDeg);
+    const key = stopAtSplits ? `${angle}|S` : angle;
     if (!surfacesByAngle.has(key)) {
       if (!islandPairs) {
         islandPairs = buildIslandPairs(tris, edgeMap, positions, islands);
       }
       surfacesByAngle.set(
         key,
-        buildSurfaces(islandPairs, islands.length, key / 1e3, isClosed)
+        buildSurfaces(
+          islandPairs,
+          islands.length,
+          angle / 1e3,
+          isClosed,
+          Boolean(stopAtSplits)
+        )
       );
     }
     return surfacesByAngle.get(key);
