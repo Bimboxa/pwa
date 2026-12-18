@@ -367,16 +367,18 @@ function chainFacePaths(nodes) {
 }
 
 // host: LOCAL mesh ({ vertices: [{x, y, z}], faces }); others: LOCAL meshes
-// in the SAME frame. Returns { mesh, pathCount, danglingCount } — the host
-// with the crossing curves drawn on its faces — or null when no curve could
-// be drawn (the surfaces do not go through each other). The host mesh is not
-// mutated; its faces keep their index, the faces split off them are appended.
+// in the SAME frame. Returns { mesh, paths, pathCount, danglingCount } — the
+// host with the crossing curves drawn on its faces, and those curves
+// ([{ points: [{x, y, z}], closed }], for a preview) — or null when no curve
+// could be drawn (the surfaces do not go through each other). The host mesh
+// is not mutated; its faces keep their index, the faces split off them are
+// appended.
 //
 // Pure: node-testable.
 export default function imprintMesh3dByIntersection(host, others) {
   if (!host?.faces?.length) return null;
   let mesh = host;
-  let pathCount = 0;
+  const paths = [];
   let danglingCount = 0;
 
   for (const other of others ?? []) {
@@ -414,7 +416,7 @@ export default function imprintMesh3dByIntersection(host, others) {
             pieces.push(i);
           }
           mesh = split.mesh;
-          pathCount += 1;
+          paths.push(path);
           progressed = true;
         }
         pending = left;
@@ -422,5 +424,7 @@ export default function imprintMesh3dByIntersection(host, others) {
       danglingCount += pending.length;
     }
   }
-  return pathCount ? { mesh, pathCount, danglingCount } : null;
+  return paths.length
+    ? { mesh, paths, pathCount: paths.length, danglingCount }
+    : null;
 }

@@ -12,6 +12,7 @@ import {
   cancelInProgressPolyline,
   setAxesPlacementModeActive,
   setExtrudeModeActive,
+  setIntersectModeActive,
   setIsolateFaceModeActive,
   setMergeFacesModeActive,
   setMeshingTool,
@@ -51,6 +52,7 @@ const THREED_TOOL_DEACTIVATORS = {
   ROTATE_ANNOTATION: setRotateAnnotationModeActive,
   ISOLATE_FACE: setIsolateFaceModeActive,
   MERGE_FACES: setMergeFacesModeActive,
+  INTERSECT: setIntersectModeActive,
 };
 
 export default function useExitDrawingMode() {

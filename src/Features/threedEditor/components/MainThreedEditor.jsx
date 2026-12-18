@@ -320,6 +320,7 @@ import useMoveAnnotationPointerHandlers from "Features/threedAnnotationMove/hook
 import useCopyAnnotationHotkeyThreed from "Features/threedAnnotationMove/hooks/useCopyAnnotationHotkeyThreed";
 import useIsolateFacePointerHandlers from "Features/isolateSegment/hooks/useIsolateFacePointerHandlers";
 import useMergeFacesPointerHandlers from "Features/threedMergeFaces/hooks/useMergeFacesPointerHandlers";
+import useIntersectMode from "Features/annotationIntersection/hooks/useIntersectMode";
 import MoveAnnotationOverlayThreed from "Features/threedAnnotationMove/components/MoveAnnotationOverlayThreed";
 import useRotateAnnotationPointerHandlers from "Features/threedAnnotationMove/hooks/useRotateAnnotationPointerHandlers";
 import RotateAnnotationOverlayThreed from "Features/threedAnnotationMove/components/RotateAnnotationOverlayThreed";
@@ -697,6 +698,16 @@ export default function MainThreedEditor() {
   useEffect(() => {
     mergeFacesActiveRef.current = mergeFacesActive;
   }, [mergeFacesActive]);
+
+  // Same pattern for « Intersection » — useIntersectMode previews the curve
+  // and owns Espace / Escape; the scene is not clickable meanwhile.
+  const intersectActive = useSelector(
+    (s) => s.threedEditor.intersectMode.active
+  );
+  const intersectActiveRef = useRef(intersectActive);
+  useEffect(() => {
+    intersectActiveRef.current = intersectActive;
+  }, [intersectActive]);
 
   // Same pattern for the vertex offset mode (« Déplacer » on a selected
   // face) — useVertexOffsetPointerHandlers owns the pointer (face vertex
@@ -1476,6 +1487,7 @@ export default function MainThreedEditor() {
       extrudeActiveRef.current ||
       isolateFaceActiveRef.current ||
       mergeFacesActiveRef.current ||
+      intersectActiveRef.current ||
       vertexOffsetActiveRef.current ||
       walkActiveRef.current ||
       placementActiveRef.current ||
@@ -1508,6 +1520,8 @@ export default function MainThreedEditor() {
   useIsolateFacePointerHandlers({ annotations });
   // « Fusionner des faces » (Dessin module): same.
   useMergeFacesPointerHandlers({ annotations });
+  // « Intersection » (Dessin module): preview + Espace to draw the curve.
+  useIntersectMode({ annotations });
 
   // Click handler for raycasting
   const handleClick = useCallback(
@@ -1534,6 +1548,7 @@ export default function MainThreedEditor() {
       if (isolateFaceActiveRef.current) return;
       // « Fusionner des faces » too (useMergeFacesPointerHandlers).
       if (mergeFacesActiveRef.current) return;
+      if (intersectActiveRef.current) return;
       // Vertex offset mode owns the pointer; useVertexOffsetPointerHandlers
       // handles it.
       if (vertexOffsetActiveRef.current) return;
@@ -2467,6 +2482,7 @@ export default function MainThreedEditor() {
       if (extrudeActiveRef.current) return;
       if (isolateFaceActiveRef.current) return;
       if (mergeFacesActiveRef.current) return;
+      if (intersectActiveRef.current) return;
       if (vertexOffsetActiveRef.current) return;
       if (walkActiveRef.current) return;
       if (placementActiveRef.current) return;
@@ -3232,6 +3248,7 @@ export default function MainThreedEditor() {
       extrudeActiveRef.current ||
       isolateFaceActiveRef.current ||
       mergeFacesActiveRef.current ||
+      intersectActiveRef.current ||
       vertexOffsetActiveRef.current ||
       walkActiveRef.current ||
       placementActiveRef.current ||

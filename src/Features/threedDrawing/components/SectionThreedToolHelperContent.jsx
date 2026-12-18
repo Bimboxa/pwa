@@ -13,6 +13,7 @@ import SectionMoveRepeatOptions from "Features/annotationTransform/components/Se
 import SectionTransformToolHelper from "Features/annotationTransform/components/SectionTransformToolHelper";
 import SectionTypedConstraint from "Features/annotationTransform/components/SectionTypedConstraint";
 import SectionRotateAxisDirection from "Features/threedAnnotationMove/components/SectionRotateAxisDirection";
+import SectionIntersectHelper from "Features/annotationIntersection/components/SectionIntersectHelper";
 
 import {
   getMoveToolHint,
@@ -251,6 +252,8 @@ export default function SectionThreedToolHelperContent({ tool }) {
       />
     );
   }
+
+  if (tool === "INTERSECT") return <SectionIntersectHelper />;
 
   if (tool === "MOVE_ANNOTATION") {
     const moveGrab = getMoveAnnotationGrab();

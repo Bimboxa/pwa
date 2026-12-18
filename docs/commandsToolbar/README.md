@@ -623,10 +623,12 @@ coupe » in the Maillage module. Details: `src/Features/annotationCut/README.md`
 
 ### « Intersection » (`INTERSECT`)
 
-`commands/intersect/` (3D editor only, « Coupes » section, no hotkey): with
-two or more annotations selected, each one gets as edges of its mesh the
-curve along which it goes through the others
-(`annotationIntersection/services/intersectAnnotationsService`). Unlike
+`commands/intersect/` (3D editor only, « Coupes » section, no hotkey): arms
+a 3D tool mode (`threedEditor.intersectMode`) on two or more selected
+annotations. They turn see-through and the curve along which they go through
+each other blinks in fluo green; the drawing helper holds the option
+« Transformer en mesh les objets 3D paramétriques ». Espace draws the curve
+as edges of every mesh in one go, Escape leaves without writing. Unlike
 « Couper », nothing is split apart: every annotation stays one `isMesh3d`
 annotation, and the part of a face on each side of the curve can then be
 selected and deleted. Exact face-by-face computation, no boolean; one undo

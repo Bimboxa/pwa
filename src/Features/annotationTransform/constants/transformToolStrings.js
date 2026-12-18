@@ -8,6 +8,7 @@ export const TRANSFORM_TOOL_LABELS = {
   ROTATE_ANNOTATION: "Tourner",
   ISOLATE_FACE: "Isoler une face",
   MERGE_FACES: "Fusionner des faces",
+  INTERSECT: "Intersection",
 };
 
 // copyCount: the number of copies (the `*N` total of the buffer minus the

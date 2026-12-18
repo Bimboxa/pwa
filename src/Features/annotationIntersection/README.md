@@ -5,6 +5,31 @@ Command `INTERSECT` (`commandsToolbar/commands/intersect/`, 3D editor,
 one gets — as **edges of its mesh** — the curve along which its surface goes
 through the surface of the other selected ones.
 
+## The tool
+
+The command arms a 3D tool mode (`threedEditor.intersectMode`, mutually
+exclusive with the other ones, `selectActiveThreedTool` → `"INTERSECT"`) on
+the annotations selected at that moment:
+
+- the annotations turn **see-through** and the curve **blinks in fluo
+  green**, drawn over everything (`js/createIntersectionPreview.js`: cloned
+  materials — they are shared between annotations —, a fat line in the
+  transparent pass without depth test). The scene is not clickable
+  meanwhile; the camera is;
+- the drawing helper (`components/SectionIntersectHelper.jsx`) tells what
+  the preview found and holds the option « Transformer en mesh les objets 3D
+  paramétriques (révolution, extrusion…) » (kept across runs). Toggling it
+  works the preview out again;
+- **Espace** (or the « Tracer l'intersection » button) writes everything in
+  one go and leaves the tool; **Escape** leaves without writing.
+
+`hooks/useIntersectMode.js` (mounted by `MainThreedEditor`) runs
+`planAnnotationIntersections` (nothing written) and keeps the planned meshes
+for `commitAnnotationIntersections`: every row patch and plan point is built
+first, then ONE `bulkAdd` of the points and ONE transaction on the
+annotations — the live queries fire once, not once per annotation. One undo
+step.
+
 The point of the command: once the curve is an edge, the part of a face lying
 on each side of it is a face of its own. Click it (second click on the
 annotation = face; the facets of a curved surface stay together up to the new
@@ -20,11 +45,17 @@ remove the intercepted part.
 - POLYGON / RECTANGLE / POLYLINE / STRIP, `isMesh3d` meshes included;
   openings and mesh cells excluded. The annotations may lie on different base
   maps.
-- An annotation whose faces cannot be edited (revolution, swept profile,
-  shell… — what `isAnnotationConvertibleToMesh3d` refuses) still takes part
-  as a surface the others are crossed by (read from the triangles of its 3D
-  object), but is left untouched and reported in the toast. « Soustraire
-  définitivement » or « Couper » turn such a shape into a mesh first.
+- A **parametric** shape (revolution, swept profile, shell… — what
+  `isAnnotationConvertibleToMesh3d` refuses) always takes part as a surface
+  the others are crossed by (read from the triangles of its 3D object).
+  Without the option it is left untouched; with « Transformer en mesh… » its
+  3D object is frozen into a mesh (`readParametricMesh`:
+  `convertObject3DToMesh3d` with the 8000-face cap of the permanent
+  subtraction) and gets the curve like the others. `writeMesh3dService`'s
+  patch drops `shape3D` and snapshots the original in `mesh3dSource`:
+  « Réinitialiser » brings the parametric shape back. A revolution whose
+  axis is not resolved, a shape beyond the cap or an open soup whose faces
+  disagree is not converted.
 - An annotation carrying openings or taking part in a live subtraction is
   left out altogether: its displayed solid is not the one built here.
 - With more than two annotations, each one is crossed by all the others.
@@ -68,3 +99,7 @@ contact, the imprint of « Couper » (`annotationCut`).
 ## Tests
 
 `node --test src/Features/annotationIntersection/utils/imprintMesh3dByIntersection.test.mjs`
+
+`node --test src/Features/annotationIntersection/services/intersectParametric.test.mjs`
+(esbuild harness: a revolution built by the real 3D builder, frozen into a
+mesh and crossed by a box)

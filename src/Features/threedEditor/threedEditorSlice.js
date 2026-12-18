@@ -58,6 +58,14 @@ function closeMergeFacesMode(state) {
   state.mergeFacesMode.seed = null;
 }
 
+// Leaves the « Intersection » mode (annotationIntersection): every other 3D
+// tool mode calls it when it arms.
+function closeIntersectMode(state) {
+  state.intersectMode.active = false;
+  state.intersectMode.annotationIds = [];
+  state.intersectMode.summary = null;
+}
+
 const threedEditorInitialState = {
   // When true, basemap images are hidden in the live 3D view AND omitted from
   // the 3D scene export (USDZ / OBJ) — annotation objects are unaffected.
@@ -555,6 +563,21 @@ const threedEditorInitialState = {
     active: false,
     seed: null,
   },
+  // « Intersection » (Dessin/MAP module, Features/annotationIntersection):
+  // previews the curve along which the annotations `annotationIds` (the
+  // selection when the tool was armed) go through each other; Espace draws
+  // it on their meshes. convertParametric: the parametric 3D shapes
+  // (revolutions…) are frozen into meshes so they get the curve too (kept
+  // across runs). summary: what the preview found ({ status: "computing" |
+  // "ready", hostCount, curveCount, danglingCount, parametricCount, skipped }
+  // — the meshes themselves live in the hook). Mutually exclusive with the
+  // other 3D modes.
+  intersectMode: {
+    active: false,
+    annotationIds: [],
+    convertParametric: false,
+    summary: null,
+  },
   // Sub-selection inside the currently-selected annotation (vertex or edge).
   // Populated when the user clicks a vertex / edge of an already-selected
   // annotation. Cleared when the user clicks elsewhere on the same face or
@@ -583,6 +606,7 @@ function applyMoveBaseMapMode(state, active, normalOnly) {
   // Mutually exclusive with every other 3D tool mode.
   closeIsolateFaceMode(state);
   closeMergeFacesMode(state);
+  closeIntersectMode(state);
   closeBaseMapsGrid(state);
   closeVertexOffsetMode(state);
   state.drawingMode.active = false;
@@ -813,6 +837,7 @@ export const threedEditorSlice = createSlice({
         closeBaseMapsGrid(state);
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeVertexOffsetMode(state);
         state.meshingMode.active = false;
         state.meshingMode.tool = "SELECT";
@@ -1067,6 +1092,7 @@ export const threedEditorSlice = createSlice({
         closeBaseMapsGrid(state);
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
         state.drawingMode.inProgressPolyline = [];
@@ -1161,6 +1187,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1224,6 +1251,7 @@ export const threedEditorSlice = createSlice({
       // Mutually exclusive with every other 3D tool mode.
       closeIsolateFaceMode(state);
       closeMergeFacesMode(state);
+      closeIntersectMode(state);
       closeBaseMapsGrid(state);
       state.drawingMode.active = false;
       state.drawingMode.inProgressPolyline = [];
@@ -1285,6 +1313,7 @@ export const threedEditorSlice = createSlice({
         closeBaseMapsGrid(state);
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
         state.drawingMode.inProgressPolyline = [];
@@ -1320,6 +1349,7 @@ export const threedEditorSlice = createSlice({
       // Mutually exclusive with every other 3D tool mode.
       closeIsolateFaceMode(state);
       closeMergeFacesMode(state);
+      closeIntersectMode(state);
       closeVertexOffsetMode(state);
       state.drawingMode.active = false;
       state.drawingMode.inProgressPolyline = [];
@@ -1368,6 +1398,7 @@ export const threedEditorSlice = createSlice({
         state.baseMapPointHeightMode.active = false;
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1415,6 +1446,7 @@ export const threedEditorSlice = createSlice({
         state.baseMapPointHeightMode.active = false;
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1470,6 +1502,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1504,6 +1537,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1542,6 +1576,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1573,6 +1608,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode (own block: the
         // generic insertion above must not close this mode on itself).
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1612,6 +1648,7 @@ export const threedEditorSlice = createSlice({
       if (payload) {
         // Mutually exclusive with every other 3D tool mode (own block).
         closeIsolateFaceMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1638,6 +1675,53 @@ export const threedEditorSlice = createSlice({
         state.rotateAnnotationMode.referenceSet = false;
         state.rotateAnnotationMode.angleBuffer = "";
       }
+    },
+    // payload: false to leave; { annotationIds } to arm on a selection.
+    setIntersectModeActive: (state, action) => {
+      const payload = action.payload;
+      if (!payload) {
+        closeIntersectMode(state);
+        return;
+      }
+      state.intersectMode.active = true;
+      state.intersectMode.annotationIds = [...(payload.annotationIds ?? [])];
+      state.intersectMode.summary = null;
+      // Mutually exclusive with every other 3D tool mode (own block).
+      closeIsolateFaceMode(state);
+      state.mergeFacesMode.active = false;
+      state.mergeFacesMode.seed = null;
+      closeBaseMapsGrid(state);
+      closeVertexOffsetMode(state);
+      state.drawingMode.active = false;
+      state.drawingMode.inProgressPolyline = [];
+      state.drawingMode.trait3DSegments = [];
+      state.drawingMode.axisLock = null;
+      state.meshingMode.active = false;
+      state.meshingMode.tool = "SELECT";
+      state.walkMode.active = false;
+      state.extrudeMode.active = false;
+      state.extrudeMode.targetAnnotationId = null;
+      state.moveBaseMapMode.active = false;
+      state.moveBaseMapMode.carriedBaseMapId = null;
+      state.rotateBaseMapMode.active = false;
+      state.axesPlacementMode.active = false;
+      state.referencePointPlacementMode.active = false;
+      state.baseMapPointHeightMode.active = false;
+      state.axesPlacementMode.originSet = false;
+      state.rotateBaseMapMode.carriedBaseMapId = null;
+      state.moveAnnotationMode.active = false;
+      state.moveAnnotationMode.carriedAnnotationIds = [];
+      state.rotateAnnotationMode.active = false;
+      state.rotateAnnotationMode.carriedAnnotationIds = [];
+      state.rotateAnnotationMode.referenceSet = false;
+      state.rotateAnnotationMode.angleBuffer = "";
+    },
+    setIntersectConvertParametric: (state, action) => {
+      state.intersectMode.convertParametric = Boolean(action.payload);
+    },
+    setIntersectSummary: (state, action) => {
+      if (!state.intersectMode.active) return;
+      state.intersectMode.summary = action.payload ?? null;
     },
     setMergeFacesSeed: (state, action) => {
       if (!state.mergeFacesMode.active) return;
@@ -1676,6 +1760,7 @@ export const threedEditorSlice = createSlice({
         // Mutually exclusive with every other 3D tool mode.
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1762,6 +1847,7 @@ export const threedEditorSlice = createSlice({
       (state) => {
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);
+        closeIntersectMode(state);
         closeBaseMapsGrid(state);
         closeVertexOffsetMode(state);
         state.drawingMode.active = false;
@@ -1976,6 +2062,9 @@ export const {
   setMoveAnnotationRepeat,
   setIsolateFaceModeActive,
   setMergeFacesModeActive,
+  setIntersectModeActive,
+  setIntersectConvertParametric,
+  setIntersectSummary,
   setMergeFacesSeed,
   setRotateAnnotationModeActive,
   setRotateAnnotationCarriedIds,
