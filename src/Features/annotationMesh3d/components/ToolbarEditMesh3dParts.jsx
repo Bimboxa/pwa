@@ -98,19 +98,20 @@ export default function ToolbarEditMesh3dParts({ onDragStart }) {
 
   // data
 
-  const { annotationId, parts, faces, edges, isClosed } =
+  const { annotationId, parts, faces, edges, isClosed, isObject3d } =
     useSelectedMesh3dParts();
 
   // helpers
 
   const { title, canDelete, deleteLabel, totalSurface, totalLength } =
-    getMesh3dPartsDisplay({ faces, edges, isClosed });
+    getMesh3dPartsDisplay({ faces, edges, isClosed, isObject3d });
   const singleFace = faces.length === 1 ? faces[0] : null;
   // A regular annotation (its parts sit on its displayed conversion) can have
   // a vertex of the selected face moved with « Déplacer ».
   const editor = getActiveThreedEditor();
   const isRegularAnnotation =
     !!annotationId &&
+    !isObject3d &&
     !editor?.sceneManager?.annotationsManager?.getAnnotationSource?.(
       annotationId
     )?.isMesh3d;
@@ -219,7 +220,7 @@ export default function ToolbarEditMesh3dParts({ onDragStart }) {
           </Box>
         )}
 
-        {singleFace && (
+        {singleFace && !isObject3d && (
           <Box sx={rowSx}>
             <Typography variant="caption" color="text.secondary">
               {mergeFacesHintS}

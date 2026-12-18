@@ -31,3 +31,11 @@ export const DIG_MIN_DOT = 0.5;
 // the base map) is stored as a thin quad of this width, so the 2D annotation
 // stays a valid POLYGON.
 export const MIN_PROJECTION_WIDTH_M = 0.005;
+
+// Display-only conversion of an imported model (OBJECT_3D, a GLB) into
+// selectable faces / edges (getDisplayedObject3dMesh): beyond this many
+// planar facets the model is a tessellated shape nobody picks facet by
+// facet, and every hover / click would walk them all.
+export const OBJECT3D_MAX_DISPLAYED_FACES = 20000;
+// Budget of the T-junction splice on such a model (loop edges × vertices).
+export const OBJECT3D_MAX_T_JUNCTION_TESTS = 2e7;
