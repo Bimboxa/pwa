@@ -36,6 +36,10 @@ import {
   selectIsRevolveActive,
   stopRevolve,
 } from "Features/threedRevolve/revolveSlice";
+import {
+  selectIsRectOpeningActive,
+  stopRectOpening,
+} from "Features/threedRectOpening/rectOpeningSlice";
 import { cancelOffsetZoneMove } from "Features/offsetZones/services/offsetZoneMoveService";
 
 // "Quitter le dessin" (X of the drawing helper): leaves the armed draw / tool
@@ -78,6 +82,10 @@ export default function useExitDrawingMode() {
     // « Révolution »: drops the candidate surface.
     if (selectIsRevolveActive(state)) {
       dispatch(stopRevolve());
+    }
+    // « Ouverture rectangulaire »: drops the previewed opening.
+    if (selectIsRectOpeningActive(state)) {
+      dispatch(stopRectOpening());
     }
     // « Ajouter un point de repère » armed in the 3D editor.
     if (state.threedEditor.referencePointPlacementMode.active) {

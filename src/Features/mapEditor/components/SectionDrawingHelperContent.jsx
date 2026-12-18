@@ -109,6 +109,8 @@ import SectionBlankBaseMapPlacementHelper from "Features/threedBaseMapCreate/com
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import SectionRevolveHelper from "Features/threedRevolve/components/SectionRevolveHelper";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import SectionRectOpeningHelper from "Features/threedRectOpening/components/SectionRectOpeningHelper";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import SectionOffsetZoneMoveHelper from "Features/offsetZones/components/SectionOffsetZoneMoveHelper";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import SectionReferencePointPlacementHelper from "Features/referencePoints/components/SectionReferencePointPlacementHelper";
@@ -424,6 +426,8 @@ export default function SectionDrawingHelperContent() {
   );
   // « Révolution » command (Features/threedRevolve).
   const revolveActive = useSelector(selectIsRevolveActive);
+  // « Ouverture rectangulaire » command (Features/threedRectOpening).
+  const rectOpeningActive = useSelector(selectIsRectOpeningActive);
   // « Déplacer » on an offset zone (3D editor): its own helper body.
   const offsetZoneMoveActive = useSelector(selectOffsetZoneMoveActive);
   const referencePointPlacementThreedActive = useSelector(
@@ -674,6 +678,9 @@ export default function SectionDrawingHelperContent() {
   }
   if (revolveActive) {
     return <SectionRevolveHelper />;
+  }
+  if (rectOpeningActive) {
+    return <SectionRectOpeningHelper />;
   }
   if (offsetZoneMoveActive) {
     return <SectionOffsetZoneMoveHelper />;

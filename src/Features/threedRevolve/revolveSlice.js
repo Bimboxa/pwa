@@ -72,6 +72,7 @@ const revolveSlice = createSlice({
         action.type ===
           "sectionBaseMapPlacement/startSectionBaseMapPlacement" ||
         action.type === "blankBaseMapPlacement/startBlankBaseMapPlacement" ||
+        action.type === "rectOpening/startRectOpening" ||
         (action.type === "mapEditors/setEnabledDrawingMode" &&
           Boolean(action.payload)) ||
         (typeof action.type === "string" &&

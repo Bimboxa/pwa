@@ -2,6 +2,7 @@ import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
 
 import { isForeignFootprintId } from "Features/annotations/constants/foreignFootprint";
+import isHollowSubtractionHost from "Features/annotations/utils/isHollowSubtractionHost";
 import isInlineExtrusionPolyline from "Features/annotations/utils/isInlineExtrusionPolyline";
 import isOpenSidePrism from "Features/annotations/utils/isOpenSidePrism";
 import isPolylineSheetWall from "Features/annotations/utils/isPolylineSheetWall";
@@ -203,11 +204,17 @@ export default async function bakeAnnotationSubtractionsService({
 // Returns { status: "done", mesh, metrics, hollow, targetIds } — mesh: host
 // base map LOCAL, absolute z (baseOffsetZ 0) — or { status: "refused",
 // reason }.
+//
+// cutterObjects (optional): closed solids that are no annotation (the box of
+// « Ouverture rectangulaire »), already posed in WORLD space (matrixWorld up
+// to date). They carve the host with the targets — `targets` may then be
+// empty — and stay the caller's to dispose.
 export async function buildBakedSubtractionMesh({
   host,
   targets,
   baseMapsById,
   buildOptions,
+  cutterObjects = null,
 }) {
   if (!host?.id) return refused(BAKE_SUBTRACTION_REASONS.NOT_FOUND);
   if (!isAnnotationSubtractionBakeable(host)) {
@@ -216,7 +223,10 @@ export async function buildBakedSubtractionMesh({
   const validTargets = (targets ?? []).filter(
     (t) => t?.id && t.id !== host.id && !isForeignFootprintId(t.id)
   );
-  if (!validTargets.length) return refused(BAKE_SUBTRACTION_REASONS.NO_TARGET);
+  const extraCutters = (cutterObjects ?? []).filter(Boolean);
+  if (!validTargets.length && !extraCutters.length) {
+    return refused(BAKE_SUBTRACTION_REASONS.NO_TARGET);
+  }
 
   const getBaseMap = (id) =>
     baseMapsById instanceof Map ? baseMapsById.get(id) : baseMapsById?.[id];
@@ -252,7 +262,10 @@ export async function buildBakedSubtractionMesh({
     : (isRevolutionHost && !isRevolutionSolid(host)) ||
       isInlineExtrusionHost ||
       isSheetWallHost ||
-      isOpenSidePrism(host);
+      isOpenSidePrism(host) ||
+      // …and the other open hosts of the live carve: a flat POLYGON /
+      // RECTANGLE (one face), a « Fosse », a « U inversé ».
+      isHollowSubtractionHost(host);
 
   let hostObject = null;
   let solid = null;
@@ -280,31 +293,33 @@ export async function buildBakedSubtractionMesh({
     hostFrame.updateMatrixWorld(true);
 
     // 2. Targets, each in ITS OWN base map frame (cross-baseMap carve).
-    const targetObjects = (
-      await Promise.all(
-        validTargets.map(async (target) => {
-          const targetBaseMap = getBaseMap(target.baseMapId) ?? hostBaseMap;
-          const forRender =
-            target._baseMapForRender ??
-            getBaseMapForRender(targetBaseMap) ??
-            metrics;
-          const transform =
-            target._baseMapTransform ?? getBaseMapTransform(targetBaseMap);
-          const objects = await buildAnnotationSolidObjectsAsync(
-            { ...asClosedCutter(target), _noAntiAliasingShrink: true },
-            forRender,
-            options
-          );
-          return (objects ?? []).filter(Boolean).map((object) => {
-            const frame = createBaseMapFrameGroup(transform);
-            frame.add(object);
-            frame.updateMatrixWorld(true);
-            frames.push(frame);
-            return object;
-          });
-        })
-      )
-    ).flat();
+    const targetObjects = extraCutters.concat(
+      (
+        await Promise.all(
+          validTargets.map(async (target) => {
+            const targetBaseMap = getBaseMap(target.baseMapId) ?? hostBaseMap;
+            const forRender =
+              target._baseMapForRender ??
+              getBaseMapForRender(targetBaseMap) ??
+              metrics;
+            const transform =
+              target._baseMapTransform ?? getBaseMapTransform(targetBaseMap);
+            const objects = await buildAnnotationSolidObjectsAsync(
+              { ...asClosedCutter(target), _noAntiAliasingShrink: true },
+              forRender,
+              options
+            );
+            return (objects ?? []).filter(Boolean).map((object) => {
+              const frame = createBaseMapFrameGroup(transform);
+              frame.add(object);
+              frame.updateMatrixWorld(true);
+              frames.push(frame);
+              return object;
+            });
+          })
+        )
+      ).flat()
+    );
     if (!targetObjects.length) {
       return refused(BAKE_SUBTRACTION_REASONS.NO_TARGET);
     }

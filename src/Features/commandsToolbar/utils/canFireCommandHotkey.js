@@ -3,6 +3,7 @@ import { selectSweepPickAnnotationId } from "Features/mapEditor/utils/sweepPickM
 
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 
 import isEditableTarget from "./isEditableTarget";
 import isKeydownInsidePopup from "./isKeydownInsidePopup";
@@ -37,6 +38,8 @@ export default function canFireCommandHotkey(e, state) {
   if (selectIsBlankBaseMapPlacementActive(state)) return false;
   // « Révolution » owns its letters too (X / Y / Z / A / R).
   if (selectIsRevolveActive(state)) return false;
+  // « Ouverture rectangulaire » too (L / H / P / R / N / A, digits).
+  if (selectIsRectOpeningActive(state)) return false;
   if (state.leftPanel.leftPanelDocked && state.panelDrawing.detailTemplateId)
     return false;
   return true;

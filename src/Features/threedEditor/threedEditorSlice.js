@@ -1839,11 +1839,13 @@ export const threedEditorSlice = createSlice({
     );
     // « Ajouter un fond de plan (page blanche) » (blankBaseMapPlacementSlice)
     // is armed: mutually exclusive with every 3D tool mode. Matched by type
-    // string: no slice import cycle. Same for « Révolution » (revolveSlice).
+    // string: no slice import cycle. Same for « Révolution » (revolveSlice)
+    // and « Ouverture rectangulaire » (rectOpeningSlice).
     builder.addMatcher(
       (action) =>
         action.type === "blankBaseMapPlacement/startBlankBaseMapPlacement" ||
-        action.type === "revolve/startRevolve",
+        action.type === "revolve/startRevolve" ||
+        action.type === "rectOpening/startRectOpening",
       (state) => {
         closeIsolateFaceMode(state);
         closeMergeFacesMode(state);

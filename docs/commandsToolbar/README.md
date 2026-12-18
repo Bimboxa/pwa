@@ -634,6 +634,20 @@ annotation, and the part of a face on each side of the curve can then be
 selected and deleted. Exact face-by-face computation, no boolean; one undo
 step. Details: `src/Features/annotationIntersection/README.md`.
 
+### « Ouverture rectangulaire » (`RECT_OPENING`)
+
+`commands/rectOpening/` (3D editor only, Dessin module, « Soustraction /
+Évidement » section, no hotkey, no selection needed): arms its own slice
+(`rectOpening`, like the blank page placement and « Révolution »). A
+rectangular opening follows the cursor, glued on the face under it, its box
+pulsing in neon green. L / H / P then a value (metres) set its width, height
+and depth, R turns it by 90°, N picks its plane (Auto → Z → X → Y), A the
+point held by the cursor (centre or a corner, red dot). A click, Space or
+Enter carves the box for good out of every annotation it goes through — the
+boolean of « Soustraire définitivement », no cutter annotation, no relation,
+one undo step — and the tool stays armed. Details:
+`src/Features/threedRectOpening/README.md`.
+
 ## Command contract
 
 `commands/<name>/<name>Command.js` — pure metadata, no hook:

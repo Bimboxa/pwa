@@ -123,6 +123,7 @@ import { selectIsReferencePointPlacementThreedActive } from "Features/referenceP
 import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/blockLocalFramePlacement";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import { selectIsSectionLineThreedHelperActive } from "Features/baseMapLinks/utils/sectionLineHelperSelectors";
 import {
@@ -1678,6 +1679,8 @@ export default function PopperMapListings() {
   );
   // « Révolution » command (Features/threedRevolve).
   const revolveActive = useSelector(selectIsRevolveActive);
+  // « Ouverture rectangulaire » command (Features/threedRectOpening).
+  const rectOpeningActive = useSelector(selectIsRectOpeningActive);
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   // « Détection des doublons » run displayed (floating helper in drawer mode)
   const duplicatesActive = useSelector(selectDuplicatesDetectionActive);
@@ -2622,7 +2625,8 @@ export default function PopperMapListings() {
     referencePointPlacementThreedActive ||
     blockLocalFramePlacementActive ||
     blankBaseMapPlacementActive ||
-    revolveActive
+    revolveActive ||
+    rectOpeningActive
   ) {
     return <PopperDrawingHelper />;
   }
