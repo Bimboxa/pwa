@@ -891,9 +891,11 @@ export default function useDrawingPointerHandlers() {
         listingId,
         layerId: activeLayerIdRef.current ?? null,
         createAnnotationFn: createAnnotation,
-        // Vertices snapped on existing annotations / axis locks carry no
-        // base map: the shape then belongs to the plan selected in 3D, else in 2D.
+        // The shape belongs to the plan selected in 3D, else in 2D — whatever
+        // plan its points were clicked on (a section plane shown as a
+        // drawing aid, another floor…).
         preferredBaseMapId,
+        preferSelectedBaseMap: true,
       };
       const { annotation, reason } = await commitDrawnFace({
         ...common,
@@ -923,6 +925,7 @@ export default function useDrawingPointerHandlers() {
         createAnnotationFn: createAnnotation,
         closeLine,
         preferredBaseMapId,
+        preferSelectedBaseMap: true,
       });
     }
 
@@ -1068,6 +1071,7 @@ export default function useDrawingPointerHandlers() {
           layerId: activeLayerIdRef.current ?? null,
           createAnnotationFn: createAnnotation,
           preferredBaseMapId,
+          preferSelectedBaseMap: true,
         });
         if (!created) return false;
         console.log(
@@ -1186,6 +1190,7 @@ export default function useDrawingPointerHandlers() {
           const { annotation, reason } = await commitDrawnFace({
             ...common,
             cornersInOrder: points,
+            preferSelectedBaseMap: true,
           });
           created = annotation;
           if (!created && reason === FACE_COMMIT_NO_2D_ENCODING) {
@@ -1199,6 +1204,7 @@ export default function useDrawingPointerHandlers() {
               layerId: common.layerId,
               createAnnotationFn: createAnnotation,
               preferredBaseMapId: common.preferredBaseMapId,
+              preferSelectedBaseMap: true,
             });
           }
         } else if (draft?.type === "CUT_LINE") {
@@ -1223,6 +1229,7 @@ export default function useDrawingPointerHandlers() {
             ...common,
             verticesInOrder: points,
             closeLine: closed,
+            preferSelectedBaseMap: true,
           });
           created = annotation;
         }

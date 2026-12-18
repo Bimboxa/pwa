@@ -1,4 +1,4 @@
-import worldToBaseMapNormalized from "Features/baseMaps/js/worldToBaseMapNormalized";
+import worldToBaseMapNormalized from "../../baseMaps/js/worldToBaseMapNormalized.js";
 
 // Among the candidate baseMaps, pick the one whose 2D footprint best
 // "contains" the face. We project the face centroid onto each baseMap;
