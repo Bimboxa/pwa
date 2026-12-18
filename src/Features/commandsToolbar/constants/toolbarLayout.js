@@ -219,6 +219,7 @@ const DEFAULT_SECTIONS = [
       "SURFACE_CUT",
       "FACE_CUT",
       "CUT_BY_ANNOTATION",
+      "INTERSECT",
     ],
   },
   // topological cuts: subtraction, hollow out

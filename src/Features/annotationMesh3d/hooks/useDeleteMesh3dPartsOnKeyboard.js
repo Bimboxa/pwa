@@ -84,7 +84,8 @@ export default function useDeleteMesh3dPartsOnKeyboard() {
           t.rotateAnnotationMode.active ||
           t.baseMapsGridMode.active ||
           t.isolateFaceMode.active ||
-          t.mergeFacesMode.active
+          t.mergeFacesMode.active ||
+          t.intersectMode.active
         ) {
           return;
         }

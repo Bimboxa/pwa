@@ -5,7 +5,7 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // Dessin module's 3D editor (commandsToolbar commands): "EXTRUDE" |
 // "MOVE_ANNOTATION" | "VERTEX_OFFSET" (Déplacer armed on a selected face) |
 // "ROTATE_ANNOTATION" | "ISOLATE_FACE" (Isoler une face) | "MERGE_FACES"
-// (Fusionner des faces), or null. Drives the drawing helper
+// (Fusionner des faces) | "INTERSECT" (Intersection), or null. Drives the drawing helper
 // swap (PopperMapListings / PanelDrawing) and its content. Null outside
 // "Dessin module + 3D editor shown": the other modules keep their bottom
 // toolbars (ExtrudeToolbarThreed in Maillage) — except « Déplacer » /
@@ -26,5 +26,6 @@ export default function selectActiveThreedTool(s) {
   if (s.threedEditor.rotateAnnotationMode.active) return "ROTATE_ANNOTATION";
   if (s.threedEditor.isolateFaceMode.active) return "ISOLATE_FACE";
   if (s.threedEditor.mergeFacesMode.active) return "MERGE_FACES";
+  if (s.threedEditor.intersectMode.active) return "INTERSECT";
   return null;
 }
