@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import db from "App/db/db";
 
 import sliceObject3DAlongAxis from "Features/object3D/utils/sliceObject3DAlongAxis";
+import getObject3DOpacity from "Features/annotations/utils/getObject3DOpacity";
 
 import pixelToWorld from "./pixelToWorld";
 
@@ -109,6 +110,28 @@ export async function buildObject3DModelWrap(object3D, options) {
   return modelWrap;
 }
 
+// Global opacity of the model (panel « Opacité »): multiplies the opacity of
+// every material of the parsed scene — they are created per parse, so
+// nothing is shared with another annotation. depthWrite is turned off so the
+// inner faces and what stands inside the model (painted parts, other
+// annotations) stay visible through it. The painted parts are separate meshes
+// (ThreedMeshPaints), not children of this group: they keep their opacity.
+function applyObject3DOpacity(root, opacity) {
+  if (!(opacity < 1)) return;
+  root.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const materials = Array.isArray(child.material)
+      ? child.material
+      : [child.material];
+    materials.forEach((material) => {
+      material.opacity = (material.opacity ?? 1) * opacity;
+      material.transparent = true;
+      material.depthWrite = false;
+      material.needsUpdate = true;
+    });
+  });
+}
+
 export default async function createObject3DAnnotation(
   annotation,
   baseMap,
@@ -131,6 +154,9 @@ export default async function createObject3DAnnotation(
       : options
   );
   if (!modelWrap) return null;
+
+  if (!options?.disableOpacity)
+    applyObject3DOpacity(modelWrap, getObject3DOpacity(annotation));
 
   // Outer group holds the 2D rotation (around basemap-local Z, which maps to
   // world Y after the basemap transform applied later by the dispatcher).

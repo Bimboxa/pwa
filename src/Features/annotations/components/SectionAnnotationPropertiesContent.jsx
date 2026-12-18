@@ -48,6 +48,7 @@ import FieldAnnotationTextContent from "./FieldAnnotationTextContent";
 import FieldAnnotationImage from "./FieldAnnotationImage";
 import FieldImageAnnotationDetails from "Features/imageAnnotations/components/FieldImageAnnotationDetails";
 import FieldAnnotationOpacity from "./FieldAnnotationOpacity";
+import FieldAnnotationObject3DOpacity from "./FieldAnnotationObject3DOpacity";
 
 import { OFFSET_LINE_ANNOTATION_TYPES } from "Features/annotations/utils/getAnnotationOffsetLineConfig";
 import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation";
@@ -266,6 +267,11 @@ export default function SectionAnnotationPropertiesContent({
           />
         )}
         <SectionAnnotationTransform annotation={annotation} />
+        {/* OBJECT_3D: global opacity of the model in 3D (painted parts keep
+            their own). */}
+        {type === "OBJECT_3D" && (
+          <FieldAnnotationObject3DOpacity annotation={annotation} />
+        )}
         {/* DISC: radius + partial revolution (sector bounds). */}
         {type === "DISC" && (
           <WhiteSectionGeneric>

@@ -22,6 +22,7 @@ import FieldAnnotationTemplateStroke from "./FieldAnnotationTemplateStroke";
 import FieldAnnotationTemplateStrokeWidth from "./FieldAnnotationTemplateStrokeWidth";
 import FieldAnnotationTemplateRender3d from "./FieldAnnotationTemplateRender3d";
 import FieldAnnotationTemplateColor2D from "./FieldAnnotationTemplateColor2D";
+import FieldOpacityInline from "./FieldOpacityInline";
 import FieldAnnotationTemplateLegend from "./FieldAnnotationTemplateLegend";
 import FieldAnnotationTemplateDescription from "./FieldAnnotationTemplateDescription";
 import FieldAnnotationTemplateNaming from "./FieldAnnotationTemplateNaming";
@@ -764,6 +765,15 @@ export default function FormAnnotationTemplateVariantBlock({
               enabled={color2DEnabled}
               color={color2D}
               onChange={handleColor2DChange}
+            />
+          )}
+
+          {/* OBJECT_3D « Opacité »: global opacity of the model in 3D
+              (template.opacity3D; an annotation can override it). */}
+          {hasObject3D && (
+            <FieldOpacityInline
+              value={opacity3D ?? 1}
+              onChange={handleOpacity3DChange}
             />
           )}
 
