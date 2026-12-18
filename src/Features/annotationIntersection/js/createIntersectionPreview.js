@@ -3,16 +3,21 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
-import { MESH3D_PART_SELECTED_COLOR } from "Features/annotationMesh3d/constants/mesh3dPartColors";
-
 // Preview of « Intersection » in the 3D scene: the annotations taking part
-// turn see-through for the time of the tool, and the crossing curve blinks
-// over them in the fluo green of a selected part.
+// turn see-through for the time of the tool, and the crossing curve pulses
+// over them like a detection waiting for Espace in the 2D editor
+// (TransientDetectedPolygonLayer, BadgeSpaceCommit): same neon green, same
+// smooth 0.8 s pulse between full and 40 % opacity.
 
 // The annotations keep this share of their opacity.
 const GHOST_OPACITY_RATIO = 0.25;
-const CURVE_WIDTH_PX = 4;
-const BLINK_PERIOD_MS = 450;
+const CURVE_COLOR = "#00ff00";
+const CURVE_WIDTH_PX = 3;
+const PULSE_PERIOD_MS = 800;
+const PULSE_MIN_OPACITY = 0.4;
+// The scene rebuilds an object now and then: the see-through look is put
+// back on it at this pace.
+const GHOST_SYNC_MS = 400;
 // Above the transparent annotations (and their own overlays).
 const CURVE_RENDER_ORDER = 10000;
 
@@ -77,12 +82,12 @@ export default function createIntersectionPreview({
   }
 
   const material = new LineMaterial({
-    color: MESH3D_PART_SELECTED_COLOR,
+    color: CURVE_COLOR,
     linewidth: CURVE_WIDTH_PX,
     resolution: new Vector2(1, 1),
     worldUnits: false,
-    // Opaque to the eye, but drawn in the transparent pass — after the
-    // see-through annotations, whatever the depth.
+    // Drawn in the transparent pass — after the see-through annotations,
+    // whatever the depth.
     transparent: true,
     opacity: 1,
     depthTest: false,
@@ -134,16 +139,24 @@ export default function createIntersectionPreview({
   syncGhosts();
   render();
   const timer = setInterval(() => {
-    syncGhosts();
-    if (lines) {
-      syncResolution();
-      lines.visible = !lines.visible;
-    }
+    if (syncGhosts() && !lines) render();
+  }, GHOST_SYNC_MS);
+
+  // Smooth pulse (ease-in-out, like the CSS keyframes of the 2D detection).
+  const start = performance.now();
+  let frame = requestAnimationFrame(function animate(now) {
+    frame = requestAnimationFrame(animate);
+    if (!lines) return;
+    const phase = ((now - start) % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
+    const wave = (1 + Math.cos(2 * Math.PI * phase)) / 2;
+    material.opacity = PULSE_MIN_OPACITY + (1 - PULSE_MIN_OPACITY) * wave;
+    syncResolution();
     render();
-  }, BLINK_PERIOD_MS);
+  });
 
   function dispose() {
     clearInterval(timer);
+    cancelAnimationFrame(frame);
     clearCurves();
     material.dispose();
     ghosts.forEach(({ restore }) => restore());

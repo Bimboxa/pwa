@@ -11,17 +11,19 @@ The command arms a 3D tool mode (`threedEditor.intersectMode`, mutually
 exclusive with the other ones, `selectActiveThreedTool` → `"INTERSECT"`) on
 the annotations selected at that moment:
 
-- the annotations turn **see-through** and the curve **blinks in fluo
+- the annotations turn **see-through** and the curve **pulses in neon
   green**, drawn over everything (`js/createIntersectionPreview.js`: cloned
   materials — they are shared between annotations —, a fat line in the
-  transparent pass without depth test). The scene is not clickable
+  transparent pass without depth test). Same green (`#00ff00`) and same
+  smooth 0.8 s pulse as a detection waiting for Espace in the 2D editor. The scene is not clickable
   meanwhile; the camera is;
 - the drawing helper (`components/SectionIntersectHelper.jsx`) tells what
   the preview found and holds the option « Transformer en mesh les objets 3D
   paramétriques (révolution, extrusion…) » (kept across runs). Toggling it
   works the preview out again;
-- **Espace** (or the « Tracer l'intersection » button) writes everything in
-  one go and leaves the tool; **Escape** leaves without writing.
+- **Espace** writes everything in one go and leaves the tool (its badge in
+  the helper is the `BadgeSpaceCommit` of the « Détection auto. » card,
+  pulsing green while a curve is waiting); **Escape** leaves without writing.
 
 `hooks/useIntersectMode.js` (mounted by `MainThreedEditor`) runs
 `planAnnotationIntersections` (nothing written) and keeps the planned meshes

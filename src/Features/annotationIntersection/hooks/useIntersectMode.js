@@ -16,16 +16,15 @@ import {
   commitAnnotationIntersections,
   planAnnotationIntersections,
 } from "../services/intersectAnnotationsService";
-import { setIntersectCommit } from "../services/intersectSessionStore";
 
 const plural = (count, one, many) => (count > 1 ? many : one);
 
 // « Intersection » armed in the 3D editor (commandsToolbar INTERSECT →
 // threedEditor.intersectMode): the annotations of the mode turn see-through
 // and the curve along which they go through each other blinks in fluo green
-// (createIntersectionPreview). Nothing is written until Espace (or the
-// « Tracer » button of the helper), which draws the curve on every mesh in
-// one go and leaves the tool; Escape leaves without writing. The preview is
+// (createIntersectionPreview). Nothing is written until Espace, which draws
+// the curve on every mesh in one go and leaves the tool; Escape leaves
+// without writing. The preview is
 // worked out again when « Transformer en mesh… » is toggled.
 // `annotations`: the resolved list loaded in the 3D editor.
 export default function useIntersectMode({ annotations }) {
@@ -131,7 +130,6 @@ export default function useIntersectMode({ annotations }) {
         dispatch(setIntersectModeActive(false));
       }
     }
-    setIntersectCommit(commit);
 
     const handleKeyDown = (e) => {
       const isSpace = e.code === "Space" || e.key === " ";
@@ -150,7 +148,6 @@ export default function useIntersectMode({ annotations }) {
     return () => {
       disposed = true;
       window.removeEventListener("keydown", handleKeyDown, true);
-      setIntersectCommit(null);
       preview.dispose();
     };
   }, [active, annotationIds, convertParametric, dispatch]);

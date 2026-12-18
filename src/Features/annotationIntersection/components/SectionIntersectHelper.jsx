@@ -2,17 +2,12 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setIntersectConvertParametric } from "Features/threedEditor/threedEditorSlice";
 
-import { Box, Button, Paper, Switch, Typography } from "@mui/material";
+import { Box, Paper, Switch, Typography } from "@mui/material";
 
 import SectionTransformToolHelper from "Features/annotationTransform/components/SectionTransformToolHelper";
-import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
+import BadgeSpaceCommit from "Features/smartDetect/components/BadgeSpaceCommit";
 
-import { runIntersectCommit } from "../services/intersectSessionStore";
-
-const SHORTCUTS = [
-  { key: "Espace", label: "Tracer l'intersection" },
-  { key: "Esc", label: "Quitter sans modifier" },
-];
+const SHORTCUTS = [{ key: "Esc", label: "Quitter sans modifier" }];
 
 const plural = (count, one, many) => (count > 1 ? many : one);
 
@@ -64,7 +59,9 @@ function getNotes(summary, convertParametric) {
 // ---------------------------------------------------------------------------
 // SectionIntersectHelper — drawing-helper body of the 3D « Intersection »
 // tool (threedEditor.intersectMode, useIntersectMode): what the preview
-// found, the « Transformer en mesh… » option and the « Tracer » action.
+// found, the « Transformer en mesh… » option and the « Espace » badge, which
+// pulses green while a curve is waiting to be drawn — the look of the
+// « Détection auto. » card (CardSmartDetect).
 // ---------------------------------------------------------------------------
 
 export default function SectionIntersectHelper() {
@@ -75,6 +72,7 @@ export default function SectionIntersectHelper() {
   const optionS =
     "Transformer en mesh les objets 3D paramétriques (révolution, extrusion…)";
   const commitS = "Tracer l'intersection";
+  const titleS = "Intersection";
 
   // data
 
@@ -96,11 +94,6 @@ export default function SectionIntersectHelper() {
     dispatch(setIntersectConvertParametric(!convertParametric));
   }
 
-  function handleCommit(e) {
-    e.currentTarget.blur();
-    runIntersectCommit();
-  }
-
   // render
 
   return (
@@ -108,27 +101,35 @@ export default function SectionIntersectHelper() {
       hint={getHint(summary, convertParametric)}
       shortcuts={SHORTCUTS}
     >
+      {/* Same card as « Détection auto. » (CardSmartDetect). */}
       <Paper
         variant="outlined"
-        sx={{
-          p: 1,
-          borderRadius: 2,
-          bgcolor: "background.paper",
-          display: "flex",
-          flexDirection: "column",
-          gap: 1,
-        }}
+        sx={{ p: 1, borderRadius: 1, bgcolor: "background.paper" }}
       >
-        <Box
+        <Typography
+          variant="caption"
           sx={{
-            px: 0.5,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 1,
+            display: "block",
+            fontWeight: 700,
+            fontSize: "0.7rem",
+            textTransform: "uppercase",
+            color: "text.secondary",
+            letterSpacing: 0.5,
+            mb: 0.5,
           }}
         >
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {titleS}
+        </Typography>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            px: 0.5,
+            py: 0.25,
+          }}
+        >
+          <Typography variant="body2" sx={{ flex: 1 }}>
             {optionS}
           </Typography>
           <Switch
@@ -142,20 +143,25 @@ export default function SectionIntersectHelper() {
           <Typography
             key={note}
             variant="caption"
-            sx={{ px: 0.5, color: "text.secondary" }}
+            sx={{ display: "block", px: 0.5, color: "text.secondary" }}
           >
             {note}
           </Typography>
         ))}
-        <Button
-          size="small"
-          variant="contained"
-          disabled={!canCommit}
-          onClick={handleCommit}
-          endIcon={<ShortcutBadge>Espace</ShortcutBadge>}
+        <Box
+          sx={{
+            mt: 0.5,
+            px: 0.5,
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+          }}
         >
-          {commitS}
-        </Button>
+          <Typography variant="body2" sx={{ flex: 1 }}>
+            {commitS}
+          </Typography>
+          <BadgeSpaceCommit active={canCommit} />
+        </Box>
       </Paper>
     </SectionTransformToolHelper>
   );
