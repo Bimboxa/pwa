@@ -161,7 +161,12 @@ function convertPieceToMesh3d(geometry, frame, { hollow }) {
 // above baseOffsetZ), baseOffsetZ } or null. An `isMesh3d` annotation gives
 // its stored mesh (its faces keep their index: the painted parts follow), a
 // plain extrusion is converted from the object built here (never shrunk).
-async function readFaceMesh(annotationId, built, metrics, { allowOpen }) {
+export async function readFaceMesh(
+  annotationId,
+  built,
+  metrics,
+  { allowOpen }
+) {
   const row = await db.annotations.get(annotationId);
   if (!row || row.deletedAt) return null;
   if (row.isMesh3d) {
@@ -180,7 +185,7 @@ async function readFaceMesh(annotationId, built, metrics, { allowOpen }) {
   return { mesh, baseOffsetZ: 0 };
 }
 
-function disposeTree(object) {
+export function disposeTree(object) {
   object?.traverse?.((child) => {
     try {
       child.userData?.dispose?.();
@@ -213,7 +218,7 @@ function isCuttableHost(annotation) {
 
 // Ids (among `ids`) of the annotations carrying openings or taking part in
 // a subtraction, as host or as cutter.
-async function getRelatedIds(ids) {
+export async function getRelatedIds(ids) {
   if (!ids.length) return new Set();
   const [openings, asSource, asTarget] = await Promise.all([
     db.relAnnotationOpenings.where("hostAnnotationId").anyOf(ids).toArray(),

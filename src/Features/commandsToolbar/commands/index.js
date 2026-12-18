@@ -28,6 +28,7 @@ import surfaceCutCommand from "./surfaceCut/surfaceCutCommand";
 import joinAnnotationsCommand from "./joinAnnotations/joinAnnotationsCommand";
 import faceCutCommand from "./faceCut/faceCutCommand";
 import cutByAnnotationCommand from "./cutByAnnotation/cutByAnnotationCommand";
+import intersectCommand from "./intersect/intersectCommand";
 import isolateFaceCommand from "./isolateFace/isolateFaceCommand";
 import mergeFacesCommand from "./mergeFaces/mergeFacesCommand";
 import extrudeCommand from "./extrude/extrudeCommand";
@@ -178,6 +179,7 @@ export const COMMANDS = [
   joinAnnotationsCommand,
   faceCutCommand,
   cutByAnnotationCommand,
+  intersectCommand,
   isolateFaceCommand,
   mergeFacesCommand,
   extrudeCommand,
