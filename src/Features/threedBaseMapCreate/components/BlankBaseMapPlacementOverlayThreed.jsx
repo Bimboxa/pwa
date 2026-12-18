@@ -19,12 +19,15 @@ import {
   setVisibleBaseMapIdsIn3d,
 } from "Features/threedEditor/threedEditorSlice";
 import {
+  BLANK_BASE_MAP_CLIPPING_BACK_M,
+  BLANK_BASE_MAP_CLIPPING_FRONT_M,
   cycleBlankBaseMapFormat,
   cycleBlankBaseMapNormalAxis,
   cycleBlankBaseMapScale,
   cycleBlankBaseMapSize,
   selectBlankBaseMapPlacement,
   stopBlankBaseMapPlacement,
+  toggleBlankBaseMapClipping,
 } from "../blankBaseMapPlacementSlice";
 
 import db from "App/db/db";
@@ -126,7 +129,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
 
   // data
 
-  const { active, size, format, scale, normalAxis } = useSelector(
+  const { active, size, format, scale, normalAxis, clipping } = useSelector(
     selectBlankBaseMapPlacement
   );
   const yawDeg = useSelector((s) => s.threedEditor.axesSettings.yawDeg);
@@ -149,6 +152,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
     format,
     scale,
     normalAxis,
+    clipping,
     yawDeg,
     axesOrigin,
     preferredBaseMapId,
@@ -433,6 +437,14 @@ export default function BlankBaseMapPlacementOverlayThreed() {
           position: pose.position,
           angleDeg: pose.angleDeg,
           printZone: pose.spec.printZone,
+          // « Plan de coupe » option: the hook arms the cut with the feature
+          ...(liveRef.current.clipping && {
+            clipping3d: {
+              enabled: true,
+              frontM: BLANK_BASE_MAP_CLIPPING_FRONT_M,
+              backM: BLANK_BASE_MAP_CLIPPING_BACK_M,
+            },
+          }),
           selectOnCreate: false,
           initialSaveDelayMs: INITIAL_SAVE_DELAY_MS,
         });
@@ -551,6 +563,7 @@ export default function BlankBaseMapPlacementOverlayThreed() {
       f: cycleBlankBaseMapFormat,
       e: cycleBlankBaseMapScale,
       n: cycleBlankBaseMapNormalAxis,
+      c: toggleBlankBaseMapClipping,
     };
 
     function onKeyDown(e) {

@@ -1,6 +1,8 @@
 import { useDispatch, useSelector } from "react-redux";
 
 import {
+  BLANK_BASE_MAP_CLIPPING_BACK_M,
+  BLANK_BASE_MAP_CLIPPING_FRONT_M,
   selectBlankBaseMapPlacement,
   setBlankBaseMapPlacementParams,
 } from "../blankBaseMapPlacementSlice";
@@ -8,6 +10,7 @@ import {
 import {
   Box,
   Paper,
+  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -63,8 +66,8 @@ const TOGGLE_SX = { textTransform: "none", px: 1, py: 0.25 };
 // SectionBlankBaseMapPlacementHelper — drawing-helper body of « Ajouter un
 // fond de plan (page blanche) » (3D editor, see blankBaseMapPlacementSlice):
 // the page parameters, each one cycled by its key (T size, F format, E scale,
-// N normal axis — handled by BlankBaseMapPlacementOverlayThreed) or picked
-// here, and the shortcuts. The 3D preview follows every change.
+// N normal axis, C clipping plane — handled by
+// BlankBaseMapPlacementOverlayThreed) or picked here, and the shortcuts. The 3D preview follows every change.
 // ---------------------------------------------------------------------------
 
 export default function SectionBlankBaseMapPlacementHelper() {
@@ -77,10 +80,12 @@ export default function SectionBlankBaseMapPlacementHelper() {
   const sizeS = "Taille";
   const formatS = "Format";
   const scaleS = "Échelle";
+  const clippingS = "Plan de coupe";
+  const clippingTitleS = `Le fond de plan coupe la scène 3D : ${BLANK_BASE_MAP_CLIPPING_BACK_M} m derrière, ${BLANK_BASE_MAP_CLIPPING_FRONT_M} m devant`;
 
   // data
 
-  const { size, format, scale, normalAxis } = useSelector(
+  const { size, format, scale, normalAxis, clipping } = useSelector(
     selectBlankBaseMapPlacement
   );
 
@@ -94,6 +99,11 @@ export default function SectionBlankBaseMapPlacementHelper() {
       dispatch(setBlankBaseMapPlacementParams({ [key]: value }));
       e.currentTarget?.blur?.();
     };
+  }
+
+  function handleClippingChange(e) {
+    dispatch(setBlankBaseMapPlacementParams({ clipping: e.target.checked }));
+    e.currentTarget?.blur?.();
   }
 
   // helpers
@@ -179,6 +189,18 @@ export default function SectionBlankBaseMapPlacementHelper() {
           }
           titles={NORMAL_AXIS_TITLES}
         />
+        <Box sx={ROW_SX} title={clippingTitleS}>
+          <KeyChip>C</KeyChip>
+          <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+            {clippingS}
+          </Typography>
+          <Switch
+            size="small"
+            checked={Boolean(clipping)}
+            onChange={handleClippingChange}
+            inputProps={{ "aria-label": clippingS }}
+          />
+        </Box>
       </Paper>
     </SectionTransformToolHelper>
   );
