@@ -33,6 +33,7 @@ import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/ut
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
 import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplatelessDraw";
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import { DRAWING_TOOLS_EDITOR_3D } from "Features/mapEditor/utils/filterDrawingToolsForEditor";
@@ -285,6 +286,9 @@ export default function useWalkMode() {
       // A live 3D draw owns its letters — but P always leaves the walk
       // (the brush stays armed while walking).
       if (s.mapEditor.enabledDrawingMode && !s.threedEditor.walkMode.active)
+        return;
+      // « Ouverture rectangulaire » owns P too (its depth).
+      if (selectIsRectOpeningActive(s) && !s.threedEditor.walkMode.active)
         return;
 
       toggleWalkMode({ store, dispatch });

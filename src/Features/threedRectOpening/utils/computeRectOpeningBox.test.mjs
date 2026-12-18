@@ -50,18 +50,31 @@ test("the normal is turned towards the viewer", () => {
   near(box.n, { x: 0, y: 0, z: 1 });
 });
 
-test("anchor: the cursor holds the bottom-left / top-right corner", () => {
+test("corner anchor: the cursor holds the middle of the depth edge", () => {
   const args = {
     ...base,
     normal: { x: 0, y: 0, z: 1 },
     viewDirection: { x: 0, y: 0, z: -1 },
   };
   const bottomLeft = computeRectOpeningBox({ ...args, anchor: "BOTTOM_LEFT" });
-  near(bottomLeft.corners[0], base.position);
-  near(bottomLeft.center, { x: 1, y: 1.5, z: 0 });
+  assert.equal(bottomLeft.depthCentered, true);
+  // half the depth in front of the point, half behind
+  near(bottomLeft.corners[0], { x: 0, y: 1, z: 0.15 });
+  near(bottomLeft.backCorners[0], { x: 0, y: 1, z: -0.15 });
+  near(bottomLeft.center, { x: 1, y: 1.5, z: 0.15 });
   const topRight = computeRectOpeningBox({ ...args, anchor: "TOP_RIGHT" });
-  near(topRight.corners[2], base.position);
-  near(topRight.center, { x: -1, y: 0.5, z: 0 });
+  near(topRight.corners[2], { x: 0, y: 1, z: 0.15 });
+  near(topRight.center, { x: -1, y: 0.5, z: 0.15 });
+});
+
+test("centre anchor: the rectangle stays on the plane", () => {
+  const box = computeRectOpeningBox({
+    ...base,
+    normal: { x: 0, y: 0, z: 1 },
+    viewDirection: { x: 0, y: 0, z: -1 },
+  });
+  assert.equal(box.depthCentered, false);
+  near(box.center, base.position);
 });
 
 test("rotated: the width runs along the vertical", () => {

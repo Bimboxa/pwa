@@ -19,10 +19,15 @@
 // image), so the user X axis is to the right. `u = v × n` points to the
 // right for a viewer facing the plane.
 //
-// Returns { center, u, v, n, sizeU, sizeV, depth, corners, backCorners } —
-// `center` is the centre of the rectangle ON the plane, `corners` its four
-// corners (bottom-left, bottom-right, top-right, top-left), `backCorners`
-// the same ones pushed `depth` into the material — or null.
+// Depth: with the CENTER anchor the rectangle lies ON the plane and the box
+// goes `depth` into the material. With a corner anchor the cursor holds the
+// MIDDLE of the depth edge of that corner: half the depth in front of the
+// point, half behind (`depthCentered`).
+//
+// Returns { center, u, v, n, sizeU, sizeV, depth, depthCentered, corners,
+// backCorners } — `center` is the centre of the front rectangle, `corners`
+// its four corners (bottom-left, bottom-right, top-right, top-left),
+// `backCorners` the same ones pushed `depth` away from the viewer — or null.
 const EPS = 1e-9;
 const FLAT_MIN = 1e-3;
 
@@ -86,8 +91,9 @@ export default function computeRectOpeningBox({
   const sizeV = rotated ? width : height;
   const [fu, fv] = ANCHOR_FACTORS[anchor] ?? ANCHOR_FACTORS.CENTER;
   const point = { x: position.x, y: position.y, z: position.z };
+  const depthCentered = fu !== 0 || fv !== 0;
   const center = add(
-    point,
+    add(point, scale(n, depthCentered ? depth / 2 : 0)),
     add(scale(u, (-fu * sizeU) / 2), scale(v, (-fv * sizeV) / 2))
   );
 
@@ -97,5 +103,16 @@ export default function computeRectOpeningBox({
   const back = scale(n, -depth);
   const backCorners = corners.map((c) => add(c, back));
 
-  return { center, u, v, n, sizeU, sizeV, depth, corners, backCorners };
+  return {
+    center,
+    u,
+    v,
+    n,
+    sizeU,
+    sizeV,
+    depth,
+    depthCentered,
+    corners,
+    backCorners,
+  };
 }

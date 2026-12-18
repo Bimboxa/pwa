@@ -24,7 +24,8 @@ import { isObjectChainVisible } from "Features/threedEditor/js/utilsAnnotationsM
 // The cutter starts FRONT_MARGIN_M in front of the opening plane, on the
 // viewer's side: a box face lying exactly on the host face would leave the
 // boolean to decide between two coplanar faces. On a flat face that margin
-// only crosses air.
+// only crosses air. A box centred in depth on the cursor point (corner
+// anchor, `depthCentered`) has no face on the host face: no margin.
 export const FRONT_MARGIN_M = 0.01;
 
 export const RECT_OPENING_REFUSED_REASONS = {
@@ -47,8 +48,9 @@ function isCarvableHost(annotation) {
 export function buildRectOpeningCutter(box) {
   const toVector = ({ x, y, z }) => new Vector3(x, y, z);
   const n = toVector(box.n);
+  const margin = box.depthCentered ? 0 : FRONT_MARGIN_M;
   const cutter = new Mesh(
-    new BoxGeometry(box.sizeU, box.sizeV, box.depth + FRONT_MARGIN_M),
+    new BoxGeometry(box.sizeU, box.sizeV, box.depth + margin),
     MERGED_SOLID_MATERIAL
   );
   cutter.userData.role = "SOLID";
@@ -57,7 +59,7 @@ export function buildRectOpeningCutter(box) {
   );
   cutter.position
     .copy(toVector(box.center))
-    .addScaledVector(n, (FRONT_MARGIN_M - box.depth) / 2);
+    .addScaledVector(n, (margin - box.depth) / 2);
   cutter.updateMatrixWorld(true);
   return cutter;
 }
