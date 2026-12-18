@@ -48,6 +48,9 @@ import { buildMesh3dEdgeLines } from "Features/annotationMesh3d/services/pickMes
 import {
   BRUSH_DRAG_PX,
   MESH_PAINT_PART_TYPES,
+  PAINT_EDGE_RENDER_ORDER,
+  PAINT_EDGE_WALK_REMOVE_CASING_WIDTH_PX,
+  PAINT_EDGE_WALK_WIDTH_PX,
   PAINT_EDGE_WIDTH_PX,
   PAINT_FACE_LIFT_M,
 } from "Features/meshPaint/constants/meshPaintConstants";
@@ -104,6 +107,9 @@ const FACE_PREVIEW_STYLE = {
 };
 const PREVIEW_FACE_LIFT_M = 2 * PAINT_FACE_LIFT_M;
 const PREVIEW_EDGE_WIDTH_PX = PAINT_EDGE_WIDTH_PX + 2;
+// Aim mode (first-person walk): the painted edges are wider, so is the
+// preview.
+const WALK_PREVIEW_EDGE_WIDTH_PX = PAINT_EDGE_WALK_WIDTH_PX + 2;
 // Band mode: light fill of the band a click creates, and its outline.
 const STRIP_PREVIEW_OPACITY = 0.35;
 const STRIP_PREVIEW_OUTLINE_PX = 2;
@@ -760,11 +766,22 @@ export default function useMeshBrushPointerHandlers() {
         }
       }
       if (positions.length < 6) return null;
+      // Aim mode, « Retirer »: a grey casing UNDER the painted edge (drawn
+      // before it, no depth write) — the edge keeps its colour while aimed.
+      const asCasing = aimMode && target.action === "REMOVED";
       const line = buildMesh3dEdgeLines(positions, {
         color,
-        linewidth: PREVIEW_EDGE_WIDTH_PX,
+        linewidth: asCasing
+          ? PAINT_EDGE_WALK_REMOVE_CASING_WIDTH_PX
+          : aimMode
+            ? WALK_PREVIEW_EDGE_WIDTH_PX
+            : PREVIEW_EDGE_WIDTH_PX,
         domElement: dom,
       });
+      if (asCasing) {
+        line.renderOrder = PAINT_EDGE_RENDER_ORDER - 1;
+        line.material.depthWrite = false;
+      }
       const clippingManager = sceneManager.clippingManager;
       // cut like the annotations (global plane + base map slabs)
       const clippingPlanes =
