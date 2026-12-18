@@ -46,6 +46,10 @@ placement and « Révolution »: mutually exclusive with the 3D tool modes, the
   right.
 - Width along `u`, height along `v` (swapped by R); the anchor offsets the
   rectangle from the cursor point.
+- Depth: with the centre anchor the rectangle lies on the plane and the box
+  goes `depth` into the material. With a corner anchor the cursor holds the
+  **middle of the depth edge** of that corner — half the depth in front of
+  the point, half behind (`depthCentered`).
 
 ## Carve (`services/carveRectOpeningService.js`)
 
@@ -67,7 +71,7 @@ brings a converted one back.
 - The cutter starts `FRONT_MARGIN_M` (1 cm) in front of the opening plane,
   on the viewer's side, so that no face of the box lies exactly on the host
   face. On a flat face that margin only crosses air; the preview shows the
-  nominal box.
+  nominal box. No margin for a box centred in depth (corner anchor).
 
 ## Tests
 

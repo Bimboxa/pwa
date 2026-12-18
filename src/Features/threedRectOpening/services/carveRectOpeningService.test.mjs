@@ -188,6 +188,21 @@ test("a flat sheet gets a hole", async () => {
   assert.equal(holes.length, 1);
 });
 
+test("a corner anchor centres the box in depth on the point", async () => {
+  // point on the top face: only the half behind it digs the block
+  const baked = await carve(block, {
+    position: { x: 0, y: 3, z: 0 },
+    normal: { x: 0, y: 1, z: 0 },
+    viewDirection: { x: 0, y: -1, z: 0 },
+    width: 0.5,
+    height: 0.5,
+    depth: 0.3,
+    anchor: "BOTTOM_LEFT",
+  });
+  assert.equal(baked.status, "done");
+  near(getMesh3dSignedVolume(baked.mesh), 12 - 0.5 * 0.5 * 0.15);
+});
+
 test("an opening beside the block carves nothing", async () => {
   const baked = await carve(block, {
     position: { x: 5, y: 3, z: 0 },
