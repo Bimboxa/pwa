@@ -600,10 +600,16 @@ export default class ClippingManager {
       child.isPoints || child.userData?.kind === "baseMapLocalScanZMap";
     const childPlanes = isCloud ? cloudPlanes : planes;
     const count = childPlanes?.length ?? 0;
-    const mats = Array.isArray(child.material)
-      ? child.material
-      : [child.material];
+    // A child displayed under a state override (dim / solo / hover swap of
+    // applyAnnotationMaterialState) keeps its real material in
+    // `userData.originalMaterial`: it is cut too, else the object comes back
+    // whole as soon as the override is lifted (hover of a dimmed annotation).
+    const original = child.userData?.originalMaterial;
+    const mats = new Set(
+      [child.material, original].flatMap((m) => (Array.isArray(m) ? m : [m]))
+    );
     mats.forEach((m) => {
+      if (!m?.isMaterial) return;
       const prevCount = m.clippingPlanes?.length ?? 0;
       m.clippingPlanes = childPlanes;
       // A change of the clipping-plane COUNT is a shader #define — force
