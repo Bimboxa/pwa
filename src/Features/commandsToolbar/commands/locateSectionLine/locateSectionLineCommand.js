@@ -1,5 +1,4 @@
-import GpsFixedIcon from "@mui/icons-material/GpsFixed";
-
+import IconLocateSectionLine from "Features/icons/IconLocateSectionLine";
 import {
   isBaseMapLinkDraft,
   stopBaseMapLinkTools,
@@ -30,7 +29,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Localiser un trait de coupe",
-  Icon: GpsFixedIcon,
+  Icon: IconLocateSectionLine,
   editors: [EDITOR_2D],
   Button: ButtonLocateSectionLine,
   getState(ctx) {
