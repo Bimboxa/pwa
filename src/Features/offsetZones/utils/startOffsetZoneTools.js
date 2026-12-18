@@ -3,7 +3,6 @@ import {
   setEnabledDrawingMode,
   setSmartDetectEnabled,
 } from "Features/mapEditor/mapEditorSlice";
-import { setShowSectionLines } from "Features/popperMapListings/popperMapListingsSlice";
 
 import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools.jsx";
 
@@ -37,9 +36,6 @@ export function buildOffsetZoneDraft() {
 export function startDrawOffsetZone(dispatch) {
   const tool = getDrawingToolByKey(TOOL_KEY);
   if (!tool) return;
-  // A zone drawn while the shared "Traits de coupe" switch is off would
-  // vanish at commit: the tool turns the switch back on.
-  dispatch(setShowSectionLines(true));
   dispatch(setNewAnnotation(buildOffsetZoneDraft()));
   dispatch(setEnabledDrawingMode(tool.drawingMode ?? tool.key));
   // The zone is a mask of the image: never glued on the detected segments.

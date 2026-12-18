@@ -14,9 +14,9 @@ import { createSlice } from "@reduxjs/toolkit";
 //     map (mirror of useBaseMapTracePreviewEntries, read by the commands);
 //   - `flippedByBaseMapId`: base maps looked at from behind in the trace
 //     preview popper (image mirrored) — a view option, the pose is untouched.
-//   - `elevationViewPinned`: « Vue de l'élévation » command — the preview
-//     popper stays on screen, on `lastPreviewBaseMapId` (the last base map
-//     whose trace was selected).
+//   - `elevationViewPinned`: « Vue de l'élévation » command — the traces are
+//     drawn (none while it is off) and the preview popper stays on screen,
+//     on `lastPreviewBaseMapId` (the last base map whose trace was selected).
 const initialState = {
   elevationViewPinned: false,
   lastPreviewBaseMapId: null,

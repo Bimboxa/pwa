@@ -3,7 +3,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { setTracedBaseMapIds } from "../baseMapTracesSlice";
-import { selectShowSectionLines } from "Features/popperMapListings/popperMapListingsSlice";
 
 import useDisabledBaseMapIds from "Features/baseMaps/hooks/useDisabledBaseMapIds";
 
@@ -20,8 +19,9 @@ const NO_ROWS = {};
 
 // Traces of the VERTICAL base maps switched on in the base maps list (image
 // eye, `viewers.visibleBaseMapIdsIn2d`) on the displayed HORIZONTAL base map:
-// the red line of LayerBaseMapTraces2d. All hidden while the « Traits de
-// coupe » eye of the base maps list is off. While it is on, the VERTICAL
+// the red line of LayerBaseMapTraces2d. Only drawn while « Vue de
+// l'élévation » is on (TOGGLE_ELEVATION_VIEW,
+// `baseMapTraces.elevationViewPinned`). While it is on, the VERTICAL
 // base maps switched off in the list are returned too, as `ghost` entries:
 // their bare line, drawn lighter, a click on it switches the base map on.
 //
@@ -43,7 +43,9 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
     (s) => s.baseMapTraces.breakpointsByBaseMapId
   );
   const { disabledIds } = useDisabledBaseMapIds();
-  const showSectionLines = useSelector(selectShowSectionLines);
+  const elevationViewPinned = useSelector(
+    (s) => s.baseMapTraces.elevationViewPinned
+  );
 
   // helpers
 
@@ -51,7 +53,7 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
   // the list, and the others (ghosts).
   const traceableBaseMaps = useMemo(() => {
     if (!enabled || !baseMap || baseMap.isPhoto) return EMPTY;
-    if (!showSectionLines) return EMPTY;
+    if (!elevationViewPinned) return EMPTY;
     const result = (baseMaps ?? []).filter(
       (bm) =>
         !bm.isPhoto &&
@@ -59,7 +61,7 @@ export default function useBaseMapTraces({ baseMap, baseMaps, enabled }) {
         canTraceBaseMapIn2d(bm, baseMap)
     );
     return result.length > 0 ? result : EMPTY;
-  }, [enabled, baseMap, baseMaps, disabledIds, showSectionLines]);
+  }, [enabled, baseMap, baseMaps, disabledIds, elevationViewPinned]);
 
   // The traces themselves (switched on): the only ones the commands see.
   const idsKey = traceableBaseMaps

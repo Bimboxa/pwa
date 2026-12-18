@@ -425,7 +425,7 @@ import { selectLayersMode } from "Features/scopeConfig/utils/scopeConfigSelector
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 import { getLayersAsync } from "Features/layers/utils/layersMode";
 import selectSoloWorkPackageId from "Features/businessObjects/utils/selectSoloWorkPackageId";
-import { selectShowSectionLines } from "Features/popperMapListings/popperMapListingsSlice";
+import { selectShowSectionMarks } from "Features/popperMapListings/popperMapListingsSlice";
 import useWorkPackageSoloAnnotationIdSet from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
 import useWorkPackagePlayStatus from "Features/planning/hooks/useWorkPackagePlayStatus";
 import { PLAY_STATUS } from "Features/planning/utils/getWorkPackagePlayStatusById";
@@ -986,16 +986,17 @@ export default function useAnnotationsV2(options) {
       (s) => s.viewers.selectedViewerKey === "MESHES"
     );
     // Fonds de plan and Dessin modules: the only ones that render the
-    // section marks, while the "Traits de coupe" switch of the base maps
-    // list is on.
+    // section marks (while « Afficher les traits de coupe » is on,
+    // TOGGLE_SECTION_LINES) and the offset zones (always shown there).
     const isSectionLinesModule = useSelector(
       (s) =>
         s.viewers.selectedViewerKey === "BASE_MAPS" ||
         s.viewers.selectedViewerKey === "MAP"
     );
-    const showSectionLines = useSelector(selectShowSectionLines);
+    const showSectionMarks = useSelector(selectShowSectionMarks);
     const showBaseMapLinks =
-      includeBaseMapLinks && isSectionLinesModule && showSectionLines;
+      includeBaseMapLinks && isSectionLinesModule && showSectionMarks;
+    const showOffsetZones = includeBaseMapLinks && isSectionLinesModule;
     // eye of the orphan annotations (« Annot. sans gabarit » row)
     const hideOrphans = useSelector((s) =>
       selectHiddenAnnotationTemplateIdSet(s).has(ORPHAN_TEMPLATE_ID)
@@ -1401,11 +1402,11 @@ export default function useAnnotationsV2(options) {
       if (!showBaseMapLinks) {
         _annotations = _annotations.filter((a) => !isBaseMapLinkAnnotation(a));
       }
-      // Offset zones (Features/offsetZones): same modules, same switch.
-      if (!showBaseMapLinks) {
+      // Offset zones (Features/offsetZones): same modules, no switch.
+      if (!showOffsetZones) {
         _annotations = _annotations.filter((a) => !isOffsetZone(a));
       }
-      // Offset zones follow the section lines switch alone: kept here too.
+      // Offset zones are not annotations of a listing: kept here too.
       if (onlyBaseMapLinks) {
         _annotations = _annotations.filter(
           (a) => isBaseMapLinkAnnotation(a) || isOffsetZone(a)
@@ -3253,6 +3254,7 @@ export default function useAnnotationsV2(options) {
       withRevolutionFootprints,
       withPhotos,
       showBaseMapLinks,
+      showOffsetZones,
       onlyBaseMapLinks,
       includeBlocksBaseMapAnnotations,
       filterByBlocksContext,

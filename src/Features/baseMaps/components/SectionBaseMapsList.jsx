@@ -39,11 +39,8 @@ import {
   setDisplayedBaseMapListingId,
 } from "Features/baseMapEditor/baseMapEditorSlice";
 import { setLeftPanelDocked } from "Features/leftPanel/leftPanelSlice";
-import {
-  setAutoBaseMapVisibility,
-  setShowSectionLines,
-  selectShowSectionLines,
-} from "Features/popperMapListings/popperMapListingsSlice";
+import { setAutoBaseMapVisibility } from "Features/popperMapListings/popperMapListingsSlice";
+import { setElevationViewPinned } from "Features/baseMapTraces/baseMapTracesSlice";
 
 import {
   Box,
@@ -76,9 +73,6 @@ import IconButtonMoreActionsBaseMap from "Features/baseMapEditor/components/Icon
 import IconButtonMoreActionsBaseMapListing from "Features/baseMapEditor/components/IconButtonMoreActionsBaseMapListing";
 import DialogCreateBaseMapVersion from "Features/baseMapEditor/components/DialogCreateBaseMapVersion";
 import RowPanelOptionCheckbox from "Features/layout/components/RowPanelOptionCheckbox";
-import RowPanelOptionVisibility from "Features/layout/components/RowPanelOptionVisibility";
-
-import useHasOffsetZones from "Features/offsetZones/hooks/useHasOffsetZones";
 
 import db from "App/db/db";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
@@ -192,18 +186,11 @@ export default function SectionBaseMapsList({
   const autoVisibilityTooltipS =
     "Au changement de fond de plan : masque l'image et les annotations des autres fonds de plan.";
 
-  const sectionLinesS = "Traits de coupe";
-  const offsetZonesS = "zones décalées";
-  const verticalPlanesS = "plans verticaux";
-  const sectionLinesTooltipS =
-    "Affiche / masque sur les fonds de plan : les traits de coupe (2D et 3D)";
-  const offsetZonesTooltipS = "les contours des zones décalées (2D et 3D)";
-  const verticalPlanesTooltipS =
-    "les lignes des plans verticaux vus de dessus (2D)";
-
   // data
 
-  const showSectionLines = useSelector(selectShowSectionLines);
+  const elevationViewPinned = useSelector(
+    (s) => s.baseMapTraces.elevationViewPinned
+  );
   const autoBaseMapVisibility = useSelector(
     (s) => s.popperMapListings.autoBaseMapVisibility
   );
@@ -307,10 +294,6 @@ export default function SectionBaseMapsList({
   // helpers
 
   const isViewerModule = viewerKey === "THREED";
-  const hasSectionLinesOption =
-    viewerKey === "BASE_MAPS" || viewerKey === "MAP";
-  // The switch also drives the offset zones, named only when some exist.
-  const hasOffsetZones = useHasOffsetZones({ skip: !hasSectionLinesOption });
   // BaseMaps module: the image is edited in its 2D editor (no eye there,
   // same as the top bar — the 3D editor keeps the eyes), and the drawing
   // annotations are loaded only with the panel switch.
@@ -325,26 +308,11 @@ export default function SectionBaseMapsList({
   // parallel ones only;
   // the other 2D editors list the parallel ones alone — plus, on a
   // HORIZONTAL main base map, the VERTICAL ones: their eye shows their trace
-  // (red line, LayerBaseMapTraces2d) instead of their image.
+  // (red line, LayerBaseMapTraces2d, while « Vue de l'élévation » is on)
+  // instead of their image.
   const overlaysIn2d = !isThreedDisplayed;
   const listParallelOnly =
     overlaysIn2d && !isBaseMapsModule && viewerKey !== "MAP";
-  // The switch also drives the traces of the VERTICAL base maps (red lines
-  // on a HORIZONTAL main one), named only when some can be drawn.
-  const hasVerticalTraces = useMemo(
-    () =>
-      hasSectionLinesOption &&
-      overlaysIn2d &&
-      baseMaps.some((bm) => canTraceBaseMapIn2d(bm, mainBaseMap)),
-    [hasSectionLinesOption, overlaysIn2d, baseMaps, mainBaseMap]
-  );
-  const sectionLinesParts = [
-    [sectionLinesS, sectionLinesTooltipS],
-    hasOffsetZones && [offsetZonesS, offsetZonesTooltipS],
-    hasVerticalTraces && [verticalPlanesS, verticalPlanesTooltipS],
-  ].filter(Boolean);
-  const sectionLinesLabel = sectionLinesParts.map((p) => p[0]).join(", ");
-  const sectionLinesTooltip = `${sectionLinesParts.map((p) => p[1]).join(", ")}.`;
 
   // The folders hidden in the scope are already out (useBaseMaps). The
   // "hide empty" list option (properties panel) drops the annotation-less
@@ -458,13 +426,14 @@ export default function SectionBaseMapsList({
           ? {
               on: visibleIdsIn2d.includes(map.id),
               onToggle: () => {
-                // a trace switched on is shown: the global eye follows
+                // a trace switched on is shown: the traces only exist
+                // while « Vue de l'élévation » is on
                 if (
                   canTraceIn2d &&
-                  !showSectionLines &&
+                  !elevationViewPinned &&
                   !visibleIdsIn2d.includes(map.id)
                 ) {
-                  dispatch(setShowSectionLines(true));
+                  dispatch(setElevationViewPinned(true));
                 }
                 dispatch(toggleBaseMapVisibleIn2d(map.id));
               },
@@ -1004,20 +973,6 @@ export default function SectionBaseMapsList({
             tooltip={autoVisibilityTooltipS}
             checked={autoBaseMapVisibility}
             onChange={(checked) => dispatch(setAutoBaseMapVisibility(checked))}
-          />
-        </>
-      )}
-      {/* "Traits de coupe" eye — the section marks, the offset zones and the
-          traces of the vertical base maps exist in the Fonds de plan and
-          Dessin modules only. */}
-      {hasSectionLinesOption && (
-        <>
-          <Divider />
-          <RowPanelOptionVisibility
-            label={sectionLinesLabel}
-            tooltip={sectionLinesTooltip}
-            visible={showSectionLines}
-            onChange={(visible) => dispatch(setShowSectionLines(visible))}
           />
         </>
       )}

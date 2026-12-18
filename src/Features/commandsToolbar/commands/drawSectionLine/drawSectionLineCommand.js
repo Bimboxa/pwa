@@ -1,4 +1,4 @@
-import IconSectionLine from "Features/icons/IconSectionLine";
+import IconDrawSectionLine from "Features/icons/IconDrawSectionLine";
 import {
   isBaseMapLinkDraft,
   startDrawBaseMapLink,
@@ -27,7 +27,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Dessiner un trait de coupe",
-  Icon: IconSectionLine,
+  Icon: IconDrawSectionLine,
   editors: [EDITOR_2D, EDITOR_3D],
   getState(ctx) {
     if (!SECTION_BASE_MAP_MODULE_KEYS.includes(ctx.viewerKey)) {

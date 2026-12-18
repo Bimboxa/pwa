@@ -4,7 +4,9 @@ import { setElevationViewPinned } from "Features/baseMapTraces/baseMapTracesSlic
 
 import { EDITOR_2D } from "../../constants/commandEditors";
 
-// « Vue de l'élévation »: keeps the preview popper of the base map traces
+// « Vue de l'élévation »: draws the traces of the VERTICAL base maps on the
+// main one (red lines, useBaseMapTraces — hidden while the command is off)
+// and keeps the preview popper of the base map traces
 // (Features/baseMapTraces/PopperBaseMapTracePreview) on screen in the 2D
 // editor, on the last VERTICAL base map whose trace was selected — instead
 // of only while that trace is selected. The annotations selected in the

@@ -119,8 +119,14 @@ labelled « A-A », « B-B »…, drawn in the Fonds de plan and Dessin modules
 (section « Coupes / élévations » of both layouts — 2D editor, or
 3D editor: two clicks on a horizontal plan, `commitDrawnBaseMapLinkService`)
 and shown / selectable in the Fonds de plan and Dessin modules, 2D and 3D
-(`buildBaseMapLinkObject3D`), while the « Traits de coupe » option at the
-bottom of the base maps list is on (`popperMapListings.showSectionLines`). It is **not** gated by `getDrawToolsGate` (that module forces the
+(`buildBaseMapLinkObject3D`), while « Afficher les traits de coupe »
+(`TOGGLE_SECTION_LINES`, next to it in the section — a session toggle,
+`popperMapListings.showSectionMarks`, on by default and turned back on when
+a section line tool is armed) is on. The red traces of the vertical base maps
+are a separate matter: they are only drawn while « Vue de l'élévation »
+(`TOGGLE_ELEVATION_VIEW`, `baseMapTraces.elevationViewPinned`) is on; the
+offset zones are always shown. The base maps list has no eye row for any of
+these any more. It is **not** gated by `getDrawToolsGate` (that module forces the
 SELECT interaction mode for its listings popper). The mark is then located
 on a vertical base map from the « Traits de coupe » section of the listings
 popper — the drawing helper is titled « Repérage du trait de coupe » and

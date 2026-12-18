@@ -83,11 +83,11 @@ const popperMapListingsSlice = createSlice({
     // remount between the 2D and 3D editors. Default mode, then the user's
     // preference (localStorage).
     compact: initialListingsDisplayMode === "COMPACT",
-    // "Traits de coupe" switch at the bottom of the base maps list: the
+    // « Afficher les traits de coupe » command (TOGGLE_SECTION_LINES): the
     // section marks (BASE_MAP_LINK) are rendered in the Fonds de plan and
-    // Dessin modules, 2D and 3D. Arming the section line tool turns it back
+    // Dessin modules, 2D and 3D. Arming a section line tool turns it back
     // on (startBaseMapLinkTools).
-    showSectionLines: true,
+    showSectionMarks: true,
     // « Gabarits » toggle of the commands toolbar (ButtonToggleTemplatesPopper):
     // the popper is not rendered any more. The helpers that replace it (drawing
     // helper, paste, subtract...) still show. Not persisted: a reload brings
@@ -98,8 +98,8 @@ const popperMapListingsSlice = createSlice({
     setPopperHidden(state, action) {
       state.hidden = Boolean(action.payload);
     },
-    setShowSectionLines(state, action) {
-      state.showSectionLines = Boolean(action.payload);
+    setShowSectionMarks(state, action) {
+      state.showSectionMarks = Boolean(action.payload);
     },
     setCompact(state, action) {
       state.compact = Boolean(action.payload);
@@ -183,14 +183,14 @@ export const {
   setAutoBaseMapVisibility,
   setBaseMapsListDetached,
   setCompact,
-  setShowSectionLines,
+  setShowSectionMarks,
   setPopperHidden,
 } = popperMapListingsSlice.actions;
 
 export const selectPopperHidden = (state) =>
   Boolean(state.popperMapListings.hidden);
 
-export const selectShowSectionLines = (state) =>
-  state.popperMapListings.showSectionLines !== false;
+export const selectShowSectionMarks = (state) =>
+  state.popperMapListings.showSectionMarks !== false;
 
 export default popperMapListingsSlice.reducer;

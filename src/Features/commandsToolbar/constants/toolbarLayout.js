@@ -75,12 +75,14 @@ const BASE_MAP_SECTION = {
 // horizontal plan of the « Fonds de plan » and « Dessin » modules (2D and 3D
 // editors), then « + fond de plan » creates / poses the vertical base map of
 // the selected mark; « Localiser un trait de coupe » locates a mark on the
-// vertical base map being displayed (2D editor), which poses it.
+// vertical base map being displayed (2D editor), which poses it;
+// « Afficher les traits de coupe » shows / hides the marks.
 const SECTION_LINES_SECTION = {
   key: "SECTION_LINES",
   label: "Coupes / élévations",
   entries: [
     "DRAW_SECTION_LINE",
+    "TOGGLE_SECTION_LINES",
     "LOCATE_SECTION_LINE",
     "CREATE_SECTION_BASE_MAP",
   ],
