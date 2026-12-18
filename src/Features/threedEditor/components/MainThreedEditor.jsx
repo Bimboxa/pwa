@@ -404,6 +404,9 @@ export default function MainThreedEditor() {
   const containerRef = useRef();
   const threedEditorRef = useRef();
   const raycasterRef = useRef(new Raycaster());
+  // Solo-selected annotation at each of the last two clicks ({ soloId, time }):
+  // the double-click reads what was selected BEFORE its first click.
+  const clickSoloHistoryRef = useRef([]);
   const mouseRef = useRef(new Vector2());
   const isDraggingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
@@ -1551,6 +1554,12 @@ export default function MainThreedEditor() {
       // Base maps grid: useBaseMapsGrid3dPointer handles the clicks.
       if (baseMapsGridActiveRef.current) return;
 
+      // Selection before this click, for the double-click (handleDoubleClick).
+      clickSoloHistoryRef.current = [
+        ...clickSoloHistoryRef.current.slice(-1),
+        { soloId: getSoloSelectedAnnotationId(), time: performance.now() },
+      ];
+
       const threedEditor = threedEditorRef.current;
       const sceneManager = threedEditor.sceneManager;
       const renderer = sceneManager.renderer;
@@ -2496,16 +2505,53 @@ export default function MainThreedEditor() {
       // to select with it —, a regular one from the conversion of its
       // displayed object (flat sheets have none: they keep the plan gesture)
       // — a mesh annotation carved live by a subtraction included.
-      const firstHit = intersects[0];
-      let owner = firstHit?.object ?? null;
-      while (owner && !owner.userData?.nodeId) owner = owner.parent;
+      //
+      // The annotation is the first one along the ray, like the click: the
+      // base map image (or the GLB scene face) it lies on is coplanar and
+      // may come first in the distance sort. A maille stops the search.
+      let firstHit = null;
+      let owner = null;
+      for (const intersect of intersects) {
+        const hitData = intersect.object.userData;
+        if (hitData?.isBasemap || hitData?.isScene3dGlb) continue;
+        let ancestor = intersect.object;
+        while (
+          ancestor &&
+          !ancestor.userData?.nodeId &&
+          !ancestor.userData?.mesh3dId
+        )
+          ancestor = ancestor.parent;
+        if (!ancestor) continue;
+        if (ancestor.userData.nodeId) {
+          firstHit = intersect;
+          owner = ancestor;
+        }
+        break;
+      }
+      // The annotation was the selected one BEFORE the two clicks of this
+      // double-click: the gesture addresses it, never the plan under it.
+      const [firstClick, secondClick] = clickSoloHistoryRef.current;
+      const wasSelected =
+        Boolean(owner) &&
+        Boolean(secondClick) &&
+        performance.now() - firstClick.time < 1500 &&
+        firstClick.soloId === owner.userData.nodeId;
       if (owner) {
         const { nodeId, nodeType, annotationType, listingId } = owner.userData;
         let faceIndex = -1;
         let facesEdges = null;
         let pieceId = null;
         if (owner.userData.isAnnotationMesh3d && !hasCarvedSolid(owner)) {
-          faceIndex = firstHit.object.userData?.mesh3dFaceIndex ?? -1;
+          // The face mesh under the cursor: an outline of the annotation
+          // (fat line) may be hit just before it.
+          const faceHit = intersects.find((intersect) => {
+            if (!Number.isInteger(intersect.object.userData?.mesh3dFaceIndex))
+              return false;
+            let ancestor = intersect.object;
+            while (ancestor && ancestor !== owner) ancestor = ancestor.parent;
+            return Boolean(ancestor);
+          });
+          faceIndex = faceHit?.object.userData.mesh3dFaceIndex ?? -1;
           // The displayed faces only: one hidden with « Masquer » neither
           // joins the block nor links its neighbors.
           facesEdges = [];
@@ -2532,10 +2578,12 @@ export default function MainThreedEditor() {
             face?.seedTri
           );
         } else {
-          // A flat one-face sheet keeps the plan gesture below (the single
-          // click selects its face).
+          // A flat one-face sheet keeps the plan gesture below (a SOL polygon
+          // covering the floor must not block it) unless it was selected
+          // before the double-click: its face is then selected with its
+          // edges, like any other face.
           const displayed = getDisplayedMesh3d(threedEditor, nodeId, {
-            allowSingleFace: false,
+            allowSingleFace: wasSelected,
             allowObject3d: true,
           });
           if (displayed) {
@@ -2589,6 +2637,9 @@ export default function MainThreedEditor() {
           dispatch(clearSubSelection());
           return;
         }
+        // No face found on the annotation the gesture addresses: nothing to
+        // add, and no camera move.
+        if (wasSelected) return;
       }
 
       // The owning basemap of the closest hit, image mesh or annotation alike:
