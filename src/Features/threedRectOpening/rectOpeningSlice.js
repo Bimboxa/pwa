@@ -21,12 +21,13 @@ import { NORMAL_AXES } from "Features/threedDrawing/constants/normalAxes";
 // editing: the dimension being typed — { field, text } — or null.
 export { NORMAL_AXES };
 
+// Cycled by A: the centre, then the middle of each side (no corner).
 export const RECT_OPENING_ANCHORS = [
   "CENTER",
-  "BOTTOM_LEFT",
-  "BOTTOM_RIGHT",
-  "TOP_RIGHT",
-  "TOP_LEFT",
+  "BOTTOM",
+  "RIGHT",
+  "TOP",
+  "LEFT",
 ];
 
 export const RECT_OPENING_FIELDS = ["width", "height", "depth"];

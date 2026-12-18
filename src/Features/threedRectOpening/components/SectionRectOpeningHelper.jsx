@@ -41,10 +41,10 @@ const DIMENSIONS = [
 
 const ANCHOR_LABELS = {
   CENTER: "Centre",
-  BOTTOM_LEFT: "Bas gauche",
-  BOTTOM_RIGHT: "Bas droit",
-  TOP_RIGHT: "Haut droit",
-  TOP_LEFT: "Haut gauche",
+  BOTTOM: "Milieu bas",
+  RIGHT: "Milieu droit",
+  TOP: "Milieu haut",
+  LEFT: "Milieu gauche",
 };
 
 const NORMAL_AXIS_TITLES = {

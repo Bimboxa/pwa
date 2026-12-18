@@ -10,8 +10,8 @@
 // viewDirection: the direction the camera looks along; the plane normal is
 //   turned towards the viewer, the depth goes away from them.
 // width / height / depth: metres. rotated: quarter turn in the plane.
-// anchor: "CENTER" | "BOTTOM_LEFT" | "BOTTOM_RIGHT" | "TOP_RIGHT" |
-//   "TOP_LEFT" — as seen by the viewer.
+// anchor: "CENTER" or the middle of a side ("BOTTOM" | "RIGHT" | "TOP" |
+//   "LEFT") — as seen by the viewer.
 //
 // In-plane frame: `v` is the vertical projected on the plane (up the wall /
 // up the slope); on a flat plane it is the opposite of the user Y axis — the
@@ -20,8 +20,8 @@
 // right for a viewer facing the plane.
 //
 // Depth: the box is centred on the cursor point — half the depth in front of
-// it, half behind. The CENTER anchor is the centre of the box, a corner
-// anchor the middle of the depth edge of that corner.
+// it, half behind. The CENTER anchor is the centre of the box, a side anchor
+// the centre of that side face.
 //
 // Returns { center, u, v, n, sizeU, sizeV, depth, corners, backCorners } — `center` is the centre of the front rectangle, `corners`
 // its four corners (bottom-left, bottom-right, top-right, top-left),
@@ -31,10 +31,10 @@ const FLAT_MIN = 1e-3;
 
 const ANCHOR_FACTORS = {
   CENTER: [0, 0],
-  BOTTOM_LEFT: [-1, -1],
-  BOTTOM_RIGHT: [1, -1],
-  TOP_RIGHT: [1, 1],
-  TOP_LEFT: [-1, 1],
+  BOTTOM: [0, -1],
+  RIGHT: [1, 0],
+  TOP: [0, 1],
+  LEFT: [-1, 0],
 };
 
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
