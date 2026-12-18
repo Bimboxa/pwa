@@ -20,7 +20,14 @@ import { NORMAL_AXES } from "Features/threedDrawing/constants/normalAxes";
 // normalAxis: axis of the user frame the page is normal to — "Z" lays it
 // flat, "X" / "Y" stand it up — or "AUTO": the plane detected under the
 // cursor decides (NORMAL_AXES, shared with the 3D rectangle).
+//
+// clipping: the page is created as a 3D clipping plane (« Plan de coupe » of
+// the base map panel, see baseMapClipping/utils/getBaseMapClipping3d.js)
+// with the BLANK_BASE_MAP_CLIPPING_* depths, the cut armed right away.
 export { NORMAL_AXES };
+
+export const BLANK_BASE_MAP_CLIPPING_FRONT_M = 0;
+export const BLANK_BASE_MAP_CLIPPING_BACK_M = 2.4;
 
 const initialState = {
   active: false,
@@ -30,6 +37,7 @@ const initialState = {
   format: "paysage",
   scale: 50,
   normalAxis: "AUTO",
+  clipping: false,
 };
 
 const next = (values, value) =>
@@ -58,9 +66,12 @@ const blankBaseMapPlacementSlice = createSlice({
     cycleBlankBaseMapNormalAxis(state) {
       state.normalAxis = next(NORMAL_AXES, state.normalAxis);
     },
+    toggleBlankBaseMapClipping(state) {
+      state.clipping = !state.clipping;
+    },
     setBlankBaseMapPlacementParams(state, action) {
       const params = action.payload ?? {};
-      ["size", "format", "scale", "normalAxis"].forEach((key) => {
+      ["size", "format", "scale", "normalAxis", "clipping"].forEach((key) => {
         if (params[key] !== undefined) state[key] = params[key];
       });
     },
@@ -99,6 +110,7 @@ export const {
   cycleBlankBaseMapFormat,
   cycleBlankBaseMapScale,
   cycleBlankBaseMapNormalAxis,
+  toggleBlankBaseMapClipping,
   setBlankBaseMapPlacementParams,
 } = blankBaseMapPlacementSlice.actions;
 
