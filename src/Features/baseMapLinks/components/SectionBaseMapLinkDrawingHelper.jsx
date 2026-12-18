@@ -5,6 +5,7 @@ import { setBaseMapLinkAdaptScale } from "Features/mapEditor/mapEditorSlice";
 
 import { Box, Paper, Switch, Typography } from "@mui/material";
 
+import IconSectionLine from "Features/icons/IconSectionLine";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 
 import db from "App/db/db";
@@ -14,7 +15,8 @@ import { isBaseMapLinkLocateDraft } from "../utils/startBaseMapLinkTools";
 // Drawing-helper body of the section marks ("trait de coupe", Fonds de plan
 // module), in two parts mounted by SectionDrawingHelperContent:
 // - default export: the instruction of the armed flow (drawing a new mark on
-//   a plan / locating an existing one on a vertical base map), plus a warning
+//   a plan / locating an existing one on a vertical base map, headed by the
+//   label of the located mark and the plan it was drawn on), plus a warning
 //   when the located mark already sits on another base map;
 // - SwitchBaseMapLinkAdaptScale: the « Adapter l'échelle » option of the
 //   locate flow, at the bottom of the helper.
@@ -27,6 +29,8 @@ const hasScale = (baseMap) => {
 export default function SectionBaseMapLinkDrawingHelper() {
   // strings
 
+  const defaultLabelS = "Coupe";
+  const drawnOnS = (name) => `tracé sur « ${name} »`;
   const drawS =
     "Cliquez les deux extrémités du trait de coupe. L'observateur regarde à droite du sens du tracé.";
   const locateKeepS =
@@ -71,8 +75,18 @@ export default function SectionBaseMapLinkDrawingHelper() {
     return target && !target.deletedAt ? (target.name ?? "…") : null;
   }, [sourceId, baseMapId, annotationsUpdatedAt]);
 
+  // Name of the plan the located mark was drawn on.
+  const planBaseMapName = useLiveQuery(async () => {
+    if (!sourceId) return null;
+    const source = await db.annotations.get(sourceId);
+    if (!source?.baseMapId) return null;
+    const plan = await db.baseMaps.get(source.baseMapId);
+    return plan && !plan.deletedAt ? (plan.name ?? null) : null;
+  }, [sourceId]);
+
   // helpers
 
+  const markLabel = isLocate ? newAnnotation.label || defaultLabelS : null;
   const effectiveAdapt = Boolean(adaptScale) || !hasScale(baseMap);
   const messageS = isLocate
     ? effectiveAdapt
@@ -84,6 +98,46 @@ export default function SectionBaseMapLinkDrawingHelper() {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+      {isLocate && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            px: 0.5,
+            pb: 0.5,
+            minWidth: 0,
+          }}
+        >
+          <IconSectionLine
+            sx={{
+              fontSize: 18,
+              flexShrink: 0,
+              color: newAnnotation.strokeColor ?? "secondary.main",
+            }}
+          />
+          <Typography
+            variant="body2"
+            sx={{ fontWeight: 700, flexShrink: 0 }}
+            color="panel.textPrimary"
+          >
+            {markLabel}
+          </Typography>
+          {planBaseMapName && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {drawnOnS(planBaseMapName)}
+            </Typography>
+          )}
+        </Box>
+      )}
       <Box
         sx={{
           px: 1.5,
