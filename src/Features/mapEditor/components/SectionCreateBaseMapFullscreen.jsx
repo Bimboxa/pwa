@@ -66,7 +66,11 @@ import testIsPdf from "Features/pdf/utils/testIsPdf";
 import testIsImage from "Features/files/utils/testIsImage";
 import testIsDwg from "Features/files/utils/testIsDwg";
 import getBlankBaseMapGeometry from "Features/baseMaps/utils/getBlankBaseMapGeometry";
-import { takePendingBaseMapDropFiles } from "Features/mapEditor/services/pendingBaseMapDropFiles";
+import {
+  takePendingBaseMapDropFiles,
+  takePendingBaseMapDropOptions,
+} from "Features/mapEditor/services/pendingBaseMapDropFiles";
+import setBaseMapPositionService from "Features/referencePoints/services/setBaseMapPositionService";
 
 // files taken by the drop zone: every file-based source, DWG excepted (not
 // supported yet)
@@ -146,6 +150,9 @@ export default function SectionCreateBaseMapFullscreen({
   const dxfInputRef = useRef();
   const svgInputRef = useRef();
   const syncedListingPropRef = useRef(false);
+  // world position asked for the base map created from a dropped model
+  // (pendingBaseMapDropFiles options)
+  const pendingDropPositionRef = useRef(null);
 
   // state
 
@@ -218,6 +225,8 @@ export default function SectionCreateBaseMapFullscreen({
   // opened: handled like a drop on the section's own drop zone.
   useEffect(() => {
     const pendingFiles = takePendingBaseMapDropFiles();
+    pendingDropPositionRef.current =
+      takePendingBaseMapDropOptions()?.position ?? null;
     if (pendingFiles?.length) handleDropZoneFiles(pendingFiles);
   }, []);
 
@@ -394,7 +403,18 @@ export default function SectionCreateBaseMapFullscreen({
     onClose?.();
   }
 
-  function handleScene3dCreated(entity) {
+  async function handleScene3dCreated(entity) {
+    // Model dropped on the 3D scene with a reference point picked: the base
+    // map lands on it (its centre, at the altitude of the point).
+    const position = pendingDropPositionRef.current;
+    pendingDropPositionRef.current = null;
+    if (position && entity?.id) {
+      await setBaseMapPositionService({
+        baseMapId: entity.id,
+        position,
+        dispatch,
+      });
+    }
     setOpenScene3d(false);
     setScene3dResource(null);
     setScene3dFiles(null);
@@ -403,6 +423,7 @@ export default function SectionCreateBaseMapFullscreen({
   }
 
   function handleScene3dClose() {
+    pendingDropPositionRef.current = null;
     setOpenScene3d(false);
     setScene3dResource(null);
     setScene3dFiles(null);
