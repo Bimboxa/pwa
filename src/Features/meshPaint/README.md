@@ -104,7 +104,15 @@ Conséquences de la clé commune : l'outil mémorisé par modèle (`selectedTool
 - Le filtre agit à la lecture : `index.chains` reste complet, la re-synchro d'une peinture déjà posée sur un joint ne change pas, et cette peinture reste cliquable (retrait). L'Offset n'applique pas ce filtre.
 - Limite : en portée « continu » sur une face courbe, la boucle reste celle d'une face plane (`findEdgeLoop`) ; un clic sur une rive peint la rive.
 
-**Peindre toutes les faces / toutes les arêtes de l'annotation** (`mapEditor.meshBrushPaintAllFaces` en mode Facette : switch de la section « Options de peinture » du DrawingHelper, inactif par défaut ; en mode Arête : portée « Annotation » ci-dessus)
+**Portée des faces** (`mapEditor.meshBrushFaceScopeMode`, `constants/faceScopeModes.js`, toggle « Faces peintes » `ToggleFaceScope` de la section « Options de peinture », mode Facette) — ce que couvre UN clic sur une face, comme la portée des arêtes :
+
+- `FACET` « Facette isolée » : la facette plane sous le curseur, délimitée par les arêtes tracées sur la face (`smoothAngleDeg` = 0 : aucune croissance vers les facettes coplanaires voisines) ;
+- `SURFACE` « Facettes continues » (défaut) : la surface lisse autour — facettes voisines pliant de moins que l'angle « Sélection de face » (facettes coplanaires séparées par une arête, paroi courbe) ;
+- `ANNOTATION` « Toutes les faces de l'annotation » : voir ci-dessous.
+
+En 1ère personne, la touche E fait défiler les trois portées.
+
+**Peindre toutes les faces / toutes les arêtes de l'annotation** (en mode Facette : portée « Toutes les faces » du toggle « Faces peintes », `mapEditor.meshBrushFaceScopeMode` = `ANNOTATION` ; en mode Arête : portée « Annotation » ci-dessus)
 
 Les règles ci-dessous sont écrites pour les faces ; elles valent à l'identique pour les arêtes (voir « Arêtes » en fin de liste).
 

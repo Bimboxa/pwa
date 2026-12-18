@@ -20,7 +20,6 @@ import {
   setJoinMergeIfPossible,
   setMeshBrushCreateAnnotation,
   setMeshBrushEdgeAnnotationType,
-  setMeshBrushPaintAllFaces,
   setMeshBrushPartMode,
   setRepairMode,
   setTemplateBrushDuplicateTarget,
@@ -30,6 +29,7 @@ import {
 import { REPAIR_MODES } from "Features/localizedRepair/constants/repairShortcuts";
 import SwitchIgnoreSoftEdges from "Features/meshPaint/components/SwitchIgnoreSoftEdges";
 import ToggleEdgeScope from "Features/meshPaint/components/ToggleEdgeScope";
+import ToggleFaceScope from "Features/meshPaint/components/ToggleFaceScope";
 import SectionOffsetHelper from "Features/offset/components/SectionOffsetHelper";
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import {
@@ -378,7 +378,7 @@ export default function SectionDrawingHelperContent() {
   const meshBrushEdgeAnnotationS = "Annotation créée";
   const meshBrushLineS = "Ligne";
   const meshBrushStripS = "Bande";
-  const meshBrushPaintAllFacesS = "Peindre toutes les faces de l'annotation";
+  const meshBrushFaceScopeS = "Faces peintes";
   const meshBrushEdgeScopeS = "Arêtes peintes";
   const templateBrushConvertS =
     "Cliquez sur une annotation pour lui appliquer le gabarit";
@@ -455,12 +455,8 @@ export default function SectionDrawingHelperContent() {
   const meshBrushCreateAnnotation = useSelector(
     (s) => s.mapEditor.meshBrushCreateAnnotation
   );
-  // « Peindre toutes les faces / arêtes de l'annotation »: one click paints
-  // every bare part of the host of the brush's part type, or removes them
-  // all — one switch per part type, the one of the current type is shown.
-  const meshBrushPaintAllFaces = useSelector(
-    (s) => s.mapEditor.meshBrushPaintAllFaces
-  );
+  // Scope of one click: a three-state toggle per part type (ToggleFaceScope /
+  // ToggleEdgeScope), the one of the current type is shown.
   const isMeshBrushFace = meshBrushPartType === MESH_PAINT_PART_TYPES.FACE;
   // Edge brush with « Créer une annotation »: a bare edge becomes a line or
   // a band (S flips the band's side, previewed on hover).
@@ -858,21 +854,9 @@ export default function SectionDrawingHelperContent() {
               }}
             >
               <Typography variant="caption" color="text.secondary">
-                {isMeshBrushFace
-                  ? meshBrushPaintAllFacesS
-                  : meshBrushEdgeScopeS}
+                {isMeshBrushFace ? meshBrushFaceScopeS : meshBrushEdgeScopeS}
               </Typography>
-              {isMeshBrushFace ? (
-                <Switch
-                  size="small"
-                  checked={Boolean(meshBrushPaintAllFaces)}
-                  onChange={(e) =>
-                    dispatch(setMeshBrushPaintAllFaces(e.target.checked))
-                  }
-                />
-              ) : (
-                <ToggleEdgeScope />
-              )}
+              {isMeshBrushFace ? <ToggleFaceScope /> : <ToggleEdgeScope />}
             </Box>
             {!isMeshBrushFace && <SwitchIgnoreSoftEdges />}
             <Box

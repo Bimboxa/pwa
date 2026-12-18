@@ -9,6 +9,10 @@ import {
   normalizeEdgeScopeMode,
 } from "Features/meshPaint/constants/edgeScopeModes";
 import {
+  DEFAULT_FACE_SCOPE_MODE,
+  normalizeFaceScopeMode,
+} from "Features/meshPaint/constants/faceScopeModes";
+import {
   NORMAL_AXES,
   nextNormalAxis,
 } from "Features/threedDrawing/constants/normalAxes";
@@ -94,12 +98,16 @@ const mapEditorInitialState = {
   // turns « Créer une annotation » on: a paint row cannot carry a band.
   meshBrushEdgeAnnotationType: "POLYLINE",
   meshBrushStripOrientation: 1,
-  // « Pinceau » (3D, facets): a click paints EVERY bare face of the host
-  // annotation at once (one side per face, faces already painted left
-  // alone); a click on a face carrying the armed template removes all of
-  // them (drawing helper switch « Peindre toutes les faces de
-  // l'annotation », planPaintAllParts).
-  meshBrushPaintAllFaces: false,
+  // Face scope of the « Pinceau » in facet mode (3D): what one click on a
+  // face covers — "FACET" (the planar facet under the cursor, bounded by the
+  // edges drawn on the face), "SURFACE" (the facets around it folding by
+  // less than the « Sélection de face » angle: coplanar facets, a curved
+  // wall) or "ANNOTATION" (EVERY bare face of the host annotation at once,
+  // one side per face, faces already painted left alone; a click on a face
+  // carrying the armed template removes all of them — planPaintAllParts).
+  // Drawing helper toggle ToggleFaceScope, see
+  // meshPaint/constants/faceScopeModes.
+  meshBrushFaceScopeMode: DEFAULT_FACE_SCOPE_MODE,
   // « Calepinage surface » (SURFACE_LAYOUT, 3D, RECTANGLE template —
   // Features/surfaceLayout): « Avec recouvrement » (plates keep their true
   // width and overlap where the surface narrows, instead of being stretched
@@ -603,8 +611,8 @@ export const mapEditorSlice = createSlice({
     setSurfaceLayoutRotated: (state, action) => {
       state.surfaceLayoutRotated = Boolean(action.payload);
     },
-    setMeshBrushPaintAllFaces: (state, action) => {
-      state.meshBrushPaintAllFaces = Boolean(action.payload);
+    setMeshBrushFaceScopeMode: (state, action) => {
+      state.meshBrushFaceScopeMode = normalizeFaceScopeMode(action.payload);
     },
     setEdgeScopeMode: (state, action) => {
       state.edgeScopeMode = normalizeEdgeScopeMode(action.payload);
@@ -1319,7 +1327,7 @@ export const {
   setSurfaceLayoutOverlap,
   setSurfaceLayoutCorner,
   setSurfaceLayoutRotated,
-  setMeshBrushPaintAllFaces,
+  setMeshBrushFaceScopeMode,
   setEdgeScopeMode,
   setTemplateBrushDuplicateTarget,
   setTemplateBrushTargetMode,
