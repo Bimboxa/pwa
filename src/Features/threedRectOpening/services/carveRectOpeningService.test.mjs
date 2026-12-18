@@ -132,7 +132,7 @@ async function carve(host, boxArgs) {
 const near = (value, expected, tolerance = 1e-3) =>
   assert.ok(Math.abs(value - expected) < tolerance, `${value} ≠ ${expected}`);
 
-test("a blind opening on the top face removes its box", async () => {
+test("a blind opening on the top face digs half its depth", async () => {
   const baked = await carve(block, {
     position: { x: 0, y: 3, z: 0 },
     normal: { x: 0, y: 1, z: 0 },
@@ -143,31 +143,31 @@ test("a blind opening on the top face removes its box", async () => {
   });
   assert.equal(baked.status, "done");
   assert.equal(isMesh3dClosed(baked.mesh), true);
-  near(getMesh3dSignedVolume(baked.mesh), 12 - 0.5 * 0.5 * 0.3);
+  near(getMesh3dSignedVolume(baked.mesh), 12 - 0.5 * 0.5 * 0.15);
 });
 
-test("an opening on a side face, deeper than the block, goes through", async () => {
+test("an opening on a side face, twice deeper than the block, goes through", async () => {
   const baked = await carve(block, {
     position: { x: 0, y: 1.5, z: 1 },
     normal: { x: 0, y: 0, z: 1 },
     viewDirection: { x: 0, y: 0, z: -1 },
     width: 1,
     height: 0.5,
-    depth: 2.5,
+    depth: 4.5,
   });
   assert.equal(baked.status, "done");
   assert.equal(isMesh3dClosed(baked.mesh), true);
   near(getMesh3dSignedVolume(baked.mesh), 12 - 1 * 0.5 * 2);
 });
 
-test("an opening as deep as the block goes through too", async () => {
+test("an opening whose back face lies on the far face goes through too", async () => {
   const baked = await carve(block, {
     position: { x: 0, y: 1.5, z: 1 },
     normal: { x: 0, y: 0, z: 1 },
     viewDirection: { x: 0, y: 0, z: -1 },
     width: 1,
     height: 0.5,
-    depth: 2,
+    depth: 4,
   });
   assert.equal(baked.status, "done");
   near(getMesh3dSignedVolume(baked.mesh), 12 - 1 * 0.5 * 2);
@@ -188,7 +188,7 @@ test("a flat sheet gets a hole", async () => {
   assert.equal(holes.length, 1);
 });
 
-test("a corner anchor centres the box in depth on the point", async () => {
+test("a corner anchor holds the middle of its depth edge", async () => {
   // point on the top face: only the half behind it digs the block
   const baked = await carve(block, {
     position: { x: 0, y: 3, z: 0 },

@@ -21,12 +21,8 @@ import { isObjectChainVisible } from "Features/threedEditor/js/utilsAnnotationsM
 // written in one go (commitAnnotationIntersections: one write per table, ONE
 // undo step).
 //
-// The cutter starts FRONT_MARGIN_M in front of the opening plane, on the
-// viewer's side: a box face lying exactly on the host face would leave the
-// boolean to decide between two coplanar faces. On a flat face that margin
-// only crosses air. A box centred in depth on the cursor point (corner
-// anchor, `depthCentered`) has no face on the host face: no margin.
-export const FRONT_MARGIN_M = 0.01;
+// The cutter is the box as previewed, centred in depth on the cursor point:
+// on a face, half of it is in front (air), half digs the material.
 
 export const RECT_OPENING_REFUSED_REASONS = {
   NO_EDITOR: "NO_EDITOR",
@@ -48,18 +44,15 @@ function isCarvableHost(annotation) {
 export function buildRectOpeningCutter(box) {
   const toVector = ({ x, y, z }) => new Vector3(x, y, z);
   const n = toVector(box.n);
-  const margin = box.depthCentered ? 0 : FRONT_MARGIN_M;
   const cutter = new Mesh(
-    new BoxGeometry(box.sizeU, box.sizeV, box.depth + margin),
+    new BoxGeometry(box.sizeU, box.sizeV, box.depth),
     MERGED_SOLID_MATERIAL
   );
   cutter.userData.role = "SOLID";
   cutter.quaternion.setFromRotationMatrix(
     new Matrix4().makeBasis(toVector(box.u), toVector(box.v), n)
   );
-  cutter.position
-    .copy(toVector(box.center))
-    .addScaledVector(n, (margin - box.depth) / 2);
+  cutter.position.copy(toVector(box.center)).addScaledVector(n, -box.depth / 2);
   cutter.updateMatrixWorld(true);
   return cutter;
 }

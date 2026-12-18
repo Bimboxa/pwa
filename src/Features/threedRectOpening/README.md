@@ -18,8 +18,7 @@ placement and « Révolution »: mutually exclusive with the 3D tool modes, the
   point of a 3D drawing (`computeSnapTarget`: vertex → edge → scan → ground
   grid node → the surface under the cursor). The opening is held there by its
   anchor (red dot) in the plane of the face detected under the cursor, and
-  its box — the rectangle on the face, veiled, plus the edges going into the
-  material — pulses in neon green over everything
+  its box — centred in depth on that point, its front rectangle veiled — pulses in neon green over everything
   (`js/createRectOpeningPreview.js`, same green and 0.8 s pulse as a
   detection waiting for Espace);
 - **L / H / P** then a value in metres (`1,2` or `1.2`) and Enter: width,
@@ -46,10 +45,9 @@ placement and « Révolution »: mutually exclusive with the 3D tool modes, the
   right.
 - Width along `u`, height along `v` (swapped by R); the anchor offsets the
   rectangle from the cursor point.
-- Depth: with the centre anchor the rectangle lies on the plane and the box
-  goes `depth` into the material. With a corner anchor the cursor holds the
-  **middle of the depth edge** of that corner — half the depth in front of
-  the point, half behind (`depthCentered`).
+- Depth: the box is **centred on the cursor point** — half the depth in
+  front of it, half behind. The centre anchor is the centre of the box, a
+  corner anchor the middle of the depth edge of that corner.
 
 ## Carve (`services/carveRectOpeningService.js`)
 
@@ -68,10 +66,9 @@ brings a converted one back.
   hole.
 - Left out: openings and mesh cells, base map annotations, and the hosts
   carrying glued openings (doors / windows — reported in the toast).
-- The cutter starts `FRONT_MARGIN_M` (1 cm) in front of the opening plane,
-  on the viewer's side, so that no face of the box lies exactly on the host
-  face. On a flat face that margin only crosses air; the preview shows the
-  nominal box. No margin for a box centred in depth (corner anchor).
+- The cutter is the box as previewed: on a face, half of it is in front
+  (air), half digs the material — type twice the wanted depth for a blind
+  hole, or more than twice the thickness to go through.
 
 ## Tests
 

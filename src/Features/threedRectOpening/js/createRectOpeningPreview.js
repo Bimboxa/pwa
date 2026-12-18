@@ -11,8 +11,8 @@ import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
 // Preview of « Ouverture rectangulaire » in the 3D scene: the box that will
-// be carved — its rectangle on the face, veiled, and its edges going into
-// the material — pulsing over everything like a detection waiting for Espace
+// be carved — centred in depth on the cursor point, its front rectangle
+// veiled — pulsing over everything like a detection waiting for Espace
 // in the 2D editor (same neon green and 0.8 s pulse as
 // annotationIntersection/js/createIntersectionPreview).
 const COLOR = "#00ff00";
