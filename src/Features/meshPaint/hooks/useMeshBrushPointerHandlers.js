@@ -59,6 +59,7 @@ import {
   setMeshBrushOverlay,
 } from "Features/meshPaint/js/meshBrushOverlayStore";
 import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
+import { FACE_SCOPE_MODES } from "Features/meshPaint/constants/faceScopeModes";
 import { subscribeMeshPaintObjects } from "Features/meshPaint/js/meshPaintObjectsStore";
 import { setWalkBrushShot } from "Features/meshPaint/js/walkBrushBridge";
 import {
@@ -183,8 +184,13 @@ function disposeObject(object) {
 //   contour or hole) of the flat surface the edge lies on, like « Peindre
 //   tout » limited to that loop — on a 3D mesh or an edge off such a loop,
 //   the picked curve alone; « annotation » = every edge, see below;
-// - « Peindre toutes les faces de l'annotation » / edge scope « annotation »
-//   (mapEditor.meshBrushPaintAllFaces / .edgeScopeMode): the click
+// - face scope (mapEditor.meshBrushFaceScopeMode, ToggleFaceScope — facet
+//   mode only): « facette » picks the planar facet under the cursor, bounded
+//   by the edges drawn on the face (no growth, whatever the « Sélection de
+//   face » angle); « continu » grows it into the smooth surface around it;
+//   « annotation » = every face, see below;
+// - face scope « annotation » / edge scope « annotation »
+//   (mapEditor.meshBrushFaceScopeMode / .edgeScopeMode): the click
 //   paints every bare part of that type of the host at once
 //   (getMeshBrushAllPartsPlan: one side per face, parts already painted left
 //   alone) — « Peindre tout », the preview covers them all — and a click on
@@ -227,13 +233,14 @@ export default function useMeshBrushPointerHandlers() {
   const faceSelectionAngleDeg = useSelector(
     (s) => s.threedEditor.faceSelectionAngleDeg
   );
-  // Edge scope « segment »: straight edges only.
-  const isSegmentScope = useSelector(
-    (s) =>
-      selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE &&
-      s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
+  // Edge scope « segment »: straight edges only. Face scope « facet »: the
+  // planar facet only — no growth into the coplanar / smooth neighbors.
+  const isIsolatedScope = useSelector((s) =>
+    selectMeshBrushPartType(s) === MESH_PAINT_PART_TYPES.EDGE
+      ? s.mapEditor.edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT
+      : s.mapEditor.meshBrushFaceScopeMode === FACE_SCOPE_MODES.FACET
   );
-  const smoothAngleDeg = isSegmentScope ? 0 : faceSelectionAngleDeg;
+  const smoothAngleDeg = isIsolatedScope ? 0 : faceSelectionAngleDeg;
   // « Ignorer les arêtes de facettes »: edges folding by this angle or less
   // are not paintable (0: every edge).
   const minFoldDeg = useSelector(selectMeshBrushMinFoldDeg);
@@ -254,7 +261,9 @@ export default function useMeshBrushPointerHandlers() {
   // switch of the brush's part type).
   const isEdgeBrush = partType === MESH_PAINT_PART_TYPES.EDGE;
   const edgeScopeMode = useSelector((s) => s.mapEditor.edgeScopeMode);
-  const paintAllFaces = useSelector((s) => s.mapEditor.meshBrushPaintAllFaces);
+  const paintAllFaces = useSelector(
+    (s) => s.mapEditor.meshBrushFaceScopeMode === FACE_SCOPE_MODES.ANNOTATION
+  );
   const paintAllParts = isEdgeBrush
     ? edgeScopeMode !== EDGE_SCOPE_MODES.SEGMENT
     : paintAllFaces;

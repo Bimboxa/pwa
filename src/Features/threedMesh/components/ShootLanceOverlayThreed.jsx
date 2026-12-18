@@ -6,6 +6,7 @@ import { Box } from "@mui/material";
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
+import { FACE_SCOPE_MODES } from "Features/meshPaint/constants/faceScopeModes";
 import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
 import {
   getMeshBrushOverlayState,
@@ -453,7 +454,7 @@ function PaintBody({ hasTemplate }) {
   );
   const partType = useSelector(selectMeshBrushPartType);
   const edgeScopeMode = useSelector((s) => s.mapEditor.edgeScopeMode);
-  const paintAllFaces = useSelector((s) => s.mapEditor.meshBrushPaintAllFaces);
+  const faceScopeMode = useSelector((s) => s.mapEditor.meshBrushFaceScopeMode);
   const createAnnotation = useSelector(
     (s) => s.mapEditor.meshBrushCreateAnnotation
   );
@@ -463,8 +464,21 @@ function PaintBody({ hasTemplate }) {
   const isFace = partType === MESH_PAINT_PART_TYPES.FACE;
   const extentOptions = isFace
     ? [
-        { key: "ONE", label: "Isolée", active: !paintAllFaces },
-        { key: "ALL", label: "Toutes", active: Boolean(paintAllFaces) },
+        {
+          key: FACE_SCOPE_MODES.FACET,
+          label: "Isolée",
+          active: faceScopeMode === FACE_SCOPE_MODES.FACET,
+        },
+        {
+          key: FACE_SCOPE_MODES.SURFACE,
+          label: "Continue",
+          active: faceScopeMode === FACE_SCOPE_MODES.SURFACE,
+        },
+        {
+          key: FACE_SCOPE_MODES.ANNOTATION,
+          label: "Toutes",
+          active: faceScopeMode === FACE_SCOPE_MODES.ANNOTATION,
+        },
       ]
     : [
         {

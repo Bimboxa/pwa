@@ -14,7 +14,7 @@ import {
   setEdgeScopeMode,
   setEnabledDrawingMode,
   setMeshBrushCreateAnnotation,
-  setMeshBrushPaintAllFaces,
+  setMeshBrushFaceScopeMode,
   setMeshBrushPartMode,
 } from "Features/mapEditor/mapEditorSlice";
 import { setScaleFigurePosition } from "Features/scaleFigure/scaleFigureSlice";
@@ -37,6 +37,7 @@ import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplateless
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import { DRAWING_TOOLS_EDITOR_3D } from "Features/mapEditor/utils/filterDrawingToolsForEditor";
 import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
+import { FACE_SCOPE_CYCLE } from "Features/meshPaint/constants/faceScopeModes";
 import {
   MESH_PAINT_PART_TYPES,
   WALK_BRUSH_TOOL_KEY,
@@ -777,8 +778,13 @@ export default function useWalkMode() {
           );
         } else if (key === "e") {
           if (isFace) {
+            const index = FACE_SCOPE_CYCLE.indexOf(
+              s.mapEditor.meshBrushFaceScopeMode
+            );
             dispatch(
-              setMeshBrushPaintAllFaces(!s.mapEditor.meshBrushPaintAllFaces)
+              setMeshBrushFaceScopeMode(
+                FACE_SCOPE_CYCLE[(index + 1) % FACE_SCOPE_CYCLE.length]
+              )
             );
           } else {
             const index = EDGE_SCOPE_CYCLE.indexOf(s.mapEditor.edgeScopeMode);
