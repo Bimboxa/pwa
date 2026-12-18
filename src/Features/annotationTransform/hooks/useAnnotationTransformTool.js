@@ -20,6 +20,7 @@ import {
   constrainMoveCursor,
   endTransformCommit,
   getTransformCopyCount,
+  getTransformRotateStepDeg,
   getTransformSession,
   resetTransformSession,
   resetTransformTool,
@@ -37,7 +38,9 @@ import {
 import {
   ROTATE_SHIFT_STEP_DEG,
   getOrthoConstrainedPoint,
+  clampMouseAngleDeg,
   getRotatePixelAngleDeg,
+  unwrapMouseAngleDeg,
 } from "../utils/rotateAngle";
 import {
   appendToMoveBuffer,
@@ -250,6 +253,7 @@ export default function useAnnotationTransformTool({
         rawCursor: anchor,
         meterByPx: baseMapRef.current?.getMeterByPx?.() ?? null,
         angleDeg: 0,
+        mouseAngleDeg: null,
         angleBuffer: "",
         copyBuffer,
         copiesRefused,
@@ -368,7 +372,8 @@ export default function useAnnotationTransformTool({
     commit({
       kind: copyCount > 0 ? "ROTATE_COPY" : "ROTATE",
       pivotPx: session.anchor,
-      angleDeg: session.angleDeg,
+      angleDeg:
+        copyCount > 0 ? getTransformRotateStepDeg(session) : session.angleDeg,
       ...(copyCount > 0 ? { count: copyCount } : {}),
     });
   }, [commit]);
@@ -434,7 +439,12 @@ export default function useAnnotationTransformTool({
             MIN_MOVE_PX
           )
             return;
-          setTransformSession({ reference: point, cursor: point, angleDeg: 0 });
+          setTransformSession({
+            reference: point,
+            cursor: point,
+            angleDeg: 0,
+            mouseAngleDeg: 0,
+          });
           return;
         }
         commitRotation();
@@ -459,15 +469,29 @@ export default function useAnnotationTransformTool({
             : localPos;
 
       if (session.kind === "ROTATE" && session.reference) {
-        // A typed angle locks the pose: the mouse no longer drives it.
-        if (session.angleBuffer !== "") return;
-        const angleDeg = getRotatePixelAngleDeg({
+        // A typed angle locks the pose: the mouse no longer drives it. A
+        // count alone (`*4`, `/4`) does not — the copies follow the mouse.
+        if (getBufferValuePart(session.angleBuffer) !== "") return;
+        const rawDeg = getRotatePixelAngleDeg({
           pivot: session.anchor,
           reference: session.reference,
           cursor,
           stepDeg: shiftKey ? ROTATE_SHIFT_STEP_DEG : 0,
         });
-        setTransformSession({ cursor, angleDeg: angleDeg ?? session.angleDeg });
+        if (rawDeg == null) {
+          setTransformSession({ cursor });
+          return;
+        }
+        // Continuous across the half turn, held on the full turn.
+        const mouseAngleDeg = unwrapMouseAngleDeg(
+          rawDeg,
+          session.mouseAngleDeg
+        );
+        setTransformSession({
+          cursor,
+          mouseAngleDeg,
+          angleDeg: clampMouseAngleDeg(mouseAngleDeg),
+        });
         return;
       }
       if (session.kind === "MOVE") {
@@ -570,8 +594,8 @@ export default function useAnnotationTransformTool({
       }
 
       // Typed angle (digits, a leading `-`) / « copie multiple » (`*` then
-      // digits) while turning (3/3).
-      if (/^[0-9.,;*-]$/.test(e.key)) {
+      // digits) / « répartition » (`/` then digits) while turning (3/3).
+      if (/^[0-9.,;*/-]$/.test(e.key)) {
         if (rotating)
           setRotateAngleBuffer(
             appendToRotateBuffer(session.angleBuffer, e.key)

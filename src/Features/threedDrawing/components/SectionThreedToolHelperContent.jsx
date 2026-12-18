@@ -12,6 +12,7 @@ import {
 import SectionMoveRepeatOptions from "Features/annotationTransform/components/SectionMoveRepeatOptions";
 import SectionTransformToolHelper from "Features/annotationTransform/components/SectionTransformToolHelper";
 import SectionTypedConstraint from "Features/annotationTransform/components/SectionTypedConstraint";
+import SectionRotateAxisDirection from "Features/threedAnnotationMove/components/SectionRotateAxisDirection";
 
 import {
   getMoveToolHint,
@@ -28,7 +29,10 @@ import {
   replayMoveOverlay,
 } from "Features/threedAnnotationMove/services/moveAnnotationSessionStore";
 import getVertexOffsetFieldLabel from "Features/threedVertexOffset/utils/getVertexOffsetFieldLabel";
-import { parseCopyCount } from "Features/annotationTransform/utils/copyBuffer";
+import {
+  parseCopyCount,
+  parseCopyDivide,
+} from "Features/annotationTransform/utils/copyBuffer";
 
 import SectionThreedAxisLockHelper from "./SectionThreedAxisLockHelper";
 
@@ -105,6 +109,9 @@ export default function SectionThreedToolHelperContent({ tool }) {
   );
   const angleBuffer = useSelector(
     (s) => s.threedEditor.rotateAnnotationMode.angleBuffer
+  );
+  const isMeshesModule = useSelector(
+    (s) => s.viewers.selectedViewerKey === "MESHES"
   );
 
   // helpers
@@ -278,6 +285,7 @@ export default function SectionThreedToolHelperContent({ tool }) {
         carriedCount: rotateCarriedCount,
         referenceSet,
         copyCount: parseCopyCount(angleBuffer),
+        divide: parseCopyDivide(angleBuffer),
       })}
       shortcuts={ROTATE_TOOL_SHORTCUTS}
     >
@@ -287,6 +295,9 @@ export default function SectionThreedToolHelperContent({ tool }) {
         onChangeBuffer={handleRotateBuffer}
         disabled={!referenceSet}
       />
+      {/* A cut line (Maillage module) always turns about its base map
+          normal. */}
+      {!isMeshesModule && <SectionRotateAxisDirection />}
     </SectionTransformToolHelper>
   );
 }

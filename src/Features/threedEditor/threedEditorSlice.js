@@ -510,6 +510,11 @@ const threedEditorInitialState = {
     // rotation phase — see annotationTransform/utils/copyBuffer. The `*N`
     // tail turns the rotation into a « copie multiple ».
     angleBuffer: "",
+    // Rotation axis: "Z" (the vertical, default — reset at every arming) or
+    // "NORMAL" (the normal of the annotation's base map). Toggled with « D »
+    // (threedAnnotationMove/services/setRotateAxisDirectionService). Both
+    // are the same axis on a horizontal base map.
+    axisDirection: "Z",
   },
   // Base maps grid ("table à plans", G in the 3D viewer): every base map of
   // the main base map's listing flies to a flat paper-sheet arrangement (same
@@ -1663,6 +1668,7 @@ export const threedEditorSlice = createSlice({
     },
     setRotateAnnotationModeActive: (state, action) => {
       state.rotateAnnotationMode.active = !!action.payload;
+      if (action.payload) state.rotateAnnotationMode.axisDirection = "Z";
       state.rotateAnnotationMode.carriedAnnotationIds = [];
       state.rotateAnnotationMode.referenceSet = false;
       state.rotateAnnotationMode.angleBuffer = "";
@@ -1707,6 +1713,10 @@ export const threedEditorSlice = createSlice({
     },
     setRotateAnnotationAngleBuffer: (state, action) => {
       state.rotateAnnotationMode.angleBuffer = action.payload ?? "";
+    },
+    setRotateAnnotationAxisDirection: (state, action) => {
+      state.rotateAnnotationMode.axisDirection =
+        action.payload === "NORMAL" ? "NORMAL" : "Z";
     },
     setHideAnnotationsIn3d: (state, action) => {
       state.hideAnnotationsIn3d = action.payload;
@@ -1971,6 +1981,7 @@ export const {
   setRotateAnnotationCarriedIds,
   setRotateAnnotationReferenceSet,
   setRotateAnnotationAngleBuffer,
+  setRotateAnnotationAxisDirection,
   setHideAnnotationsIn3d,
   setHideMeshes3d,
   setMesh3dLabels,

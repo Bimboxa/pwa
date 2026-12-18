@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { parseAngleBufferToPixelDeg } from "../utils/rotateAngle";
 import {
   getBufferValuePart,
+  getRotateCopyStepRatio,
   parseCopyCount,
   parseMoveLength,
   scaleDeltaToLength,
@@ -24,8 +25,12 @@ import {
 //   rawCursor: MOVE = the cursor before the typed-distance constraint
 //   meterByPx: MOVE = scale of the base map (typed distance → pixels)
 //   angleDeg: ROTATE = current pixel-space angle (y down: clockwise positive)
-//   angleBuffer: ROTATE = typed `<angle>[*<copies>]` buffer ("45*3", user
-//     degrees), "" when mouse-driven without copies (see utils/copyBuffer)
+//   mouseAngleDeg: ROTATE = the mouse-driven angle unwrapped across the half
+//     turn (utils/rotateAngle unwrapMouseAngleDeg; angleDeg is its clamp to
+//     a full turn), null until the mouse drives the angle (again)
+//   angleBuffer: ROTATE = typed `<angle>[*<total> | /<total>]` buffer
+//     ("45*3", "360/4", user degrees), "" when mouse-driven without copies
+//     (see utils/copyBuffer)
 //   copyBuffer: MOVE = typed `<distance>[*<copies>]` buffer ("1.3*3"), ""
 //     = plain move (see utils/copyBuffer). It may be typed BEFORE the grab
 //     (kind null, « Déplacer » armed): the next grab picks it up.
@@ -44,6 +49,7 @@ const EMPTY = Object.freeze({
   rawCursor: null,
   meterByPx: null,
   angleDeg: 0,
+  mouseAngleDeg: null,
   angleBuffer: "",
   copyBuffer: "",
   copiesRefused: false,
@@ -150,6 +156,16 @@ export function getTransformCopyCount(session = state) {
   return 0;
 }
 
+// ROTATE with copies — pixel-space angle of the 1st copy (copy i sits at
+// i × that step): the current angle (`*N`), or its share of the total
+// sweep (`/N`, « répartition » — see getRotateCopyStepRatio).
+export function getTransformRotateStepDeg(session = state) {
+  return (
+    session.angleDeg *
+    getRotateCopyStepRatio(session.angleBuffer, session.angleDeg)
+  );
+}
+
 // Typed distance of the MOVE session (metres), or null.
 export function getTransformMoveLength(session = state) {
   return session.kind === "MOVE" ? parseMoveLength(session.copyBuffer) : null;
@@ -204,7 +220,8 @@ export function setRotateAngleBuffer(angleBuffer) {
   const angleDeg = parseAngleBufferToPixelDeg(angleBuffer);
   setTransformSession({
     angleBuffer,
-    ...(angleDeg != null ? { angleDeg } : {}),
+    // A typed angle takes over: the mouse starts afresh when it is erased.
+    ...(angleDeg != null ? { angleDeg, mouseAngleDeg: null } : {}),
   });
 }
 

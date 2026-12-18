@@ -11,6 +11,8 @@ import {
   formatMoveLengthBuffer,
   formatRotateBadge,
   getBufferCountPart,
+  getRotateCopyStepRatio,
+  parseCopyDivide,
   getBufferValuePart,
   parseCopyCount,
   parseMoveLength,
@@ -156,4 +158,43 @@ test("scaleDeltaToLength keeps the direction", () => {
   assert.deepEqual(d3, { x: 0, y: 0, z: 1 });
   assert.deepEqual(scaleDeltaToLength({ x: 0, y: 0 }, 1), { x: 0, y: 0 });
   assert.deepEqual(scaleDeltaToLength({ x: 3, y: 4 }, null), { x: 3, y: 4 });
+});
+
+test("Tourner: /N shares the angle between the N annotations", () => {
+  assert.equal(appendToRotateBuffer("360", "/"), "360/");
+  assert.equal(appendToRotateBuffer("360/", "4"), "360/4");
+  assert.equal(appendToRotateBuffer("360/4", "*"), "360*");
+  assert.equal(appendToRotateBuffer("360*4", "/"), "360/");
+  // No « répartition » on a move.
+  assert.equal(appendToMoveBuffer("1.3", "/"), "1.3");
+
+  assert.equal(parseCopyDivide("360/4"), true);
+  assert.equal(parseCopyDivide("360*4"), false);
+  assert.equal(parseCopyCount("360/4"), 3);
+  assert.equal(parseCopyCount("360/12"), 11);
+  assert.equal(parseTypedAngleDeg("360/4"), 360);
+  assert.equal(getBufferValuePart("360/4"), "360");
+  assert.equal(getBufferCountPart("360/4"), "4");
+
+  // Full turn: no copy on the far end.
+  assert.equal(getRotateCopyStepRatio("360/4", 360), 1 / 4);
+  assert.equal(getRotateCopyStepRatio("-360/4", -360), 1 / 4);
+  assert.equal(getRotateCopyStepRatio("720/4", 720), 1 / 4);
+  // Partial sweep: both ends filled.
+  assert.equal(getRotateCopyStepRatio("90/4", 90), 1 / 3);
+  assert.equal(getRotateCopyStepRatio("/2", 37), 1);
+  // `*N` and no count: the angle is the step.
+  assert.equal(getRotateCopyStepRatio("90*4", 90), 1);
+  assert.equal(getRotateCopyStepRatio("360", 360), 1);
+  assert.equal(getRotateCopyStepRatio("360/", 360), 1);
+
+  // The helper's fields keep the operator.
+  assert.equal(withCopyCountText("6", "360/4"), "360/6");
+  assert.equal(withCopyCountPart("180", "360/4"), "180/4");
+  assert.equal(withCopyCountPart("18/0", "360*4"), "180*4");
+
+  assert.equal(
+    formatRotateBadge({ angleLabel: "360°", count: 3, divide: true }),
+    "360° ÷4"
+  );
 });

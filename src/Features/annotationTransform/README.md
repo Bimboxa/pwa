@@ -47,6 +47,10 @@ Le geste est le même en 2D et en 3D :
   dans le champ Angle de la carte, qui conserve la queue `*N`). Le badge
   d'angle affiche le `×N` (verrouillé dès le 1er caractère tapé) ; la carte
   « Angle - Copies multiples » du helper affiche et édite le buffer.
+  En 3D, la carte « Direction de l'axe » (`D`) choisit l'axe : la verticale
+  (« Axe Z », défaut) ou la normale du fond de plan — voir
+  `threedAnnotationMove/README.md` (hors plan horizontal, l'axe Z fige
+  l'annotation en maille 3D).
 - **Déplacer — « Recommencer à chaque clic »** (`R`, interrupteur de la
   carte du helper) : après le clic de destination, la saisie continue —
   avec des copies (`*N`), l'originale et son point saisi restent en main et
@@ -270,6 +274,22 @@ Deux fonctionnalités jumelles, portées par la même saisie clavier
   l'angle autour du pivot. `45*3` = 3 copies à 45°, 90° et 135° ; `-30*2`
   = 2 copies à −30° et −60°. L'angle se tape **avant** le `*` ; le champ
   Angle du helper n'édite que l'angle et conserve la queue `*N`.
+- **Répartition** — `/` puis un nombre : `360/4`. L'angle courant (souris
+  ou tapé) est l'angle **total**, réparti entre les annotations ; le nombre
+  est le total d'annotations à la fin, originale comprise (`/12` = 11
+  copies). Les deux extrémités sont occupées (`90/4` = 0°, 30°, 60°, 90°),
+  sauf sur un tour complet (multiple de 360°) où l'extrémité finale
+  retomberait sur l'originale : `360/4` = 0°, 90°, 180°, 270°. Le pas est
+  calculé par `getRotateCopyStepRatio` (`utils/copyBuffer`), lu par
+  `getTransformRotateStepDeg` (2D) et `getGrabRotateStepPhi` (3D) ; l'écriture
+  reçoit toujours l'angle de la 1re copie. Taper `*` ou `/` bascule d'un mode
+  à l'autre et remet le nombre à zéro. Non disponible sur « Déplacer ».
+- **Angle à la souris** : un nombre seul (`*4`, `/4`) ne verrouille pas
+  l'angle, les copies suivent la souris jusqu'au clic ; seul un angle tapé
+  verrouille la pose. L'angle souris est continu au passage du demi-tour
+  (179° → 181°, `unwrapMouseAngleDeg`) et reste tenu sur le tour complet
+  (±360°, `clampMouseAngleDeg`) au lieu de repartir de 0 — 2D
+  (`session.mouseAngleDeg`) et 3D (`grab.mousePhiDeg`).
 - Les copies emportent la même géométrie que ci-dessus, tournée autour du
   pivot ; le `mesh3d` suit par la même affine pixel ; la rotation est
   **cuite dans les points** : `rotation` et `rotationCenter` sont remis à

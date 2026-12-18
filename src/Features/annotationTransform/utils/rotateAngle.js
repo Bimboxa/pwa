@@ -28,6 +28,30 @@ export function normalizeAngleDeg(deg) {
   return a;
 }
 
+// Mouse-driven angle, continuous across the half turn: the cursor bearing
+// (`rawDeg`, in ]-180, 180]) is unwrapped to the turn nearest to the
+// previous unwrapped angle (`prevDeg`, null on the first move), so the
+// angle goes 179 → 181 instead of 179 → -179. The applied angle is that
+// value clamped to a full turn (clampMouseAngleDeg): past ±360 the pose
+// holds on the full turn instead of starting over. The unwrapped value is
+// kept within two turns (dropping one turn beyond, which stays past the
+// full turn), so turning back never has more than one turn to unwind before
+// the angle decreases again — and the axis is back under the cursor.
+export const MOUSE_ANGLE_MAX_DEG = 360;
+
+export function unwrapMouseAngleDeg(rawDeg, prevDeg) {
+  if (prevDeg == null || !Number.isFinite(prevDeg)) return rawDeg;
+  let deg = rawDeg + 360 * Math.round((prevDeg - rawDeg) / 360);
+  const limit = MOUSE_ANGLE_MAX_DEG + 360;
+  if (deg > limit) deg -= 360;
+  if (deg < -limit) deg += 360;
+  return deg;
+}
+
+export function clampMouseAngleDeg(deg) {
+  return Math.max(-MOUSE_ANGLE_MAX_DEG, Math.min(MOUSE_ANGLE_MAX_DEG, deg));
+}
+
 // Typed buffer `<angle>[*<copies>]` (user degrees, counter-clockwise
 // positive, "," or ".") → pixel-space angle in degrees, or null when the
 // angle part is not parsable (see utils/copyBuffer).

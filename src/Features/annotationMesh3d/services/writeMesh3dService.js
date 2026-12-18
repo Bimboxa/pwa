@@ -120,6 +120,37 @@ export default async function writeMesh3dService({
   metrics,
   dispatch,
 }) {
+  const write = await buildMesh3dWritePatch({
+    annotation,
+    mesh,
+    baseOffsetZ,
+    metrics,
+  });
+  if (!write) return null;
+  const { patch, pointRows } = write;
+
+  await withoutUndo(() => db.points.bulkAdd(pointRows));
+  await db.annotations.update(annotation.id, patch);
+
+  dispatch?.(triggerAnnotationsUpdate());
+  dispatch?.(bumpSnapIndexEpoch());
+  // Faces and vertices were renumbered: a face / edge selection made on the
+  // previous mesh would now point at other parts.
+  dispatch?.(clearItemPartSelection(annotation.id));
+  return { ...annotation, ...patch };
+}
+
+// What writeMesh3dService writes, without writing it: the patch of the
+// annotation row (an `undefined` value = field removed) and the fresh
+// db.points rows of its plan projection. Also used to build a NEW row
+// holding the mesh (a copy turned off its plan:
+// commitAnnotationsAxisRotationFrom3d). Null when there is nothing to write.
+export async function buildMesh3dWritePatch({
+  annotation,
+  mesh,
+  baseOffsetZ = 0,
+  metrics,
+}) {
   if (!annotation?.id || !mesh?.faces?.length || !metrics) return null;
 
   const storage = buildMesh3dStorage({
@@ -200,13 +231,5 @@ export default async function writeMesh3dService({
     patch.mesh3dSource = buildMesh3dSource({ annotation, patch, pointsById });
   }
 
-  await withoutUndo(() => db.points.bulkAdd(pointRows));
-  await db.annotations.update(annotation.id, patch);
-
-  dispatch?.(triggerAnnotationsUpdate());
-  dispatch?.(bumpSnapIndexEpoch());
-  // Faces and vertices were renumbered: a face / edge selection made on the
-  // previous mesh would now point at other parts.
-  dispatch?.(clearItemPartSelection(annotation.id));
-  return { ...annotation, ...patch };
+  return { patch, pointRows };
 }

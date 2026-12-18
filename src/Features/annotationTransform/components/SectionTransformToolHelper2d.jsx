@@ -16,7 +16,7 @@ import {
   toggleTransformRepeat,
   useTransformSession,
 } from "../services/transformSessionStore";
-import { parseCopyCount } from "../utils/copyBuffer";
+import { parseCopyCount, parseCopyDivide } from "../utils/copyBuffer";
 import { MOVE_ANNOTATION_MODE } from "../utils/transformToolModes";
 
 const ROTATE_TOOL_SHORTCUTS_2D = [
@@ -83,6 +83,7 @@ export default function SectionTransformToolHelper2d({ mode }) {
         carriedCount,
         referenceSet,
         copyCount: getTransformCopyCount(session),
+        divide: parseCopyDivide(session.angleBuffer),
       })}
       shortcuts={ROTATE_TOOL_SHORTCUTS_2D}
     >
