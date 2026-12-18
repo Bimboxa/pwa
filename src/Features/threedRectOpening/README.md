@@ -29,9 +29,9 @@ placement and « Révolution »: mutually exclusive with the 3D tool modes, the
 - **N**: plane of the opening — Auto (the face under the cursor) → Z → X → Y
   of the user frame, the same row and key as the blank page placement
   (`RowNormalAxisToggle`);
-- **A**: the point held by the cursor — centre, bottom left, bottom right,
-  top right, top left, as seen by the viewer (`IconRectOpeningAnchor`: a
-  rectangle with a red dot);
+- **A**: the point held by the cursor — centre, then the middle of the
+  bottom, right, top and left sides, as seen by the viewer (no corner;
+  `IconRectOpeningAnchor`: a rectangle with a red dot);
 - **click** (no drag), **Space** or **Enter**: carves; the tool stays armed
   for the next opening. **Escape** leaves.
 
@@ -47,7 +47,7 @@ placement and « Révolution »: mutually exclusive with the 3D tool modes, the
   rectangle from the cursor point.
 - Depth: the box is **centred on the cursor point** — half the depth in
   front of it, half behind. The centre anchor is the centre of the box, a
-  corner anchor the middle of the depth edge of that corner.
+  side anchor the centre of that side face.
 
 ## Carve (`services/carveRectOpeningService.js`)
 

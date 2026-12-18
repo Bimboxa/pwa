@@ -1,13 +1,13 @@
 // Anchor of « Ouverture rectangulaire »: the rectangle of the opening with a
-// red dot on the point held by the cursor (its centre or one of its corners).
+// red dot on the point held by the cursor (its centre or the middle of a side).
 const RECT = { x: 4, y: 6, width: 16, height: 12 };
 
 const DOT_BY_ANCHOR = {
   CENTER: [RECT.x + RECT.width / 2, RECT.y + RECT.height / 2],
-  BOTTOM_LEFT: [RECT.x, RECT.y + RECT.height],
-  BOTTOM_RIGHT: [RECT.x + RECT.width, RECT.y + RECT.height],
-  TOP_RIGHT: [RECT.x + RECT.width, RECT.y],
-  TOP_LEFT: [RECT.x, RECT.y],
+  BOTTOM: [RECT.x + RECT.width / 2, RECT.y + RECT.height],
+  RIGHT: [RECT.x + RECT.width, RECT.y + RECT.height / 2],
+  TOP: [RECT.x + RECT.width / 2, RECT.y],
+  LEFT: [RECT.x, RECT.y + RECT.height / 2],
 };
 
 export default function IconRectOpeningAnchor({ anchor, size = 22 }) {
