@@ -58,7 +58,7 @@ export default {
       return {
         enabled: false,
         reason:
-          "Réservé aux plans horizontaux — sur une coupe / élévation, repérez un trait depuis la liste « Traits de coupe »",
+          "Réservé aux plans horizontaux — sur une coupe / élévation, utilisez « Localiser un trait de coupe »",
       };
     }
     if (ctx.baseMap.isPhoto) {

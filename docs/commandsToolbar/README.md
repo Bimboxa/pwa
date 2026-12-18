@@ -128,6 +128,14 @@ carries the « Adapter l'échelle » switch (off: the base map keeps its scale,
 1st click = anchor, 2nd click = direction) — which poses that base map in 3D
 (`resyncBaseMapLinkPlacementsService`).
 
+« Localiser un trait de coupe » (`LOCATE_SECTION_LINE`, same section, 2D
+editor, VERTICAL base map only) arms that same locate draw from the toolbar,
+in the Fonds de plan and Dessin modules: 1st click = anchor of the mark, 2nd
+click = its direction, the base map keeping its scale. Its button
+(`ButtonLocateSectionLine`) arms the mark at once when the scope has a single
+one, and opens a menu of the scope's marks (`useBaseMapLinksOfScope`: label,
+plan, where it is already located) otherwise; a second click disarms.
+
 « + fond de plan » (`CREATE_SECTION_BASE_MAP`, Fonds de plan and Dessin
 modules, also a button of the mark's edit toolbar) works on the selected
 source mark: it switches the module to its 3D editor when needed and arms

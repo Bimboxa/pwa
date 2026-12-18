@@ -16,8 +16,8 @@ import { BASE_MAP_LINK_TYPE } from "./baseMapLinkPredicates";
 // - DRAW: a new mark on a horizontal plan (command « Dessiner un trait de
 //   coupe »);
 // - LOCATE: an existing mark on a VERTICAL base map (row of the « Traits de
-//   coupe » section of the popper) — the commit creates its clone and poses
-//   that base map in 3D.
+//   coupe » section of the popper, or command « Localiser un trait de
+//   coupe ») — the commit creates its clone and poses that base map in 3D.
 //
 // Both drafts are template-less and listing-less: the row belongs to its
 // base map + the scope (see baseMapLinkPredicates).
