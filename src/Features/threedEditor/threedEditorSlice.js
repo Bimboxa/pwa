@@ -526,8 +526,12 @@ const threedEditorInitialState = {
   // First-person walk mode (P in the 3D viewer). Camera-controls suspended:
   // pointer-locked mouse looks, arrow keys move on the selected baseMap,
   // Space fires the current walk tool (lance / measure) at the screen center.
+  // `collisionsEnabled` (C in the walk): off by default — the scene geometry
+  // neither blocks the walker nor makes the ground (« franchissement
+  // libre »). Kept across walk entries.
   walkMode: {
     active: false,
+    collisionsEnabled: false,
   },
   // « Isoler une face » (Dessin/MAP module): a click on a face of a
   // POLYLINE / STRIP wall cuts the annotation at both ends of that face's
@@ -1266,6 +1270,9 @@ export const threedEditorSlice = createSlice({
     clearVertexOffsetValueBuffer: (state) => {
       state.vertexOffsetMode.valueBuffer = "";
     },
+    setWalkModeCollisionsEnabled: (state, action) => {
+      state.walkMode.collisionsEnabled = !!action.payload;
+    },
     setWalkModeActive: (state, action) => {
       state.walkMode.active = !!action.payload;
       if (action.payload) {
@@ -1943,6 +1950,7 @@ export const {
   deleteLastVertexOffsetValueBuffer,
   clearVertexOffsetValueBuffer,
   setWalkModeActive,
+  setWalkModeCollisionsEnabled,
   setBaseMapsGridModeActive,
   setMoveBaseMapModeActive,
   setMoveBaseMapNormalModeActive,

@@ -47,6 +47,7 @@ import IconFaceCutVertical from "Features/icons/IconFaceCutVertical";
 import IconSurfaceCutSegment from "Features/icons/IconSurfaceCutSegment";
 import IconSurfaceCutPolyline from "Features/icons/IconSurfaceCutPolyline";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
+import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 import RotateRightIcon from "@mui/icons-material/RotateRight";
 
 import IconSplitPolyline from "Features/icons/IconSplitPolyline";
@@ -66,7 +67,10 @@ import {
   getTemplatelessToolsForShape,
   getToolsForShape,
 } from "Features/annotations/constants/drawingShapeConfig";
-import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
+import {
+  MESH_BRUSH_TOOL_KEY,
+  WALK_BRUSH_TOOL_KEY,
+} from "Features/meshPaint/constants/meshPaintConstants";
 import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 
 import { BOUNDARY_DETECT_MODE } from "./boundaryDetectMode";
@@ -724,6 +728,23 @@ const DRAWING_TOOLS = [
     behavior: "MESH_BRUSH",
     requiresTemplate: true,
     neverDefaultTool: true,
+  },
+  // « 1ère personne » (3D editor only): the « Pinceau » driven from the
+  // first-person walk. Arming it enters the walk mode with the paint tool —
+  // the part under the crosshair is painted with Space, the brush options
+  // switched with F / E / A — and leaving the walk mode disarms it
+  // (useWalkMode). Same draft as the brush (annotationType null); skipped
+  // by the Tab cycle (`skipTabCycle`: Tab must not start a walk).
+  {
+    key: WALK_BRUSH_TOOL_KEY,
+    label: "1ère personne",
+    Icon: DirectionsWalkIcon,
+    annotationType: null,
+    behavior: "WALK_BRUSH",
+    editor: "3D",
+    requiresTemplate: true,
+    neverDefaultTool: true,
+    skipTabCycle: true,
   },
   // Raster vectorization tools of the POLYLINE group. The toolbar follows
   // the order of this array: kept after the strips and the « Pinceau ».

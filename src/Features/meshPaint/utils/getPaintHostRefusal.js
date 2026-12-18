@@ -25,6 +25,8 @@ export const PAINT_REFUSAL = Object.freeze({
   // more faces / edges than BRUSH_MAX_ALL_PARTS (decided by the all-parts
   // plan).
   TOO_MANY_PARTS: "TOO_MANY_PARTS",
+  // brush without template (creates annotations only) over a painted part
+  ALREADY_PAINTED: "ALREADY_PAINTED",
   // GLB scene of a scan base map (no host annotation, no part index): its
   // facets only, one by one (decided by the picker / the pointer handlers).
   SCENE_FACES_ONLY: "SCENE_FACES_ONLY",
@@ -47,6 +49,7 @@ export const PAINT_REFUSAL_LABELS = Object.freeze({
   NOT_SOLID: "Partie non peignable",
   OCCLUDED: "Masqué par une maille",
   TOO_MANY_PARTS: "Trop de parties à peindre d'un coup",
+  ALREADY_PAINTED: "Partie déjà peinte",
   SCENE_FACES_ONLY: "Scène 3D : facettes uniquement",
   SCENE_ONE_BY_ONE: "Scène 3D : peindre face par face",
   NO_SCALE: "Fond de plan sans échelle",

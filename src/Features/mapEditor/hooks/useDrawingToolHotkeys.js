@@ -141,6 +141,9 @@ export default function useDrawingToolHotkeys() {
       if (selectPdfEditorOpen(s)) return;
       const mode = s.mapEditor.enabledDrawingMode;
       if (!mode) return;
+      // First-person walk: every letter belongs to the walk controller (the
+      // tool armed there, « 1ère personne » / « Pinceau », stays as is).
+      if (s.threedEditor.walkMode?.active) return;
 
       // « Pièce » tool: F cycles the room shape (Auto / Rectangulaire / L).
       if (mode === "ROOM_CLICK" && e.key.toLowerCase() === "f") {
@@ -338,14 +341,16 @@ export default function useDrawingToolHotkeys() {
 
       // Tab / Shift+Tab — cycle through the group.
       if (e.key === "Tab") {
-        if (tools.length < 2) {
+        // « 1ère personne » is never reached by Tab (it starts a walk).
+        const cycle = tools.filter((t) => !t.skipTabCycle);
+        if (cycle.length < 2) {
           e.preventDefault();
           return;
         }
-        const idx = tools.findIndex((t) => t.key === mode);
+        const idx = cycle.findIndex((t) => t.key === mode);
         const start = idx === -1 ? 0 : idx;
         const next =
-          tools[(start + (e.shiftKey ? -1 : 1) + tools.length) % tools.length];
+          cycle[(start + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length];
         if (next && next.key !== mode) switchTool(next);
         e.preventDefault();
         e.stopImmediatePropagation();

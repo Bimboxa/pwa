@@ -5339,10 +5339,13 @@ const InteractionLayer = forwardRef(({
       if (selectPdfEditorOpen(store.getState())) return;
       // Hidden under the 3D editor while it draws: the 3D drawing owns the
       // keys (Escape would otherwise clear the selected face the line is cut
-      // into, or leave the tool and clear the selection).
+      // into, or leave the tool and clear the selection). Same in the
+      // first-person walk: every key belongs to the walk controller (the
+      // brush armed there sets no 3D drawing flag).
       if (
         !isActiveViewerRef.current &&
-        store.getState().threedEditor.drawingMode.active
+        (store.getState().threedEditor.drawingMode.active ||
+          store.getState().threedEditor.walkMode?.active)
       )
         return;
       // Ignorer si l'utilisateur écrit dans un input texte

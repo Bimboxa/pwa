@@ -19,6 +19,7 @@ import matchWallFaceToGroundPolygons from "Features/meshPaint/utils/matchWallFac
 import { alignEdgeDirection } from "Features/meshPaint/utils/meshBrushStrip";
 import { commitDrawnFace } from "Features/threedDrawing/services/commitDrawnFaceService";
 import { commitDrawnPolyline } from "Features/threedDrawing/services/commitDrawnPolylineService";
+import { isTemplatelessBrushDraft } from "Features/meshPaint/utils/meshBrushTools";
 import insertOrReusePoints from "Features/threedDrawing/services/insertOrReusePoints";
 import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnnotationFields";
 
@@ -56,6 +57,11 @@ import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnn
 // undo step (withUndoGroup). On success the host's session shrink exemption
 // is dropped (the band sits flush on the facet).
 //
+// Brush without template (`template.isTemplateless`, « 1ère personne »):
+// `templateProps` is the template-less draft of the « Dessin » tool — the
+// annotations belong to the base map + `scopeId` only (no template, no
+// listing), and the duplicate guard looks among the template-less ones.
+//
 // Returns { status: "CREATED", annotationIds }
 //       | { status: "NO_GROUND" }
 //       | { status: "NO_BAND" }
@@ -88,6 +94,7 @@ export default async function commitMeshBrush2dService({
   templateProps,
   baseMaps,
   projectId,
+  scopeId = null,
   createAnnotationFn = null,
   // Band mode of the edge brush.
   asStrip = false,
@@ -101,7 +108,13 @@ export default async function commitMeshBrush2dService({
   const baseMap = imagesManager?.baseMapsMap?.[baseMapId];
   const metrics = getMeshPaintMetrics(baseMap);
   if (!group || !baseMap || !metrics) return fallback("NO_BASE_MAP");
-  if (!template?.id || !templateProps?.annotationTemplateId)
+  const isTemplateless =
+    Boolean(template?.isTemplateless) &&
+    isTemplatelessBrushDraft(templateProps);
+  if (
+    !template?.id ||
+    (!isTemplateless && !templateProps?.annotationTemplateId)
+  )
     return fallback("NO_TEMPLATE");
 
   const source = annotationsManager?.getAnnotationSource?.(hostId) ?? host;
@@ -115,7 +128,9 @@ export default async function commitMeshBrush2dService({
       : fallback(plan.reason);
   }
 
-  const listingId = template.listingId ?? templateProps.listingId ?? null;
+  const listingId = isTemplateless
+    ? null
+    : (template.listingId ?? templateProps.listingId ?? null);
   const layerId = host?.layerId ?? null;
   // Provenance markers — none without a host annotation (a GLB scene
   // facet): the annotation is a plain one of the base map.
@@ -126,6 +141,7 @@ export default async function commitMeshBrush2dService({
     baseMaps: baseMaps || [],
     projectId,
     listingId,
+    scopeId,
     templateProps,
     layerId,
     createAnnotationFn,
@@ -151,6 +167,7 @@ export default async function commitMeshBrush2dService({
       baseMapId: hostBaseMap?.id ?? baseMapId,
       metrics: getMeshPaintMetrics(hostBaseMap) ?? metrics,
       annotationTemplateId: template.id,
+      templatelessScopeId: isTemplateless ? scopeId : undefined,
       type: annotationFields?.type,
       closeLine: annotationFields?.closeLine,
       normalizedPoints: projectedPoints,
@@ -172,6 +189,7 @@ export default async function commitMeshBrush2dService({
       baseMap,
       hostId,
       template,
+      isTemplateless,
       ...common,
     });
   } else if (plan.kind === BRUSH_2D_KIND.FACE_2D) {
@@ -255,9 +273,11 @@ async function commitWallBand({
   baseMap,
   hostId,
   template,
+  isTemplateless = false,
   baseMaps,
   projectId,
   listingId,
+  scopeId = null,
   templateProps,
   layerId,
   createAnnotationFn,
@@ -308,6 +328,7 @@ async function commitWallBand({
       baseMapId: baseMap.id,
       metrics,
       annotationTemplateId: template.id,
+      templatelessScopeId: isTemplateless ? scopeId : undefined,
       type: "POLYLINE",
       closeLine: fields.closeLine,
       normalizedPoints: fields.points,
@@ -328,8 +349,9 @@ async function commitWallBand({
       const annotation = {
         id: nanoid(),
         projectId,
-        listingId,
-        annotationTemplateId: template.id,
+        ...(isTemplateless
+          ? { scopeId: scopeId ?? null, listingId: null, isTemplateless: true }
+          : { listingId, annotationTemplateId: template.id }),
         baseMapId: baseMap.id,
         ...(layerId ? { layerId } : {}),
         points: pointRefs,

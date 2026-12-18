@@ -110,12 +110,19 @@ export default async function commitMeshBrushAllPartsService({
   if (!hostId || !baseMapId) return refuse("NO_TARGET");
   if (!template?.id) return refuse("NO_TEMPLATE");
 
+  // Brush without template (« 1ère personne »): the bare parts become
+  // annotations « sans gabarit », nothing is painted, removed or replaced.
+  const isTemplateless = Boolean(template.isTemplateless);
+  if (isTemplateless && isPaint) return refuse("NO_TARGET");
+
   const [liveTemplate, host] = await Promise.all([
-    db.annotationTemplates.get(template.id),
+    isTemplateless ? template : db.annotationTemplates.get(template.id),
     db.annotations.get(hostId),
   ]);
-  if (!isLive(liveTemplate)) return refuse("TEMPLATE_DELETED");
-  if (!canTemplatePaint(liveTemplate)) return refuse("TEMPLATE_CANNOT_PAINT");
+  if (!isTemplateless) {
+    if (!isLive(liveTemplate)) return refuse("TEMPLATE_DELETED");
+    if (!canTemplatePaint(liveTemplate)) return refuse("TEMPLATE_CANNOT_PAINT");
+  }
   if (!isLive(host)) return refuse("HOST_DELETED");
   if (host.baseMapId && host.baseMapId !== baseMapId) {
     return refuse("BASE_MAP_MISMATCH");
@@ -151,6 +158,7 @@ export default async function commitMeshBrushAllPartsService({
   }
   if (plan.tooMany) return refuse("TOO_MANY_PARTS");
   if (!plan.action) return refuse("NO_GEOMETRY");
+  if (isTemplateless && plan.action !== "ADDED") return refuse("NO_TARGET");
 
   // REMOVED: every part of that type and of the armed template on the host
 
@@ -190,7 +198,7 @@ export default async function commitMeshBrushAllPartsService({
       // Only a bare part becomes a 2D annotation: the clicked one keeps the
       // paint semantics when it replaces a paint.
       const isBare = !isClicked || plan.action === "ADDED";
-      if (createAsAnnotation && !isPaint && isBare) {
+      if ((createAsAnnotation || isTemplateless) && !isPaint && isBare) {
         const result = await commitMeshBrush2dService({
           editor,
           partType,
@@ -202,6 +210,7 @@ export default async function commitMeshBrushAllPartsService({
           templateProps,
           baseMaps,
           projectId: projectId ?? host.projectId ?? null,
+          scopeId,
           createAnnotationFn,
           asStrip,
           stripOrientation,
@@ -237,6 +246,11 @@ export default async function commitMeshBrushAllPartsService({
             continue;
           }
         }
+      }
+      // Never a paint row without template: the part is left bare.
+      if (isTemplateless) {
+        skippedCount += 1;
+        continue;
       }
       paintItems.push({ item, isClicked });
     }

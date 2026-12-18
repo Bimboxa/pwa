@@ -7,6 +7,12 @@
 // mask → polygons), which the hidden 2D InteractionLayer still reacts to.
 export const MESH_BRUSH_TOOL_KEY = "MESH_BRUSH";
 
+// Drawing tool key of « 1ère personne » (3D editor only): the same brush,
+// armed for a template, driven from the first-person walk — the part under
+// the crosshair is painted with Space (see threedEditor/hooks/useWalkMode).
+// Arming it enters the walk mode, leaving the walk mode disarms it.
+export const WALK_BRUSH_TOOL_KEY = "WALK_BRUSH";
+
 export const MESH_PAINT_PART_TYPES = {
   FACE: "FACE",
   EDGE: "EDGE",

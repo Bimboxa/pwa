@@ -1,6 +1,9 @@
 import theme from "Styles/theme";
 
-import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
+import {
+  MESH_BRUSH_TOOL_KEY,
+  WALK_BRUSH_TOOL_KEY,
+} from "Features/meshPaint/constants/meshPaintConstants";
 import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
 import {
@@ -158,6 +161,8 @@ const DRAWING_SHAPE_CONFIG = {
       // in 2D): after the drawing tools so tools[0] — the default tool of
       // new templates — never changes.
       MESH_BRUSH_TOOL_KEY,
+      // « 1ère personne » (3D editor): the brush from the walk mode.
+      WALK_BRUSH_TOOL_KEY,
       // Raster vectorization tools (highlighter gesture, 2D editor only).
       "POLYLINE_BOUNDARY_DETECT",
       "POLYLINE_HIGHLIGHT_VECTORIZE",
@@ -222,6 +227,8 @@ const DRAWING_SHAPE_CONFIG = {
       // in 2D): kept last so tools[0] — the default tool of new templates —
       // never changes.
       MESH_BRUSH_TOOL_KEY,
+      // « 1ère personne » (3D editor): the brush from the walk mode.
+      WALK_BRUSH_TOOL_KEY,
     ],
     configurableProps: [
       "fillColor",
@@ -665,7 +672,7 @@ DRAWING_SHAPE_CONFIG.COMPONENT = {
   ...DRAWING_SHAPE_CONFIG.POLYLINE,
   label: "Composant",
   tools: DRAWING_SHAPE_CONFIG.POLYLINE.tools.filter(
-    (key) => key !== MESH_BRUSH_TOOL_KEY
+    (key) => key !== MESH_BRUSH_TOOL_KEY && key !== WALK_BRUSH_TOOL_KEY
   ),
 };
 
@@ -675,7 +682,7 @@ DRAWING_SHAPE_CONFIG.COMPONENT_POLYGON = {
   ...DRAWING_SHAPE_CONFIG.POLYGON,
   label: "Composant",
   tools: DRAWING_SHAPE_CONFIG.POLYGON.tools.filter(
-    (key) => key !== MESH_BRUSH_TOOL_KEY
+    (key) => key !== MESH_BRUSH_TOOL_KEY && key !== WALK_BRUSH_TOOL_KEY
   ),
 };
 

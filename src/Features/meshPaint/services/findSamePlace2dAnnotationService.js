@@ -24,6 +24,10 @@ export default async function findSamePlace2dAnnotationService({
   baseMapId,
   metrics,
   annotationTemplateId,
+  // Set (scope id, may be null) for a brush without template: the search
+  // then runs among the scope-level template-less annotations of that
+  // scope, `annotationTemplateId` being only the comparison key.
+  templatelessScopeId,
   type,
   closeLine = false,
   normalizedPoints,
@@ -31,6 +35,7 @@ export default async function findSamePlace2dAnnotationService({
 }) {
   if (!baseMapId || !metrics || !annotationTemplateId || !type) return null;
   const imageSize = { width: metrics.imageWidth, height: metrics.imageHeight };
+  const isTemplateless = templatelessScopeId !== undefined;
 
   const rows = await db.annotations
     .where("baseMapId")
@@ -40,7 +45,12 @@ export default async function findSamePlace2dAnnotationService({
     (a) =>
       !skipped(a) &&
       a.type === type &&
-      a.annotationTemplateId === annotationTemplateId &&
+      (isTemplateless
+        ? a.isTemplateless &&
+          !a.annotationTemplateId &&
+          !a.listingId &&
+          (a.scopeId ?? null) === (templatelessScopeId ?? null)
+        : a.annotationTemplateId === annotationTemplateId) &&
       a.points?.length
   );
   if (!existing.length) return null;
@@ -59,6 +69,7 @@ export default async function findSamePlace2dAnnotationService({
     resolvePoints({ points, pointsIndex, imageSize }) ?? [];
   const resolved = existing.map((a) => ({
     ...a,
+    annotationTemplateId,
     points: toPx(a.points),
     cuts: (a.cuts ?? [])
       .filter((cut) => cut?.points?.length)

@@ -7,6 +7,7 @@ import { normalizedToLocal } from "Features/annotationMesh3d/utils/mesh3dFrame";
 import { removeShrinkExemptAnnotationIds } from "Features/meshPaint/meshPaintSlice";
 import { MESH_BRUSH_AUTO_GEN_KIND } from "Features/meshPaint/services/commitMeshBrush2dService";
 import getMeshPaintMetrics from "Features/meshPaint/utils/getMeshPaintMetrics";
+import { isTemplatelessBrushDraft } from "Features/meshPaint/utils/meshBrushTools";
 import localFaceToMesh3d from "Features/meshPaint/utils/localFaceToMesh3d";
 
 // « Pinceau » with « Créer une annotation »: a painted FACET the plan cannot
@@ -52,7 +53,14 @@ export default async function commitMeshBrushMeshService({
   const baseMap = imagesManager?.baseMapsMap?.[baseMapId];
   const metrics = getMeshPaintMetrics(baseMap);
   if (!baseMap || !metrics) return fallback("NO_BASE_MAP");
-  if (!template?.id || !templateProps?.annotationTemplateId)
+  // Brush without template: the template-less draft (base map + scope).
+  const isTemplateless =
+    Boolean(template?.isTemplateless) &&
+    isTemplatelessBrushDraft(templateProps);
+  if (
+    !template?.id ||
+    (!isTemplateless && !templateProps?.annotationTemplateId)
+  )
     return fallback("NO_TEMPLATE");
 
   const mesh = localFaceToMesh3d(localGeometry);
@@ -61,7 +69,7 @@ export default async function commitMeshBrushMeshService({
   const duplicateOfId = await findSamePlaceMesh3dAnnotation({
     baseMapId,
     metrics,
-    annotationTemplateId: template.id,
+    annotationTemplateId: isTemplateless ? null : template.id,
     hostId,
     vertices: mesh.vertices,
   });
@@ -111,7 +119,7 @@ async function findSamePlaceMesh3dAnnotation({
     if (
       row.deletedAt ||
       !row.isMesh3d ||
-      row.annotationTemplateId !== annotationTemplateId ||
+      (row.annotationTemplateId ?? null) !== annotationTemplateId ||
       (row.autoCreatedFrom ?? null) !== (hostId ?? null) ||
       row.mesh3d?.vertices?.length !== vertices.length
     ) {

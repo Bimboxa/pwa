@@ -10,7 +10,9 @@ import { MathUtils, Vector3 } from "three";
 //   while held;
 // - arrows move (Up/Down forward/back, Left/Right strafe); Z / W move the
 //   eye up / down while held and the reached altitude persists (gravity then
-//   glides back to THAT altitude, not to the walking eye height);
+//   glides back to THAT altitude, not to the walking eye height). The
+//   altitude gained by walking along an upward / downward gaze persists the
+//   same way (never below the walking eye height);
 // - R held = run (movement x RUN_MULTIPLIER);
 // - Space = primary action of the current tool (onPrimaryStart on press,
 //   onPrimaryStop on release / blur / exit): the lance streams while held,
@@ -20,13 +22,21 @@ import { MathUtils, Vector3 } from "three";
 // - B cycles the nozzle shape (onCycleJetMode), + / - widen / narrow the
 //   nozzle aperture (onSprayWiden / onSprayNarrow, key-repeat sweeps);
 // - V cycles the scans display (onCycleScanMode: hidden / points / realistic).
-// - C toggles "free climb" (onToggleFreeClimb): the scene geometry stops
+// - F / E / A / G are handed to the current tool (onToolKey(letter)):
+//   options of the paint tool (part painted, extent of a shot, « Créer une
+//   annotation », « sans gabarit » ↔ template).
+// - C toggles "free climb" (onToggleFreeClimb; initial value given by the
+//   caller, on by default — collisions are opt-in): the scene geometry stops
 //   counting altogether — no obstacle, and neither the meshes nor the scan
 //   relief (Zmap) make the ground: the walker glides on the selected base
 //   map plane (Z / W to fly).
 //
 // Movement model (user-validated):
-// - entry leaves the camera exactly where the orbit view had it (position
+// - entry with the scale figure shown (enter({ figure })): the camera flies
+//   to the eyes of the figure (eased, yaw kept, gaze levelled to the
+//   horizon) and the walker stands there — never airborne; onFigureReached
+//   fires on arrival. Its eye height is the figure's one for the whole walk;
+// - entry without figure leaves the camera exactly where the orbit view had it (position
 //   AND gaze): the walker hovers "airborne" until the first arrow press,
 //   which drops it (eased descent, gaze untouched) onto the floor below —
 //   the highest surface under the camera (scene geometry, scan relief,
@@ -50,7 +60,7 @@ import { MathUtils, Vector3 } from "three";
 // - |pitch| <= CLIMB_PITCH: movement is horizontal and gravity glides the
 //   eye back to its reference height.
 
-const EYE_HEIGHT = 1.7; // m above the baseMap plane
+const EYE_HEIGHT = 1.7; // m above the baseMap plane (no scale figure)
 const MAX_STEP = 0.4; // m, highest step / slab climbed without free climb
 const BODY_RADIUS = 0.3; // m, kept between the camera and an obstacle
 const GROUND_EPS = 0.01; // m, ground ray origin above the step height
@@ -76,6 +86,10 @@ const MIN_HEAD_CLEARANCE = 0.3; // m, floor clamp while descending
 const LANDING_MS_PER_M = 60;
 const LANDING_MS_MIN = 500;
 const LANDING_MS_MAX = 1500;
+// Fly-in to the eyes of the scale figure: same bounds, per metre travelled.
+const FLY_MS_PER_M = 60;
+// Below this, the altitude left above the ground on arrival is noise.
+const FLY_ALTITUDE_EPS = 0.05; // m
 
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -114,6 +128,7 @@ export default class WalkModeController {
     groundY = 0,
     sampleGroundY = null,
     collisionProbe = null,
+    freeClimb = true,
     onRequestExit,
     onPrimaryStart,
     onPrimaryStop,
@@ -124,6 +139,8 @@ export default class WalkModeController {
     onSprayNarrow,
     onToggleFreeClimb,
     onCycleScanMode,
+    onToolKey,
+    onFigureReached,
   }) {
     this.sceneManager = sceneManager;
     // Plane ground (fallback) and the live ground under the camera.
@@ -142,13 +159,18 @@ export default class WalkModeController {
     this.onSprayNarrow = onSprayNarrow;
     this.onToggleFreeClimb = onToggleFreeClimb;
     this.onCycleScanMode = onCycleScanMode;
+    this.onToolKey = onToolKey;
+    this.onFigureReached = onFigureReached;
 
+    // Eye height above the feet: the scale figure's one when the walk
+    // starts from it (enter), EYE_HEIGHT otherwise.
+    this._eyeHeight = EYE_HEIGHT;
     this._yaw = 0;
     this._pitch = 0;
     this._lookDirty = false;
     this._keys = emptyKeys();
     // C: no obstacle blocks and the ground is the highest surface at (x, z).
-    this._freeClimb = false;
+    this._freeClimb = Boolean(freeClimb);
     // Altitude gained with Z / W, in meters above the walking eye height.
     // Gravity targets groundY + EYE_HEIGHT + this offset (see _refEyeY).
     this._altitudeOffset = 0;
@@ -165,7 +187,25 @@ export default class WalkModeController {
     this._landingT0 = 0;
     this._landingMs = 0;
     this._landingFromY = 0;
+    // Fly-in to the eyes of the scale figure (see enter / _tick).
+    this._flying = false;
+    this._flyT0 = 0;
+    this._flyMs = 0;
+    this._flyFrom = new Vector3();
+    this._flyTo = new Vector3();
+    this._flyFromPitch = 0;
+    this._flyFeetY = 0;
   }
+
+  // True once the walker stands (or flies with Z / W) on its own: not
+  // hovering at the entry pose, not dropping, not flying to the figure.
+  isWalking = () => !this._airborne && !this._landing && !this._flying;
+
+  // World position of the walker's feet (a new Vector3).
+  getFeetPosition = () => {
+    const { x, y, z } = this.sceneManager.camera.position;
+    return new Vector3(x, y - this._eyeHeight, z);
+  };
 
   setGroundY = (y) => {
     this._baseGroundY = Number.isFinite(y) ? y : 0;
@@ -187,7 +227,7 @@ export default class WalkModeController {
       return;
     }
     const { x, y, z } = camera.position;
-    const feet = y - EYE_HEIGHT;
+    const feet = y - this._eyeHeight;
     let groundY = this._baseGroundY;
 
     // Free climb: the plane alone — no scan relief, no scene geometry.
@@ -263,7 +303,7 @@ export default class WalkModeController {
       return true;
     }
 
-    const feetY = camera.position.y - EYE_HEIGHT;
+    const feetY = camera.position.y - this._eyeHeight;
     const probeArgs = {
       origin: camera.position,
       feetY,
@@ -303,7 +343,9 @@ export default class WalkModeController {
     return moved;
   };
 
-  enter = () => {
+  // figure: { feet: Vector3 (world), eyeHeight: m } — the scale figure the
+  // walk starts from (null: the walker hovers at the orbit pose).
+  enter = ({ figure = null } = {}) => {
     const sm = this.sceneManager;
     const cm = sm.controlsManager;
     const dom = sm.renderer.domElement;
@@ -336,6 +378,29 @@ export default class WalkModeController {
     this._altitudeOffset = 0;
     this._airborne = true;
     this._landing = false;
+    this._flying = false;
+    this._eyeHeight = EYE_HEIGHT;
+
+    if (figure?.feet && figure.eyeHeight > 0) {
+      // Fly to the eyes of the figure instead of hovering.
+      this._eyeHeight = figure.eyeHeight;
+      this._flyFeetY = figure.feet.y;
+      this._flyFrom.copy(camera.position);
+      this._flyTo.set(
+        figure.feet.x,
+        figure.feet.y + figure.eyeHeight,
+        figure.feet.z
+      );
+      this._flyFromPitch = this._pitch;
+      this._flyMs = MathUtils.clamp(
+        this._flyFrom.distanceTo(this._flyTo) * FLY_MS_PER_M,
+        LANDING_MS_MIN,
+        LANDING_MS_MAX
+      );
+      this._flyT0 = performance.now();
+      this._flying = true;
+      this._airborne = false;
+    }
 
     this._prevRotationOrder = camera.rotation.order;
     camera.rotation.order = "YXZ";
@@ -445,7 +510,7 @@ export default class WalkModeController {
 
   // Reference eye height gravity glides back to: walking height plus the
   // altitude gained with Z / W.
-  _refEyeY = () => this.groundY + EYE_HEIGHT + this._altitudeOffset;
+  _refEyeY = () => this.groundY + this._eyeHeight + this._altitudeOffset;
 
   // ----- keyboard ----------------------------------------------------------
 
@@ -523,6 +588,14 @@ export default class WalkModeController {
         e.stopImmediatePropagation();
         return;
       }
+      if (key === "f" || key === "e" || key === "a" || key === "g") {
+        // Options of the current tool (paint: part / extent / annotation /
+        // template).
+        if (!e.repeat) this.onToolKey?.(key);
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (key === "c") {
         // Free climb: obstacles stop blocking, the ground is the highest
         // surface under the walker (re-read right away: gravity then glides
@@ -596,6 +669,31 @@ export default class WalkModeController {
       this._lookDirty = true;
     }
 
+    if (this._flying) {
+      // Fly-in: eased travel to the eyes of the figure, the gaze levelled
+      // to the horizon on the way (yaw free: mouse / Q / S). Movement keys
+      // wait for the arrival.
+      const p = Math.min((now - this._flyT0) / this._flyMs, 1);
+      const k = easeInOutCubic(p);
+      camera.position.lerpVectors(this._flyFrom, this._flyTo, k);
+      this._pitch = MathUtils.lerp(this._flyFromPitch, 0, k);
+      this._applyLook();
+      this._lookDirty = false;
+      if (p >= 1) {
+        this._flying = false;
+        // The figure's own altitude is where the walk starts: a selected
+        // plane above its feet must not lift the walker, and feet standing
+        // above any ground keep their altitude (as after Z / W).
+        this._baseGroundY = Math.min(this._baseGroundY, this._flyFeetY);
+        this._updateGround();
+        const offset = camera.position.y - (this.groundY + this._eyeHeight);
+        this._altitudeOffset = offset > FLY_ALTITUDE_EPS ? offset : 0;
+        this.onFigureReached?.();
+      }
+      this._renderTick(true);
+      return;
+    }
+
     if (this._landing) {
       // Drop: eased vertical descent onto the walking eye height, the gaze
       // free (mouse / Q / S). Movement keys wait for touchdown.
@@ -662,6 +760,13 @@ export default class WalkModeController {
       if (climbing && fwdSign) {
         // Climb when looking up, descend when looking down.
         camera.position.y += Math.sin(this._pitch) * fwdSign * travel;
+        // Like Z / W: the reached altitude becomes the reference height
+        // gravity glides back to. Never below the walking eye height: a
+        // dive towards the floor still glides back up to standing.
+        this._altitudeOffset = Math.max(
+          0,
+          camera.position.y - (this.groundY + this._eyeHeight)
+        );
         moved = true;
       }
     }
@@ -674,7 +779,8 @@ export default class WalkModeController {
         camera.position.y,
         this.groundY + MIN_HEAD_CLEARANCE
       );
-      this._altitudeOffset = camera.position.y - (this.groundY + EYE_HEIGHT);
+      this._altitudeOffset =
+        camera.position.y - (this.groundY + this._eyeHeight);
       moved = true;
     }
 

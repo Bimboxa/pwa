@@ -26,11 +26,14 @@ const TONE_COLOR = {
 // « Remplacer « X » » — or why it cannot be painted. Driven imperatively by
 // useMeshBrushPointerHandlers through meshBrushOverlayStore;
 // pointer-transparent. `force`: shown without the template brush (link
-// brush of the business objects, which drives the same store).
+// brush of the business objects, which drives the same store). Hidden in the
+// first-person walk: the label is then shown under the crosshair by the walk
+// HUD (ShootLanceOverlayThreed).
 export default function MeshBrushOverlayThreed({ force = false } = {}) {
   // data
 
   const active = useSelector(selectIsMeshBrushActive);
+  const walkActive = useSelector((s) => s.threedEditor.walkMode?.active);
 
   const state = useSyncExternalStore(
     subscribeMeshBrushOverlay,
@@ -39,6 +42,7 @@ export default function MeshBrushOverlayThreed({ force = false } = {}) {
 
   // render
 
+  if (walkActive) return null;
   if (!active && !force) return null;
   const { cursor } = state;
   if (!cursor?.label) return null;
