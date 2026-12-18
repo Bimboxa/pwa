@@ -237,6 +237,14 @@ the per-segment flags are remapped, the hosted openings reflow and the whole
 write is one undo step. Cuts / guide lines are not crossed, and
 `meshLinesBySegment` is not remapped (like the other insertion paths).
 
+« Dessiner le contour de la bbox » (`DRAW_BBOX_OUTLINE`, same section, 2D
+editor): with one or several 3D objects (`OBJECT_3D`) selected, draws the
+footprint rectangle of each one (its `bbox`, turned by its `rotation`) as a
+closed templateless POLYLINE of the scope (`drawBboxOutlineService`: 4
+normalized `db.points` rows + one annotation per object, the remembered
+« Dessin » line style, one undo step). Its vertices and segment midpoints are
+snap targets — e.g. the centre of a circular object.
+
 « Éclater le composant » (`EXPLODE_COMPONENT`, section « Créer / modifier
 depuis la sélection », 2D + 3D): replaces the selected components
 (`Features/annotationComponents`) by their generated annotations, turned into

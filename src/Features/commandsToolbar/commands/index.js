@@ -44,6 +44,7 @@ import cloneCommand from "./clone/cloneCommand";
 import mergeCommand from "./merge/mergeCommand";
 import alignAnnotationsCommands from "./alignAnnotations/alignAnnotationsCommands";
 import addIntersectionPointsCommand from "./addIntersectionPoints/addIntersectionPointsCommand";
+import drawBboxOutlineCommand from "./drawBboxOutline/drawBboxOutlineCommand";
 import dilateCommand from "./dilate/dilateCommand";
 import splitInSegmentsCommand from "./splitInSegments/splitInSegmentsCommand";
 import explodeComponentCommand from "./explodeComponent/explodeComponentCommand";
@@ -193,6 +194,7 @@ export const COMMANDS = [
   mergeCommand,
   ...alignAnnotationsCommands,
   addIntersectionPointsCommand,
+  drawBboxOutlineCommand,
   dilateCommand,
   splitInSegmentsCommand,
   explodeComponentCommand,
