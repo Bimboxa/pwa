@@ -20,7 +20,10 @@ import { isForeignFootprintId } from "Features/annotations/constants/foreignFoot
 import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
 import createTransformedAnnotationCopiesService from "Features/annotationTransform/services/createTransformedAnnotationCopiesService";
 import { appendToRotateBuffer } from "Features/annotationTransform/utils/copyBuffer";
-import { ROTATE_FREE_PIVOT_NO_SELECTION_MESSAGE } from "Features/annotationTransform/constants/transformToolStrings";
+import {
+  ROTATE_AXIS_OFF_PLAN_REFUSED_MESSAGE,
+  ROTATE_FREE_PIVOT_NO_SELECTION_MESSAGE,
+} from "Features/annotationTransform/constants/transformToolStrings";
 
 import resolveAnnotationFromSnap from "../utils/resolveAnnotationFromSnap";
 import getCarriedAnnotationIdsFromSelection from "../utils/getCarriedAnnotationIdsFromSelection";
@@ -29,7 +32,15 @@ import { isTransformable3dType } from "../utils/annotationTransformTypes";
 import getCarriedAnnotationRoot, {
   restoreCarriedRootPoses,
 } from "../utils/getCarriedAnnotationRoot";
+import {
+  ROTATE_AXIS_NORMAL,
+  ROTATE_AXIS_Z,
+  getRotateBearingFrame,
+  setRotateGrabAxis,
+} from "../utils/rotateAxisFrame";
 import commitAnnotationsTransformFrom3d from "../services/commitAnnotationsTransformFrom3d";
+import commitAnnotationsAxisRotationFrom3d from "../services/commitAnnotationsAxisRotationFrom3d";
+import setRotateAxisDirectionService from "../services/setRotateAxisDirectionService";
 import setRotateAngleBufferService from "../services/setRotateAngleBufferService";
 import {
   disposeCopyGhosts,
@@ -85,9 +96,16 @@ function restoreRotatedAnnotations() {
 // free point: the selection is carried, the clicked point is the pivot);
 // the 2nd click
 // fixes the reference axis; the mouse then rotates the carried annotations
-// around the base map plane's normal through the pivot; the 3rd click (or
-// Enter) commits the new 2D point coordinates. Esc cancels the in-progress
-// rotation, or exits the mode when nothing is grabbed.
+// around the rotation axis through the pivot; the 3rd click (or Enter)
+// commits. Esc cancels the in-progress rotation, or exits the mode when
+// nothing is grabbed.
+// Rotation axis (« Direction de l'axe », `D` toggles —
+// rotateAnnotationMode.axisDirection, utils/rotateAxisFrame): the vertical
+// (default) or the normal of the base map. About the normal — or the
+// vertical of a horizontal base map, the same axis — the commit writes the
+// new 2D point coordinates; about the vertical of a vertical / sloped base
+// map the annotations leave their plan and are frozen into meshes
+// (commitAnnotationsAxisRotationFrom3d).
 // Maillage (MESHES) module: the tool turns a cut line, and only that
 // (Features/threedCutLines) — one line at a time, rebuilt on the scene at
 // the commit (commitCutLineTransformService), its copies written by
@@ -309,6 +327,8 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
         rootStartPoses.set(id, {
           position: root.position.clone(),
           rotZ: root.rotation.z,
+          quaternion: root.quaternion.clone(),
+          scale: root.scale.clone(),
         });
         carriedIds.push(id);
       }
@@ -336,6 +356,23 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
         targetVerts: [],
         targetAdjacency: new Map(),
       };
+      // Rotation axis → bearing frame (grab.axisFrame / bearingPivot).
+      const { rotateAnnotationMode, axesSettings } =
+        store.getState().threedEditor;
+      const turnable = setRotateGrabAxis(grab, {
+        group,
+        axisDirection: rotateAnnotationMode.axisDirection,
+        yawDeg: axesSettings.yawDeg,
+      });
+      if (!turnable) {
+        dispatch(
+          setToaster({
+            message: ROTATE_AXIS_OFF_PLAN_REFUSED_MESSAGE,
+            severity: "warning",
+          })
+        );
+        return;
+      }
       // Fresh target-only snap index (carried roots excluded).
       refreshRotateAnnotationGrabTargets(editor, grab);
       setRotateAnnotationGrab(grab);
@@ -343,17 +380,15 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
     }
 
     // 2nd click: fix the reference axis (pivot → clicked point), measured in
-    // the base map's LOCAL XY frame. A click on the pivot itself is
-    // degenerate — ignored.
+    // the XY plane of the bearing frame (the base map's LOCAL frame, or the
+    // horizontal frame of a rotation about the vertical). A click on the
+    // pivot itself — or right on the rotation axis — is degenerate: ignored.
     function fixReferenceAxis(grab, target) {
-      const group = editor?.sceneManager?.imagesManager?.getGroup(
-        grab.baseMapId
-      );
-      if (!group) return;
-      group.updateWorldMatrix(true, false);
-      const local = group.worldToLocal(target.position.clone());
-      const dx = local.x - grab.pivotLocal.x;
-      const dy = local.y - grab.pivotLocal.y;
+      const frame = getRotateBearingFrame(editor, grab);
+      if (!frame) return;
+      const local = frame.worldToLocal(target.position.clone());
+      const dx = local.x - grab.bearingPivot.x;
+      const dy = local.y - grab.bearingPivot.y;
       if (Math.hypot(dx, dy) < 0.005) return;
       grab.refPoint = target.position.clone();
       grab.refBearing = Math.atan2(dy, dx);
@@ -439,7 +474,60 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
       if (newAnnotationIds.length) dispatch(bumpSnapIndexEpoch());
     }
 
+    // Rotation about the vertical off the base map normal: the annotations
+    // (or their copies) are written as meshes.
+    async function commitAxisRotation(grab) {
+      const phi = grab.currentPhi;
+      const count = getGrabCopyCount(grab);
+      if (count > 0) poseCopyGhostsRotated(grab, phi);
+      const stepPhi = count > 0 ? getGrabRotateStepPhi(grab, phi) : phi;
+      const ghostsHolder = { ghosts: grab.ghosts };
+      grab.ghosts = [];
+      clearRotateAnnotationGrab();
+      dispatch(setRotateAnnotationCarriedIds([]));
+      if (!phi) {
+        disposeCopyGhosts(ghostsHolder);
+        editor?.renderScene?.();
+        return;
+      }
+      let result = { newAnnotationIds: [], refusedIds: grab.annotationIds };
+      try {
+        result = await commitAnnotationsAxisRotationFrom3d({
+          editor,
+          grab,
+          phi: stepPhi,
+          count,
+          activeLayerId: store.getState().layers?.activeLayerId,
+          dispatch,
+        });
+      } catch (err) {
+        console.error(
+          "[threedAnnotationMove] axis rotation persist failed",
+          err
+        );
+      }
+      holdCopyGhostsUntilBuilt(editor, ghostsHolder, result.newAnnotationIds);
+      if (result.refusedIds.length) {
+        // Not written: back where they were.
+        restoreCarriedRootPoses(editor, {
+          annotationIds: result.refusedIds,
+          rootStartPoses: grab.rootStartPoses,
+        });
+        editor?.renderScene?.();
+        dispatch(
+          setToaster({
+            message: ROTATE_AXIS_OFF_PLAN_REFUSED_MESSAGE,
+            severity: "warning",
+          })
+        );
+      }
+    }
+
     async function commitRotation(grab) {
+      if (grab.axisFrame) {
+        await commitAxisRotation(grab);
+        return;
+      }
       if (getGrabCopyCount(grab) > 0) {
         await commitRotatedCopies(grab);
         return;
@@ -539,6 +627,29 @@ export default function useRotateAnnotationPointerHandlers({ annotations }) {
         } else {
           dispatch(setRotateAnnotationModeActive(false));
         }
+        return;
+      }
+
+      // « Direction de l'axe » (D), armed or carrying: the vertical ↔ the
+      // base map normal. The « Crayon » command yields the key meanwhile.
+      // Not in the Maillage module: a cut line always turns about the
+      // normal of its base map.
+      if ((e.key === "d" || e.key === "D") && !isMeshesModule()) {
+        if (isEditableTarget(e.target)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        const { rotateAnnotationMode, axesSettings } =
+          store.getState().threedEditor;
+        setRotateAxisDirectionService({
+          editor,
+          axisDirection:
+            rotateAnnotationMode.axisDirection === ROTATE_AXIS_Z
+              ? ROTATE_AXIS_NORMAL
+              : ROTATE_AXIS_Z,
+          yawDeg: axesSettings.yawDeg,
+          dispatch,
+        });
         return;
       }
 

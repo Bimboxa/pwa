@@ -29,6 +29,7 @@ import {
 } from "Features/annotationTransform/utils/rotateAngle";
 
 import applyRotateAnnotationsPose from "../utils/applyRotateAnnotationsPose";
+import { getRotateBearingFrame } from "../utils/rotateAxisFrame";
 import { getGrabCopyCount } from "../services/moveCopyGhostsThreed";
 import {
   setLastRotateAnnotationSnap,
@@ -66,7 +67,10 @@ function normalizeAngle(phi) {
 // RotateBaseMapOverlayThreed, but everything angular is measured in the base
 // map group's LOCAL XY frame (bearing = atan2(dy_local, dx_local)): the
 // rotation happens around the plane's normal (local +Z), so the same math
-// serves HORIZONTAL and VERTICAL maps. CAD-style 3 clicks:
+// serves HORIZONTAL and VERTICAL maps. With « Direction de l'axe » on the
+// vertical and a base map that is not horizontal, the same math runs in a
+// horizontal frame at the pivot instead (grab.axisFrame, grab.bearingPivot
+// — utils/rotateAxisFrame). CAD-style 3 clicks:
 // 1. pivot phase: the drawing cascade of a polyline's first point
 //    (computeSnapTarget): a vertex (an annotation's: that annotation is
 //    turned, with the implicit-selection rule), else an edge, else a point
@@ -125,12 +129,11 @@ export default function RotateAnnotationOverlayThreed() {
     const groupQuat = new Quaternion();
     const planeNormal = new Vector3();
 
+    // The frame the bearings are measured in — named `group` below: the
+    // base map group, or the horizontal frame of a rotation about the
+    // vertical (grab.axisFrame). Its local +Z is the rotation axis.
     function getGroup(grab) {
-      const group = editor?.sceneManager?.imagesManager?.getGroup(
-        grab.baseMapId
-      );
-      if (group) group.updateWorldMatrix(true, false);
-      return group ?? null;
+      return getRotateBearingFrame(editor, grab);
     }
 
     function toLocal(group, worldPos) {
@@ -253,10 +256,10 @@ export default function RotateAnnotationOverlayThreed() {
       }
     }
 
-    // World point at `bearing` and `radius` from the pivot, in the base map
-    // plane (LOCAL XY frame).
+    // World point at `bearing` and `radius` from the pivot, in the rotation
+    // plane (LOCAL XY of the bearing frame).
     function pointAtBearing(group, grab, bearing, radius) {
-      const p = grab.pivotLocal;
+      const p = grab.bearingPivot;
       return localPoint(
         group,
         p.x + radius * Math.cos(bearing),
@@ -265,11 +268,11 @@ export default function RotateAnnotationOverlayThreed() {
       );
     }
 
-    // Small dashed line through the pivot along the plane normal (local Z)
-    // = the rotation axis.
+    // Small dashed line through the pivot along the bearing frame's local Z
+    // = the rotation axis (the plane normal, or the vertical).
     function updateAxisLine(group, grab, rect, radius) {
       const h = Math.min(Math.max(radius * 0.6, 0.3), 4);
-      const p = grab.pivotLocal;
+      const p = grab.bearingPivot;
       const top = toScreen(localPoint(group, p.x, p.y, p.z + h), rect);
       const bottom = toScreen(
         localPoint(group, p.x, p.y, p.z - h * 0.25),
@@ -535,8 +538,8 @@ export default function RotateAnnotationOverlayThreed() {
       if (grab.refBearing == null) {
         const refRadius = targetLocal
           ? Math.hypot(
-              targetLocal.x - grab.pivotLocal.x,
-              targetLocal.y - grab.pivotLocal.y
+              targetLocal.x - grab.bearingPivot.x,
+              targetLocal.y - grab.bearingPivot.y
             )
           : 1;
         updateAxisLine(group, grab, rect, Math.max(refRadius, 0.5));
@@ -556,8 +559,8 @@ export default function RotateAnnotationOverlayThreed() {
       const refRadius = refLocal
         ? Math.max(
             Math.hypot(
-              refLocal.x - grab.pivotLocal.x,
-              refLocal.y - grab.pivotLocal.y
+              refLocal.x - grab.bearingPivot.x,
+              refLocal.y - grab.bearingPivot.y
             ),
             0.2
           )
@@ -587,8 +590,8 @@ export default function RotateAnnotationOverlayThreed() {
       }
 
       if (targetLocal) {
-        const dx = targetLocal.x - grab.pivotLocal.x;
-        const dy = targetLocal.y - grab.pivotLocal.y;
+        const dx = targetLocal.x - grab.bearingPivot.x;
+        const dy = targetLocal.y - grab.bearingPivot.y;
         // Degenerate cursor on the pivot: keep the current angle.
         if (Math.hypot(dx, dy) > 1e-6) {
           // Continuous across the half turn, held on the full turn (same

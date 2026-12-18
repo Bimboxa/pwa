@@ -11,10 +11,19 @@ let lastSnap = null;
 //   annotationIds,               // carried annotation ids (same base map)
 //   pivot: Vector3,              // pivot, world space
 //   pivotLocal: {x, y, z},       // pivot, base map LOCAL metres
-//   rootStartPoses: Map<id, {position: Vector3, rotZ}>, // at pivot click
+//   axisFrame: Object3D | null,  // rotation about the vertical off the base
+//                                // map normal: horizontal frame at the pivot
+//                                // (utils/rotateAxisFrame); null = rotation
+//                                // about the base map normal
+//   bearingPivot: {x, y, z},     // pivot in the bearing frame (axisFrame,
+//                                // else the base map group: = pivotLocal)
+//   rootStartPoses: Map<id, {position, rotZ, quaternion, scale}>, // at
+//                                // pivot click
 //   refPoint: Vector3 | null,    // 2nd click: point fixing the reference axis
-//   refBearing: number | null,   // reference bearing in LOCAL XY (rad)
-//   currentPhi: number,          // live rotation angle (rad, local +Z)
+//   refBearing: number | null,   // reference bearing in the bearing
+//                                // frame's XY (rad)
+//   currentPhi: number,          // live rotation angle (rad, about the
+//                                // bearing frame's +Z)
 //   mousePhiDeg: number | null,  // mouse-driven angle (deg) unwrapped across
 //                                // the half turn; currentPhi is its clamp to
 //                                // a full turn (unwrapMouseAngleDeg)

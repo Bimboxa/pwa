@@ -80,6 +80,19 @@ export const ROTATE_TOOL_SHORTCUTS = [
   { key: "Esc", label: "Annuler / Quitter" },
 ];
 
+// « Direction de l'axe » of the 3D « Tourner » (helper card, `D` toggles).
+export const ROTATE_AXIS_DIRECTION_TITLE = "Direction de l'axe";
+export const ROTATE_AXIS_DIRECTION_LABELS = {
+  Z: "Axe Z",
+  NORMAL: "Normal au fond de plan",
+};
+export const ROTATE_AXIS_DIRECTION_HINT =
+  "Sur un fond de plan non horizontal, tourner autour de l'axe Z fige l'annotation en maille 3D";
+// Axis Z on a base map that is not horizontal, with an annotation that
+// cannot be frozen into a mesh (3D object, block, opening, profile…).
+export const ROTATE_AXIS_OFF_PLAN_REFUSED_MESSAGE =
+  "Rotation autour de l'axe Z impossible pour cette annotation sur un fond de plan non horizontal — touche D pour tourner autour de la normale";
+
 export const TRANSFORM_UNSUPPORTED_GRAB_MESSAGE =
   "Sélectionnez un point d'une annotation";
 

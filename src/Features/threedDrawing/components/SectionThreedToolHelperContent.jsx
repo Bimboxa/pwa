@@ -12,6 +12,7 @@ import {
 import SectionMoveRepeatOptions from "Features/annotationTransform/components/SectionMoveRepeatOptions";
 import SectionTransformToolHelper from "Features/annotationTransform/components/SectionTransformToolHelper";
 import SectionTypedConstraint from "Features/annotationTransform/components/SectionTypedConstraint";
+import SectionRotateAxisDirection from "Features/threedAnnotationMove/components/SectionRotateAxisDirection";
 
 import {
   getMoveToolHint,
@@ -108,6 +109,9 @@ export default function SectionThreedToolHelperContent({ tool }) {
   );
   const angleBuffer = useSelector(
     (s) => s.threedEditor.rotateAnnotationMode.angleBuffer
+  );
+  const isMeshesModule = useSelector(
+    (s) => s.viewers.selectedViewerKey === "MESHES"
   );
 
   // helpers
@@ -291,6 +295,9 @@ export default function SectionThreedToolHelperContent({ tool }) {
         onChangeBuffer={handleRotateBuffer}
         disabled={!referenceSet}
       />
+      {/* A cut line (Maillage module) always turns about its base map
+          normal. */}
+      {!isMeshesModule && <SectionRotateAxisDirection />}
     </SectionTransformToolHelper>
   );
 }

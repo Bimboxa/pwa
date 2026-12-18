@@ -47,6 +47,10 @@ Le geste est le même en 2D et en 3D :
   dans le champ Angle de la carte, qui conserve la queue `*N`). Le badge
   d'angle affiche le `×N` (verrouillé dès le 1er caractère tapé) ; la carte
   « Angle - Copies multiples » du helper affiche et édite le buffer.
+  En 3D, la carte « Direction de l'axe » (`D`) choisit l'axe : la verticale
+  (« Axe Z », défaut) ou la normale du fond de plan — voir
+  `threedAnnotationMove/README.md` (hors plan horizontal, l'axe Z fige
+  l'annotation en maille 3D).
 - **Déplacer — « Recommencer à chaque clic »** (`R`, interrupteur de la
   carte du helper) : après le clic de destination, la saisie continue —
   avec des copies (`*N`), l'originale et son point saisi restent en main et

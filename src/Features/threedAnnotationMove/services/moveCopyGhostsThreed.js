@@ -16,6 +16,10 @@ import {
   getCutLineObjects,
   subscribeCutLineObjects,
 } from "Features/threedCutLines/services/cutLineObjectsStore";
+import {
+  applyAxisRotationToPose,
+  getAxisRotationLocalMatrix,
+} from "../utils/rotateAxisFrame";
 
 // « Copie multiple » ghosts of the 3D « Déplacer » / « Tourner » tools: one
 // fresh 3D object per (copy, carried annotation), built from the resolved
@@ -144,6 +148,9 @@ export function buildCopyGhosts(editor, grab, annotations) {
         object,
         start: start.clone(),
         startRotZ,
+        // Full start pose (rotation about an axis off the plane's normal).
+        startQuaternion: object.quaternion.clone(),
+        startScale: object.scale.clone(),
       });
     }
   }
@@ -163,14 +170,29 @@ export function poseCopyGhosts(grab, delta) {
 
 // Poses every ghost turned by index × the step of the current angle `phi`
 // (rad — getGrabRotateStepPhi) about the base map plane's normal (local +Z)
-// through grab.pivotLocal — same composition as applyRotateAnnotationsPose.
-// Does not render.
+// through grab.pivotLocal — same composition as applyRotateAnnotationsPose —
+// or, when the grab turns about the vertical off that normal
+// (grab.axisFrame, utils/rotateAxisFrame), about the vertical through
+// grab.pivot. Does not render.
 export function poseCopyGhostsRotated(grab, phi) {
   const pivot = grab?.pivotLocal;
   if (!pivot) return;
   const stepPhi = getGrabRotateStepPhi(grab, phi);
   for (const ghost of grab.ghosts ?? []) {
     const angle = stepPhi * ghost.index;
+    if (grab.axisFrame) {
+      // Axis Z off the plane's normal: the whole pose turns.
+      applyAxisRotationToPose(
+        ghost.object,
+        {
+          position: ghost.start,
+          quaternion: ghost.startQuaternion,
+          scale: ghost.startScale,
+        },
+        getAxisRotationLocalMatrix(ghost.object.parent, grab.pivot, angle)
+      );
+      continue;
+    }
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const dx = ghost.start.x - pivot.x;

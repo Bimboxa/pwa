@@ -133,6 +133,33 @@ normale du plan, local +Z — identique pour un plan horizontal ou vertical) :
 pivotLocal, phi })` (angle pixel = `−phi`, pivot Y inversé), la rotation
    est cuite dans les points (`clearRotation`).
 
+### Direction de l'axe (`D`)
+
+`rotateAnnotationMode.axisDirection` : `"Z"` (la verticale, **défaut, remis
+à chaque armement**) ou `"NORMAL"` (la normale du fond de plan). Carte
+« Direction de l'axe » du helper (`SectionRotateAxisDirection`) et touche `D`
+(la commande « Crayon » cède la touche tant que le mode est actif), toutes
+deux via `setRotateAxisDirectionService` : une rotation en cours garde son
+pivot et revient au choix de l'axe de référence (2/3). Module Maillage : pas
+de carte, une ligne de coupe tourne toujours autour de la normale.
+
+- Fond de plan **horizontal** : Z = normale, un seul chemin (celui décrit
+  ci-dessus, points 2D).
+- Fond de plan **vertical / incliné** + axe Z (`utils/rotateAxisFrame.js`) :
+  le grab porte un `axisFrame` (repère horizontal au pivot, +Z = verticale,
+  X = axe X utilisateur) et `bearingPivot` ; l'overlay et le clic de
+  référence mesurent les gisements dans ce repère (`getRotateBearingFrame`)
+  au lieu du local du fond de plan. La pose tourne le root entier
+  (`poseRootsAroundAxis`, matrice locale `G⁻¹·R·G`), les fantômes aussi.
+  L'annotation sort de son plan : ses points 2D ne peuvent plus la décrire,
+  le commit (`commitAnnotationsAxisRotationFrom3d`) la **fige en maille 3D**
+  (`isMesh3d`, `writeMesh3dService` — décision utilisateur 2026-12-18) ; les
+  copies `*N` / `/N` sont de nouvelles annotations maille
+  (`buildMesh3dWritePatch`). Annotations non convertibles (objet 3D, bloc,
+  ouverture, profil, révolution…) : refus avec un toaster dès le clic pivot
+  (`canRotateAnnotationOffPlan`). Non emportés : ouvertures collées et
+  parties peintes de l'hôte.
+
 Saisie clavier `<angle>[*<copies>]` en 3/3 (`setRotateAngleBufferService`,
 partagé par le clavier et le champ Angle du helper) : l'angle tapé verrouille
 la pose, le `*N` construit les fantômes et les tourne de `i × phi`

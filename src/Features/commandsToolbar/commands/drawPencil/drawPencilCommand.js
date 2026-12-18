@@ -21,7 +21,13 @@ export default {
   label: PENCIL_LABEL,
   Icon: Create,
   editors: ALL_EDITORS,
-  hotkey: { key: "d" },
+  hotkey: {
+    key: "d",
+    // The 3D « Tourner » owns "d" (« Direction de l'axe »).
+    yieldWhen: (state, ctx) =>
+      ctx.isThreedEditor &&
+      Boolean(state.threedEditor?.rotateAnnotationMode?.active),
+  },
   getState(ctx) {
     if (ctx.viewerKey !== "MAP") {
       return { enabled: false, reason: "Réservé au module Dessin" };

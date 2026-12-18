@@ -24,6 +24,13 @@ export function restoreCarriedRootPoses(editor, grab) {
     const start = grab.rootStartPoses.get(id);
     if (!root || !start) continue;
     root.position.copy(start.position);
-    root.rotation.z = start.rotZ;
+    // A rotation about an axis off the plane's normal (« Tourner », axis Z)
+    // posed the whole orientation, not only rotation.z.
+    if (start.quaternion) {
+      root.quaternion.copy(start.quaternion);
+      root.scale.copy(start.scale);
+    } else {
+      root.rotation.z = start.rotZ;
+    }
   }
 }
