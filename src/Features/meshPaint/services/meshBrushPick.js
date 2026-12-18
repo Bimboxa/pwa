@@ -9,7 +9,9 @@ import {
   filterIntersectionsByVisibility,
   isObjectChainVisible,
 } from "Features/threedEditor/js/utilsAnnotationsManager/visibilityPick";
-import buildMeshDataFromRegion from "Features/threedMesh/utils/buildMeshDataFromRegion";
+import buildMeshDataFromRegion, {
+  buildWorldSoup,
+} from "Features/threedMesh/utils/buildMeshDataFromRegion";
 import {
   BRUSH_EDGE_PICK_PX,
   BRUSH_FACE_ANGLE_DEG,
@@ -33,6 +35,10 @@ import getPaintHostRefusal, {
   PAINT_REFUSAL,
 } from "Features/meshPaint/utils/getPaintHostRefusal";
 import { localGeometryToPaint } from "Features/meshPaint/utils/meshPaintFrame";
+import {
+  flipFace,
+  orientFaceLoops,
+} from "Features/meshPaint/utils/meshPaintGeometry";
 import {
   getOccluder,
   getSegmentScreenHit,
@@ -497,47 +503,10 @@ export function createMeshBrushPicker(sceneManager) {
   // host annotation, no part index. The facet is the planar region under
   // the cursor, like on a dense host, and can only become an annotation
   // (target.sceneHost + target.dense, see commitMeshBrushTargetService):
-  // both sides are paintable, a curved region is refused.
-  function pickSceneFace(sceneHit) {
-    const { intersect } = sceneHit;
-    const mesh = intersect.object;
-    const baseMapId = mesh.userData.baseMapId ?? null;
-    const { imagesManager } = getManagers();
-    const group = baseMapId ? imagesManager?.getGroup?.(baseMapId) : null;
-    const baseMap = baseMapId ? imagesManager?.baseMapsMap?.[baseMapId] : null;
-    if (!group || !baseMap) return null;
-    const metrics = getMeshPaintMetrics(baseMap);
-    if (!metrics) return refused(PAINT_REFUSAL.NO_SCALE);
-
-    const region = getFaceRegion(mesh.geometry, intersect.faceIndex, {
-      plane: true,
-      angleDeg: BRUSH_FACE_ANGLE_DEG,
-    });
-    if (!region) return null;
-    const frame = getFrame(group);
-    const faces = getRegionLocalFaces(mesh, region, frame);
-    if (!faces) return null;
-    if (faces.shell) return refused(PAINT_REFUSAL.CURVED_SURFACE);
-    const islandIndex = pickFaceContainingPoint(
-      faces,
-      frame.toLocal(intersect.point)
-    );
-    const island = faces[islandIndex];
-    if (!island) return null;
-
-    const viewDir = frame.dirToLocal(raycaster.ray.direction);
-    const localGeometry = orientFaceTowardRay(
-      {
-        polygons: [{ contour: island.contour, holes: island.holes }],
-        normal: island.normal,
-      },
-      viewDir
-    );
-    const n = localGeometry.normal;
-    const side =
-      n.x * island.normal.x + n.y * island.normal.y + n.z * island.normal.z >= 0
-        ? "+"
-        : "-";
+  // both sides are paintable. With a « Sélection de face » angle the facet
+  // grows into the smooth surface around it (getSceneSurfaceTarget), like
+  // on a host annotation; else a curved region is refused.
+  function sceneTarget(baseMapId, metrics, localGeometry, viewDir, key) {
     return {
       kind: "HOST",
       partType: FACE,
@@ -556,8 +525,182 @@ export function createMeshBrushPicker(sceneManager) {
         geometry: localGeometryToPaint(FACE, localGeometry, metrics),
         geomHash: null,
       },
-      previewKey: `G:${baseMapId}:${mesh.uuid}:${region.regionId}:${islandIndex}:${side}`,
+      previewKey: key,
     };
+  }
+
+  // Planar facets (local polygons wound about their own normal) of the
+  // triangles `tris` of a scene mesh: the boundary loops of the facet, or
+  // its triangles when the region builder finds it not planar enough.
+  function getSceneFacetPolygons(mesh, tris, frame) {
+    const data = buildMeshDataFromRegion(mesh, tris);
+    if (data?.faces?.length) {
+      return data.faces.flatMap(
+        (face) =>
+          orientFaceLoops({
+            polygons: [
+              {
+                contour: face.contour.map(frame.toLocal),
+                holes: (face.holes || []).map((hole) =>
+                  hole.map(frame.toLocal)
+                ),
+              },
+            ],
+            normal: frame.dirToLocal(face.normal),
+          }).polygons
+      );
+    }
+    const positions =
+      buildWorldSoup(mesh.geometry, mesh.matrixWorld, tris)?.positions ?? [];
+    const polygons = [];
+    for (let i = 0; i + 8 < positions.length; i += 9) {
+      const contour = [0, 3, 6].map((k) =>
+        frame.toLocal({
+          x: positions[i + k],
+          y: positions[i + k + 1],
+          z: positions[i + k + 2],
+        })
+      );
+      polygons.push({ contour, holes: [] });
+    }
+    return polygons;
+  }
+
+  // The smooth surface of a GLB scene mesh around the hit triangle: every
+  // triangle reached without folding by more than `smoothAngleDeg`
+  // (getFaceRegion, the same walk as the face hover), as ONE curved face
+  // made of its planar facets, turned toward the viewer. null when the
+  // surface is the planar facet alone (the planar pick handles it).
+  function getSceneSurfaceTarget({
+    mesh,
+    intersect,
+    frame,
+    baseMapId,
+    metrics,
+    viewDir,
+    smoothAngleDeg,
+  }) {
+    const geometry = mesh.geometry;
+    const grown = getFaceRegion(geometry, intersect.faceIndex, {
+      angleDeg: smoothAngleDeg,
+    });
+    if (!grown || grown.tris.length < 2) return null;
+    mesh.updateWorldMatrix(true, false);
+    // Side seen by the viewer: the facets are wound like the triangles.
+    const hitNormal = intersect.face?.normal
+      ?.clone()
+      .transformDirection(mesh.matrixWorld);
+    const flip =
+      Boolean(hitNormal) && hitNormal.dot(raycaster.ray.direction) > 0;
+    const relative = new Matrix4().multiplyMatrices(
+      frame.inverse,
+      mesh.matrixWorld
+    );
+    const key = `GS:${baseMapId}:${mesh.uuid}:${smoothAngleDeg}:${
+      grown.regionId
+    }:${flip ? "-" : "+"}:${relative.elements.map(roundKey).join(",")}`;
+    let target = surfaceCache.get(key);
+    if (target === undefined) {
+      // The planar facets of the surface: the angle regions at the facet
+      // angle are subsets of the grown one.
+      const seen = new Set();
+      const polygons = [];
+      let facetCount = 0;
+      for (const tri of grown.tris) {
+        if (seen.has(tri)) continue;
+        const facet = getFaceRegion(geometry, tri, {
+          angleDeg: BRUSH_FACE_ANGLE_DEG,
+        });
+        const tris = (facet?.tris ?? [tri]).filter((t) => !seen.has(t));
+        tris.forEach((t) => seen.add(t));
+        if (!seen.has(tri)) {
+          seen.add(tri);
+          tris.push(tri);
+        }
+        polygons.push(...getSceneFacetPolygons(mesh, tris, frame));
+        facetCount += 1;
+      }
+      target = null;
+      if (facetCount > 1 && polygons.length > 1) {
+        let face = orientFaceLoops({
+          polygons,
+          curved: true,
+          angleDeg: smoothAngleDeg,
+        });
+        if (flip) face = flipFace(face);
+        if (face.polygons.length > 1) {
+          target = sceneTarget(baseMapId, metrics, face, viewDir, key);
+        }
+      }
+      if (surfaceCache.size >= SURFACE_CACHE_MAX) {
+        surfaceCache.delete(surfaceCache.keys().next().value);
+      }
+      surfaceCache.set(key, target);
+    }
+    // The cached target outlives the camera move.
+    if (target) target.viewDir = viewDir;
+    return target;
+  }
+
+  function pickSceneFace(sceneHit, smoothAngleDeg = 0) {
+    const { intersect } = sceneHit;
+    const mesh = intersect.object;
+    const baseMapId = mesh.userData.baseMapId ?? null;
+    const { imagesManager } = getManagers();
+    const group = baseMapId ? imagesManager?.getGroup?.(baseMapId) : null;
+    const baseMap = baseMapId ? imagesManager?.baseMapsMap?.[baseMapId] : null;
+    if (!group || !baseMap) return null;
+    const metrics = getMeshPaintMetrics(baseMap);
+    if (!metrics) return refused(PAINT_REFUSAL.NO_SCALE);
+
+    const region = getFaceRegion(mesh.geometry, intersect.faceIndex, {
+      plane: true,
+      angleDeg: BRUSH_FACE_ANGLE_DEG,
+    });
+    if (!region) return null;
+    const frame = getFrame(group);
+    const viewDir = frame.dirToLocal(raycaster.ray.direction);
+    if (smoothAngleDeg > BRUSH_FACE_ANGLE_DEG) {
+      const surface = getSceneSurfaceTarget({
+        mesh,
+        intersect,
+        frame,
+        baseMapId,
+        metrics,
+        viewDir,
+        smoothAngleDeg,
+      });
+      if (surface) return surface;
+    }
+    const faces = getRegionLocalFaces(mesh, region, frame);
+    if (!faces) return null;
+    if (faces.shell) return refused(PAINT_REFUSAL.CURVED_SURFACE);
+    const islandIndex = pickFaceContainingPoint(
+      faces,
+      frame.toLocal(intersect.point)
+    );
+    const island = faces[islandIndex];
+    if (!island) return null;
+
+    const localGeometry = orientFaceTowardRay(
+      {
+        polygons: [{ contour: island.contour, holes: island.holes }],
+        normal: island.normal,
+      },
+      viewDir
+    );
+    const n = localGeometry.normal;
+    const side =
+      n.x * island.normal.x + n.y * island.normal.y + n.z * island.normal.z >= 0
+        ? "+"
+        : "-";
+    return sceneTarget(
+      baseMapId,
+      metrics,
+      localGeometry,
+      viewDir,
+      `G:${baseMapId}:${mesh.uuid}:${region.regionId}:${islandIndex}:${side}`
+    );
   }
 
   function pickHostEdge({
@@ -723,7 +866,9 @@ export function createMeshBrushPicker(sceneManager) {
       }
       if (!sceneHit) return null;
       if (sceneHit.kind === "MAILLE") return refused(PAINT_REFUSAL.OCCLUDED);
-      if (sceneHit.kind === "SCENE") return pickSceneFace(sceneHit);
+      if (sceneHit.kind === "SCENE") {
+        return pickSceneFace(sceneHit, smoothAngle);
+      }
       return pickHostFace(
         sceneHit,
         armedTemplateId,
