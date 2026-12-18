@@ -35,8 +35,11 @@ export default async function getMesh3dPartsWorld({
   let baseOffsetZ = 0;
   // Displayed conversion first: it is the mesh the part indices address for
   // a regular annotation AND for a mesh one carved live by a subtraction
-  // (null for an uncarved mesh annotation).
-  const displayed = getDisplayedMesh3d(editor, annotation.id);
+  // (null for an uncarved mesh annotation) — and for an imported model
+  // (OBJECT_3D), whose facets are read from the displayed GLB.
+  const displayed = getDisplayedMesh3d(editor, annotation.id, {
+    allowObject3d: true,
+  });
   if (displayed) {
     mesh = displayed.mesh;
     baseOffsetZ = displayed.baseOffsetZ ?? 0;

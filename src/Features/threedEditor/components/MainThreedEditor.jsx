@@ -292,7 +292,9 @@ import selectMesh3dPart, {
   selectMesh3dSurface,
 } from "Features/annotationMesh3d/services/selectMesh3dPart";
 import getMesh3dObjectSurfaces from "Features/annotationMesh3d/services/getMesh3dObjectSurfaces";
-import getDisplayedMesh3d from "Features/annotationMesh3d/services/getDisplayedMesh3d";
+import getDisplayedMesh3d, {
+  isDisplayedObject3dTooDense,
+} from "Features/annotationMesh3d/services/getDisplayedMesh3d";
 import locateHitFaceOnMesh3d from "Features/annotationMesh3d/services/locateHitFaceOnMesh3d";
 import {
   MESH3D_FACE_PART,
@@ -1913,7 +1915,9 @@ export default function MainThreedEditor() {
           event.shiftKey &&
           getSelectedMesh3dParts(currentItems[0], currentPartIds).length > 0;
         if (togglesParts) {
-          const displayed = getDisplayedMesh3d(threedEditor, soloId);
+          const displayed = getDisplayedMesh3d(threedEditor, soloId, {
+            allowObject3d: true,
+          });
           const edge = displayed
             ? pickDisplayedMesh3dEdge(
                 displayed,
@@ -2203,7 +2207,9 @@ export default function MainThreedEditor() {
             // - regular annotation: the face is located on the in-memory
             //   conversion of the displayed object (getDisplayedMesh3d);
             // - mesh annotation carved live by a subtraction: its face meshes
-            //   were collapsed into one solid, read like a regular one.
+            //   were collapsed into one solid, read like a regular one;
+            // - imported model (OBJECT_3D): its planar facets, read the same
+            //   way (display-only, see getDisplayedObject3dMesh).
             // A right click never picks a part: it opens the shortcuts menu
             // for the whole annotation (below).
             if (nodeId === soloId && !isRightClick) {
@@ -2282,12 +2288,25 @@ export default function MainThreedEditor() {
                   face?.seedTri
                 );
               } else {
-                const displayed = getDisplayedMesh3d(threedEditor, nodeId);
+                const displayed = getDisplayedMesh3d(threedEditor, nodeId, {
+                  allowObject3d: true,
+                });
                 const faceIndex = displayed
                   ? locateHitFaceOnMesh3d(displayed, intersect, camera)
                   : -1;
                 if (faceIndex >= 0) {
                   meshPartId = getMesh3dFacePartId(nodeId, faceIndex);
+                } else if (
+                  !displayed &&
+                  isDisplayedObject3dTooDense(threedEditor, nodeId)
+                ) {
+                  dispatch(
+                    setToaster({
+                      message:
+                        "Objet 3D trop dense : ses facettes ne sont pas sélectionnables",
+                      severity: "info",
+                    })
+                  );
                 }
               }
               if (meshPartId) {
@@ -2517,6 +2536,7 @@ export default function MainThreedEditor() {
           // click selects its face).
           const displayed = getDisplayedMesh3d(threedEditor, nodeId, {
             allowSingleFace: false,
+            allowObject3d: true,
           });
           if (displayed) {
             faceIndex = locateHitFaceOnMesh3d(displayed, firstHit, camera);
@@ -3715,7 +3735,9 @@ export default function MainThreedEditor() {
         (part) => part.partType === MESH3D_FACE_PART
       )
     ) {
-      const displayed = getDisplayedMesh3d(threedEditor, hitId);
+      const displayed = getDisplayedMesh3d(threedEditor, hitId, {
+        allowObject3d: true,
+      });
       const located = displayed
         ? locateHitFaceOnMesh3d(displayed, hitIntersect, camera)
         : -1;

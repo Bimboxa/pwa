@@ -94,7 +94,16 @@ export default function buildMesh3dFromTriangles({
 // faces already. rawFaces: [{ contour: [{x,y,z}], holes: [[{x,y,z}]],
 // normal }], contour CCW around `normal`, holes CW. Returns null when
 // everything cancels out.
-export function buildMesh3dFromPlanarFaces(rawFaces) {
+//
+// options.maxTJunctionTests: budget of the T-junction splice (3b), counted
+// as loop edges × vertices — the splice is quadratic, and a dense imported
+// model (getDisplayedObject3dMesh) would freeze on it. Beyond the budget the
+// step is skipped: an edge shared through a T-junction then stays unmatched
+// on one side (harmless for a display-only mesh).
+export function buildMesh3dFromPlanarFaces(
+  rawFaces,
+  { maxTJunctionTests = Infinity } = {}
+) {
   if (!rawFaces?.length) return null;
   // 3a. Weld.
   const vertices = [];
@@ -189,7 +198,13 @@ export function buildMesh3dFromPlanarFaces(rawFaces) {
   }
   const candidates = [...used];
   const tolSq = WELD_PRECISION_M * WELD_PRECISION_M;
+  let edgeCount = 0;
   for (const face of faces) {
+    for (const loop of getFaceLoops(face)) edgeCount += loop.length;
+  }
+  const spliceFaces =
+    edgeCount * candidates.length <= maxTJunctionTests ? faces : [];
+  for (const face of spliceFaces) {
     for (const loop of getFaceLoops(face)) {
       for (let i = 0; i < loop.length; i++) {
         const ia = loop[i];

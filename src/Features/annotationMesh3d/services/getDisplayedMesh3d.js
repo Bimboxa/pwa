@@ -5,6 +5,7 @@ import {
 
 import isAnnotationConvertibleToMesh3d from "../utils/isAnnotationConvertibleToMesh3d";
 import convertObject3DToMesh3d from "./convertObject3DToMesh3d";
+import getDisplayedObject3dMesh from "./getDisplayedObject3dMesh";
 
 // One conversion per 3D object AND per solid geometry: a rebuild replaces the
 // object, but the live CSG carve (subtractAnnotationGeometries) swaps the
@@ -61,15 +62,39 @@ const getGeometryKey = (solids) =>
 // stored one any more — its faces are those of the carved-soup conversion,
 // selectable and never written (getEditableMesh3d refuses it). `isMeshHost`
 // tells it apart from a regular carved host.
+//
+// An imported model (OBJECT_3D, a GLB) is read only with
+// options.allowObject3d — the selection, its highlight and « Dupliquer »
+// (getMesh3dPartsWorld) opt in: its planar facets are faces
+// (getDisplayedObject3dMesh), `isObject3d` on the result. The tools that
+// write a mesh (part deletion, face cut, vertex offset, merge) never opt in:
+// a model has no mesh to convert to. Null too when the model is too dense
+// (isDisplayedObject3dTooDense tells that case apart).
 export default function getDisplayedMesh3d(
   editor,
   annotationId,
-  { allowSingleFace = true } = {}
+  { allowSingleFace = true, allowObject3d = false } = {}
 ) {
   const sceneManager = editor?.sceneManager;
   const annotationsManager = sceneManager?.annotationsManager;
   const object = annotationsManager?.annotationsObjectsMap?.[annotationId];
   if (!object) return null;
+  if (object.userData?.annotationType === "OBJECT_3D") {
+    if (!allowObject3d) return null;
+    const context = getObject3dContext(sceneManager, annotationId, object);
+    const mesh = context ? getDisplayedObject3dMesh(context).mesh : null;
+    if (!mesh) return null;
+    return {
+      mesh,
+      baseMapGroup: context.baseMapGroup,
+      baseOffsetZ: 0,
+      object,
+      carved: false,
+      isMeshHost: false,
+      hasRaisedInnerLines: false,
+      isObject3d: true,
+    };
+  }
   const isMeshHost = Boolean(object.userData?.isAnnotationMesh3d);
   const carved = hasCarvedSolid(object);
   if (isMeshHost && !carved) return null;
@@ -114,6 +139,30 @@ export default function getDisplayedMesh3d(
     isMeshHost,
     hasRaisedInnerLines,
   };
+}
+
+// Base map frame of a displayed model (getDisplayedObject3dMesh input), null
+// when its base map is not in the scene.
+function getObject3dContext(sceneManager, annotationId, root) {
+  const source =
+    sceneManager.annotationsManager.getAnnotationSource?.(annotationId) ?? null;
+  const baseMapId = root.userData?.baseMapId ?? source?.baseMapId ?? null;
+  const imagesManager = sceneManager.imagesManager;
+  const baseMapGroup = baseMapId ? imagesManager?.getGroup?.(baseMapId) : null;
+  const baseMap = baseMapId ? imagesManager?.baseMapsMap?.[baseMapId] : null;
+  if (!baseMapGroup || !baseMap) return null;
+  return { root, baseMapGroup, source, baseMap };
+}
+
+// Whether a displayed model (OBJECT_3D) has too many triangles / facets for
+// its faces to be selected — the click says so instead of doing nothing.
+export function isDisplayedObject3dTooDense(editor, annotationId) {
+  const sceneManager = editor?.sceneManager;
+  const object =
+    sceneManager?.annotationsManager?.annotationsObjectsMap?.[annotationId];
+  if (object?.userData?.annotationType !== "OBJECT_3D") return false;
+  const context = getObject3dContext(sceneManager, annotationId, object);
+  return context ? getDisplayedObject3dMesh(context).tooDense : false;
 }
 
 // Geometry fingerprint of a displayed mesh (vertices to the mm + face loops):

@@ -62,7 +62,8 @@ function disposeObject(object) {
 // helper).
 //
 // A REGULAR annotation (not a mesh yet) has no face mesh — nor has a mesh
-// annotation carved live by a subtraction: its selected parts
+// annotation carved live by a subtraction, nor an imported model (OBJECT_3D:
+// its facets are read from the displayed GLB): its selected parts
 // address the conversion of its displayed object (getDisplayedMesh3d). The
 // dots are then built from that face and added to the base map group, the
 // edge lines from its vertices. Those indices only hold for that geometry:
@@ -142,7 +143,7 @@ export default function useMesh3dPartsHighlight({ enabled = true } = {}) {
       !hasCarvedSolid(annoObject);
     const displayed = isMeshObject
       ? null
-      : getDisplayedMesh3d(editor, annotationId);
+      : getDisplayedMesh3d(editor, annotationId, { allowObject3d: true });
     // A subtraction added to (or removed from) a mesh annotation while some
     // of its parts are selected: the stored mesh and the carved conversion
     // number their faces differently — the parts are dropped.

@@ -90,7 +90,7 @@ export default function PanelPropertiesMesh3dParts() {
 
   // data
 
-  const { annotationId, parts, faces, edges, isClosed } =
+  const { annotationId, parts, faces, edges, isClosed, isObject3d } =
     useSelectedMesh3dParts();
 
   // helpers
@@ -102,7 +102,7 @@ export default function PanelPropertiesMesh3dParts() {
     deleteLabel,
     totalSurface,
     totalLength,
-  } = getMesh3dPartsDisplay({ faces, edges, isClosed });
+  } = getMesh3dPartsDisplay({ faces, edges, isClosed, isObject3d });
 
   // handlers
 

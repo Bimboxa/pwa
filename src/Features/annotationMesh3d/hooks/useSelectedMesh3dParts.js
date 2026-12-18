@@ -22,14 +22,14 @@ import { getSelectedMesh3dParts } from "../utils/mesh3dPartIds";
 // parts), resolved against the stored mesh — or, for a regular annotation
 // (not a mesh yet), against the conversion of its displayed 3D object:
 //
-//   { annotationId, parts, faces, edges, isClosed }
+//   { annotationId, parts, faces, edges, isClosed, isObject3d }
 //
 // `parts` are the parsed part ids; `faces` / `edges` carry their measures
 // (getMesh3dPartsInfo) and are empty until the mesh is loaded. `isClosed` is
 // false on an open displayed mesh (a PX polyline wall) and on a host carved
 // live by a subtraction (a regular one read through its conversion, or a
-// mesh whose displayed faces were collapsed by the CSG): selectable, never
-// written.
+// mesh whose displayed faces were collapsed by the CSG) and on an imported
+// model (`isObject3d`: the facets of a GLB): selectable, never written.
 export default function useSelectedMesh3dParts() {
   const selectedItem = useSelector(selectSelectedItem);
   const selectedPartIds = useSelector(selectSelectedPartIds);
@@ -58,7 +58,7 @@ export default function useSelectedMesh3dParts() {
       );
     const displayed =
       (!stored?.mesh || carvedMeshObject) && annotationId
-        ? getDisplayedMesh3d(editor, annotationId)
+        ? getDisplayedMesh3d(editor, annotationId, { allowObject3d: true })
         : null;
     const mesh = carvedMeshObject
       ? (displayed?.mesh ?? null)
@@ -68,9 +68,13 @@ export default function useSelectedMesh3dParts() {
     // it until « Soustraire définitivement »): the deletion is disabled on it
     // like on an open mesh, instead of failing silently. The sheet of a
     // zero-thickness inner zone does not open the solid it hangs on.
+    // An imported model (OBJECT_3D) is display-only too: its facets are
+    // read from the GLB, there is no mesh to write.
+    const isObject3d = Boolean(displayed?.isObject3d);
     const isClosed =
       !mesh ||
-      (isMesh3dClosed(getMesh3dSolidPart(mesh)) &&
+      (!isObject3d &&
+        isMesh3dClosed(getMesh3dSolidPart(mesh)) &&
         !displayed?.carved &&
         !carvedMeshObject);
     return {
@@ -79,6 +83,7 @@ export default function useSelectedMesh3dParts() {
       faces: info.faces,
       edges: info.edges,
       isClosed,
+      isObject3d,
     };
   }, [annotationId, parts, stored]);
 }
