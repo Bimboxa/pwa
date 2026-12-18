@@ -651,10 +651,9 @@ export default function useMeshBrushPointerHandlers() {
         domElement: dom,
       });
       const clippingManager = sceneManager.clippingManager;
+      // cut like the annotations (global plane + base map slabs)
       const clippingPlanes =
-        clippingManager?.enabled && clippingManager.planes?.length
-          ? clippingManager.planes
-          : null;
+        clippingManager?.getAnnotationClipPlanes?.() ?? null;
       line.material.clippingPlanes = clippingPlanes;
 
       const band = buildStripBands(target, color, matrix, clippingPlanes);
