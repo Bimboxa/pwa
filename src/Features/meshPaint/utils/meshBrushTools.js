@@ -5,10 +5,23 @@ import {
   MESH_BRUSH_PART_MODES,
   MESH_BRUSH_TOOL_KEY,
   MESH_PAINT_PART_TYPES,
+  WALK_BRUSH_TOOL_KEY,
 } from "../constants/meshPaintConstants.js";
 
+// The brush is armed: « Pinceau » (mouse) or « 1ère personne » (walk mode).
 export function isMeshBrushDrawingMode(mode) {
-  return mode === MESH_BRUSH_TOOL_KEY;
+  return mode === MESH_BRUSH_TOOL_KEY || mode === WALK_BRUSH_TOOL_KEY;
+}
+
+// The brush armed by the « 1ère personne » tool (lives with the walk mode).
+// Draft of a brush without template (« 1ère personne » only): the
+// template-less draft of the « Dessin » tool.
+export function isTemplatelessBrushDraft(draft) {
+  return Boolean(draft?.isTemplateless) && !draft?.annotationTemplateId;
+}
+
+export function isWalkBrushDrawingMode(mode) {
+  return mode === WALK_BRUSH_TOOL_KEY;
 }
 
 // drawingShape → DEFAULT painted part type (mode "AUTO"): a Surface template

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -6,6 +6,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   Vector3,
@@ -26,11 +27,16 @@ import {
   selectIsMeshBrushStripMode,
   selectMeshBrushMinFoldDeg,
   selectMeshBrushPartType,
+  selectIsMeshBrushTemplateless,
   selectMeshBrushTemplateId,
 } from "Features/meshPaint/utils/meshBrushSelectors";
 
 import { resolveDrawingShape } from "Features/annotations/constants/drawingShapeConfig";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
+import {
+  TEMPLATELESS_LABEL,
+  TEMPLATELESS_TEMPLATE_ID,
+} from "Features/annotations/utils/templatelessAnnotations";
 import useCreateAnnotation from "Features/annotations/hooks/useCreateAnnotation";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useMeshPaints from "Features/meshPaint/hooks/useMeshPaints";
@@ -51,6 +57,12 @@ import {
 } from "Features/meshPaint/js/meshBrushOverlayStore";
 import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
 import { subscribeMeshPaintObjects } from "Features/meshPaint/js/meshPaintObjectsStore";
+import { setWalkBrushShot } from "Features/meshPaint/js/walkBrushBridge";
+import {
+  PAINT_WALK_TOOL,
+  getShootState,
+  subscribeShoot,
+} from "Features/threedMesh/services/shootAimStore";
 import commitMeshBrushAllPartsService from "Features/meshPaint/services/commitMeshBrushAllPartsService";
 import commitMeshBrushTargetService from "Features/meshPaint/services/commitMeshBrushTargetService";
 import { isShrinkableAnnotation } from "Features/meshPaint/services/ensureUnshrunkHostObject";
@@ -95,6 +107,11 @@ const PREVIEW_EDGE_WIDTH_PX = PAINT_EDGE_WIDTH_PX + 2;
 // Band mode: light fill of the band a click creates, and its outline.
 const STRIP_PREVIEW_OPACITY = 0.35;
 const STRIP_PREVIEW_OUTLINE_PX = 2;
+// Aim mode (first-person walk): shortest delay between two picks under the
+// crosshair while the camera moves.
+const AIM_PICK_MS = 60;
+
+const getWalkTool = () => getShootState().tool;
 
 const isLive = (row) => Boolean(row) && !row.deletedAt;
 
@@ -176,14 +193,27 @@ function disposeObject(object) {
 //   it instead (« Annotation 2D »). A wall (POLYLINE with a height) keeps
 //   the edge / facet rules above;
 // - the orbit pivot follows the cursor on press (like the selection mode);
-// - Escape (outside fields) leaves the brush; S flips the band (band mode).
+// - Escape (outside fields) leaves the brush; S flips the band (band mode);
+// - aim mode (first-person walk, threedEditor.walkMode.active): the pointer
+//   is locked, so the target is the part under the CROSSHAIR (screen centre),
+//   picked again whenever the camera moves (at most every AIM_PICK_MS); the
+//   shot is fired by the walk (Space → walkBrushBridge), the helper label is
+//   shown by the walk HUD (ShootLanceOverlayThreed reads the overlay store)
+//   and the keyboard belongs to the walk controller. Only while the walk
+//   tool is the paint one — the brush sleeps under the other walk tools.
 export default function useMeshBrushPointerHandlers() {
   const dispatch = useDispatch();
 
   // data
 
   const partType = useSelector(selectMeshBrushPartType);
-  const templateId = useSelector(selectMeshBrushTemplateId);
+  // Brush without template (« 1ère personne » only): every shot creates an
+  // annotation « sans gabarit », never a paint. The sentinel id stands for
+  // the template wherever one is compared (no paint row carries it).
+  const isTemplateless = useSelector(selectIsMeshBrushTemplateless);
+  const armedTemplateId = useSelector(selectMeshBrushTemplateId);
+  const templateId =
+    armedTemplateId ?? (isTemplateless ? TEMPLATELESS_TEMPLATE_ID : null);
   const projectId = useSelector((s) => s.projects.selectedProjectId);
   const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   // « Sélection de face »: below this fold, neighboring facets are one
@@ -210,9 +240,10 @@ export default function useMeshBrushPointerHandlers() {
   // 2D annotation preference (drawing helper switch) + what the 2D commit
   // needs: the armed draft (template style), the resolved base maps (host of
   // the commit) and the regular creation path (rels, auto-number, triggers).
-  const createAsAnnotation = useSelector(
+  const createAsAnnotationSwitch = useSelector(
     (s) => s.mapEditor.meshBrushCreateAnnotation
   );
+  const createAsAnnotation = createAsAnnotationSwitch || isTemplateless;
   // « Peindre toutes les faces / arêtes de l'annotation » (drawing helper
   // switch of the brush's part type).
   const isEdgeBrush = partType === MESH_PAINT_PART_TYPES.EDGE;
@@ -234,6 +265,10 @@ export default function useMeshBrushPointerHandlers() {
   const templateProps = useSelector((s) => s.annotations.newAnnotation);
   const baseMaps = useBaseMaps()?.value;
   const createAnnotation = useCreateAnnotation();
+  // First-person walk: aim at the crosshair, asleep under another walk tool.
+  const aimMode = useSelector((s) => Boolean(s.threedEditor.walkMode?.active));
+  const walkTool = useSyncExternalStore(subscribeShoot, getWalkTool);
+  const asleep = aimMode && walkTool !== PAINT_WALK_TOOL;
 
   const templateById = useMemo(() => {
     const byId = {};
@@ -243,7 +278,20 @@ export default function useMeshBrushPointerHandlers() {
     return byId;
   }, [annotationTemplates]);
 
-  const armedTemplate = templateId ? (templateById[templateId] ?? null) : null;
+  // Without template: a stand-in carrying the draft's style (preview
+  // colour), flagged `isTemplateless` for the commit services.
+  const armedTemplate = useMemo(() => {
+    if (isTemplateless) {
+      return {
+        ...templateProps,
+        id: TEMPLATELESS_TEMPLATE_ID,
+        label: TEMPLATELESS_LABEL,
+        listingId: null,
+        isTemplateless: true,
+      };
+    }
+    return templateId ? (templateById[templateId] ?? null) : null;
+  }, [isTemplateless, templateProps, templateId, templateById]);
 
   // The paints a click toggles / replaces: paintMeshPartService's matching
   // set (same scope, host and template live, not provisional).
@@ -287,6 +335,7 @@ export default function useMeshBrushPointerHandlers() {
       projectId,
       scopeId,
       armedTemplate,
+      isTemplateless,
       templateById,
       matchRows,
       rowsById,
@@ -307,6 +356,7 @@ export default function useMeshBrushPointerHandlers() {
     projectId,
     scopeId,
     armedTemplate,
+    isTemplateless,
     templateById,
     matchRows,
     rowsById,
@@ -342,7 +392,7 @@ export default function useMeshBrushPointerHandlers() {
   ]);
 
   useEffect(() => {
-    if (!partType || !templateId) return;
+    if (!partType || !templateId || asleep) return;
     const editor = getActiveThreedEditor();
     const sceneManager = editor?.sceneManager;
     const dom = sceneManager?.renderer?.domElement;
@@ -365,15 +415,67 @@ export default function useMeshBrushPointerHandlers() {
     // preview.
     const allPartsCache = { key: null, rows: null, plan: null, generation: 0 };
 
-    dom.style.cursor = "crosshair";
+    // Aim mode: pick loop state (see aimLoop).
+    let aimRafId = null;
+    let aimDirty = true;
+    let lastAimAt = 0;
+    const lastAimMatrix = new Matrix4();
+
+    if (!aimMode) dom.style.cursor = "crosshair";
 
     const requestRender = () => sceneManager.requestRender?.();
 
     function scheduleHover() {
-      if (disposed || rafId != null || !lastEvent) return;
+      if (disposed) return;
+      if (aimMode) {
+        aimDirty = true;
+        return;
+      }
+      if (rafId != null || !lastEvent) return;
       rafId = requestAnimationFrame(runHover);
     }
     refreshRef.current = scheduleHover;
+
+    // Aim mode: the crosshair as a pointer event (screen centre).
+    function getAimEvent() {
+      const rect = dom.getBoundingClientRect();
+      return {
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        button: 0,
+        ctrlKey: false,
+        metaKey: false,
+      };
+    }
+
+    // Aim mode: the target under the crosshair follows the camera.
+    function aimLoop(now) {
+      aimRafId = requestAnimationFrame(aimLoop);
+      const camera = sceneManager.camera;
+      if (!camera) return;
+      camera.updateMatrixWorld();
+      if (!aimDirty && camera.matrixWorld.equals(lastAimMatrix)) return;
+      if (now - lastAimAt < AIM_PICK_MS) return;
+      lastAimMatrix.copy(camera.matrixWorld);
+      lastAimAt = now;
+      aimDirty = false;
+      lastEvent = getAimEvent();
+      runHover();
+    }
+
+    // Aim mode: the walk's Space paints / removes the part aimed at.
+    function shootAim() {
+      if (disposed) return;
+      const e = getAimEvent();
+      let target = null;
+      try {
+        target = resolveTarget(e);
+      } catch (error) {
+        console.error("[meshBrush] pick failed", error);
+      }
+      if (!target || target.kind === "REFUSED") return;
+      commit(target);
+    }
 
     function disposePreview() {
       if (preview.object) {
@@ -423,6 +525,7 @@ export default function useMeshBrushPointerHandlers() {
     function resolveTarget(e) {
       // Ligne template over a line (flat polyline, band): its segment.
       if (
+        !dataRef.current.isTemplateless &&
         partType === MESH_PAINT_PART_TYPES.EDGE &&
         resolveDrawingShape(dataRef.current.armedTemplate) === "POLYLINE"
       ) {
@@ -493,6 +596,18 @@ export default function useMeshBrushPointerHandlers() {
       const { action } = target.sceneHost
         ? { action: "ADDED" }
         : planPaintToggle({ matches, templateId });
+      // Without template nothing is painted: a part already painted keeps
+      // its paint.
+      if (
+        data.isTemplateless &&
+        (target.kind === "PAINT" || action !== "ADDED")
+      ) {
+        return {
+          kind: "REFUSED",
+          reason: PAINT_REFUSAL.ALREADY_PAINTED,
+          previewKey: `R:${PAINT_REFUSAL.ALREADY_PAINTED}`,
+        };
+      }
       const replacedTemplateId = matches.find(
         (match) => match.annotationTemplateId !== templateId
       )?.annotationTemplateId;
@@ -1065,22 +1180,33 @@ export default function useMeshBrushPointerHandlers() {
         scheduleHover();
       }) ?? null;
 
-    dom.addEventListener("pointerdown", onPointerDown);
-    dom.addEventListener("pointermove", onPointerMove);
-    dom.addEventListener("pointerup", onPointerUp);
-    dom.addEventListener("pointercancel", onPointerCancel);
-    dom.addEventListener("pointerleave", onPointerLeave);
-    window.addEventListener("keydown", onKeyDown, true);
+    if (aimMode) {
+      // Pointer locked: no pointer / key listener of our own.
+      setWalkBrushShot(shootAim);
+      aimRafId = requestAnimationFrame(aimLoop);
+    } else {
+      dom.addEventListener("pointerdown", onPointerDown);
+      dom.addEventListener("pointermove", onPointerMove);
+      dom.addEventListener("pointerup", onPointerUp);
+      dom.addEventListener("pointercancel", onPointerCancel);
+      dom.addEventListener("pointerleave", onPointerLeave);
+      window.addEventListener("keydown", onKeyDown, true);
+    }
 
     return () => {
       disposed = true;
       refreshRef.current = null;
-      dom.removeEventListener("pointerdown", onPointerDown);
-      dom.removeEventListener("pointermove", onPointerMove);
-      dom.removeEventListener("pointerup", onPointerUp);
-      dom.removeEventListener("pointercancel", onPointerCancel);
-      dom.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("keydown", onKeyDown, true);
+      if (aimMode) {
+        setWalkBrushShot(null);
+        if (aimRafId != null) cancelAnimationFrame(aimRafId);
+      } else {
+        dom.removeEventListener("pointerdown", onPointerDown);
+        dom.removeEventListener("pointermove", onPointerMove);
+        dom.removeEventListener("pointerup", onPointerUp);
+        dom.removeEventListener("pointercancel", onPointerCancel);
+        dom.removeEventListener("pointerleave", onPointerLeave);
+        window.removeEventListener("keydown", onKeyDown, true);
+      }
       unsubscribePaints?.();
       unsubscribeReady?.();
       linePicker.dispose();
@@ -1089,5 +1215,5 @@ export default function useMeshBrushPointerHandlers() {
       clearMeshBrushOverlay();
       dom.style.cursor = "";
     };
-  }, [partType, templateId, dispatch]);
+  }, [partType, templateId, dispatch, aimMode, asleep]);
 }

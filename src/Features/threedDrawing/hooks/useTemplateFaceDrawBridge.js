@@ -14,7 +14,7 @@ import {
 
 import { isFaceCutDrawingMode } from "Features/threedFaceCut/utils/faceCutTools";
 import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
-import { selectIsMeshBrushActive } from "Features/meshPaint/utils/meshBrushSelectors";
+import { selectIsMeshBrushDrawRequest } from "Features/meshPaint/utils/meshBrushSelectors";
 import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
 import { selectIsSurfaceLayoutActive } from "Features/surfaceLayout/utils/surfaceLayoutSelectors";
 import { selectIsRevolutionAxisDrawThreedActive } from "Features/revolutionAxes/utils/revolutionAxisDrawThreedSelectors";
@@ -65,7 +65,9 @@ function isThreedOnlyDrawingMode(enabledDrawingMode) {
 // length), its own commit (commitDrawnCoteService), the mode staying armed
 // for the next cote.
 //
-// The « Pinceau » (selectIsMeshBrushActive) rides it too, for the
+// The « Pinceau » (selectIsMeshBrushDrawRequest) rides it too — except in
+// the first-person walk, where the brush aims at the crosshair and the walk
+// mode keeps its own guards (the two flags exclude each other) —, for the
 // `drawingMode.active` guards only (no selection / lasso / hover tooltip
 // clicks, hidden 2D InteractionLayer keys, delete hotkeys, label drags,
 // mutual exclusion with the other 3D modes): the vertex-drawing machinery
@@ -83,7 +85,7 @@ export default function useTemplateFaceDrawBridge() {
       selectIsTemplateFaceDrawActive(s) ||
       selectIsThreedTemplatelessDrawActive(s) ||
       selectIsFaceCutDrawActive(s) ||
-      selectIsMeshBrushActive(s) ||
+      selectIsMeshBrushDrawRequest(s) ||
       selectIsSurfaceLayoutActive(s) ||
       selectIsRevolutionAxisDrawThreedActive(s) ||
       // section mark of the Fonds de plan module (Features/baseMapLinks):

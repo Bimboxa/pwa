@@ -25,6 +25,7 @@ import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
 import IconButtonReferencePointLock from "Features/referencePoints/components/IconButtonReferencePointLock";
+import IconButtonLocateScaleFigure from "Features/scaleFigure/components/IconButtonLocateScaleFigure";
 
 import useReferencePoints from "Features/referencePoints/hooks/useReferencePoints";
 import deleteReferencePointService from "Features/referencePoints/services/deleteReferencePointService";
@@ -40,9 +41,15 @@ import {
 // the toolbar row — a small arrow opening the list of the scope's reference
 // points. A row click selects the point (its toolbar shows its name and
 // coordinates) and turns the display on; each row also carries the lock of
-// the point's position and its bin, and — in the 3D viewer — a focus button
-// bringing the camera 2 m away from the point. In a menu (right-click shortcuts)
-// only the toggle is offered.
+// the point's position and its bin, a « Localiser le personnage » button
+// (the scale figure is brought to the point, when the organisation has one)
+// and — in the 3D viewer — a focus button bringing the camera 2 m away from
+// the point. Up to four actions per row: compact buttons (ROW_ACTION_SX).
+// In a menu (right-click shortcuts) only the toggle is offered.
+
+// Row actions: tighter than the default small IconButton.
+const ROW_ACTION_SX = { p: "3px" };
+const ROW_ICON_SIZE = 17;
 export default function ButtonToggleReferencePoints({
   command,
   ctx,
@@ -154,7 +161,7 @@ export default function ButtonToggleReferencePoints({
         onClose={() => setOpen(false)}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
-        slotProps={{ paper: { sx: { width: 280 } } }}
+        slotProps={{ paper: { sx: { width: 300 } } }}
       >
         <Typography
           variant="caption"
@@ -182,7 +189,7 @@ export default function ButtonToggleReferencePoints({
                 key={point.id}
                 selected={point.id === selectedId}
                 onClick={() => handleSelect(point)}
-                sx={{ opacity: visible ? 1 : 0.6 }}
+                sx={{ opacity: visible ? 1 : 0.6, pr: 1, gap: "2px" }}
               >
                 <ListItemText
                   primary={point.name}
@@ -200,24 +207,31 @@ export default function ButtonToggleReferencePoints({
                     <IconButton
                       size="small"
                       onClick={(e) => handleFocus(e, point)}
-                      sx={{ color: "text.disabled" }}
+                      sx={{ color: "text.disabled", ...ROW_ACTION_SX }}
                     >
-                      <CenterFocusStrongIcon sx={{ fontSize: 18 }} />
+                      <CenterFocusStrongIcon sx={{ fontSize: ROW_ICON_SIZE }} />
                     </IconButton>
                   </Tooltip>
                 )}
+                <IconButtonLocateScaleFigure
+                  point={point}
+                  iconSize={ROW_ICON_SIZE}
+                  sx={ROW_ACTION_SX}
+                />
                 <IconButtonReferencePointLock
                   point={point}
                   disabled={!canEdit}
+                  iconSize={ROW_ICON_SIZE}
+                  sx={ROW_ACTION_SX}
                 />
                 {canEdit && (
                   <Tooltip title={deleteS}>
                     <IconButton
                       size="small"
                       onClick={(e) => handleDelete(e, point)}
-                      sx={{ color: "text.disabled" }}
+                      sx={{ color: "text.disabled", ...ROW_ACTION_SX }}
                     >
-                      <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+                      <DeleteOutlineIcon sx={{ fontSize: ROW_ICON_SIZE }} />
                     </IconButton>
                   </Tooltip>
                 )}

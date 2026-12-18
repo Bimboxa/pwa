@@ -1,6 +1,6 @@
 import { getToolsForShape } from "Features/annotations/constants/drawingShapeConfig";
 import { getDrawingToolByKey } from "Features/mapEditor/constants/drawingTools";
-import { MESH_BRUSH_TOOL_KEY } from "Features/meshPaint/constants/meshPaintConstants";
+import { isMeshBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
 import {
   isFaceCutDrawingMode,
   isFaceCutPathMode,
@@ -13,11 +13,12 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 // on purpose — their commit semantics are 2D-only. The band tools (STRIP,
 // STRIP_SEGMENT) are line tools here: a STRIP draft is drawn like a line, its
 // band previewed along the path (isStripDraftFor3d). The
-// « Pinceau » (MESH_BRUSH) is excluded too: it rides the same bridge
-// (selectIsMeshBrushActive) but paints parts instead of drawing vertices.
+// « Pinceau » (MESH_BRUSH) and its walk-mode twin « 1ère personne » are
+// excluded too: they ride the same bridge (selectIsMeshBrushActive) but
+// paint parts instead of drawing vertices.
 const FACE_DRAW_TOOL_KEYS = new Set(
   [...getToolsForShape("POLYGON"), ...getToolsForShape("POLYLINE")].filter(
-    (key) => key !== MESH_BRUSH_TOOL_KEY
+    (key) => !isMeshBrushDrawingMode(key)
   )
 );
 

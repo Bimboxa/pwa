@@ -177,6 +177,16 @@ La section vit dans son propre onglet « Parties peintes » du panneau (`annotat
 - Si la face disparaît, la peinture devient **orpheline** : elle reste listée mais n'est plus comptée.
 - Un badge « À vérifier » signale un hôte modifié pendant que l'éditeur 3D était fermé : le recalage n'a lieu que lorsque l'hôte est construit en 3D.
 
+## Pinceau en 1ère personne (mode marche)
+
+Le pinceau se pilote aussi depuis le mode 1ère personne (`P`, `threedEditor/hooks/useWalkMode`) : c'est l'outil de marche **Peinture** (`PAINT`), outil par défaut à l'entrée dès qu'un pinceau est armé (sinon le télémètre). `O` passe à l'outil suivant.
+
+- **Cible** = la partie sous le réticule (centre de l'écran). `useMeshBrushPointerHandlers` passe en « aim mode » quand `threedEditor.walkMode.active` : plus aucun écouteur souris / clavier, la cible est recalculée quand la caméra bouge (au plus toutes les 60 ms), l'aperçu est le même qu'à la souris. Le libellé (« Peindre », « Retirer », motif de refus…) est affiché sous le réticule par le HUD (`ShootLanceOverlayThreed`, qui lit `meshBrushOverlayStore`).
+- **Espace** peint / retire : `useWalkMode` → `js/walkBrushBridge.js` → `shootAim` du hook.
+- **Options** (même état `mapEditor` que le drawing helper) : `F` face ↔ arête, `E` étendue d'un tir (face : isolée / toutes les faces de l'annotation ; arête : isolé / continu / tout), `A` « Créer une annotation ».
+- **Outil de dessin « 1ère personne »** (`WALK_BRUSH_TOOL_KEY`, 3D uniquement, listes d'outils Surface et Ligne) : l'armer entre dans le mode marche avec le gabarit, quitter le mode marche le désarme. `P` sans outil armé (module Dessin, 3D) arme ce même outil **sans gabarit** : un tir crée une annotation « sans gabarit » (jamais de peinture `db.meshPaints`) — une Surface sur la face visée, ou une Ligne sur l'arête visée (`selectIsMeshBrushTemplateless`, gabarit factice `isTemplateless` dans `useMeshBrushPointerHandlers`, services de commit). `G` fait tourner Surface (sans gabarit) → Arête (sans gabarit) → Gabarit ; le gabarit est celui depuis lequel la marche a été lancée, sinon celui affiché dans le panneau Dessin, sinon le dernier utilisé (pas de 3e valeur si aucun). Un « Pinceau » déjà armé reste armé après la marche.
+- `isMeshBrushDrawingMode` couvre les deux clés (`MESH_BRUSH`, `WALK_BRUSH`). En marche, le pinceau ne demande pas `threedEditor.drawingMode.active` (`selectIsMeshBrushDrawRequest`) : ce flag et le mode marche s'excluent dans les reducers.
+
 ## Données : `db.meshPaints` (Dexie v42)
 
 Une ligne par partie peinte.

@@ -4,7 +4,23 @@ import { useSelector } from "react-redux";
 
 import { Box } from "@mui/material";
 
+import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
+import { EDGE_SCOPE_MODES } from "Features/meshPaint/constants/edgeScopeModes";
+import { MESH_PAINT_PART_TYPES } from "Features/meshPaint/constants/meshPaintConstants";
 import {
+  getMeshBrushOverlayState,
+  subscribeMeshBrushOverlay,
+} from "Features/meshPaint/js/meshBrushOverlayStore";
+import {
+  selectIsMeshBrushTemplateless,
+  selectMeshBrushPartType,
+  selectMeshBrushTemplateId,
+} from "Features/meshPaint/utils/meshBrushSelectors";
+import { isWalkBrushDrawingMode } from "Features/meshPaint/utils/meshBrushTools";
+import getMeshPaintColor from "Features/meshPaint/utils/getMeshPaintColor";
+
+import {
+  PAINT_WALK_TOOL,
   WALK_TOOLS,
   getShootState,
   subscribeShoot,
@@ -40,8 +56,16 @@ const JET_MODE_LABELS = {
 };
 
 const TOOL_LABELS = {
+  PAINT: "Peinture",
   LANCE: "Lance",
   MEASURE: "Télémètre",
+};
+
+// Paint tool: colour of the action tag under the reticle per brush tone
+// (meshBrushOverlayStore cursor.tone).
+const PAINT_TONE_COLORS = {
+  REFUSED: "#ff5a5a",
+  REMOVE: "rgba(255, 244, 236, 0.75)",
 };
 
 // Walk-mode overlay of the 3D view: the org-configured weapon image of the
@@ -51,7 +75,11 @@ const TOOL_LABELS = {
 // live readouts under it (distance to the aimed surface, live measure
 // length), and a game-style panel in the bottom-left corner — clear of the
 // weapon — with the tool tabs, the tool body (nozzle shape / aperture tuned
-// with B / + / -, or the measure progress) and the key legend. Without a
+// with B / + / -, the measure progress, or the brush options of the paint
+// tool switched with F / E / A) and the key legend. With the paint tool, the
+// action of a shot on the part aimed at (« Peindre », « Retirer », the
+// refusal reason… — the brush's cursor helper) is shown under the reticle.
+// Without a
 // resolved image, only the reticle and the panel are displayed. The weapon
 // idle-sways and recoils while spraying (firingUntil from the
 // shootAimStore). Pure DOM, pointer-transparent.
@@ -66,6 +94,8 @@ export default function ShootLanceOverlayThreed() {
 
   const {
     tool,
+    paintAvailable,
+    paintHasTemplate,
     firingUntil,
     jetMode,
     spreadDeg,
@@ -91,7 +121,13 @@ export default function ShootLanceOverlayThreed() {
 
   if (!walkActive) return null;
 
-  const weaponUrl = tool === "MEASURE" ? measureImageUrl : rpgImageUrl;
+  // The paint tool has no weapon image.
+  const weaponUrl =
+    tool === PAINT_WALK_TOOL
+      ? null
+      : tool === "MEASURE"
+        ? measureImageUrl
+        : rpgImageUrl;
 
   return (
     <Box
@@ -145,6 +181,8 @@ export default function ShootLanceOverlayThreed() {
       {jetMode && (
         <HudPanel
           tool={tool}
+          paintAvailable={paintAvailable}
+          paintHasTemplate={paintHasTemplate}
           jetMode={jetMode}
           spreadDeg={spreadDeg}
           targetDistM={targetDistM}
@@ -221,6 +259,12 @@ function Reticle({ armed }) {
 // the void).
 function ReticleReadout({ tool, targetDistM, measureHasStart, measureLiveM }) {
   const showLive = tool === "MEASURE" && measureHasStart;
+  // Paint tool: what a shot does on the part aimed at (brush helper).
+  const { cursor } = useSyncExternalStore(
+    subscribeMeshBrushOverlay,
+    getMeshBrushOverlayState
+  );
+  const paintAction = tool === PAINT_WALK_TOOL ? cursor : null;
   return (
     <Box
       sx={{
@@ -239,6 +283,14 @@ function ReticleReadout({ tool, targetDistM, measureHasStart, measureLiveM }) {
       {showLive && (
         <ReadoutTag label="Longueur" value={formatM(measureLiveM, 2)} big />
       )}
+      {paintAction?.label && (
+        <ReadoutTag
+          label="Action"
+          value={paintAction.label}
+          color={PAINT_TONE_COLORS[paintAction.tone]}
+          big
+        />
+      )}
       <ReadoutTag
         label="Distance"
         value={formatM(targetDistM)}
@@ -248,7 +300,7 @@ function ReticleReadout({ tool, targetDistM, measureHasStart, measureLiveM }) {
   );
 }
 
-function ReadoutTag({ label, value, big = false, dim = false }) {
+function ReadoutTag({ label, value, big = false, dim = false, color = null }) {
   return (
     <Box
       sx={{
@@ -280,8 +332,8 @@ function ReadoutTag({ label, value, big = false, dim = false }) {
           fontSize: big ? 16 : 12,
           fontWeight: big ? 700 : 400,
           letterSpacing: 1,
-          color: dim ? TEXT_DIM : ACCENT,
-          textShadow: dim ? "none" : GLOW,
+          color: color ?? (dim ? TEXT_DIM : ACCENT),
+          textShadow: dim || color ? "none" : GLOW,
         }}
       >
         {value}
@@ -294,6 +346,8 @@ function ReadoutTag({ label, value, big = false, dim = false }) {
 
 function HudPanel({
   tool,
+  paintAvailable,
+  paintHasTemplate,
   jetMode,
   spreadDeg,
   targetDistM,
@@ -352,7 +406,9 @@ function HudPanel({
       </Box>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-        {WALK_TOOLS.map((key) => (
+        {WALK_TOOLS.filter(
+          (key) => key !== PAINT_WALK_TOOL || paintAvailable
+        ).map((key) => (
           <ToolTab
             // Remount the tab that just became active so its pop animation
             // replays on every tool switch.
@@ -365,7 +421,9 @@ function HudPanel({
         <Key>O</Key>
       </Box>
 
-      {tool === "MEASURE" ? (
+      {tool === PAINT_WALK_TOOL ? (
+        <PaintBody hasTemplate={paintHasTemplate} />
+      ) : tool === "MEASURE" ? (
         <MeasureBody
           targetDistM={targetDistM}
           measureHasStart={measureHasStart}
@@ -376,6 +434,145 @@ function HudPanel({
       )}
 
       <Legend freeClimb={freeClimb} />
+    </Box>
+  );
+}
+
+// Paint tool: the armed template, then the brush options — the same state
+// as the drawing helper (mapEditor slice), switched from the walk with
+// F (part painted), E (extent of a shot) and A (« Créer une annotation »);
+// G cycles Surface (sans gabarit) → Arête (sans gabarit) → the template
+// (`hasTemplate`: one is known).
+function PaintBody({ hasTemplate }) {
+  const templateId = useSelector(selectMeshBrushTemplateId);
+  // Without template: a shot creates an annotation « sans gabarit ».
+  const templateless = useSelector(selectIsMeshBrushTemplateless);
+  const draft = useSelector((s) => s.annotations.newAnnotation);
+  const walkBrush = useSelector((s) =>
+    isWalkBrushDrawingMode(s.mapEditor.enabledDrawingMode)
+  );
+  const partType = useSelector(selectMeshBrushPartType);
+  const edgeScopeMode = useSelector((s) => s.mapEditor.edgeScopeMode);
+  const paintAllFaces = useSelector((s) => s.mapEditor.meshBrushPaintAllFaces);
+  const createAnnotation = useSelector(
+    (s) => s.mapEditor.meshBrushCreateAnnotation
+  );
+  const templates = useAnnotationTemplates();
+  const template = (templates ?? []).find((t) => t.id === templateId) ?? null;
+
+  const isFace = partType === MESH_PAINT_PART_TYPES.FACE;
+  const extentOptions = isFace
+    ? [
+        { key: "ONE", label: "Isolée", active: !paintAllFaces },
+        { key: "ALL", label: "Toutes", active: Boolean(paintAllFaces) },
+      ]
+    : [
+        {
+          key: EDGE_SCOPE_MODES.SEGMENT,
+          label: "Isolé",
+          active: edgeScopeMode === EDGE_SCOPE_MODES.SEGMENT,
+        },
+        {
+          key: EDGE_SCOPE_MODES.CONTINUOUS,
+          label: "Continu",
+          active: edgeScopeMode === EDGE_SCOPE_MODES.CONTINUOUS,
+        },
+        {
+          key: EDGE_SCOPE_MODES.ANNOTATION,
+          label: "Tout",
+          active: edgeScopeMode === EDGE_SCOPE_MODES.ANNOTATION,
+        },
+      ];
+  const rowSx = { display: "flex", alignItems: "center", gap: 0.5 };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+        <Box
+          sx={{
+            width: 10,
+            height: 10,
+            flexShrink: 0,
+            borderRadius: "2px",
+            bgcolor:
+              template || templateless
+                ? getMeshPaintColor(template ?? draft, partType)
+                : "transparent",
+            boxShadow: `0 0 0 1px ${ACCENT_DIM}`,
+          }}
+        />
+        <Box
+          sx={{
+            maxWidth: 220,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            fontSize: 11,
+            color: ACCENT,
+            textShadow: GLOW,
+          }}
+        >
+          {templateless ? "Sans gabarit" : (template?.label ?? "Gabarit")}
+        </Box>
+      </Box>
+      {walkBrush && (
+        <Box sx={rowSx}>
+          <Key>G</Key>
+          <OptionChip label="Surface" active={templateless && isFace} />
+          <OptionChip label="Arête" active={templateless && !isFace} />
+          {(hasTemplate || !templateless) && (
+            <OptionChip label="Gabarit" active={!templateless} />
+          )}
+        </Box>
+      )}
+      {!templateless && (
+        <Box sx={rowSx}>
+          <Key>F</Key>
+          <OptionChip label="Face" active={isFace} />
+          <OptionChip label="Arête" active={!isFace} />
+        </Box>
+      )}
+      <Box sx={rowSx}>
+        <Key>E</Key>
+        {extentOptions.map(({ key, label, active }) => (
+          <OptionChip key={key} label={label} active={active} />
+        ))}
+        <Hint>{isFace ? "faces de l'annotation" : "contour"}</Hint>
+      </Box>
+      {!templateless && (
+        <Box sx={rowSx}>
+          <Key>A</Key>
+          <OptionChip label="Créer une annotation" active={createAnnotation} />
+        </Box>
+      )}
+      <Box sx={rowSx}>
+        <Key>Espace</Key>
+        <Hint>{templateless ? "créer l'annotation" : "peindre / retirer"}</Hint>
+      </Box>
+    </Box>
+  );
+}
+
+// One value of a brush option: lit when it is the current one.
+function OptionChip({ label, active }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        px: 0.75,
+        height: 16,
+        display: "inline-flex",
+        alignItems: "center",
+        fontSize: 9,
+        fontWeight: 700,
+        letterSpacing: 1,
+        textTransform: "uppercase",
+        color: active ? "#07111a" : TEXT_DIM,
+        bgcolor: active ? ACCENT : "transparent",
+        border: `1px solid ${active ? ACCENT : ACCENT_FAINT}`,
+        borderRadius: "3px",
+      }}
+    >
+      {label}
     </Box>
   );
 }

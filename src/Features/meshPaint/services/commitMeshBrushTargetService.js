@@ -54,7 +54,11 @@ import { matchPaintPartToIndex } from "Features/meshPaint/utils/planPaintResync"
  * @param {object} params.editor - the active ThreedEditor
  * @param {object} params.target - meshBrushPick target of kind PAINT | HOST
  *   (PAINT: with its db `row`)
- * @param {object} params.template - the armed (painting) template
+ * @param {object} params.template - the armed (painting) template, or the
+ *   stand-in of a brush without template (`isTemplateless`: « 1ère
+ *   personne »): the part can only become an annotation « sans gabarit »
+ *   (`templateProps` = the template-less draft, `scopeId` its owner) — no
+ *   paint row is ever written, removed or replaced
  * @param {string} [params.projectId]
  * @param {string} params.scopeId
  * @param {boolean} [params.createAsAnnotation]
@@ -89,6 +93,8 @@ export default async function commitMeshBrushTargetService({
     reason,
   });
   if (!target || !imagesManager) return refuse("NO_TARGET");
+  const isTemplateless = Boolean(template?.isTemplateless);
+  if (isTemplateless && target.kind !== "HOST") return refuse("NO_TARGET");
 
   if (target.kind === "PAINT") {
     const row = target.row;
@@ -149,7 +155,7 @@ export default async function commitMeshBrushTargetService({
     }
   }
 
-  if (createAsAnnotation || isDense) {
+  if (createAsAnnotation || isDense || isTemplateless) {
     // No host annotation on a GLB scene facet (target.sceneHost).
     const host = hostId ? await db.annotations.get(hostId) : null;
     if (hostId && (!host || host.deletedAt)) return refuse("HOST_DELETED");
@@ -170,6 +176,7 @@ export default async function commitMeshBrushTargetService({
       templateProps,
       baseMaps,
       projectId: projectId ?? host?.projectId ?? null,
+      scopeId,
       createAnnotationFn,
       asStrip,
       stripOrientation,
@@ -209,8 +216,9 @@ export default async function commitMeshBrushTargetService({
         return refuse("DUPLICATE");
       }
     }
-    // Still nothing: the paint row below — never on a dense host.
-    if (isDense) return refuse("NO_GEOMETRY");
+    // Still nothing: the paint row below — never on a dense host, never
+    // without template.
+    if (isDense || isTemplateless) return refuse("NO_GEOMETRY");
   }
 
   const geometry = localGeometryToPaint(partType, localGeometry, metrics);

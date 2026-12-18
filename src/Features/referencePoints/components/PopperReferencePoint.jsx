@@ -31,6 +31,8 @@ import useToolbarDrag from "Features/mapEditor/hooks/useToolbarDrag";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
 import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
+import IconButtonLocateScaleFigure from "Features/scaleFigure/components/IconButtonLocateScaleFigure";
+
 import IconButtonReferencePointLock from "./IconButtonReferencePointLock";
 
 import useReferencePoints from "../hooks/useReferencePoints";
@@ -58,7 +60,8 @@ function isTypingTarget(target) {
 // selected annotation stands (PopperEditAnnotation): its name (editable)
 // and, below, its absolute coordinates X / Y / Z in metres — user frame, Z
 // up — each editable (commit on Enter / blur: the point moves) unless its
-// position is locked (lock toggle of the header). Delete key or the bin
+// position is locked (lock toggle of the header). « Localiser le
+// personnage » brings the scale figure to the point. Delete key or the bin
 // removes it (undoable). One instance per editor (`viewerKey`), only
 // the one of the displayed editor renders.
 export default function PopperReferencePoint({ viewerKey = null }) {
@@ -229,6 +232,13 @@ export default function PopperReferencePoint({ viewerKey = null }) {
               }}
             />
           </Box>
+          <IconButtonLocateScaleFigure
+            point={point}
+            sx={{
+              color: "text.secondary",
+              "&:hover": { bgcolor: "action.hover", color: "text.primary" },
+            }}
+          />
           <IconButtonReferencePointLock point={point} disabled={readOnly} />
           {!readOnly && (
             <Tooltip title={deleteS}>

@@ -71,6 +71,8 @@ export default class ScaleFigureManager {
     this.root = null;
     this.mesh = null;
     this.selected = false;
+    // Walk mode stands in the figure's eyes: its card is hidden meanwhile.
+    this.walkHidden = false;
     // imageUrl -> Texture
     this._textures = new Map();
     // imageUrl -> alpha map (buildAlphaMap) | null
@@ -112,6 +114,13 @@ export default class ScaleFigureManager {
 
   setEnabled(enabled) {
     this.enabled = Boolean(enabled);
+    this._applyVisibility();
+  }
+
+  // Hidden for the time of a first-person walk started from the figure
+  // (useWalkMode): the camera stands in its eyes.
+  setWalkHidden(hidden) {
+    this.walkHidden = Boolean(hidden);
     this._applyVisibility();
   }
 
@@ -240,7 +249,8 @@ export default class ScaleFigureManager {
 
   _applyVisibility() {
     if (!this.root) return;
-    this.root.visible = this.enabled && Boolean(this.mesh.material.map);
+    this.root.visible =
+      this.enabled && !this.walkHidden && Boolean(this.mesh.material.map);
   }
 
   // Turns the card around the world vertical towards the camera. Runs in
