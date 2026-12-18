@@ -87,5 +87,11 @@ export const PAINT_FACE_LIFT_M = 0.001;
 // factor of PAINT_FACE_LIFT_M.
 export const PAINT_GRID_LIFT_FACTOR = 1.5;
 export const PAINT_EDGE_WIDTH_PX = 4;
+// First-person walk with the paint tool: the painted edges are drawn wider
+// (the walker sees them from far and at grazing angles), and an edge aimed
+// for removal keeps its colour — the « Retirer » preview is a grey casing
+// of this total width drawn UNDER the paint instead of a line over it.
+export const PAINT_EDGE_WALK_WIDTH_PX = 8;
+export const PAINT_EDGE_WALK_REMOVE_CASING_WIDTH_PX = 14;
 export const PAINT_FACE_RENDER_ORDER = 2;
 export const PAINT_EDGE_RENDER_ORDER = 996;

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { useDispatch, useSelector, useStore } from "react-redux";
 import {
@@ -47,6 +53,7 @@ import {
   MESH_PAINT_PART_TYPES,
   MESH_PAINT_STATUS,
   PAINT_EDGE_RENDER_ORDER,
+  PAINT_EDGE_WALK_WIDTH_PX,
   PAINT_EDGE_WIDTH_PX,
   PAINT_FACE_LIFT_M,
   PAINT_FACE_RENDER_ORDER,
@@ -69,6 +76,11 @@ import { paintGeometryToLocal } from "Features/meshPaint/utils/meshPaintFrame";
 import { isCurvedFace } from "Features/meshPaint/utils/meshPaintGeometry";
 import resolveMeshPaints from "Features/meshPaint/utils/resolveMeshPaints";
 import triangulatePaintFace from "Features/meshPaint/utils/triangulatePaintFace";
+import {
+  PAINT_WALK_TOOL,
+  getShootState,
+  subscribeShoot,
+} from "Features/threedMesh/services/shootAimStore";
 
 // Look of a DIMMED paint (dimmed base map, solo elsewhere, orphan): the grey
 // translucent override of the dimmed annotations (applyAnnotationMaterialState).
@@ -81,6 +93,8 @@ const DIM_OPACITY = 0.3;
 const FOCUS_REQUEST_TTL_MS = 5000;
 
 const EMPTY_SET = new Set();
+
+const getWalkTool = () => getShootState().tool;
 
 // Stored geometry → string, cached per geometry object (rows of one
 // liveQuery emission are new objects, but unchanged ones keep a cheap key).
@@ -210,6 +224,15 @@ export default function ThreedMeshPaints() {
   const wireframeAngleDeg = useSelector(
     (s) => s.threedEditor.wireframeAngleDeg
   );
+  // First-person walk with the paint tool: wider painted edges.
+  const walkActive = useSelector((s) =>
+    Boolean(s.threedEditor.walkMode?.active)
+  );
+  const walkTool = useSyncExternalStore(subscribeShoot, getWalkTool);
+  const edgeWidthPx =
+    walkActive && walkTool === PAINT_WALK_TOOL
+      ? PAINT_EDGE_WALK_WIDTH_PX
+      : PAINT_EDGE_WIDTH_PX;
   const showPaintGrid =
     showWireframe &&
     getGridEdgeThresholdDeg({ showTessellation, wireframeAngleDeg }) <=
@@ -588,7 +611,7 @@ export default function ThreedMeshPaints() {
       : getEdgeStyle(template, disableOpacity);
     const line = buildMesh3dEdgeLines(positions, {
       color: style.color,
-      linewidth: PAINT_EDGE_WIDTH_PX,
+      linewidth: edgeWidthPx,
       domElement,
     });
     // A paint, not a transient hover helper: exported, never raycast
@@ -609,7 +632,7 @@ export default function ThreedMeshPaints() {
       line.add(
         buildMesh3dEdgeLines(positions, {
           color: MESH3D_PART_SELECTED_COLOR,
-          linewidth: MESH3D_EDGE_SELECTED_WIDTH_PX,
+          linewidth: Math.max(MESH3D_EDGE_SELECTED_WIDTH_PX, edgeWidthPx + 1),
           domElement,
         })
       );
@@ -794,6 +817,7 @@ export default function ThreedMeshPaints() {
         dimmed ? "dim" : "",
         highlighted ? "hl" : "",
         showPaintGrid ? "grid" : "",
+        row.partType === MESH_PAINT_PART_TYPES.EDGE ? `w${edgeWidthPx}` : "",
       ].join("|");
 
       let entry = prevEntries.get(row.id);
@@ -897,6 +921,7 @@ export default function ThreedMeshPaints() {
     renderMode,
     disableOpacity,
     showPaintGrid,
+    edgeWidthPx,
     highlightedPaintId,
     annotationsLoadTick,
     baseMapsLoadTick,
