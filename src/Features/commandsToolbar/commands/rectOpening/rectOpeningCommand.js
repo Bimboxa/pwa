@@ -22,6 +22,8 @@ const PICK_IN_PROGRESS_REASON = "Un mode de sélection est déjà actif";
 // (carveRectOpeningService); the tool stays armed for the next opening.
 // Active while armed; clicking again leaves. Once armed, the tool owns its
 // letters (canFireCommandHotkey).
+// Hotkey « O » (3D editor) arms the tool — the 3D twin of « Ouverture »
+// (CUT), which owns « O » in the 2D editor.
 export default {
   key: "RECT_OPENING",
   usesSelection: false,
@@ -29,6 +31,7 @@ export default {
   label: "Ouverture rectangulaire",
   Icon: IconRectOpening,
   editors: [EDITOR_3D],
+  hotkey: { key: "o", plainOnly: true, editors: [EDITOR_3D] },
   getState(ctx) {
     if (ctx.rectOpeningActive) return { enabled: true, active: true };
     if (ctx.viewerKey === "MESHES") {

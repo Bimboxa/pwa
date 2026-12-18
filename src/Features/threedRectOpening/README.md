@@ -1,8 +1,8 @@
 # threedRectOpening — « Ouverture rectangulaire » (3D)
 
 Command `RECT_OPENING` (`commandsToolbar/commands/rectOpening/`, 3D editor,
-Dessin module, « Soustraction / Évidement » section, no hotkey, no selection
-needed): carves a rectangular opening, for good, out of every annotation it
+Dessin module, « Soustraction / Évidement » section, hotkey « O » in the 3D
+editor — « O » is « Ouverture » (`CUT`) in 2D —, no selection needed): carves a rectangular opening, for good, out of every annotation it
 goes through.
 
 ## The tool

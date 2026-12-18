@@ -637,7 +637,8 @@ step. Details: `src/Features/annotationIntersection/README.md`.
 ### « Ouverture rectangulaire » (`RECT_OPENING`)
 
 `commands/rectOpening/` (3D editor only, Dessin module, « Soustraction /
-Évidement » section, no hotkey, no selection needed): arms its own slice
+Évidement » section, hotkey « O » in the 3D editor — the 2D « O » is
+« Ouverture », `CUT` —, no selection needed): arms its own slice
 (`rectOpening`, like the blank page placement and « Révolution »). A
 rectangular opening follows the cursor, glued on the face under it, its box
 pulsing in neon green. L / H / P then a value (metres) set its width, height
