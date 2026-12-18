@@ -15,6 +15,7 @@ import useBaseMapFileDropHandlers from "Features/threedEditor/hooks/useBaseMapFi
 
 import ThreedNoBaseMapHint from "./ThreedNoBaseMapHint";
 import DialogImageDropChoice from "./DialogImageDropChoice";
+import DialogObject3DDropChoice from "./DialogObject3DDropChoice";
 
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import { resolveImageDropData } from "Features/imageAnnotations/utils/getImageFilesFromDataTransfer";
@@ -33,7 +34,9 @@ const CASCADE_STEP_NORM = 0.02;
 // - scope without base map → "create a base map" section, + the hint;
 // - scope with a base map → the section for the plan formats (PDF, DXF,
 //   scan…), and for an image a chooser: new base map, or IMAGE annotation on
-//   the base map under the cursor (same result as the 2D image drop).
+//   the base map under the cursor (same result as the 2D image drop);
+// - model file (.obj / .glb), with or without base map → always a chooser
+//   (DialogObject3DDropChoice): 3D object or base map, and where it lands.
 // Child of MainThreedEditor so the base maps query does not re-render the
 // parent.
 export default function ThreedBaseMapFileDrop({ containerRef }) {
@@ -66,6 +69,8 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
   // state: File objects never go through redux.
   const [pendingImageDrop, setPendingImageDrop] = useState(null);
   const [isLocated, setIsLocated] = useState(false);
+  // { files, allFiles, target } — model drop waiting for the user's choice.
+  const [pendingModelDrop, setPendingModelDrop] = useState(null);
 
   // helpers
 
@@ -136,7 +141,10 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
     enabled: isLoaded,
     hasBaseMap,
     onImageDrop: handleImageDrop,
+    onModelDrop: setPendingModelDrop,
   });
+
+  const handleModelDropClose = useCallback(() => setPendingModelDrop(null), []);
 
   function handleClose() {
     setPendingImageDrop(null);
@@ -263,6 +271,12 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
         isLocated={isLocated}
         onCreateBaseMap={handleCreateBaseMap}
         onAddImage={handleAddImage}
+      />
+      <DialogObject3DDropChoice
+        drop={pendingModelDrop}
+        baseMaps={baseMaps}
+        preferredBaseMapId={preferredBaseMapId}
+        onClose={handleModelDropClose}
       />
     </>
   );

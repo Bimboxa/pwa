@@ -2,13 +2,9 @@ import { useEffect, useRef } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
-import { nanoid } from "@reduxjs/toolkit";
-
 import { setToaster } from "Features/layout/layoutSlice";
-import { setSelectedItem } from "Features/selection/selectionSlice";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
-import useCreateAnnotation from "Features/annotations/hooks/useCreateAnnotation";
 
 import {
   BoxGeometry,
@@ -24,7 +20,6 @@ import { dataTransferMayHoldImage } from "Features/imageAnnotations/utils/getIma
 import dataTransferMayHoldModelFile, {
   getModelFilesFromDataTransfer,
 } from "Features/object3D/utils/dataTransferMayHoldModelFile";
-import getObject3DDropDraftFromFile from "Features/object3D/utils/getObject3DDropDraftFromFile";
 import getSelectScopeRequiredMessage from "Features/scopes/utils/getSelectScopeRequiredMessage";
 
 import { getActiveThreedEditor } from "../services/threedEditorRegistry";
@@ -32,10 +27,6 @@ import createObject3DPlacementTargetResolver, {
   getObject3DPlacementLocalPose,
 } from "../utils/resolveObject3DPlacementTarget";
 
-// Same fallback as getObject3DAnnotationRectanglePointsFromOnePoint (meters).
-const FALLBACK_FOOTPRINT_M = 0.5;
-// Heights below this (meters) are treated as "on the baseMap plane".
-const MIN_OFFSET_Z_M = 0.005;
 // Placeholder box edge (meters): the dragged file is unreadable until drop.
 const GHOST_SIZE_M = 1;
 // Same fluo green as the placement footprint (object3DPlacementController).
@@ -78,9 +69,10 @@ function disposeGhost(group) {
   });
 }
 
-// Model files (.obj / .glb) dropped from the OS on the 3D editor: a templateless
-// OBJECT_3D annotation lands on the horizontal plane under the cursor (base
-// map plane or horizontal face — same resolution as the library placement).
+// Model files (.obj / .glb) dragged from the OS over the 3D editor: preview
+// of the landing spot on the horizontal plane under the cursor (base map
+// plane or horizontal face — same resolution as the library placement). The
+// drop itself is handled by useBaseMapFileDropHandlers + DialogObject3DDropChoice.
 //
 // The browser hides the file until the drop, so the dragover preview is a
 // placeholder: a 1 m box following the landing spot. Fully imperative.
@@ -90,20 +82,12 @@ export default function useObject3DFileDropHandlers(containerRef) {
 
   // data
 
-  const createAnnotation = useCreateAnnotation();
-
   const selectedScopeId = useSelector((s) => s.scopes.selectedScopeId);
-  const activeLayerId = useSelector((s) => s.layers?.activeLayerId);
 
   // values read inside the DOM listeners (attached once)
   const latestRef = useRef({});
   useEffect(() => {
-    latestRef.current = {
-      createAnnotation,
-      selectedScopeId,
-      activeLayerId,
-      appConfig,
-    };
+    latestRef.current = { selectedScopeId, appConfig };
   });
 
   // effect
@@ -180,121 +164,24 @@ export default function useObject3DFileDropHandlers(containerRef) {
       hideGhost();
     };
 
-    const onDrop = async (e) => {
+    const onDrop = (e) => {
       if (!isModelFileDrag(e.dataTransfer)) return;
       e.preventDefault();
       e.stopPropagation();
       hideGhost();
 
-      // Everything read from the event happens before the first await.
+      // The model itself is taken by useBaseMapFileDropHandlers (capture
+      // phase), which opens the "3D object or base map" dialog. Left here:
+      // the ghost, and the drop on an editor without a selected scope.
       const { files } = getModelFilesFromDataTransfer(e.dataTransfer);
-      const target = resolveTarget(e);
-
-      const { createAnnotation, selectedScopeId, activeLayerId, appConfig } =
-        latestRef.current;
-
-      // No model file: the drop belongs to the base map creation flow
-      // (useBaseMapFileDropHandlers, capture phase), which reports the
-      // unsupported formats itself. Only the ghost had to go.
-      if (files.length === 0) return;
-      if (!selectedScopeId) {
-        dispatch(
-          setToaster({
-            message: getSelectScopeRequiredMessage(appConfig),
-            isError: true,
-          })
-        );
-        return;
-      }
-      const host = target?.host;
-      const meterByPx = host?.getMeterByPx?.() ?? host?.meterByPx;
-      const imageSize = host?.getImageSize?.() ?? host?.image?.imageSize;
-      if (!host || !meterByPx || !imageSize?.width || !imageSize?.height) {
-        dispatch(
-          setToaster({
-            message:
-              "Déposez l'objet 3D sur un fond de plan horizontal avec une échelle.",
-            severity: "warning",
-          })
-        );
-        return;
-      }
-
-      let lastCreatedId = null;
-      let createdCount = 0;
-      let failedCount = 0;
-      for (const file of files) {
-        let draft = null;
-        try {
-          draft = await getObject3DDropDraftFromFile(file);
-        } catch (error) {
-          console.error(
-            "[useObject3DFileDropHandlers] unreadable model file",
-            error
-          );
-        }
-        if (!draft) {
-          failedCount += 1;
-          continue;
-        }
-        const wN =
-          (draft.object3D.bbox?.width || FALLBACK_FOOTPRINT_M) /
-          meterByPx /
-          imageSize.width;
-        const hN =
-          (draft.object3D.bbox?.depth || FALLBACK_FOOTPRINT_M) /
-          meterByPx /
-          imageSize.height;
-        const id = nanoid();
-        // useCreateAnnotation does not add the scope: templateless rows
-        // belong to a scope + a base map (same as useCommitBlockInstance).
-        // It swallows its errors and returns null on failure.
-        const created = await createAnnotation({
-          ...draft,
-          id,
-          scopeId: selectedScopeId,
-          baseMapId: host.id,
-          bbox: {
-            x: target.xNorm - wN / 2,
-            y: target.yNorm - hN / 2,
-            width: wN,
-            height: hN,
-          },
-          ...(target.offset > MIN_OFFSET_Z_M ? { offsetZ: target.offset } : {}),
-          ...(activeLayerId ? { layerId: activeLayerId } : {}),
-        });
-        if (created) {
-          lastCreatedId = id;
-          createdCount += 1;
-        } else {
-          failedCount += 1;
-        }
-      }
-
-      if (failedCount > 0) {
-        dispatch(
-          setToaster({
-            message: "Impossible de lire le fichier 3D.",
-            isError: true,
-          })
-        );
-      }
-      if (createdCount === 1 && lastCreatedId) {
-        dispatch(
-          setSelectedItem({
-            id: lastCreatedId,
-            nodeId: lastCreatedId,
-            type: "NODE",
-            nodeType: "ANNOTATION",
-            annotationType: "OBJECT_3D",
-            listingId: null,
-            annotationTemplateId: undefined,
-            pointId: null,
-            partId: null,
-            partType: null,
-          })
-        );
-      }
+      const { selectedScopeId, appConfig } = latestRef.current;
+      if (files.length === 0 || selectedScopeId) return;
+      dispatch(
+        setToaster({
+          message: getSelectScopeRequiredMessage(appConfig),
+          isError: true,
+        })
+      );
     };
 
     container.addEventListener("dragover", onDragOver);

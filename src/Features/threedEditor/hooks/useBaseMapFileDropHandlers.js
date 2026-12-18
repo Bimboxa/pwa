@@ -35,8 +35,10 @@ function resolveDropTarget(e) {
 //   the "create a base map" section, which takes the files and opens the
 //   creation dialog of their format (pendingBaseMapDropFiles →
 //   SectionCreateBaseMapFullscreen).
+// - .obj / .glb, with or without base map → `onModelDrop({ files, allFiles,
+//   target })`: the caller always asks "3D object or base map". The event
+//   keeps bubbling so useObject3DFileDropHandlers removes its dragover ghost.
 // - Scope WITH a base map:
-//   - .obj / .glb → left to useObject3DFileDropHandlers (OBJECT_3D);
 //   - image (file, or image dragged from a web page) → `onImageDrop({
 //     dropData, target })`: the caller asks "new base map or add the image";
 //   - any other file (PDF, DXF, scan…) → the "create a base map" section, as
@@ -44,14 +46,14 @@ function resolveDropTarget(e) {
 //     dragover ghost.
 export default function useBaseMapFileDropHandlers(
   containerRef,
-  { enabled, hasBaseMap, onImageDrop }
+  { enabled, hasBaseMap, onImageDrop, onModelDrop }
 ) {
   const dispatch = useDispatch();
 
   // values read inside the DOM listeners
   const latestRef = useRef({});
   useEffect(() => {
-    latestRef.current = { hasBaseMap, onImageDrop };
+    latestRef.current = { hasBaseMap, onImageDrop, onModelDrop };
   });
 
   useEffect(() => {
@@ -80,22 +82,32 @@ export default function useBaseMapFileDropHandlers(
     };
 
     const onDrop = (e) => {
-      const { hasBaseMap, onImageDrop } = latestRef.current;
+      const { hasBaseMap, onImageDrop, onModelDrop } = latestRef.current;
       // Everything is read from the event synchronously: the DataTransfer
       // payload is cleared once the handler returns.
       const files = Array.from(e.dataTransfer?.files ?? []);
+      const modelFiles = getModelFilesFromDataTransfer(e.dataTransfer).files;
 
       if (!hasBaseMap) {
         if (!isFileDrag(e.dataTransfer)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (files.length > 0) openCreateSection(files);
+        if (modelFiles.length > 0)
+          onModelDrop?.({ files: modelFiles, allFiles: files, target: null });
+        else if (files.length > 0) openCreateSection(files);
         return;
       }
 
-      // .obj / .glb → OBJECT_3D (useObject3DFileDropHandlers)
-      if (getModelFilesFromDataTransfer(e.dataTransfer).files.length > 0)
+      // .obj / .glb → the caller asks what to do with the model
+      if (modelFiles.length > 0) {
+        e.preventDefault();
+        onModelDrop?.({
+          files: modelFiles,
+          allFiles: files,
+          target: resolveDropTarget(e),
+        });
         return;
+      }
 
       const dropData = collectImageDropData(e.dataTransfer);
       if (dropData.files.length > 0 || dropData.urls.length > 0) {
