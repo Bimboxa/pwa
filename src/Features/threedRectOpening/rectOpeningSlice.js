@@ -11,7 +11,7 @@ import { NORMAL_AXES } from "Features/threedDrawing/constants/normalAxes";
 // cursor is local to the overlay (no render per pointer move).
 //
 // width / height / depth: metres. width and height lie in the opening plane,
-// depth goes into the material, away from the viewer.
+// depth runs along the plane normal, centred on the cursor point.
 // rotated: quarter turn in the plane — the width runs along the plane's
 // vertical instead of its horizontal.
 // normalAxis: axis of the user frame the opening plane is normal to, or
