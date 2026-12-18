@@ -37,13 +37,15 @@ export function getActiveClippingPlane(sceneManager) {
   };
 }
 
-// The base map slabs clip the annotations and the point clouds only: the
-// content of a base map itself (image plane, GLB scene, scan carrier) stays
-// whole, and so stays pickable. The Zmap of a scan base map is NOT part of
+// The base map slabs clip the annotations, the point clouds and the 3D model
+// of a scene base map (GLB scene, scan mesh — `userData.isScene3dScan`): the
+// rest of the content of a base map (image plane, scan carrier) stays whole,
+// and so stays pickable. The Zmap of a scan base map is NOT part of
 // it: that relief mesh stands for the point cloud (it answers the raycasts
 // the cloud cannot), so it is cut like the cloud — a hit on the relief of
 // points that are not displayed must not be picked.
 function isBaseMapOwnContent(object) {
+  if (object?.userData?.isScene3dScan) return false;
   for (let o = object; o?.parent; o = o.parent) {
     const group = o.parent;
     if (group.userData?.kind !== "baseMap") continue;

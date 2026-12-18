@@ -342,9 +342,10 @@ export default class ClippingManager {
   // Base maps used as clipping planes (« Plan de coupe » of a base map):
   // { planes, getExtraRoots } or null.
   //   - `planes`: every active slab plane (two per base map: in front /
-  //     behind), applied to the annotations and to the point clouds IN
-  //     ADDITION to the global plane. Base map images, GLB scenes and the
-  //     Zmap stay whole;
+  //     behind), applied to the annotations, to the point clouds and to
+  //     the 3D model of a scene base map (GLB scene, scan mesh —
+  //     `userData.isScene3dScan`) IN ADDITION to the global plane. Base map
+  //     images stay whole;
   //   - `getExtraRoots`: () => roots outside the base map groups and the
   //     annotations (the Scan 3D tool's own cloud), read at each apply.
   // The caller owns the planes. A section preview suspends them.
@@ -501,7 +502,8 @@ export default class ClippingManager {
     // A section preview replaces the global plane (see setSectionPreview).
     const preview = this.sectionPreview;
     const planes = preview ? preview.planes : enabled ? this.planes : null;
-    // Base map slabs: annotations and clouds only (see setBaseMapClips).
+    // Base map slabs: annotations, clouds and scene models, never the base
+    // map images (see setBaseMapClips).
     const clips = this.getBaseMapClipPlanes();
     const withClips = (base) =>
       clips.length ? [...(base || []), ...clips] : base;
@@ -557,8 +559,9 @@ export default class ClippingManager {
 
   // material.clippingPlanes of every clipped object under `root`: `planes`
   // for meshes and lines, `cloudPlanes` for point clouds. The subtrees of
-  // `skipRoots` are left untouched. The painted parts met on the way get
-  // `paintPlanes` (the planes common to the annotations).
+  // `skipRoots` are left untouched. The painted parts and the scene models
+  // (GLB scene, scan mesh) met on the way get `paintPlanes` (the planes
+  // common to the annotations: base map slabs included).
   _setRootPlanes(
     root,
     planes,
@@ -572,7 +575,11 @@ export default class ClippingManager {
         this._setPaintPlanes(child, paintPlanes);
         return;
       }
-      this._setObjectPlanes(child, planes, cloudPlanes);
+      this._setObjectPlanes(
+        child,
+        child.userData?.isScene3dScan ? paintPlanes : planes,
+        cloudPlanes
+      );
       child.children.forEach(visit);
     };
     visit(root);
