@@ -304,14 +304,6 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
     });
   }
 
-  async function handleEdgeHeightChange(updatedAnnotation) {
-    if (!updatedAnnotation?.id) return;
-    await updateAnnotation({
-      id: updatedAnnotation.id,
-      edgeHeight: updatedAnnotation.edgeHeight,
-    });
-  }
-
   async function handleOffsetZChange(updatedAnnotation) {
     if (!updatedAnnotation?.id) return;
     await updateAnnotation({
@@ -774,17 +766,6 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                 />
               )
             )}
-            {selectedAnnotation?.type === "POLYGON" &&
-              !selectedAnnotation?.isMesh3d && (
-                <FieldAnnotationHeight
-                  annotation={selectedAnnotation}
-                  onChange={handleEdgeHeightChange}
-                  field="edgeHeight"
-                  label="ht. côté"
-                  disabled={isLocked("edgeHeight")}
-                  commitOnBlur
-                />
-              )}
             <FieldAnnotationHeight
               annotation={selectedAnnotation}
               onChange={handleOffsetZChange}
