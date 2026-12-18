@@ -51,6 +51,7 @@ export default class ClippingManager {
     this.controlsHelperRotate = null;
 
     this._listeners = new Set();
+    this._annotationPlanesListeners = new Set();
     this._unsubscribeReady = null;
 
     // Scratch objects reused per update to avoid per-frame allocation.
@@ -282,7 +283,32 @@ export default class ClippingManager {
   setAnnotationPlanes(planesByAnnotationId) {
     this.annotationPlanes = planesByAnnotationId || {};
     this._applyMaterials(this.enabled);
+    this._annotationPlanesListeners.forEach((cb) => {
+      try {
+        cb();
+      } catch (e) {
+        console.error("[ClippingManager] listener threw", e);
+      }
+    });
     this.sceneManager.renderScene();
+  }
+
+  // Called when the per-annotation planes change (setAnnotationPlanes).
+  subscribeAnnotationPlanes(callback) {
+    this._annotationPlanesListeners.add(callback);
+    return () => this._annotationPlanesListeners.delete(callback);
+  }
+
+  hasAnnotationPlanes(annotationId) {
+    return Boolean(this.annotationPlanes[annotationId]?.length);
+  }
+
+  // Clip one painted part (ThreedMeshPaints object, `userData.isPaintOverlay`)
+  // like its host annotation. For an object built or re-tagged after the last
+  // material pass.
+  applyPaintPlanes(object) {
+    if (!object) return;
+    this._setPaintPlanes(object, this._getCommonAnnotationPlanes());
   }
 
   // Transient section preview of a tool (« + fond de plan » of a section
@@ -392,6 +418,7 @@ export default class ClippingManager {
       this.sceneManager.scene.remove(this.gizmoProxy);
     }
     this._listeners.clear();
+    this._annotationPlanesListeners.clear();
   }
 
   ///////////   INTERNAL   ///////////
@@ -443,6 +470,32 @@ export default class ClippingManager {
     return hasAny ? box : null;
   }
 
+  // Planes shared by every annotation: the section preview alone, else the
+  // global plane (when enabled) + the base map slabs. null when nothing clips.
+  _getCommonAnnotationPlanes() {
+    if (this.sectionPreview) return this.sectionPreview.planes;
+    const planes = this.enabled ? this.planes : null;
+    const clips = this.getBaseMapClipPlanes();
+    return clips.length ? [...(planes || []), ...clips] : planes;
+  }
+
+  // A painted part lives in a layer of its base map group, not under its
+  // host: it is cut like an annotation (base map slabs included), plus the
+  // host's own planes when its materials are its own
+  // (`userData.ownClipHostId`, see ThreedMeshPaints) — a material shared
+  // with the paints of other hosts cannot carry them.
+  _setPaintPlanes(object, commonPlanes) {
+    const hostId = object.userData?.hostAnnotationId;
+    const own =
+      hostId && object.userData?.ownClipHostId === hostId
+        ? this.annotationPlanes[hostId]
+        : null;
+    const planes = own?.length
+      ? [...(commonPlanes || []), ...own]
+      : commonPlanes;
+    object.traverse((child) => this._setObjectPlanes(child, planes, planes));
+  }
+
   // Set (or clear) material.clippingPlanes on annotation + basemap meshes only.
   _applyMaterials(enabled) {
     // A section preview replaces the global plane (see setSectionPreview).
@@ -479,7 +532,13 @@ export default class ClippingManager {
     Object.values(images).forEach(
       (group) =>
         group &&
-        this._setRootPlanes(group, planes, cloudPlanes, annotationRoots)
+        this._setRootPlanes(
+          group,
+          planes,
+          cloudPlanes,
+          annotationRoots,
+          annotationPlanes
+        )
     );
     Object.entries(annotations).forEach(([id, object]) => {
       if (!object) return;
@@ -498,10 +557,21 @@ export default class ClippingManager {
 
   // material.clippingPlanes of every clipped object under `root`: `planes`
   // for meshes and lines, `cloudPlanes` for point clouds. The subtrees of
-  // `skipRoots` are left untouched.
-  _setRootPlanes(root, planes, cloudPlanes, skipRoots = null) {
+  // `skipRoots` are left untouched. The painted parts met on the way get
+  // `paintPlanes` (the planes common to the annotations).
+  _setRootPlanes(
+    root,
+    planes,
+    cloudPlanes,
+    skipRoots = null,
+    paintPlanes = planes
+  ) {
     const visit = (child) => {
       if (skipRoots?.has(child)) return;
+      if (child.userData?.isPaintOverlay) {
+        this._setPaintPlanes(child, paintPlanes);
+        return;
+      }
       this._setObjectPlanes(child, planes, cloudPlanes);
       child.children.forEach(visit);
     };

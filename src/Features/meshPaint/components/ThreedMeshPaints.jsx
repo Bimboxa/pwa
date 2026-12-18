@@ -137,20 +137,14 @@ function concatFloat32(a, b) {
   return out;
 }
 
-function syncClippingPlanes(material, planes) {
-  if (!material) return;
-  const next = planes && planes.length ? planes : null;
-  if (material.clippingPlanes === next) return;
-  const had = Boolean(material.clippingPlanes?.length);
-  material.clippingPlanes = next;
-  if (had !== Boolean(next)) material.needsUpdate = true;
-}
-
 // Renders the painted parts (« Pinceau », db.meshPaints) in the 3D viewer:
 // one object per displayed paint, in a `userData.isPaintLayer` Group per base
 // map attached under imagesManager.getGroup(baseMapId) — the base map pose,
-// eye and moves apply for free, ClippingManager / the export / the scene box
-// cover it as base map content. NEVER a child of the host's object: a paint
+// eye and moves apply for free, the export / the scene box cover it as base
+// map content. ClippingManager cuts it like its host annotation (global
+// plane, base map slabs, and the host's own planes — the paints of such a
+// host get materials of their own, `userData.ownClipHostId`).
+// NEVER a child of the host's object: a paint
 // stays visible when its host's template or listing is hidden, and the host's
 // hover / dim must not tint it.
 //
@@ -287,6 +281,9 @@ export default function ThreedMeshPaints() {
   // Bumped when a painted host is rebuilt: its displayed side (half-view
   // revolution) may have changed.
   const [hostReadyTick, setHostReadyTick] = useState(0);
+  // Bumped when the per-annotation clipping planes change (horizontal cut of
+  // a revolution axis): the paints of these hosts get their own materials.
+  const [ownClipTick, setOwnClipTick] = useState(0);
   const paintedHostIdsRef = useRef(new Set());
   const faceMaterialsRef = useRef(new Map()); // style key → shared material
   const dimFaceMaterialRef = useRef(null);
@@ -393,25 +390,38 @@ export default function ThreedMeshPaints() {
     });
   }
 
-  function getDimFaceMaterial() {
+  function makeDimFaceMaterial() {
+    return new MeshBasicMaterial({
+      color: DIM_COLOR,
+      transparent: true,
+      opacity: DIM_OPACITY,
+      depthWrite: false,
+      side: FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+  }
+
+  // `ownClipHostId`: host with clipping planes of its own — its paints do
+  // not share their materials with the paints of other hosts.
+  function getDimFaceMaterial(ownClipHostId) {
+    // per-object material: disposed with the object
+    if (ownClipHostId) return makeDimFaceMaterial();
     if (!dimFaceMaterialRef.current) {
-      dimFaceMaterialRef.current = new MeshBasicMaterial({
-        color: DIM_COLOR,
-        transparent: true,
-        opacity: DIM_OPACITY,
-        depthWrite: false,
-        side: FrontSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      });
+      dimFaceMaterialRef.current = makeDimFaceMaterial();
     }
     return dimFaceMaterialRef.current;
   }
 
-  function getFaceMaterial(template, sceneManager) {
+  function getFaceMaterial(template, sceneManager, ownClipHostId) {
     const source = getFaceMaterialSource(template);
-    const key = JSON.stringify([source, renderMode, Boolean(disableOpacity)]);
+    const key = JSON.stringify([
+      source,
+      renderMode,
+      Boolean(disableOpacity),
+      ownClipHostId ?? "",
+    ]);
     let material = faceMaterialsRef.current.get(key);
     if (!material) {
       material = makeMaterial(source, {
@@ -442,6 +452,7 @@ export default function ThreedMeshPaints() {
     dimmed,
     highlighted,
     sceneManager,
+    ownClipHostId,
   }) {
     const localFace = paintGeometryToLocal(
       MESH_PAINT_PART_TYPES.FACE,
@@ -474,9 +485,9 @@ export default function ThreedMeshPaints() {
     let materialKey = null;
     let material;
     if (dimmed) {
-      material = getDimFaceMaterial();
+      material = getDimFaceMaterial(ownClipHostId);
     } else {
-      const result = getFaceMaterial(template, sceneManager);
+      const result = getFaceMaterial(template, sceneManager, ownClipHostId);
       material = result.material;
       materialKey = result.key;
     }
@@ -685,6 +696,14 @@ export default function ThreedMeshPaints() {
     });
   }, []);
 
+  useEffect(() => {
+    const clippingManager =
+      getActiveThreedEditor()?.sceneManager?.clippingManager;
+    return clippingManager?.subscribeAnnotationPlanes?.(() =>
+      setOwnClipTick((tick) => tick + 1)
+    );
+  }, []);
+
   // Unmount: dispose everything (objects, layers, shared materials).
   useEffect(() => {
     return () => {
@@ -713,9 +732,6 @@ export default function ThreedMeshPaints() {
 
     const items = getResolvedItems(imagesManager);
     const clippingManager = sceneManager.clippingManager;
-    const clippingPlanes = clippingManager?.enabled
-      ? clippingManager.planes
-      : null;
     const domElement = sceneManager.renderer?.domElement;
 
     const prevEntries = entriesRef.current;
@@ -752,6 +768,11 @@ export default function ThreedMeshPaints() {
         ],
         group
       );
+      const ownClipHostId = clippingManager?.hasAnnotationPlanes?.(
+        row.hostAnnotationId
+      )
+        ? row.hostAnnotationId
+        : null;
       const template = item.template;
       const styleKey =
         row.partType === MESH_PAINT_PART_TYPES.EDGE
@@ -769,6 +790,7 @@ export default function ThreedMeshPaints() {
         `${metrics.imageWidth}x${metrics.imageHeight}@${metrics.meterByPx}`,
         styleKey,
         getClipKey(clip),
+        ownClipHostId ? "ownClip" : "",
         dimmed ? "dim" : "",
         highlighted ? "hl" : "",
         showPaintGrid ? "grid" : "",
@@ -785,6 +807,7 @@ export default function ThreedMeshPaints() {
           highlighted,
           sceneManager,
           domElement,
+          ownClipHostId,
         };
         const built =
           row.partType === MESH_PAINT_PART_TYPES.EDGE
@@ -793,14 +816,6 @@ export default function ThreedMeshPaints() {
               ? buildFaceObject(args)
               : null;
         if (!built) continue;
-        built.object.traverse((child) => {
-          const materials = Array.isArray(child.material)
-            ? child.material
-            : [child.material];
-          materials.forEach((material) =>
-            syncClippingPlanes(material, clippingPlanes)
-          );
-        });
         entry = {
           object: built.object,
           buildKey,
@@ -820,12 +835,16 @@ export default function ThreedMeshPaints() {
         annotationTemplateId: row.annotationTemplateId,
         hostAnnotationId: row.hostAnnotationId,
         baseMapId: row.baseMapId,
+        // materials of its own: carries the host's own clipping planes
+        ownClipHostId,
         visibility,
         status: item.status,
         // Hover tooltip of the plain editor (same figures as the panels).
         qties: getMeshPaintPartQties(row, getMeshPaintMetrics(baseMap)),
       });
       entry.object.name = `MeshPaint-${row.id}`;
+      // Cut like the host (once tagged: the planes depend on the host).
+      clippingManager?.applyPaintPlanes?.(entry.object);
 
       let layer = layersRef.current.get(row.baseMapId);
       if (!layer) {
@@ -861,14 +880,10 @@ export default function ThreedMeshPaints() {
 
     // Shared face materials no longer used by any object.
     faceMaterialsRef.current.forEach((material, key) => {
-      if (usedMaterialKeys.has(key)) {
-        syncClippingPlanes(material, clippingPlanes);
-        return;
-      }
+      if (usedMaterialKeys.has(key)) return;
       faceMaterialsRef.current.delete(key);
       material.dispose?.();
     });
-    syncClippingPlanes(dimFaceMaterialRef.current, clippingPlanes);
 
     setMeshPaintObjects(published);
     sceneManager.requestRender?.();
@@ -886,6 +901,7 @@ export default function ThreedMeshPaints() {
     annotationsLoadTick,
     baseMapsLoadTick,
     hostReadyTick,
+    ownClipTick,
   ]);
 
   // Focus request from the panel (one per nonce bump).
