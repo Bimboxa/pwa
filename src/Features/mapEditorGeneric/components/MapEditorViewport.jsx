@@ -26,6 +26,11 @@ const TOUCH_DOUBLE_TAP_DELAY_MS = 320;
 const TOUCH_DOUBLE_TAP_DISTANCE_PX = 30;
 // While aiming (touch drawing), the pointer sits this far above the finger.
 const TOUCH_AIM_OFFSET_PX = 64;
+// A finger is far less precise than a mouse: a touch that lands within this
+// distance of a grab handle (vertex of the selected annotation, snap marker)
+// is moved onto it, and the whole gesture keeps that offset.
+const TOUCH_GRAB_RADIUS_PX = 26;
+const TOUCH_GRAB_SELECTOR = '[data-node-type="VERTEX"], [data-snap-type]';
 // Native controls inside the svg (foreignObject inputs, buttons…) keep the
 // browser's own touch handling: focus, text selection, click.
 const TOUCH_INTERACTIVE_SELECTOR =
@@ -381,7 +386,8 @@ const MapEditorViewport = forwardRef(({
     const touchRef = useRef({
         pointers: new Map(), // pointerId -> { x, y } in client coordinates
         mode: null,          // PENDING | MOUSE | AIM | PINCH | PINCH_PAN | DONE
-        start: null,         // { x, y, target } of the first finger
+        start: null,         // { x, y } of the first finger (grab offset applied)
+        offset: { x: 0, y: 0 }, // grab offset, added to every finger position
         last: null,          // last { x, y } sent to the editor
         hoverTarget: null,   // element under the last synthetic mousemove
         longPressTimeout: null,
@@ -427,6 +433,20 @@ const MapEditorViewport = forwardRef(({
         dispatchSyntheticMouseEvent('click', { target, x, y, detail });
         if (isDoubleTap) dispatchSyntheticMouseEvent('dblclick', { target, x, y, detail });
         touch.lastTap = isDoubleTap ? null : { x, y, time: now };
+    };
+
+    // Nearest grab handle around (x, y): its center, or null.
+    const findTouchGrabPoint = (x, y) => {
+        let best = null;
+        svgRef.current.querySelectorAll(TOUCH_GRAB_SELECTOR).forEach((element) => {
+            const rect = element.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const distance = Math.hypot(cx - x, cy - y);
+            if (distance > TOUCH_GRAB_RADIUS_PX) return;
+            if (!best || distance < best.distance) best = { x: cx, y: cy, distance };
+        });
+        return best;
     };
 
     const getAimPoint = (x, y) => {
@@ -503,16 +523,18 @@ const MapEditorViewport = forwardRef(({
         }
 
         if (touch.mode === 'PENDING') {
-            const dx = e.clientX - touch.start.x;
-            const dy = e.clientY - touch.start.y;
+            const dx = e.clientX + touch.offset.x - touch.start.x;
+            const dy = e.clientY + touch.offset.y - touch.start.y;
             if (Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD_PX) return;
             clearLongPress();
             if (touchAimEnabledRef.current) {
                 touch.mode = 'AIM';
             } else {
                 touch.mode = 'MOUSE';
+                // target resolved NOW: the hover sent on touch down may have
+                // rendered a snap marker under the point since then
                 dispatchSyntheticMouseEvent('mousedown', {
-                    target: touch.start.target?.isConnected ? touch.start.target : svgRef.current,
+                    target: getTouchTarget(touch.start.x, touch.start.y),
                     x: touch.start.x,
                     y: touch.start.y,
                     buttons: 1,
@@ -522,7 +544,7 @@ const MapEditorViewport = forwardRef(({
         }
 
         if (touch.mode === 'MOUSE') {
-            emitTouchMove(e.clientX, e.clientY, 1);
+            emitTouchMove(e.clientX + touch.offset.x, e.clientY + touch.offset.y, 1);
         } else if (touch.mode === 'AIM') {
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
@@ -554,12 +576,13 @@ const MapEditorViewport = forwardRef(({
         touch.mode = null;
         loupeRef.current?.hide();
 
+        const x = e.clientX + touch.offset.x;
+        const y = e.clientY + touch.offset.y;
         if (mode === 'MOUSE') {
             // end of the drag (released or cancelled): never leave it open
-            const target = getTouchTarget(e.clientX, e.clientY);
-            dispatchSyntheticMouseEvent('mouseup', { target, x: e.clientX, y: e.clientY });
+            dispatchSyntheticMouseEvent('mouseup', { target: getTouchTarget(x, y), x, y });
         } else if (mode === 'PENDING' && !cancelled) {
-            emitTouchClick(e.clientX, e.clientY);
+            emitTouchClick(x, y);
         } else if (mode === 'AIM' && !cancelled) {
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
@@ -575,12 +598,14 @@ const MapEditorViewport = forwardRef(({
         if (touch.pointers.size === 0) {
             touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             touch.mode = 'PENDING';
-            touch.start = { x: e.clientX, y: e.clientY, target: e.target };
+            const grab = touchAimEnabledRef.current ? null : findTouchGrabPoint(e.clientX, e.clientY);
+            touch.offset = grab ? { x: grab.x - e.clientX, y: grab.y - e.clientY } : { x: 0, y: 0 };
+            touch.start = { x: e.clientX + touch.offset.x, y: e.clientY + touch.offset.y };
             window.addEventListener('pointermove', handleWindowPointerMove);
             window.addEventListener('pointerup', handleWindowPointerEnd);
             window.addEventListener('pointercancel', handleWindowPointerEnd);
             // hover first, like a mouse reaching the point before it clicks
-            emitTouchMove(e.clientX, e.clientY);
+            emitTouchMove(touch.start.x, touch.start.y);
             clearLongPress();
             touch.longPressTimeout = setTimeout(() => {
                 touch.longPressTimeout = null;
