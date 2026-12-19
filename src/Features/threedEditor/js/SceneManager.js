@@ -36,6 +36,14 @@ const SCENE_AXES_SIZE_M = 5;
 // linear depth buffer over 2 km keeps a sub-millimetre resolution.
 const ORTHO_HALF_DEPTH_M = 1000;
 
+// « Mode allégé »: pixel ratio while the camera moves, and how long the
+// camera must stay still before the full resolution comes back (a finger
+// pausing mid-gesture must not reallocate the drawing buffer).
+const LIGHT_MOVING_PIXEL_RATIO = 1;
+const LIGHT_REST_DELAY_MS = 180;
+
+const getRestPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+
 export default class SceneManager {
   constructor({ containerEl, onRendererIsReady }) {
     this.containerEl = containerEl;
@@ -162,6 +170,48 @@ export default class SceneManager {
     }
   };
 
+  ///////////   LIGHT MODE  ///////////
+
+  // « Mode allégé » (threedEditorSlice.lightMode3d): while the camera moves
+  // the scene is drawn at LIGHT_MOVING_PIXEL_RATIO (4× fewer pixels than the
+  // regular ratio on a phone), and at the regular ratio again once it rests.
+  setLightMode = (enabled) => {
+    this.lightMode = Boolean(enabled);
+    if (!this.lightMode) this._setCameraMoving(false);
+  };
+
+  // Called by the camera loop (ControlsManager._loop) on every frame:
+  // `updated` = the camera moved during this frame. Returns true when it
+  // rendered the scene itself (back to the full resolution).
+  trackCameraMotion = (updated) => {
+    if (!this.lightMode) return false;
+    const now = performance.now();
+    if (updated) {
+      this._lastCameraMoveAt = now;
+      this._setCameraMoving(true);
+      return false;
+    }
+    if (
+      this._cameraMoving &&
+      now - this._lastCameraMoveAt > LIGHT_REST_DELAY_MS
+    ) {
+      this._setCameraMoving(false);
+      return true;
+    }
+    return false;
+  };
+
+  _setCameraMoving = (moving) => {
+    if (Boolean(this._cameraMoving) === moving) return;
+    this._cameraMoving = moving;
+    const ratio = moving ? LIGHT_MOVING_PIXEL_RATIO : getRestPixelRatio();
+    if (this.renderer.getPixelRatio() === ratio) return;
+    this.renderer.setPixelRatio(ratio);
+    // The drawing buffer was reallocated (cleared): redraw. While moving,
+    // the caller renders right after.
+    if (!moving) this.renderScene();
+  };
+
   renderScene = () => {
     if (!this.scene || !this.camera) return;
     // AQUARELLE routes the single draw path through the sketch composer, so
@@ -204,7 +254,7 @@ export default class SceneManager {
     const width = this.containerEl.clientWidth;
     const height = this.containerEl.clientHeight;
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(getRestPixelRatio());
     // Enable per-material clipping planes (used by ClippingManager). Local
     // clipping leaves the gizmo + helper untouched, unlike global clipping.
     this.renderer.localClippingEnabled = true;

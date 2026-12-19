@@ -7,6 +7,10 @@ import {
   loadNavigationPreset,
   storeNavigationPreset,
 } from "Features/threedEditor/services/navigationPresetLocalStorage";
+import {
+  loadLightMode3d,
+  storeLightMode3d,
+} from "Features/threedEditor/services/lightMode3dLocalStorage";
 
 import {
   loadMaxViewDistance,
@@ -138,7 +142,12 @@ const threedEditorInitialState = {
   environment3d: "EXTERIOR",
   // PHOTOREAL cast shadows (session-only). Off = same lighting, no shadow
   // map / shadow catchers (the only render mode with cast shadows).
-  showShadows3d: true,
+  // (off at start in light mode — still switchable from the 3D properties).
+  showShadows3d: !loadLightMode3d(),
+  // « Mode allégé » (device preference, localStorage; on by default on a
+  // phone): lower render resolution while the camera moves, no cast shadows.
+  // Synced by MainThreedEditor → SceneManager.setLightMode.
+  lightMode3d: loadLightMode3d(),
   // Mouse navigation preset ("STANDARD" | "ISO_2D" | "SKETCHUP", see
   // constants/navigationPresets). App-level device preference: persisted in
   // localStorage, edited in Configuration > Éditeur 3D. Synced live by
@@ -676,6 +685,11 @@ export const threedEditorSlice = createSlice({
     },
     setShowShadows3d: (state, action) => {
       state.showShadows3d = action.payload;
+    },
+    setLightMode3d: (state, action) => {
+      state.lightMode3d = Boolean(action.payload);
+      storeLightMode3d(state.lightMode3d);
+      state.showShadows3d = !state.lightMode3d;
     },
     setNavigationPreset: (state, action) => {
       if (!isNavigationPreset(action.payload)) return;
@@ -1953,6 +1967,7 @@ export const {
   setRenderMode,
   setEnvironment3d,
   setShowShadows3d,
+  setLightMode3d,
   setNavigationPreset,
   setMaxViewDistance,
   setShowAxesGizmo,

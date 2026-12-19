@@ -554,6 +554,7 @@ export default function MainThreedEditor() {
   const environment3d = useSelector((s) => s.threedEditor.environment3d);
   // PHOTOREAL cast shadows on / off.
   const showShadows3d = useSelector((s) => s.threedEditor.showShadows3d);
+  const lightMode3d = useSelector((s) => s.threedEditor.lightMode3d);
   // Mouse navigation preset (Standard / Iso 2D + orbite / Iso SketchUp).
   const navigationPreset = useSelector((s) => s.threedEditor.navigationPreset);
   const cameraOrtho = useSelector((s) => s.threedEditor.cameraOrtho);
@@ -1273,6 +1274,13 @@ export default function MainThreedEditor() {
       showShadows3d
     );
   }, [showShadows3d, rendererIsReady]);
+
+  // Sync lightMode3d (device preference, Configuration > Éditeur 3D) →
+  // SceneManager (render resolution while the camera moves).
+  useEffect(() => {
+    if (!rendererIsReady) return;
+    threedEditorRef.current?.sceneManager?.setLightMode(lightMode3d);
+  }, [lightMode3d, rendererIsReady]);
 
   // Sync navigationPreset (device preference, Configuration > Éditeur 3D) →
   // ControlsManager mouse button mapping.

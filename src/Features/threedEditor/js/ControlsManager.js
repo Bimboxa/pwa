@@ -641,6 +641,8 @@ export default class ControlsManager {
     }
     const delta = this._clock.getDelta();
     const updated = this.cameraControls.update(delta);
+    // Light mode: lower resolution while moving, full one at rest.
+    this.sceneManager.trackCameraMotion?.(updated);
     if (updated) {
       this._syncPerspectiveNear();
       this.sceneManager.renderScene();
