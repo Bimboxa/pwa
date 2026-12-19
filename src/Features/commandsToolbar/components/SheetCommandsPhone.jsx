@@ -18,6 +18,7 @@ import DrawerPhone from "Features/layout/components/DrawerPhone";
 import SearchBar from "Features/search/components/SearchBar";
 import { COMMANDS_BY_KEY } from "../commands";
 import { getToolbarSections } from "../constants/toolbarLayout";
+import { DRAWING_COMMAND, hasCommandTag } from "../constants/commandTags";
 import toSlotItem from "../utils/toSlotItem";
 
 function normalize(text) {
@@ -163,6 +164,11 @@ export default function SheetCommandsPhone({ ctx, deps, anchorEl }) {
           const items = keys
             .map((key) => COMMANDS_BY_KEY[key])
             .filter(Boolean)
+            // 3D on a phone is for consultation: no drawing command there
+            .filter(
+              (command) =>
+                !(ctx.isThreedEditor && hasCommandTag(command, DRAWING_COMMAND))
+            )
             .map((command) => toSlotItem(command, ctx, deps))
             .filter((item) => !item.state?.hidden)
             .filter((item) => !query || normalize(item.label).includes(query));

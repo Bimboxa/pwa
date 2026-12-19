@@ -60,6 +60,8 @@ export default function ButtonToggleThreedViewer() {
           "& .MuiToggleButton-root": {
             px: 1.5,
             py: 0.25,
+            // touch target
+            "@media (pointer: coarse)": { minHeight: 36, px: 2 },
             fontWeight: "bold",
             borderColor: "secondary.main",
             color: "secondary.main",
@@ -81,6 +83,8 @@ export default function ButtonToggleThreedViewer() {
           translucent ShortcutBadge background. */}
       <Box
         sx={{
+          // no keyboard on a touch screen
+          "@media (pointer: coarse)": { display: "none" },
           position: "absolute",
           top: -14,
           ...(isThreed ? { left: -6 } : { right: -6 }),

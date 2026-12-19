@@ -192,6 +192,7 @@ import ButtonToggleWalkMode from "./ButtonToggleWalkMode";
 import ButtonZoomOutThreed from "./ButtonZoomOutThreed";
 import AxesGizmoThreed from "./AxesGizmoThreed";
 import ButtonToggleThreedViewer from "Features/viewers/components/ButtonToggleThreedViewer";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
 import DrawingOverlayThreed from "Features/threedDrawing/components/DrawingOverlayThreed";
 import FaceCutAxisOverlayThreed from "Features/threedFaceCut/components/FaceCutAxisOverlayThreed";
@@ -728,6 +729,12 @@ export default function MainThreedEditor() {
   const walkActive = useSelector((s) => s.threedEditor.walkMode.active);
   // Narrow window: editor only, the floating panels are hidden.
   const compactLayout = useSelector((s) => s.layout.compactLayout);
+  // Phone layout (consultation): the commands dock floats at the bottom of
+  // the editor in portrait (on the left in landscape) — the bottom-right
+  // controls are lifted above it, the hover / keyboard tools are left out.
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
+  const isPhoneLandscape = useIsLandscape() && isPhoneLayout;
+  const phoneDockInset = isPhoneLayout && !isPhoneLandscape ? 76 : 0;
   const walkActiveRef = useRef(walkActive);
   useEffect(() => {
     walkActiveRef.current = walkActive;
@@ -4392,7 +4399,8 @@ export default function MainThreedEditor() {
       {isThreedViewer &&
         !captureFramingActive &&
         !isPovViewer &&
-        !walkActive && (
+        !walkActive &&
+        !isPhoneLayout && (
           <Box
             data-capture-hide
             sx={{
@@ -4423,7 +4431,7 @@ export default function MainThreedEditor() {
           sx={{
             position: "absolute",
             right: rightPanelOpen ? `${rightPanelWidth + 16}px` : "16px",
-            bottom: `${16 + planningBottomInset}px`,
+            bottom: `${16 + planningBottomInset + phoneDockInset}px`,
             zIndex: 10,
             display: "flex",
             flexDirection: "column",
@@ -4432,7 +4440,8 @@ export default function MainThreedEditor() {
             transition: "right 0.2s ease",
           }}
         >
-          <ButtonToggleWalkMode />
+          {/* walk mode is driven with the keyboard and a locked pointer */}
+          {!isPhoneLayout && <ButtonToggleWalkMode />}
           <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
             <ButtonZoomOutThreed shortcutPlacement="top" />
             <ButtonToggleThreedViewer />

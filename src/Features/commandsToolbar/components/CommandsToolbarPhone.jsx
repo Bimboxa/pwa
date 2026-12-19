@@ -30,6 +30,7 @@ import {
   PHONE_DOCK_DEFAULT_KEYS,
   PHONE_DOCK_SLOTS,
 } from "../constants/phoneDock";
+import { DRAWING_COMMAND, hasCommandTag } from "../constants/commandTags";
 import useCommandsContext from "../hooks/useCommandsContext";
 import toSlotItem from "../utils/toSlotItem";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
@@ -175,6 +176,11 @@ export default function CommandsToolbarPhone() {
     .filter((key) => layoutKeys.has(key))
     .map((key) => COMMANDS_BY_KEY[key])
     .filter(Boolean)
+    // 3D on a phone is for consultation: no drawing command there
+    .filter(
+      (command) =>
+        !(ctx.isThreedEditor && hasCommandTag(command, DRAWING_COMMAND))
+    )
     .map((command) => toSlotItem(command, ctx, deps))
     .filter((item) => !item.state?.hidden)
     .slice(0, PHONE_DOCK_SLOTS);
