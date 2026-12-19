@@ -15,6 +15,16 @@ import { triggerBusinessObjectsUpdate } from "Features/businessObjects/businessO
 
 import db from "App/db/db";
 
+// WebKit (Safari, every browser on iOS) misplaces the HTML of a
+// <foreignObject> that gets its own compositing layer — `position`,
+// `transform`, `overflow`... — : it is painted from the page origin, without
+// the SVG transforms. The chip therefore uses NO positioning in its display
+// state (grid stacking instead of absolute children); the width handle, which
+// needs it, is left out on touch screens.
+const IS_COARSE_POINTER =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+
 // --- CONSTANTES ---
 const DOT_RADIUS = 2;
 const LINE_WIDTH = 1.5;
@@ -544,6 +554,8 @@ export default function NodeLabelStatic({
     // the global hide (3D → 2D switch) here — sub-labels are gated upstream.
     if (forceHideLabel) return null;
 
+    const showWidthHandle = selected && !IS_COARSE_POINTER;
+
     return (
         <g {...dataProps} style={{
             cursor: dragged ? "grabbing" : "pointer",
@@ -646,7 +658,8 @@ export default function NodeLabelStatic({
                                 flexDirection: 'column',
                                 justifyContent: 'center',
                                 alignItems: 'center',
-                                position: 'relative',
+                                // containing block of the width handle only
+                                position: showWidthHandle ? 'relative' : undefined,
                                 pointerEvents: 'auto',
                                 userSelect: 'none',
                             }}
@@ -663,11 +676,12 @@ export default function NodeLabelStatic({
 
                                     {/* --- LIGNE LIBELLÉ (éditable inline) --- */}
                                     {showLabelLine && (
-                                        <div style={{ position: 'relative', maxWidth: '100%', width: effectiveFixedWidth ? '100%' : undefined }}>
+                                        <div style={{ display: 'grid', maxWidth: '100%', width: effectiveFixedWidth ? '100%' : undefined }}>
                                             {/* Élément fantôme : dimensionne la ligne */}
                                             <span
                                                 style={{
                                                     ...fontStyles,
+                                                    gridArea: '1 / 1',
                                                     color: selected ? 'transparent' : textColor,
                                                     height: 'auto',
                                                     display: 'block',
@@ -689,9 +703,8 @@ export default function NodeLabelStatic({
                                                     placeholder={placeholder}
                                                     style={{
                                                         ...fontStyles,
-                                                        position: 'absolute',
-                                                        top: 0,
-                                                        left: 0,
+                                                        // stacked over the ghost span (same grid cell)
+                                                        gridArea: '1 / 1',
                                                         width: '100%',
                                                         height: '100%',
                                                         color: textColor,
@@ -729,7 +742,7 @@ export default function NodeLabelStatic({
                                     )}
                                 </>
                             ) : (
-                                <>
+                                <div style={{ display: 'grid', maxWidth: '100%', width: effectiveFixedWidth ? '100%' : undefined }}>
                                     {/* --- ÉLÉMENT FANTÔME (Dimensionnement) --- */}
                                     {/* C'est cet élément qui détermine la taille de la boite.
                                         On ajoute un espace si le texte finit par \n pour forcer la hauteur de la nouvelle ligne.
@@ -737,6 +750,7 @@ export default function NodeLabelStatic({
                                     <span
                                         style={{
                                             ...fontStyles,
+                                            gridArea: '1 / 1',
                                             color: 'transparent',
                                             visibility: 'hidden', // On garde visibility:hidden pour qu'il prenne de la place
                                             height: 'auto',
@@ -759,11 +773,10 @@ export default function NodeLabelStatic({
                                             placeholder={placeholder}
                                             style={{
                                                 ...fontStyles,
-                                                position: 'absolute',
-                                                top: `${PADDING_Y}px`,
-                                                left: `${PADDING_X}px`,
-                                                width: `calc(100% - ${PADDING_X * 2}px)`,
-                                                height: `calc(100% - ${PADDING_Y * 2}px)`,
+                                                // stacked over the ghost span (same grid cell)
+                                                gridArea: '1 / 1',
+                                                width: '100%',
+                                                height: '100%',
                                                 color: textColor,
                                                 background: 'transparent',
                                                 border: 'none',
@@ -779,11 +792,7 @@ export default function NodeLabelStatic({
                                     ) : (
                                         <span style={{
                                             ...fontStyles,
-                                            position: 'absolute',
-                                            top: `${PADDING_Y}px`,
-                                            left: `${PADDING_X}px`,
-                                            width: `calc(100% - ${PADDING_X * 2}px)`,
-                                            height: `calc(100% - ${PADDING_Y * 2}px)`,
+                                            gridArea: '1 / 1',
                                             color: textColor,
                                             pointerEvents: 'none',
                                             display: 'flex',
@@ -793,13 +802,13 @@ export default function NodeLabelStatic({
                                             {label || placeholder}
                                         </span>
                                     )}
-                                </>
+                                </div>
                             )}
 
                             {/* --- POIGNÉE DE LARGEUR (2D, sélection uniquement) --- */}
                             {/* Drag = règle la largeur (persistée), double-clic =
                                 retour à la largeur auto. */}
-                            {selected && (
+                            {showWidthHandle && (
                                 <div
                                     onPointerDown={handleResizePointerDown}
                                     onDoubleClick={handleResizeReset}

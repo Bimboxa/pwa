@@ -1,21 +1,28 @@
-import { Box } from "@mui/material";
+import { Paper } from "@mui/material";
 
-import ButtonSelectorBaseMapInMapEditor from "Features/baseMaps/components/ButtonSelectorBaseMapInMapEditor";
+import ButtonCenterBaseMap from "./ButtonCenterBaseMap";
 
-export default function UILayerDesktop() {
-    return (
-        <>
-            <Box
-                sx={{
-                    position: "absolute",
-                    left: "50%",
-                    top: "8px",
-                    transform: "translateX(-50%)",
-                    zIndex: 1,
-                }}
-            >
-                <ButtonSelectorBaseMapInMapEditor />
-            </Box>
-        </>
-    );
+// Phone layout: the base map selector lives in the top bar (TopBarMobile),
+// only the "recenter" button floats over the editor.
+export default function UILayerMobile({ onResetCamera }) {
+  // render
+
+  if (!onResetCamera) return null;
+
+  return (
+    <Paper
+      elevation={2}
+      data-capture-hide
+      sx={{
+        position: "absolute",
+        right: 8,
+        top: 8,
+        zIndex: 1,
+        borderRadius: 99,
+        display: "flex",
+      }}
+    >
+      <ButtonCenterBaseMap onResetCamera={onResetCamera} />
+    </Paper>
+  );
 }
