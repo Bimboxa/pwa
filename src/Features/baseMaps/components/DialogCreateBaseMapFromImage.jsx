@@ -130,6 +130,9 @@ export default function DialogCreateBaseMapFromImage({
   const tooCloseS = "Les deux points sont trop proches";
   const scaleDefinedS = "Échelle définie";
   const clearScaleS = "Effacer";
+  const scaleClearedS = "Échelle effacée : à redéfinir sur la photo redressée.";
+  const scaleClearedOriginalS =
+    "Échelle effacée : à redéfinir sur la photo d'origine.";
 
   // data
 
@@ -160,6 +163,9 @@ export default function DialogCreateBaseMapFromImage({
   const [points, setPoints] = useState([]);
   const [distance, setDistance] = useState("");
   const [creating, setCreating] = useState(false);
+  // the scale was dropped by a rectification (or its reset): the cote is
+  // always taken on the final image, i.e. after the homography
+  const [scaleCleared, setScaleCleared] = useState(false);
 
   // helpers
 
@@ -258,6 +264,7 @@ export default function DialogCreateBaseMapFromImage({
       }
       setRectified({ file: baked.file, url: URL.createObjectURL(baked.file) });
       // the scale points were picked on another image
+      setScaleCleared(Boolean(meterByPx));
       clearScale();
       setTool(null);
     } catch (error) {
@@ -271,6 +278,7 @@ export default function DialogCreateBaseMapFromImage({
   function handleResetRectify() {
     setRectified(null);
     setQuad(null);
+    setScaleCleared(Boolean(meterByPx));
     clearScale();
     setTool(null);
   }
@@ -526,9 +534,17 @@ export default function DialogCreateBaseMapFromImage({
                   icon={<ScaleIcon />}
                   label={scaleS}
                   done={Boolean(meterByPx)}
-                  onClick={() => setTool("SCALE")}
+                  onClick={() => {
+                    setScaleCleared(false);
+                    setTool("SCALE");
+                  }}
                 />
               </Box>
+              {scaleCleared && (
+                <Typography variant="caption" sx={{ color: "warning.dark" }}>
+                  {rectified ? scaleClearedS : scaleClearedOriginalS}
+                </Typography>
+              )}
               <Box
                 sx={{
                   display: "flex",
