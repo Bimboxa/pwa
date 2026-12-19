@@ -494,6 +494,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const leftPanelDocked = useSelector((s) => s.leftPanel.leftPanelDocked);
   // Narrow window: editor only, the floating panels are hidden.
   const compactLayout = useSelector((s) => s.layout.compactLayout);
+  // Phone layout: compact too, but the annotations panel stays reachable (the
+  // dock of CommandsToolbarPhone toggles it).
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
   const dessinPanelDocked = isDessinModule && leftPanelDocked;
   const viewerPanelDocked = isViewerModule && leftPanelDocked;
   // BaseMaps module: with the left panel (PanelBaseMaps) hidden, the popper
@@ -4035,7 +4038,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             (forViewerKey !== "BASE_MAPS" || !leftPanelDocked) && (
               /* Rendered in the layout-level host (over the top bar,
                        under the editors' panels). */
-              <PortalEditorFloatingPanels hidden={compactLayout}>
+              <PortalEditorFloatingPanels hidden={compactLayout && !isPhoneLayout}>
                 <PopperMapListings />
                 {/* Base maps list detached from the popper above. */}
                 <PopperBaseMapsList />

@@ -1,76 +1,127 @@
-import { useSelector } from "react-redux";
+import { useEffect } from "react";
+
+import { useDispatch, useSelector } from "react-redux";
+
+import { setCompactLayout, setPhonePanel } from "../layoutSlice";
+import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
+
+import useSyncLegendWithModule from "Features/legend/hooks/useSyncLegendWithModule";
+import useInitViewerModuleOnScopeOpen from "Features/viewers/hooks/useInitViewerModuleOnScopeOpen";
+import useLandingViewerModuleOnScopeOpen from "Features/viewers/hooks/useLandingViewerModuleOnScopeOpen";
+import useEnsureEnabledModule from "Features/viewers/hooks/useEnsureEnabledModule";
 
 import { Box } from "@mui/material";
-import PanelListItem from "Features/listPanel/components/PanelListItem";
 
 import BoxFlexV from "./BoxFlexV";
-import BoxFlexVStretch from "./BoxFlexVStretch";
-
-import TopBar from "./TopBar";
+import TopBarMobile from "./TopBarMobile";
 import SectionViewer from "./SectionViewer";
-import BottomBarMobile from "./BottomBarMobile";
+import DrawerPhone from "./DrawerPhone";
+import PanelMenuPhone from "./PanelMenuPhone";
 import SectionReadOnlyScopeInBottomBar from "Features/scopes/components/SectionReadOnlyScopeInBottomBar";
-import ListPanel from "Features/listPanel/components/ListPanel";
-import PanelListingContainerWithVerticalSelector from "Features/listings/components/PanelListingContainerWithVerticalSelector";
-import PanelChatContainer from "./PanelChatContainer";
-import PanelShowable from "./PanelShowable";
+import PanelSelectionProperties from "Features/selection/components/PanelSelectionProperties";
 
+import {
+  EDITOR_FLOATING_PANELS_HOST_ID,
+  EDITOR_FLOATING_PANELS_Z_INDEX,
+} from "../constants/editorFloatingPanelsHost";
+
+// Phone layout (portrait and landscape): the editor takes the whole screen
+// under a thin top bar. No module band, no docked side panel: the modules and
+// the selection properties open as drawers, the commands float over the
+// editor (CommandsToolbarPhone, rendered by SectionViewer). The safe-area
+// paddings keep the chrome off the notch / home indicator in both
+// orientations.
 export default function LayoutMobile() {
-  console.log("[debug] LayoutMobile");
+  const dispatch = useDispatch();
+
+  // strings
+
+  const menuS = "Menu";
+  const propertiesS = "Propriétés";
+
   // data
 
-  const viewModeInMobile = useSelector((s) => s.layout.viewModeInMobile);
+  const phonePanel = useSelector((s) => s.layout.phonePanel);
+  const pdfEditorOpen = useSelector(selectPdfEditorOpen);
 
-  const openPanelListItem = useSelector((s) => s.listPanel.openPanelListItem);
-  const listPanelWidth = useSelector((s) => s.listPanel.width);
+  // Same module lifecycle as the desktop layout (see LayoutDesktop).
+  useSyncLegendWithModule();
+  useInitViewerModuleOnScopeOpen();
+  useLandingViewerModuleOnScopeOpen();
+  useEnsureEnabledModule();
 
-  const topBarHeight = useSelector((s) => s.layout.topBarHeight);
-  const bottomBarHeight = useSelector((s) => s.layout.bottomBarHeight);
+  // effects
 
-  console.log("bottomBarHeight", bottomBarHeight);
+  // A phone always is a compact layout: the docked drawers and the side
+  // floating panels of the editors stay away.
+  useEffect(() => {
+    dispatch(setCompactLayout(true));
+    return () => {
+      dispatch(setCompactLayout(false));
+      dispatch(setPhonePanel(null));
+    };
+  }, [dispatch]);
 
-  // helpers
+  // handlers
 
-  const showViewer = viewModeInMobile === "MAP";
-  const showList = viewModeInMobile === "LIST";
+  function handleClosePanel() {
+    dispatch(setPhonePanel(null));
+  }
 
-  const transform = openPanelListItem
-    ? "translateX(0px)"
-    : `translateX(-${listPanelWidth}px)`;
+  // render
 
   return (
-    <>
-      <BoxFlexV>
-        <TopBar />
-        <BoxFlexVStretch>
-          <PanelShowable
-            show={showViewer}
-            sx={{
-              position: "fixed",
-              top: topBarHeight,
-              bottom: bottomBarHeight,
-              left: 0,
-              right: 0,
-            }}
-            //sx={{position: "absolute", top: 0}}
-          >
-            <SectionViewer />
-          </PanelShowable>
-          <PanelShowable
-            show={showList}
-            sx={{
-              position: "fixed",
-              top: topBarHeight,
-              bottom: bottomBarHeight,
-            }}
-          >
-            <PanelListingContainerWithVerticalSelector />
-          </PanelShowable>
-        </BoxFlexVStretch>
-        <SectionReadOnlyScopeInBottomBar />
-        <BottomBarMobile />
-        <PanelChatContainer />
-      </BoxFlexV>
-    </>
+    <BoxFlexV
+      sx={{
+        position: "relative",
+        bgcolor: "white",
+        pt: "env(safe-area-inset-top)",
+        pl: "env(safe-area-inset-left)",
+        pr: "env(safe-area-inset-right)",
+        pb: "env(safe-area-inset-bottom)",
+        boxSizing: "border-box",
+      }}
+    >
+      <TopBarMobile />
+      <Box
+        sx={{
+          display: "flex",
+          width: 1,
+          flexGrow: 1,
+          minHeight: 0,
+          position: "relative",
+        }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0, position: "relative" }}>
+          <SectionViewer />
+        </Box>
+      </Box>
+      <SectionReadOnlyScopeInBottomBar />
+      {/* Host of the editors' floating panels (PortalEditorFloatingPanels). */}
+      <Box
+        id={EDITOR_FLOATING_PANELS_HOST_ID}
+        sx={{
+          position: "absolute",
+          inset: 0,
+          zIndex: EDITOR_FLOATING_PANELS_Z_INDEX,
+          display: pdfEditorOpen ? "none" : "block",
+          pointerEvents: "none",
+        }}
+      />
+      <DrawerPhone
+        open={phonePanel === "MENU"}
+        onClose={handleClosePanel}
+        title={menuS}
+      >
+        <PanelMenuPhone />
+      </DrawerPhone>
+      <DrawerPhone
+        open={phonePanel === "PROPERTIES"}
+        onClose={handleClosePanel}
+        title={propertiesS}
+      >
+        {phonePanel === "PROPERTIES" && <PanelSelectionProperties />}
+      </DrawerPhone>
+    </BoxFlexV>
   );
 }

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import BoxCenter from "./BoxCenter";
 import BoxFlexVStretch from "./BoxFlexVStretch";
 import PanelShowable from "./PanelShowable";
+import CommandsToolbarPhone from "Features/commandsToolbar/components/CommandsToolbarPhone";
 import MainMapEditorV2 from "Features/mapEditor/components/MainMapEditorV2";
 import MainMapEditorV3 from "Features/mapEditor/components/MainMapEditorV3";
 import MainThreedEditor from "Features/threedEditor/components/MainThreedEditor";
@@ -120,15 +121,21 @@ export default function SectionViewer() {
   // Narrow window: the toolbar is reduced to its small screen commands.
   const compactLayout = useSelector((s) => s.layout.compactLayout);
   const editorsAreaRef = useRef(null);
+  // Phone layout: the commands float over the editors (CommandsToolbarPhone),
+  // whatever the dock stored for the desktop toolbar.
+  const isMobile = useSelector((s) => s.layout.deviceType === "MOBILE");
   const toolbarBefore =
     showCommandsToolbar &&
+    !isMobile &&
     (commandsToolbarDock === "TOP" || commandsToolbarDock === "LEFT");
-  const toolbarAfter = showCommandsToolbar && commandsToolbarDock === "BOTTOM";
+  const toolbarAfter =
+    showCommandsToolbar && !isMobile && commandsToolbarDock === "BOTTOM";
   // Toolbar docked at the top: the phases strip goes above it (first row).
   const phasesStripAboveToolbar =
-    showCommandsToolbar && commandsToolbarDock === "TOP";
+    showCommandsToolbar && !isMobile && commandsToolbarDock === "TOP";
   const toolbarFloating =
-    showCommandsToolbar && commandsToolbarDock === "FLOATING";
+    showCommandsToolbar && !isMobile && commandsToolbarDock === "FLOATING";
+  const toolbarPhone = showCommandsToolbar && isMobile;
   const showAdmin = viewerKey === "ADMIN";
   // Plugin modules (Features/plugins) follow the multi-editor recipe: the
   // plugin's "panel" surface docked beside the shared editors, or its own
@@ -428,6 +435,7 @@ export default function SectionViewer() {
           so it shows over the displayed editor, 2D or 3D (the 2D editors
           slide off-screen in 3D). Hosts both triggers (see the component). */}
           <LayerCreateBaseMap />
+          {toolbarPhone && <CommandsToolbarPhone />}
           {toolbarFloating && (
             <CommandsToolbar
               dock={commandsToolbarDock}

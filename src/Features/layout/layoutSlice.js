@@ -20,6 +20,9 @@ const layoutInitialState = {
   bottomBarHeight: 56,
   bottomBarHeightDesktop: 42,
   //
+  // Phone layout: the panel opened as a drawer over the editor
+  // (null | "MENU" | "PROPERTIES").
+  phonePanel: null,
   viewModeInMobile: "LIST", // "MAP" | "LIST"
   //
   openChat: false,
@@ -42,6 +45,9 @@ export const layoutSlice = createSlice({
     },
     setBottomBarHeight: (state, action) => {
       state.bottomBarHeight = action.payload;
+    },
+    setPhonePanel: (state, action) => {
+      state.phonePanel = action.payload ?? null;
     },
     setDeviceType: (state, action) => {
       state.deviceType = action.payload;
@@ -78,6 +84,7 @@ export const {
   setBottomBarHeight,
   //
   setDeviceType,
+  setPhonePanel,
   //
   setViewModeInMobile,
   //

@@ -1824,6 +1824,9 @@ export default function PopperMapListings() {
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
   const collapsed = useSelector((s) => s.popperMapListings.collapsed);
   const popperHidden = useSelector((s) => s.popperMapListings.hidden);
+  // Phone layout: no keyboard helper (it would cover the whole screen) — the
+  // drawing is driven by ToolbarDrawingTouch.
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
   const selectedItem = useSelector((s) => s.selection.selectedItems[0] || null);
 
   // Ouvrages modules — the ACTIVE object is the popper's drawing context:
@@ -2628,7 +2631,7 @@ export default function PopperMapListings() {
     revolveActive ||
     rectOpeningActive
   ) {
-    return <PopperDrawingHelper />;
+    return isPhoneLayout ? null : <PopperDrawingHelper />;
   }
 
   // Business-object picking mode (LINK / EXCLUDE), armed from an object row:
