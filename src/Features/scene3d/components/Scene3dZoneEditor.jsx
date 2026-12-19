@@ -68,6 +68,10 @@ function getBounds(points) {
 //
 // value: {rotationDeg, polygonScan: [[x, y], …] | null (whole scan)}
 // bbox / pxPerMeter / previewSize: the preview geometry.
+//
+// Touch: one finger pans (or draws with a tool armed), two fingers pinch-zoom
+// and pan. isMobile: phone layout — the toolbar spans the width (the close
+// button of the dialog keeps the top right corner) and carries the hint.
 export default function Scene3dZoneEditor({
   previewUrl,
   previewSize,
@@ -75,6 +79,7 @@ export default function Scene3dZoneEditor({
   pxPerMeter,
   value,
   onChange,
+  isMobile = false,
 }) {
   const svgRef = useRef(null);
   const contentRef = useRef(null);
@@ -91,6 +96,11 @@ export default function Scene3dZoneEditor({
     "Cliquer pour ajouter un sommet, double-clic ou Entrée pour fermer, Échap pour annuler.";
   const hintIdleS =
     "Glisser pour déplacer, molette pour zoomer. Tournez le scan puis tracez la zone.";
+  const hintRectangleTouchS = "Glisser pour tracer le rectangle.";
+  const hintPolygonTouchS =
+    "Toucher pour ajouter un sommet, toucher le premier point pour fermer.";
+  const hintIdleTouchS =
+    "Glisser pour déplacer, pincer pour zoomer. Tournez le scan puis tracez la zone.";
 
   // data
 
@@ -108,6 +118,11 @@ export default function Scene3dZoneEditor({
   const [cursor, setCursor] = useState(null);
   const [rotationInput, setRotationInput] = useState(String(phi));
   const panRef = useRef(null);
+  // touch: live pointers (id → svg point) and the running two-finger pinch
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+  // polygon draft before the last pointer down (a pinch undoes that vertex)
+  const draftBeforeDownRef = useRef(undefined);
 
   // helpers — frames
 
@@ -199,8 +214,54 @@ export default function Scene3dZoneEditor({
     });
   }
 
+  // Two fingers down: the gesture is a pinch — whatever the first finger
+  // started (pan, rectangle, polygon vertex) is dropped.
+  function startPinch() {
+    const [a, b] = [...pointersRef.current.values()];
+    pinchRef.current = {
+      distance: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+      midX: (a[0] + b[0]) / 2,
+      midY: (a[1] + b[1]) / 2,
+      view,
+    };
+    panRef.current = null;
+    setRectStart(null);
+    if (draftBeforeDownRef.current !== undefined) {
+      setDraft(draftBeforeDownRef.current);
+    }
+  }
+
+  function updatePinch() {
+    const pinch = pinchRef.current;
+    const [a, b] = [...pointersRef.current.values()];
+    const distance = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    const midX = (a[0] + b[0]) / 2;
+    const midY = (a[1] + b[1]) / 2;
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(MIN_ZOOM, (pinch.view.zoom * distance) / pinch.distance)
+    );
+    // the content point under the initial midpoint follows the fingers
+    const contentX =
+      (pinch.midX - containerW / 2 - pinch.view.panX) / pinch.view.zoom;
+    const contentY =
+      (pinch.midY - containerH / 2 - pinch.view.panY) / pinch.view.zoom;
+    setView({
+      zoom,
+      panX: midX - containerW / 2 - contentX * zoom,
+      panY: midY - containerH / 2 - contentY * zoom,
+    });
+  }
+
   function handlePointerDown(event) {
     if (!view) return;
+    pointersRef.current.set(event.pointerId, getSvgPoint(event));
+    if (pointersRef.current.size === 2) {
+      startPinch();
+      return;
+    }
+    if (pointersRef.current.size > 2) return;
+    draftBeforeDownRef.current = undefined;
     const isPanButton = event.button === 1 || event.button === 2;
     const point = getContentPoint(event);
     if (!point) return;
@@ -222,6 +283,7 @@ export default function Scene3dZoneEditor({
         commitPolygon(points);
         return;
       }
+      draftBeforeDownRef.current = draft;
       setDraft([...points, point]);
       return;
     }
@@ -233,6 +295,13 @@ export default function Scene3dZoneEditor({
   }
 
   function handlePointerMove(event) {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, getSvgPoint(event));
+    }
+    if (pinchRef.current) {
+      if (pointersRef.current.size >= 2) updatePinch();
+      return;
+    }
     const point = getContentPoint(event);
     if (point) setCursor(point);
     if (panRef.current) {
@@ -246,6 +315,12 @@ export default function Scene3dZoneEditor({
   }
 
   function handlePointerUp(event) {
+    pointersRef.current.delete(event.pointerId);
+    if (pinchRef.current) {
+      // the pinch ends with its last finger: no pan, no draw from the other
+      if (pointersRef.current.size === 0) pinchRef.current = null;
+      return;
+    }
     if (panRef.current) {
       panRef.current = null;
       return;
@@ -294,8 +369,13 @@ export default function Scene3dZoneEditor({
 
   const zoom = view?.zoom ?? 1;
   const strokeW = 1.5 / zoom;
-  const hint =
-    tool === "RECTANGLE"
+  const hint = isMobile
+    ? tool === "RECTANGLE"
+      ? hintRectangleTouchS
+      : tool === "POLYGON"
+        ? hintPolygonTouchS
+        : hintIdleTouchS
+    : tool === "RECTANGLE"
       ? hintRectangleS
       : tool === "POLYGON"
         ? hintPolygonS
@@ -326,6 +406,7 @@ export default function Scene3dZoneEditor({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -437,6 +518,15 @@ export default function Scene3dZoneEditor({
           display: "flex",
           flexDirection: "column",
           gap: 1.5,
+          // phone: across the screen, clear of the dialog close button
+          ...(isMobile && {
+            top: 8,
+            left: 8,
+            right: 56,
+            width: "auto",
+            p: 1,
+            gap: 1,
+          }),
         }}
       >
         <ToggleButtonGroup
@@ -503,6 +593,11 @@ export default function Scene3dZoneEditor({
           value={phi}
           onChange={(_e, next) => setRotation(next)}
         />
+        {isMobile && (
+          <Typography variant="caption" color="text.secondary">
+            {hint}
+          </Typography>
+        )}
       </Paper>
 
       <Typography
@@ -519,6 +614,7 @@ export default function Scene3dZoneEditor({
           borderRadius: 1,
           pointerEvents: "none",
           whiteSpace: "nowrap",
+          ...(isMobile && { display: "none" }),
         }}
       >
         {hint}

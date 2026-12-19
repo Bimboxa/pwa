@@ -2,6 +2,8 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setShowCreateBaseMapSection } from "Features/mapEditor/mapEditorSlice";
 
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+
 import { Box, Button, Typography } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 
@@ -13,6 +15,11 @@ import Add from "@mui/icons-material/Add";
 // Mounted by ThreedBaseMapFileDrop, which owns the "no base map" test (none
 // visible in the scope — the folders hidden for the scope do not count) and
 // the file drop.
+//
+// Phone: no file drop and no keyboard — a compact card (message + full-width
+// button) under the axes gizmo of the top right corner.
+const PHONE_TOP_PX = 136;
+
 export default function ThreedNoBaseMapHint() {
   const dispatch = useDispatch();
 
@@ -24,12 +31,14 @@ export default function ThreedNoBaseMapHint() {
   const blankPageKeyS = "F";
   const blankPageAfterS = "pour partir d'une page blanche";
   const addS = "Ajouter un fond de plan";
+  const phoneS = "Photo, image, PDF ou modèle 3D.";
 
   // data
 
   const showCreateSection = useSelector(
     (s) => s.mapEditor.showCreateBaseMapSection
   );
+  const isMobile = useIsMobile();
 
   // handlers
 
@@ -40,6 +49,45 @@ export default function ThreedNoBaseMapHint() {
   // render
 
   if (showCreateSection) return null;
+
+  if (isMobile) {
+    return (
+      <Box
+        sx={{
+          position: "absolute",
+          top: PHONE_TOP_PX,
+          left: 12,
+          right: 12,
+          zIndex: 2,
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
+          p: 1.5,
+          borderRadius: 2,
+          bgcolor: "background.paper",
+          boxShadow: 2,
+        }}
+      >
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {messageS}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {phoneS}
+          </Typography>
+        </Box>
+        <Button
+          fullWidth
+          variant="contained"
+          color="secondary"
+          startIcon={<Add />}
+          onClick={handleAddClick}
+        >
+          {addS}
+        </Button>
+      </Box>
+    );
+  }
 
   return (
     <Box

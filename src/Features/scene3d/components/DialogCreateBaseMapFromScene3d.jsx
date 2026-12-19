@@ -26,6 +26,7 @@ import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import IconButtonClose from "Features/layout/components/IconButtonClose";
 
 import useUserEmail from "Features/auth/hooks/useUserEmail";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
 import useGlbLayersTargetListing from "Features/glbLayers/hooks/useGlbLayersTargetListing";
 
@@ -232,6 +233,7 @@ export default function DialogCreateBaseMapFromScene3d({
   const axesYawDeg = useSelector((s) => s.threedEditor.axesSettings.yawDeg);
   const activeLayerId = useSelector((s) => s.layers?.activeLayerId);
   const { value: userEmail } = useUserEmail();
+  const isMobile = useIsMobile();
   const createBaseMapFromImage = useCreateBaseMapFromImage();
   const glbLayersListing = useGlbLayersTargetListing();
   const isReload = Boolean(reloadBaseMap);
@@ -1014,6 +1016,7 @@ export default function DialogCreateBaseMapFromScene3d({
     <Paper
       sx={{
         width: 460,
+        maxWidth: "calc(100vw - 16px)",
         p: 2,
         display: "flex",
         flexDirection: "column",
@@ -1163,6 +1166,7 @@ export default function DialogCreateBaseMapFromScene3d({
     <Paper
       sx={{
         width: 420,
+        maxWidth: "calc(100vw - 16px)",
         p: 2,
         display: "flex",
         flexDirection: "column",
@@ -1185,7 +1189,7 @@ export default function DialogCreateBaseMapFromScene3d({
   // point cloud: the preview of the sample is being rebuilt (axis / image
   // mode change)
   const pointPreviewPanel = (
-    <Paper sx={{ p: 2, width: 360 }}>
+    <Paper sx={{ p: 2, width: 360, maxWidth: "calc(100vw - 16px)" }}>
       <Typography variant="body2" sx={{ mb: 1 }}>
         {errorMessage ?? "Projection de l’aperçu du nuage…"}
       </Typography>
@@ -1212,6 +1216,7 @@ export default function DialogCreateBaseMapFromScene3d({
           <Box sx={{ position: "absolute", inset: 0 }}>
             <Scene3dZoneEditor
               key={isPoints ? up : "mesh"}
+              isMobile={isMobile}
               {...zoneEditorProps}
               value={zoneValue}
               onChange={setZoneValue}
@@ -1272,6 +1277,14 @@ export default function DialogCreateBaseMapFromScene3d({
               flexDirection: "column",
               alignItems: "center",
               gap: 1,
+              // phone: the bars span the screen, their content wraps
+              ...(isMobile && {
+                bottom: 8,
+                left: 8,
+                right: 8,
+                transform: "none",
+                alignItems: "stretch",
+              }),
             }}
           >
             {hasGlbLayers && (
@@ -1310,6 +1323,12 @@ export default function DialogCreateBaseMapFromScene3d({
                 gap: 2,
                 px: 2,
                 py: 1,
+                ...(isMobile && {
+                  flexWrap: "wrap",
+                  justifyContent: "space-between",
+                  gap: 1,
+                  px: 1.5,
+                }),
               }}
             >
               {currentZone && (
@@ -1355,6 +1374,8 @@ export default function DialogCreateBaseMapFromScene3d({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.stopPropagation()}
+                // phone: a row of its own, above the size and the button
+                sx={isMobile ? { order: -1, flexBasis: "100%" } : undefined}
               />
               <ButtonGeneric
                 label={createS}
