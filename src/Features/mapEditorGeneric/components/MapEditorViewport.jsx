@@ -16,6 +16,11 @@ const ZOOM_SENSITIVITY = 1.0015;
 const FREEZE_MAP_ZOOM_DURING_GESTURE = true;
 const MAP_ZOOM_FLUSH_DELAY_MS = 150;
 
+// Touch gestures: a finger must travel this far (px) before the gesture is a
+// pan; below, it stays a tap (the browser then emits the compatibility mouse
+// events, handled by the mouse path as a regular click).
+const TOUCH_PAN_THRESHOLD_PX = 6;
+
 const MapEditorViewport = forwardRef(({
     children,
     onWorldMouseMove,
@@ -331,6 +336,145 @@ const MapEditorViewport = forwardRef(({
     };
 
 
+    // --- B'. TOUCH GESTURES (1 finger = pan, 2 fingers = pinch zoom + pan) ---
+    // Only touch pointers are handled here: the mouse keeps the mouse path
+    // above. A tap is left to the browser's compatibility mouse events
+    // (mousemove / mousedown / mouseup), so it reaches onWorldClick and the
+    // parent's mouse handlers exactly like a click. No pointer capture: it
+    // would retarget those compatibility events to the svg and break the hit
+    // detection of the nodes.
+    const touchRef = useRef({
+        pointers: new Map(), // pointerId -> { x, y } in client coordinates
+        moved: false,        // the gesture panned or pinched (not a tap)
+        panStart: null,      // { x, y, matrixX, matrixY }
+        pinchStart: null,    // { distance, centerX, centerY, matrix }
+    });
+
+    const getPinchState = () => {
+        const [a, b] = [...touchRef.current.pointers.values()];
+        const rect = svgRef.current.getBoundingClientRect();
+        return {
+            distance: Math.hypot(a.x - b.x, a.y - b.y),
+            centerX: (a.x + b.x) / 2 - rect.left,
+            centerY: (a.y + b.y) / 2 - rect.top,
+        };
+    };
+
+    const startTouchPan = () => {
+        const [pointer] = [...touchRef.current.pointers.values()];
+        touchRef.current.pinchStart = null;
+        touchRef.current.panStart = {
+            x: pointer.x,
+            y: pointer.y,
+            matrixX: cameraMatrix.current.x,
+            matrixY: cameraMatrix.current.y,
+        };
+    };
+
+    const handleWindowPointerMove = (e) => {
+        const touch = touchRef.current;
+        if (!touch.pointers.has(e.pointerId)) return;
+        touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (touch.pointers.size >= 2 && touch.pinchStart) {
+            const start = touch.pinchStart;
+            const { distance, centerX, centerY } = getPinchState();
+            if (!(start.distance > 0) || !(distance > 0)) return;
+            const scaleFactor = distance / start.distance;
+            // The world point under the initial pinch center follows the
+            // current center: zoom and two-finger pan in a single gesture.
+            cameraMatrix.current = {
+                k: start.matrix.k * scaleFactor,
+                x: centerX - (start.centerX - start.matrix.x) * scaleFactor,
+                y: centerY - (start.centerY - start.matrix.y) * scaleFactor,
+            };
+            scheduleUpdateTransform();
+            return;
+        }
+
+        if (touch.pointers.size === 1 && touch.panStart) {
+            const dx = e.clientX - touch.panStart.x;
+            const dy = e.clientY - touch.panStart.y;
+            if (!touch.moved) {
+                if (Math.hypot(dx, dy) < TOUCH_PAN_THRESHOLD_PX) return;
+                touch.moved = true;
+            }
+            cameraMatrix.current.x = touch.panStart.matrixX + dx;
+            cameraMatrix.current.y = touch.panStart.matrixY + dy;
+            scheduleUpdateTransform();
+            if (onWorldMouseMove) {
+                onWorldMouseMove({
+                    worldPos: _screenToWorld(e.clientX, e.clientY),
+                    viewportPos: _screenToViewport(e.clientX, e.clientY),
+                    event: e,
+                    isPanning: true,
+                });
+            }
+        }
+    };
+
+    const handleWindowPointerEnd = (e) => {
+        const touch = touchRef.current;
+        if (!touch.pointers.delete(e.pointerId)) return;
+
+        if (touch.pointers.size === 1) {
+            // one finger lifted after a pinch: the other one keeps panning
+            startTouchPan();
+        } else if (touch.pointers.size === 0) {
+            window.removeEventListener('pointermove', handleWindowPointerMove);
+            window.removeEventListener('pointerup', handleWindowPointerEnd);
+            window.removeEventListener('pointercancel', handleWindowPointerEnd);
+            touch.panStart = null;
+            touch.pinchStart = null;
+        }
+    };
+
+    const handlePointerDown = (e) => {
+        if (e.pointerType !== 'touch') return;
+        const touch = touchRef.current;
+
+        if (touch.pointers.size === 0) {
+            if (shouldDisablePan && shouldDisablePan(e)) return;
+            touch.moved = false;
+            window.addEventListener('pointermove', handleWindowPointerMove);
+            window.addEventListener('pointerup', handleWindowPointerEnd);
+            window.addEventListener('pointercancel', handleWindowPointerEnd);
+        }
+        // a 3rd finger is ignored
+        if (touch.pointers.size >= 2) return;
+
+        touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (touch.pointers.size === 1) {
+            startTouchPan();
+        } else {
+            touch.moved = true;
+            touch.panStart = null;
+            touch.pinchStart = {
+                ...getPinchState(),
+                matrix: { ...cameraMatrix.current },
+            };
+        }
+    };
+
+    // After a pan / pinch, cancel the compatibility mouse events (and the
+    // click) the browser may still emit when the finger barely moved.
+    useEffect(() => {
+        const svg = svgRef.current;
+        if (!svg) return;
+        const handleTouchEnd = (e) => {
+            if (touchRef.current.moved && e.cancelable) e.preventDefault();
+        };
+        svg.addEventListener('touchend', handleTouchEnd, { passive: false });
+        return () => {
+            svg.removeEventListener('touchend', handleTouchEnd);
+            window.removeEventListener('pointermove', handleWindowPointerMove);
+            window.removeEventListener('pointerup', handleWindowPointerEnd);
+            window.removeEventListener('pointercancel', handleWindowPointerEnd);
+        };
+    }, []);
+
+
     // --- C. GESTION DU HOVER ---
     const handleMouseMove = (e) => {
         // Si on est en train de déplacer la caméra, on ignore le calcul de hover (optimisation)
@@ -355,6 +499,7 @@ const MapEditorViewport = forwardRef(({
                 height="100%"
                 onMouseMove={handleMouseMove} // Hover (calcul coordonnées)
                 onMouseDown={handleMouseDown} // Début interaction (Pan ou Clic)
+                onPointerDown={handlePointerDown} // Touch gestures (pan / pinch)
                 style={{
                     cursor: dragRef.current.isPanning ? 'grabbing' : 'default',
                     touchAction: 'none' // Empêche le zoom/scroll natif sur tactile
