@@ -1,33 +1,41 @@
 import { useState, useEffect } from "react";
 
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
+import useVisualViewportRect from "Features/layout/hooks/useVisualViewportRect";
+
 import {
   Box,
   Typography,
   TextField,
   Button,
-  Paper,
+  Dialog,
   IconButton,
-  Tooltip,
+  CircularProgress,
   ToggleButtonGroup,
   ToggleButton,
 } from "@mui/material";
 import {
   Architecture as ScaleIcon,
-  Close as ClearIcon,
+  CheckCircle as DoneIcon,
+  Close as CloseIcon,
+  Transform as RectifyIcon,
 } from "@mui/icons-material";
 
-import DialogGeneric from "Features/layout/components/DialogGeneric";
-import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import ImageZoomPanPicker from "Features/images/components/ImageZoomPanPicker";
+
+import computeImageRectification from "Features/imageRectification/utils/computeImageRectification";
+import bakeRectifiedImage from "Features/imageRectification/utils/bakeRectifiedImage";
 
 import theme from "Styles/theme";
 
 // below this distance (image px), the 2 points cannot define a scale
 const MIN_DISTANCE_PX = 2;
 // same color as the editor's scale tool (ButtonEditScaleVariantFirst + its
-// MEASURE stroke), shared by the segment drawn on the image and the scale
-// panel to tie the input to the measured line
-const SCALE_COLOR = theme.palette.secondary.main;
+// MEASURE stroke), shared by the shapes drawn on the image
+const TOOL_COLOR = theme.palette.secondary.main;
+// initial rectification quad: this share of the image is left on each side
+const QUAD_INSET = 0.25;
 
 function getNameFromFile(file) {
   const fileName = file?.name ?? "";
@@ -35,15 +43,61 @@ function getNameFromFile(file) {
   return lastDotIndex > 0 ? fileName.substring(0, lastDotIndex) : fileName;
 }
 
+function getDefaultQuad({ width, height }) {
+  const x0 = width * QUAD_INSET;
+  const x1 = width * (1 - QUAD_INSET);
+  const y0 = height * QUAD_INSET;
+  const y1 = height * (1 - QUAD_INSET);
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
+}
+
+// Tool entry of the bottom panel: icon + label, a green check once done.
+function ButtonTool({ icon, label, done, onClick }) {
+  return (
+    <Button
+      onClick={onClick}
+      variant="outlined"
+      color="secondary"
+      startIcon={done ? <DoneIcon color="success" /> : icon}
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 44,
+        borderRadius: 99,
+        bgcolor: "background.paper",
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
 /**
- * Creation dialog of a base map from an image: name, 3D plane orientation
- * and optional scale (2 points picked on the image + their real distance).
+ * Creation dialog of a base map from an image / a photo: name, 3D plane
+ * orientation, and two optional tools working on the image:
+ * - « Redresser »: the 4 corners of a quad are placed on a real rectangle of
+ *   the photographed surface (its edges are the vanishing lines); the photo
+ *   is warped so that this surface is seen from the front
+ *   (Features/imageRectification). The base map is then created from the
+ *   rectified image;
+ * - « Échelle »: 2 points picked on the image + their real distance.
+ *
+ * One tool at a time, driven from the bottom panel (thumb reach on a phone,
+ * where the dialog is full screen and follows the on-screen keyboard; the
+ * panel sits on the right of the image when the phone is in landscape).
  *
  * Mount it only while a file is selected: its state is initialized from the
  * file and the listing.
  *
- * onCreate({ name, orientation, meterByPx }) — meterByPx is null when no
- * scale was defined.
+ * onCreate({ name, orientation, meterByPx, file }) — meterByPx is null when
+ * no scale was defined, file is the rectified image (undefined when the
+ * photo was not rectified: the selected file is used as is).
  */
 export default function DialogCreateBaseMapFromImage({
   file,
@@ -57,31 +111,64 @@ export default function DialogCreateBaseMapFromImage({
   const createS = "Créer le fond de plan";
   const horizontalS = "Horizontal";
   const verticalS = "Vertical";
-  const setScaleS = "Mettre à l'échelle";
-  const scaleHintS = "Optionnel : cliquez 2 points et saisissez leur distance";
-  const firstPointS = "Cliquez le 1er point sur l'image";
-  const secondPointS = "Cliquez le 2e point sur l'image";
+  const closeS = "Fermer";
+  const cancelS = "Annuler";
+  const okS = "OK";
+  const rectifyS = "Redresser";
+  const rectifiedS = "Redressée";
+  const applyRectifyS = "Redresser la photo";
+  const rectifyHintS =
+    "Placez les 4 coins sur un rectangle réel de la surface : carrelage, porte, pan de mur…";
+  const rectifyErrorS =
+    "Redressement impossible : les 4 coins doivent former un quadrilatère.";
+  const resetRectifyS = "Photo d'origine";
+  const scaleS = "Échelle";
+  const firstPointS = "Touchez le 1er point d'une longueur connue";
+  const secondPointS = "Touchez le 2e point";
   const distanceLabelS = "Distance (m)";
   const enterDistanceS = "Saisissez la distance entre les 2 points";
   const tooCloseS = "Les deux points sont trop proches";
   const scaleDefinedS = "Échelle définie";
-  const clearScaleS = "Effacer la cote";
+  const clearScaleS = "Effacer";
+
+  // data
+
+  const isMobile = useIsMobile();
+  // phone held in landscape: the height is scarce, the panel moves to the
+  // right of the image
+  const sidePanel = useIsLandscape() && isMobile;
+  const viewportRect = useVisualViewportRect(isMobile);
 
   // state
 
-  const [url, setUrl] = useState(null);
+  const [sourceUrl, setSourceUrl] = useState(null);
+  const [sourceSize, setSourceSize] = useState(null);
   const [name, setName] = useState(() => getNameFromFile(file));
   // 3D plane orientation (floor / wall)
   const [orientation, setOrientation] = useState(
     listing?.verticalBaseMaps ? "VERTICAL" : "HORIZONTAL"
   );
-  const [picking, setPicking] = useState(false);
-  // image px (natural size)
+  // null | "RECTIFY" | "SCALE"
+  const [tool, setTool] = useState(null);
+  // rectification quad, px of the source image
+  const [quad, setQuad] = useState(null);
+  // { file, url } of the rectified image
+  const [rectified, setRectified] = useState(null);
+  const [rectifying, setRectifying] = useState(false);
+  const [rectifyError, setRectifyError] = useState(false);
+  // scale points, px of the displayed image (rectified when it is)
   const [points, setPoints] = useState([]);
   const [distance, setDistance] = useState("");
   const [creating, setCreating] = useState(false);
 
   // helpers
+
+  const isRectifyTool = tool === "RECTIFY";
+  const isScaleTool = tool === "SCALE";
+  // the quad is drawn on the photo as shot
+  const displayedUrl = isRectifyTool
+    ? sourceUrl
+    : (rectified?.url ?? sourceUrl);
 
   const distancePx =
     points.length === 2
@@ -93,26 +180,29 @@ export default function DialogCreateBaseMapFromImage({
     distancePx !== null && !isTooClose && distanceM > 0
       ? distanceM / distancePx
       : null;
+  const showDistanceField = points.length === 2 && !isTooClose;
 
-  const showDistanceField = picking && points.length === 2 && !isTooClose;
-
-  let scaleHelper = null;
-  if (picking) {
-    if (points.length === 0) scaleHelper = firstPointS;
-    else if (points.length === 1) scaleHelper = secondPointS;
-    else if (isTooClose) scaleHelper = tooCloseS;
-    else if (meterByPx) scaleHelper = scaleDefinedS;
-    else scaleHelper = enterDistanceS;
-  }
+  let scaleHelper = enterDistanceS;
+  if (points.length === 0) scaleHelper = firstPointS;
+  else if (points.length === 1) scaleHelper = secondPointS;
+  else if (isTooClose) scaleHelper = tooCloseS;
+  else if (meterByPx) scaleHelper = scaleDefinedS;
 
   // effects
 
   useEffect(() => {
     if (!file) return;
     const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
+    setSourceUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
+
+  useEffect(() => {
+    const url = rectified?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [rectified]);
 
   // handlers
 
@@ -120,22 +210,81 @@ export default function DialogCreateBaseMapFromImage({
     if (value) setOrientation(value);
   }
 
+  function handleImageSizeChange(size) {
+    // the source image is the one displayed while rectifying, or before any
+    // rectification
+    if (isRectifyTool || !rectified) setSourceSize(size);
+  }
+
+  function clearScale() {
+    setPoints([]);
+    setDistance("");
+  }
+
   function handlePointsChange(nextPoints) {
     setPoints(nextPoints);
     if (nextPoints.length < 2) setDistance("");
   }
 
-  function handleClearScale() {
-    setPicking(false);
-    setPoints([]);
-    setDistance("");
+  function handleOpenRectify() {
+    if (!sourceSize) return;
+    if (!quad) setQuad(getDefaultQuad(sourceSize));
+    setRectifyError(false);
+    setTool("RECTIFY");
+  }
+
+  async function handleApplyRectify() {
+    if (rectifying) return;
+    const rectification = computeImageRectification({
+      quad,
+      imageSize: sourceSize,
+    });
+    if (!rectification) {
+      setRectifyError(true);
+      return;
+    }
+    setRectifying(true);
+    try {
+      // let the spinner paint before the (synchronous) pixel loop
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const baked = await bakeRectifiedImage({
+        imageUrl: sourceUrl,
+        rectification,
+        fileName: `${getNameFromFile(file) || "image"}.jpg`,
+      });
+      if (!baked) {
+        setRectifyError(true);
+        return;
+      }
+      setRectified({ file: baked.file, url: URL.createObjectURL(baked.file) });
+      // the scale points were picked on another image
+      clearScale();
+      setTool(null);
+    } catch (error) {
+      console.error("[DialogCreateBaseMapFromImage] rectification", error);
+      setRectifyError(true);
+    } finally {
+      setRectifying(false);
+    }
+  }
+
+  function handleResetRectify() {
+    setRectified(null);
+    setQuad(null);
+    clearScale();
+    setTool(null);
   }
 
   async function handleCreate() {
     if (!name || creating) return;
     setCreating(true);
     try {
-      await onCreate?.({ name, orientation, meterByPx });
+      await onCreate?.({
+        name,
+        orientation,
+        meterByPx,
+        file: rectified?.file,
+      });
     } finally {
       setCreating(false);
     }
@@ -143,124 +292,293 @@ export default function DialogCreateBaseMapFromImage({
 
   // render
 
+  const hintSx = { color: "text.secondary", lineHeight: 1.35 };
+  const fieldSx = {
+    "& .MuiOutlinedInput-root": { borderRadius: 2 },
+    // 16px inputs on a phone: iOS zooms the page on the focus of a smaller one
+    ...(isMobile && { "& .MuiInputBase-input": { fontSize: 16 } }),
+  };
+  const actionSx = { minHeight: 44, borderRadius: 99, px: 2.5 };
+
   return (
-    <DialogGeneric open={Boolean(file)} onClose={onClose} vw={70} vh={80}>
+    <Dialog
+      open={Boolean(file)}
+      onClose={onClose}
+      fullScreen={isMobile}
+      maxWidth={false}
+      slotProps={{
+        paper: {
+          sx: {
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            ...(isMobile
+              ? viewportRect && {
+                  position: "fixed",
+                  top: viewportRect.top,
+                  left: 0,
+                  height: viewportRect.height,
+                  maxHeight: "none",
+                }
+              : { width: "70vw", height: "80vh", borderRadius: 4 }),
+          },
+        },
+      }}
+    >
+      {/* header: close + name */}
       <Box
         sx={{
-          p: 1,
           display: "flex",
           alignItems: "center",
           gap: 1,
+          pl: 0.5,
+          pr: 1.5,
+          py: 1,
+          pt: isMobile ? "calc(8px + env(safe-area-inset-top))" : 1,
+          flexShrink: 0,
+          borderBottom: "1px solid",
+          borderColor: "divider",
         }}
       >
+        <IconButton
+          onClick={onClose}
+          aria-label={closeS}
+          sx={{ width: 44, height: 44 }}
+        >
+          <CloseIcon />
+        </IconButton>
         <TextField
           placeholder={namePlaceholderS}
           value={name}
           onChange={(e) => setName(e.target.value)}
           size="small"
-          sx={{ flex: 1, minWidth: 160 }}
-        />
-        <ToggleButtonGroup
-          value={orientation}
-          exclusive
-          onChange={handleOrientationChange}
-          size="small"
-          sx={{ flexShrink: 0 }}
-        >
-          <ToggleButton value="HORIZONTAL">
-            <Typography variant="body2">{horizontalS}</Typography>
-          </ToggleButton>
-          <ToggleButton value="VERTICAL">
-            <Typography variant="body2">{verticalS}</Typography>
-          </ToggleButton>
-        </ToggleButtonGroup>
-        <ButtonGeneric
-          label={createS}
-          onClick={handleCreate}
-          variant="contained"
-          color="secondary"
-          disabled={!name || creating}
-          sx={{ flexShrink: 0 }}
+          sx={{ flex: 1, minWidth: 0, ...fieldSx }}
         />
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>
-        <ImageZoomPanPicker
-          url={url}
-          picking={picking}
-          points={points}
-          onPointsChange={handlePointsChange}
-          markerColor={SCALE_COLOR}
-        />
-
-        {/* Scale definition, floating over the image */}
-        {!picking && (
-          <Tooltip title={scaleHintS}>
-            <Button
-              variant="contained"
-              color="secondary"
-              startIcon={<ScaleIcon />}
-              onClick={() => setPicking(true)}
-              sx={{ position: "absolute", left: 8, bottom: 8 }}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: sidePanel ? "row" : "column",
+        }}
+      >
+        {/* image */}
+        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, position: "relative" }}>
+          <ImageZoomPanPicker
+            url={displayedUrl}
+            picking={isScaleTool}
+            points={isScaleTool || meterByPx ? points : []}
+            onPointsChange={handlePointsChange}
+            quad={isRectifyTool ? quad : null}
+            onQuadChange={setQuad}
+            markerColor={TOOL_COLOR}
+            onImageSizeChange={handleImageSizeChange}
+          />
+          {rectifying && (
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                bgcolor: "rgba(255, 255, 255, 0.6)",
+              }}
             >
-              {setScaleS}
-            </Button>
-          </Tooltip>
-        )}
-        {picking && (
-          <Paper
-            elevation={3}
-            sx={{
-              position: "absolute",
-              left: 8,
-              bottom: 8,
-              p: 1,
-              display: "flex",
-              flexDirection: "column",
-              gap: 0.5,
-              border: `2px solid ${SCALE_COLOR}`,
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              {showDistanceField ? (
-                <TextField
-                  label={distanceLabelS}
-                  value={distance}
-                  onChange={(e) => setDistance(e.target.value)}
-                  size="small"
-                  autoFocus
-                  sx={{
-                    width: 140,
-                    "& .MuiInputLabel-root, & .MuiInputLabel-root.Mui-focused":
-                      { color: SCALE_COLOR },
-                    "& .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline, & .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline":
-                      { borderColor: SCALE_COLOR },
-                  }}
-                  slotProps={{ htmlInput: { inputMode: "decimal" } }}
-                />
-              ) : (
-                <Typography variant="body2" noWrap sx={{ color: SCALE_COLOR }}>
-                  {scaleHelper}
-                </Typography>
-              )}
-              <Tooltip title={clearScaleS}>
-                <IconButton size="small" onClick={handleClearScale}>
-                  <ClearIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
+              <CircularProgress color="secondary" />
             </Box>
-            {showDistanceField && (
+          )}
+        </Box>
+
+        {/* bottom panel: the tools, or the controls of the active tool */}
+        <Box
+          sx={{
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 1.5,
+            px: 2,
+            pt: 1.5,
+            pb: isMobile ? "calc(12px + env(safe-area-inset-bottom))" : 2,
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            ...(sidePanel
+              ? {
+                  width: 300,
+                  justifyContent: "center",
+                  overflowY: "auto",
+                  borderLeft: "1px solid",
+                  borderLeftColor: "divider",
+                  pr: "calc(16px + env(safe-area-inset-right))",
+                }
+              : { borderTop: "1px solid", borderTopColor: "divider" }),
+          }}
+        >
+          {isRectifyTool && (
+            <>
               <Typography
-                variant="caption"
-                noWrap
-                color={meterByPx ? "success.main" : "text.secondary"}
+                variant="body2"
+                sx={rectifyError ? { color: "error.main" } : hintSx}
+              >
+                {rectifyError ? rectifyErrorS : rectifyHintS}
+              </Typography>
+              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                {rectified && (
+                  <Button
+                    onClick={handleResetRectify}
+                    color="inherit"
+                    disabled={rectifying}
+                    sx={actionSx}
+                  >
+                    {resetRectifyS}
+                  </Button>
+                )}
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  onClick={() => setTool(null)}
+                  color="inherit"
+                  disabled={rectifying}
+                  sx={actionSx}
+                >
+                  {cancelS}
+                </Button>
+                <Button
+                  onClick={handleApplyRectify}
+                  variant="contained"
+                  color="secondary"
+                  disableElevation
+                  disabled={rectifying}
+                  sx={actionSx}
+                >
+                  {applyRectifyS}
+                </Button>
+              </Box>
+            </>
+          )}
+
+          {isScaleTool && (
+            <>
+              <Typography
+                variant="body2"
+                sx={meterByPx ? { color: "success.main" } : hintSx}
               >
                 {scaleHelper}
               </Typography>
-            )}
-          </Paper>
-        )}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  flexWrap: "wrap",
+                }}
+              >
+                {showDistanceField && (
+                  <TextField
+                    label={distanceLabelS}
+                    value={distance}
+                    onChange={(e) => setDistance(e.target.value)}
+                    size="small"
+                    autoFocus
+                    sx={{ width: 150, ...fieldSx }}
+                    slotProps={{ htmlInput: { inputMode: "decimal" } }}
+                  />
+                )}
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  onClick={() => {
+                    clearScale();
+                    setTool(null);
+                  }}
+                  color="inherit"
+                  sx={actionSx}
+                >
+                  {points.length > 0 ? clearScaleS : cancelS}
+                </Button>
+                <Button
+                  onClick={() => {
+                    if (!meterByPx) clearScale();
+                    setTool(null);
+                  }}
+                  variant="contained"
+                  color="secondary"
+                  disableElevation
+                  disabled={points.length > 0 && !meterByPx}
+                  sx={actionSx}
+                >
+                  {okS}
+                </Button>
+              </Box>
+            </>
+          )}
+
+          {!tool && (
+            <>
+              <Box sx={{ display: "flex", gap: 1 }}>
+                <ButtonTool
+                  icon={<RectifyIcon />}
+                  label={rectified ? rectifiedS : rectifyS}
+                  done={Boolean(rectified)}
+                  onClick={handleOpenRectify}
+                />
+                <ButtonTool
+                  icon={<ScaleIcon />}
+                  label={scaleS}
+                  done={Boolean(meterByPx)}
+                  onClick={() => setTool("SCALE")}
+                />
+              </Box>
+              <Box
+                sx={{
+                  display: "flex",
+                  gap: 1,
+                  flexDirection: isMobile ? "column" : "row",
+                  alignItems: isMobile ? "stretch" : "center",
+                }}
+              >
+                <ToggleButtonGroup
+                  value={orientation}
+                  exclusive
+                  onChange={handleOrientationChange}
+                  size="small"
+                  fullWidth={isMobile}
+                  sx={{ flexShrink: 0 }}
+                >
+                  <ToggleButton
+                    value="HORIZONTAL"
+                    sx={{ minHeight: 40, px: 2 }}
+                  >
+                    <Typography variant="body2">{horizontalS}</Typography>
+                  </ToggleButton>
+                  <ToggleButton value="VERTICAL" sx={{ minHeight: 40, px: 2 }}>
+                    <Typography variant="body2">{verticalS}</Typography>
+                  </ToggleButton>
+                </ToggleButtonGroup>
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  onClick={handleCreate}
+                  variant="contained"
+                  color="secondary"
+                  disableElevation
+                  disabled={!name || creating}
+                  sx={{
+                    ...actionSx,
+                    minHeight: 48,
+                    minWidth: sidePanel ? 0 : 220,
+                  }}
+                >
+                  {creating ? (
+                    <CircularProgress size={18} color="inherit" />
+                  ) : (
+                    createS
+                  )}
+                </Button>
+              </Box>
+            </>
+          )}
+        </Box>
       </Box>
-    </DialogGeneric>
+    </Dialog>
   );
 }

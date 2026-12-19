@@ -13,22 +13,34 @@ import {
 const CLICK_THRESHOLD = 4;
 const INITIAL_VIEWPORT = { zoom: 1, x: 0, y: 0 };
 const DEFAULT_MARKER_COLOR = "#ff3d00";
+// grab radius of a handle (px): larger under a finger than under a mouse
+const HANDLE_RADIUS_TOUCH = 30;
+const HANDLE_RADIUS_MOUSE = 12;
+// loupe shown while a handle is dragged (the finger hides it)
+const LOUPE_SIZE = 116;
+const LOUPE_ZOOM = 2.5;
 
 /**
- * Image viewer with wheel zoom (anchored on the cursor), drag pan and an
- * optional point picker.
+ * Image viewer with zoom (wheel anchored on the cursor, two-finger pinch),
+ * drag pan, an optional point picker and an optional quadrilateral.
  *
  * `points` are expressed in image pixels (natural size of the image).
  * While `picking`, a click adds a point; a click with 2 points already set
- * starts a new pair.
+ * starts a new pair. The points can be dragged to adjust them.
+ *
+ * `quad` (4 image px points: top-left, top-right, bottom-right, bottom-left)
+ * shows a quadrilateral whose corners are dragged (onQuadChange).
  */
 export default function ImageZoomPanPicker({
   url,
   picking = false,
   points = [],
   onPointsChange,
+  quad = null,
+  onQuadChange,
   // color of the picked points and of the segment between them
   markerColor = DEFAULT_MARKER_COLOR,
+  onImageSizeChange,
 }) {
   // strings
 
@@ -41,10 +53,15 @@ export default function ImageZoomPanPicker({
   const [viewport, setViewport] = useState(INITIAL_VIEWPORT);
   const [cursor, setCursor] = useState(null);
   const [panning, setPanning] = useState(false);
+  // image px position of the handle being dragged (loupe)
+  const [draggedPoint, setDraggedPoint] = useState(null);
 
   const containerRef = useRef(null);
   const sizeRef = useRef(null);
   const dragRef = useRef(null);
+  // pointerId -> local point, for the two-finger pinch
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
 
   // helpers
 
@@ -63,8 +80,46 @@ export default function ImageZoomPanPicker({
     };
   }
 
+  function clampToImage(point) {
+    return {
+      x: Math.min(Math.max(point.x, 0), imageSize.width),
+      y: Math.min(Math.max(point.y, 0), imageSize.height),
+    };
+  }
+
   const previewPoints = transform ? points.map(toPreview) : [];
+  const previewQuad = transform && quad ? quad.map(toPreview) : null;
   const showRubberBand = picking && previewPoints.length === 1 && cursor;
+
+  // Handle under the pointer: a quad corner, or a picked point.
+  function findHandle(localPoint, pointerType) {
+    const radius =
+      pointerType === "mouse" ? HANDLE_RADIUS_MOUSE : HANDLE_RADIUS_TOUCH;
+    let best = null;
+    const test = (kind, index, point) => {
+      const distance = Math.hypot(
+        point.x - localPoint.x,
+        point.y - localPoint.y
+      );
+      if (distance > radius) return;
+      if (!best || distance < best.distance) {
+        best = { kind, index, distance, point };
+      }
+    };
+    previewQuad?.forEach((point, index) => test("QUAD", index, point));
+    if (picking) {
+      previewPoints.forEach((point, index) => test("POINT", index, point));
+    }
+    return best;
+  }
+
+  function getPinchState() {
+    const [a, b] = [...pointersRef.current.values()];
+    return {
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    };
+  }
 
   // effects
 
@@ -104,25 +159,68 @@ export default function ImageZoomPanPicker({
   // handlers
 
   function handleImageLoad(e) {
-    setImageSize({
+    const nextSize = {
       width: e.target.naturalWidth,
       height: e.target.naturalHeight,
-    });
+    };
+    setImageSize(nextSize);
+    onImageSizeChange?.(nextSize);
   }
 
   function handlePointerDown(e) {
-    if (e.button !== 0) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    const point = getLocalPoint(e);
+    pointersRef.current.set(e.pointerId, point);
+
+    // second finger: the gesture becomes a pinch (zoom + pan)
+    if (pointersRef.current.size === 2) {
+      dragRef.current = null;
+      setDraggedPoint(null);
+      pinchRef.current = { ...getPinchState(), viewport };
+      setPanning(true);
+      return;
+    }
+    if (pointersRef.current.size > 2) return;
+
+    const handle = transform ? findHandle(point, e.pointerType) : null;
     dragRef.current = {
-      start: getLocalPoint(e),
+      start: point,
       viewport,
       moved: false,
+      handle,
+      // the handle keeps its offset to the pointer
+      offset: handle
+        ? { x: handle.point.x - point.x, y: handle.point.y - point.y }
+        : null,
     };
   }
 
   function handlePointerMove(e) {
     const point = getLocalPoint(e);
-    setCursor(point);
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, point);
+    }
+    if (e.pointerType === "mouse") setCursor(point);
+
+    const pinch = pinchRef.current;
+    if (pinch) {
+      if (pointersRef.current.size < 2 || !sizeRef.current) return;
+      const { distance, center } = getPinchState();
+      if (!(pinch.distance > 0) || !(distance > 0)) return;
+      const zoomed = zoomPreviewAt(
+        pinch.viewport,
+        distance / pinch.distance,
+        pinch.center,
+        sizeRef.current
+      );
+      setViewport({
+        ...zoomed,
+        x: zoomed.x + center.x - pinch.center.x,
+        y: zoomed.y + center.y - pinch.center.y,
+      });
+      return;
+    }
 
     const drag = dragRef.current;
     if (!drag) return;
@@ -130,6 +228,29 @@ export default function ImageZoomPanPicker({
     const dy = point.y - drag.start.y;
     if (!drag.moved && Math.hypot(dx, dy) < CLICK_THRESHOLD) return;
     drag.moved = true;
+
+    if (drag.handle && transform) {
+      const imagePoint = clampToImage(
+        previewToImage(
+          { x: point.x + drag.offset.x, y: point.y + drag.offset.y },
+          transform
+        )
+      );
+      setDraggedPoint(imagePoint);
+      if (drag.handle.kind === "QUAD") {
+        onQuadChange?.(
+          quad.map((p, index) => (index === drag.handle.index ? imagePoint : p))
+        );
+      } else {
+        onPointsChange?.(
+          points.map((p, index) =>
+            index === drag.handle.index ? imagePoint : p
+          )
+        );
+      }
+      return;
+    }
+
     setPanning(true);
     setViewport({
       ...drag.viewport,
@@ -139,10 +260,23 @@ export default function ImageZoomPanPicker({
   }
 
   function handlePointerUp(e) {
+    const wasPinching = Boolean(pinchRef.current);
+    pointersRef.current.delete(e.pointerId);
+    if (wasPinching) {
+      // the pinch ends with its first lifted finger, never a click
+      if (pointersRef.current.size === 0) {
+        pinchRef.current = null;
+        setPanning(false);
+      }
+      return;
+    }
+
     const drag = dragRef.current;
     dragRef.current = null;
     setPanning(false);
-    if (!drag || drag.moved || !picking || !transform) return;
+    setDraggedPoint(null);
+    if (!drag || drag.moved || drag.handle) return;
+    if (e.type === "pointercancel" || !picking || !transform) return;
 
     const point = previewToImage(getLocalPoint(e), transform);
     const isInImage =
@@ -165,12 +299,42 @@ export default function ImageZoomPanPicker({
 
   // render
 
+  function renderHandle(point, key, radius = 6) {
+    return (
+      <g key={key}>
+        <circle
+          cx={point.x}
+          cy={point.y}
+          r={radius}
+          fill="rgba(255, 255, 255, 0.35)"
+          stroke="white"
+          strokeWidth={3}
+        />
+        <circle
+          cx={point.x}
+          cy={point.y}
+          r={radius}
+          fill="none"
+          stroke={markerColor}
+          strokeWidth={1.5}
+        />
+        <circle cx={point.x} cy={point.y} r={1.5} fill={markerColor} />
+      </g>
+    );
+  }
+
+  // the loupe sits in the top corner away from the dragged handle
+  const draggedPreview = draggedPoint && transform && toPreview(draggedPoint);
+  const loupeOnRight = draggedPreview && draggedPreview.x < size.width / 2;
+  const loupeScale = transform ? transform.scale * LOUPE_ZOOM : 1;
+
   return (
     <Box
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       onPointerLeave={handlePointerLeave}
       sx={{
         position: "relative",
@@ -180,6 +344,8 @@ export default function ImageZoomPanPicker({
         bgcolor: "background.default",
         touchAction: "none",
         userSelect: "none",
+        WebkitUserSelect: "none",
+        WebkitTouchCallout: "none",
         cursor: panning ? "grabbing" : picking ? "crosshair" : "grab",
       }}
     >
@@ -216,6 +382,28 @@ export default function ImageZoomPanPicker({
           pointerEvents: "none",
         }}
       >
+        {previewQuad && (
+          <>
+            <polygon
+              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill={markerColor}
+              fillOpacity={0.12}
+              stroke="white"
+              strokeWidth={4}
+              strokeLinejoin="round"
+            />
+            <polygon
+              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill="none"
+              stroke={markerColor}
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+            {previewQuad.map((point, index) =>
+              renderHandle(point, `quad-${index}`, 11)
+            )}
+          </>
+        )}
         {previewPoints.length === 2 && (
           <line
             x1={previewPoints[0].x}
@@ -237,38 +425,66 @@ export default function ImageZoomPanPicker({
             strokeDasharray="6 4"
           />
         )}
-        {previewPoints.map((point, index) => (
-          <g key={index}>
-            <circle
-              cx={point.x}
-              cy={point.y}
-              r={6}
-              fill="none"
-              stroke="white"
-              strokeWidth={3}
-            />
-            <circle
-              cx={point.x}
-              cy={point.y}
-              r={6}
-              fill="none"
-              stroke={markerColor}
-              strokeWidth={1.5}
-            />
-            <circle cx={point.x} cy={point.y} r={1.5} fill={markerColor} />
-          </g>
-        ))}
+        {previewPoints.map((point, index) => renderHandle(point, index))}
       </Box>
+
+      {draggedPreview && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: 8,
+            ...(loupeOnRight ? { right: 8 } : { left: 8 }),
+            width: LOUPE_SIZE,
+            height: LOUPE_SIZE,
+            borderRadius: "50%",
+            border: "3px solid white",
+            boxShadow: 4,
+            overflow: "hidden",
+            pointerEvents: "none",
+            bgcolor: "background.default",
+            backgroundImage: `url(${url})`,
+            backgroundRepeat: "no-repeat",
+            backgroundSize: `${imageSize.width * loupeScale}px ${
+              imageSize.height * loupeScale
+            }px`,
+            backgroundPosition: `${
+              LOUPE_SIZE / 2 - draggedPoint.x * loupeScale
+            }px ${LOUPE_SIZE / 2 - draggedPoint.y * loupeScale}px`,
+            // crosshair on the aimed pixel
+            "&::before, &::after": {
+              content: '""',
+              position: "absolute",
+              bgcolor: markerColor,
+            },
+            "&::before": {
+              left: "50%",
+              top: "25%",
+              width: "1.5px",
+              height: "50%",
+              transform: "translateX(-50%)",
+            },
+            "&::after": {
+              top: "50%",
+              left: "25%",
+              height: "1.5px",
+              width: "50%",
+              transform: "translateY(-50%)",
+            },
+          }}
+        />
+      )}
 
       <Tooltip title={resetS}>
         <IconButton
-          size="small"
           onClick={handleReset}
           onPointerDown={(e) => e.stopPropagation()}
+          aria-label={resetS}
           sx={{
             position: "absolute",
             right: 8,
             bottom: 8,
+            width: 40,
+            height: 40,
             bgcolor: "background.paper",
             boxShadow: 1,
             "&:hover": { bgcolor: "background.paper" },

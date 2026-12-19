@@ -380,9 +380,15 @@ export default function SectionCreateBaseMapFullscreen({
   }
 
   // image flow: name, orientation and optional scale come from the dialog
-  async function handleCreateFromImage({ name, orientation, meterByPx }) {
+  // (file: the rectified photo, when the dialog's « Redresser » was used)
+  async function handleCreateFromImage({
+    name,
+    orientation,
+    meterByPx,
+    file,
+  }) {
     const _entity = await createBaseMapFromImage({
-      file: imageFile,
+      file: file ?? imageFile,
       name,
       listing,
       meterByPx,
