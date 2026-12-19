@@ -288,6 +288,7 @@ import detectColorZones, { pickColorHex } from "Features/smartDetect/utils/detec
 import { readLoupePixels, setColorDetectLoupe } from "Features/smartDetect/utils/colorDetectLoupeStore";
 import { setColorDetectColor, setColorDetectRunning, setColorDetectCandidateCount } from "Features/smartDetect/smartDetectSlice";
 import { HIGHLIGHT_VECTORIZE_MODE, isHighlightStrokeMode } from "Features/mapEditor/constants/highlightVectorizeMode";
+import { isTouchFreehandMode } from "Features/mapEditor/constants/touchFreehandModes";
 import detectRegionBoundary from "Features/smartDetect/utils/detectRegionBoundary";
 import vectorizeHighlightStroke from "Features/smartDetect/utils/vectorizeHighlightStroke";
 import boundaryChainToPolylinePoints from "Features/smartDetect/utils/boundaryChainToPolylinePoints";
@@ -684,6 +685,7 @@ const InteractionLayer = forwardRef(({
   // EDIT / no-mode: preserve joint angles during vertex / segment drags
   // (global padlock shown with the segment-length cotes).
   const anglesLocked = useSelector((s) => s.mapEditor.anglesLocked);
+  const touchFreehandEnabled = useSelector((s) => s.mapEditor.touchFreehandEnabled);
   // No-mode overlay toggle: hovering a segment of the selected annotation
   // drags it (EDIT-like) instead of offering the add-vertex projection.
   const segmentDragEnabled = useSelector((s) => s.mapEditor.segmentDragEnabled);
@@ -11497,6 +11499,7 @@ const InteractionLayer = forwardRef(({
         ref={viewportRef}
         shouldDisablePan={shouldDisablePan}
         touchAimEnabled={!!enabledDrawingMode && !POINTER_CLICK_MODES.includes(enabledDrawingMode)}
+        touchFreehandEnabled={touchFreehandEnabled && isTouchFreehandMode(enabledDrawingMode)}
         onWorldClick={handleWorldClick}
         onWorldMouseMove={handleWorldMouseMove}
         onCameraChange={handleCameraChange}

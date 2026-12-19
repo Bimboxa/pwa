@@ -1,8 +1,10 @@
 // components/MapEditorViewport.jsx
 import { useRef, useImperativeHandle, forwardRef, useCallback, useLayoutEffect, useEffect, useId } from 'react';
+import { useTheme } from '@mui/material/styles';
 import screenToWorld from '../utils/screenToWorld';
 import dispatchSyntheticMouseEvent from '../utils/dispatchSyntheticMouseEvent';
 import TouchLoupe from './TouchLoupe';
+import simplifyPolylineRdp from 'Features/geometry/utils/simplifyPolylineRdp';
 import { MapZoomContext, createMapZoomStore } from '../hooks/useMapZoom';
 import { MapCameraContext, createMapCameraStore } from '../hooks/useMapCamera';
 
@@ -29,6 +31,13 @@ const TOUCH_AIM_OFFSET_PX = 64;
 // A finger is far less precise than a mouse: a touch that lands within this
 // distance of a grab handle (vertex of the selected annotation, snap marker)
 // is moved onto it, and the whole gesture keeps that offset.
+// Freehand stroke: sampling step, vectorization tolerance (Ramer-Douglas-
+// Peucker, screen px), distance under which the end closes on the start, and
+// delay between the replayed clicks.
+const TOUCH_FREEHAND_SAMPLE_PX = 2;
+const TOUCH_FREEHAND_TOLERANCE_PX = 7;
+const TOUCH_FREEHAND_CLOSE_DISTANCE_PX = 24;
+const TOUCH_FREEHAND_CLICK_DELAY_MS = 30;
 const TOUCH_GRAB_RADIUS_PX = 26;
 const TOUCH_GRAB_SELECTOR = '[data-node-type="VERTEX"], [data-snap-type]';
 // Native controls inside the svg (foreignObject inputs, buttons…) keep the
@@ -51,7 +60,12 @@ const MapEditorViewport = forwardRef(({
     // true while a drawing tool is on: a one-finger drag AIMS (offset pointer
     // + loupe) and clicks on release, instead of panning the camera
     touchAimEnabled = false,
+    // true while « Main levée » is on for a point-by-point drawing tool: a
+    // one-finger drag traces a freehand stroke under the finger, vectorized
+    // into clicks (one per kept vertex) when the finger is lifted
+    touchFreehandEnabled = false,
 }, ref) => {
+    const theme = useTheme();
     const svgRef = useRef(null);
     // ids of the groups mirrored by the touch loupe (svg <use>)
     const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -375,6 +389,11 @@ const MapEditorViewport = forwardRef(({
     //                           the pointer is offset ABOVE the finger and
     //                           only hovers; the click happens on release, a
     //                           loupe shows the aimed area
+    //   - drag in FREEHAND    → (touchFreehandEnabled) the finger traces a
+    //                           stroke; on release it is simplified
+    //                           (Ramer-Douglas-Peucker) and each kept vertex
+    //                           is replayed as a click, so the points go
+    //                           through the regular drawing pipeline
     //   - 2 fingers           → pinch zoom + pan, never a click
     // The browser's own compatibility mouse events are cancelled (touchstart
     // preventDefault) so nothing is handled twice. No pointer capture: the
@@ -382,8 +401,13 @@ const MapEditorViewport = forwardRef(({
     // keeps the hit detection of the nodes.
     const touchAimEnabledRef = useRef(touchAimEnabled);
     touchAimEnabledRef.current = touchAimEnabled;
+    const touchFreehandEnabledRef = useRef(touchFreehandEnabled);
+    touchFreehandEnabledRef.current = touchFreehandEnabled;
     const loupeRef = useRef(null);
+    const freehandPathRef = useRef(null);
     const touchRef = useRef({
+        stroke: [],          // FREEHAND: finger positions, client coordinates
+        replaying: false,    // FREEHAND: the vertices are being clicked
         pointers: new Map(), // pointerId -> { x, y } in client coordinates
         mode: null,          // PENDING | MOUSE | AIM | PINCH | PINCH_PAN | DONE
         start: null,         // { x, y } of the first finger (grab offset applied)
@@ -464,6 +488,50 @@ const MapEditorViewport = forwardRef(({
         });
     };
 
+    // Raw freehand stroke, drawn in viewport coordinates over the map.
+    const drawFreehandStroke = (stroke) => {
+        const path = freehandPathRef.current;
+        if (!path) return;
+        const rect = svgRef.current.getBoundingClientRect();
+        path.setAttribute(
+            'points',
+            stroke.map((p) => `${p.x - rect.left},${p.y - rect.top}`).join(' ')
+        );
+    };
+
+    // Vectorizes the stroke and clicks each vertex, one after the other: the
+    // click handler of the editor is async (snapping), hence the delay.
+    const commitFreehandStroke = async () => {
+        const touch = touchRef.current;
+        let vertices = simplifyPolylineRdp(touch.stroke, TOUCH_FREEHAND_TOLERANCE_PX);
+        // a loop back to the start is a closed shape: the last vertex would
+        // duplicate the first one
+        if (vertices.length > 3) {
+            const first = vertices[0];
+            const last = vertices[vertices.length - 1];
+            if (Math.hypot(last.x - first.x, last.y - first.y) < TOUCH_FREEHAND_CLOSE_DISTANCE_PX) {
+                vertices = vertices.slice(0, -1);
+            }
+        }
+        touch.replaying = true;
+        try {
+            for (const { x, y } of vertices) {
+                if (!svgRef.current || !touchFreehandEnabledRef.current) break;
+                emitTouchMove(x, y);
+                const target = getTouchTarget(x, y);
+                dispatchSyntheticMouseEvent('mousedown', { target, x, y, buttons: 1, detail: 1 });
+                dispatchSyntheticMouseEvent('mouseup', { target, x, y, detail: 1 });
+                dispatchSyntheticMouseEvent('click', { target, x, y, detail: 1 });
+                await new Promise((resolve) => setTimeout(resolve, TOUCH_FREEHAND_CLICK_DELAY_MS));
+            }
+        } finally {
+            touch.replaying = false;
+            touch.lastTap = null;
+            touch.stroke = [];
+            drawFreehandStroke([]);
+        }
+    };
+
     const clearLongPress = () => {
         if (touchRef.current.longPressTimeout) {
             clearTimeout(touchRef.current.longPressTimeout);
@@ -527,7 +595,10 @@ const MapEditorViewport = forwardRef(({
             const dy = e.clientY + touch.offset.y - touch.start.y;
             if (Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD_PX) return;
             clearLongPress();
-            if (touchAimEnabledRef.current) {
+            if (touchFreehandEnabledRef.current) {
+                touch.mode = 'FREEHAND';
+                touch.stroke = [{ ...touch.start }];
+            } else if (touchAimEnabledRef.current) {
                 touch.mode = 'AIM';
             } else {
                 touch.mode = 'MOUSE';
@@ -549,6 +620,11 @@ const MapEditorViewport = forwardRef(({
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
             updateLoupe(aim.x, aim.y);
+        } else if (touch.mode === 'FREEHAND') {
+            const previous = touch.stroke[touch.stroke.length - 1];
+            if (Math.hypot(e.clientX - previous.x, e.clientY - previous.y) < TOUCH_FREEHAND_SAMPLE_PX) return;
+            touch.stroke.push({ x: e.clientX, y: e.clientY });
+            drawFreehandStroke(touch.stroke);
         }
     };
 
@@ -587,6 +663,14 @@ const MapEditorViewport = forwardRef(({
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
             emitTouchClick(aim.x, aim.y);
+        } else if (mode === 'FREEHAND') {
+            if (cancelled) {
+                touch.stroke = [];
+                drawFreehandStroke([]);
+            } else {
+                touch.stroke.push({ x: e.clientX, y: e.clientY });
+                commitFreehandStroke();
+            }
         }
     };
 
@@ -594,6 +678,8 @@ const MapEditorViewport = forwardRef(({
         if (e.pointerType !== 'touch') return;
         if (isTouchInteractiveTarget(e.target)) return;
         const touch = touchRef.current;
+        // the vertices of a freehand stroke are being clicked
+        if (touch.replaying) return;
 
         if (touch.pointers.size === 0) {
             touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -632,6 +718,10 @@ const MapEditorViewport = forwardRef(({
                 x: touch.last?.x ?? e.clientX,
                 y: touch.last?.y ?? e.clientY,
             });
+        } else if (touch.mode === 'FREEHAND') {
+            // a second finger drops the stroke: the gesture becomes a pinch
+            touch.stroke = [];
+            drawFreehandStroke([]);
         } else if (touch.mode !== 'PENDING' && touch.mode !== 'AIM' && touch.mode !== 'PINCH_PAN') {
             return;
         }
@@ -694,6 +784,17 @@ const MapEditorViewport = forwardRef(({
                 </g>
 
                 <g id={overlayGroupId}>{staticOverlay}</g>
+
+                {/* raw freehand stroke (touch), viewport coordinates */}
+                <polyline
+                    ref={freehandPathRef}
+                    fill="none"
+                    stroke={theme.palette.secondary.main}
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ pointerEvents: 'none' }}
+                />
             </svg>
             <TouchLoupe
                 ref={loupeRef}

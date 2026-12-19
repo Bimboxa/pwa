@@ -59,6 +59,10 @@ const mapEditorInitialState = {
   // direct-access letter shortcuts to the in-drawing shortcuts once drawing has
   // started (see hasFirstPoint).
   drawingHasFirstPoint: false,
+  // Touch screens, « Main levée » toggle of ToolbarDrawingTouch: a one-finger
+  // drag traces a freehand stroke, vectorized into drawing points on release
+  // (MapEditorViewport), instead of aiming a single point.
+  touchFreehandEnabled: false,
   repairMode: "AUTO", // localized-repair type override: "AUTO" | "L" | "T" | "SMOOTH"
   autoMergeOnCommit: true, // when true, a POLYGON drawn via RECTANGLE tool is auto-merged with overlapping same-template polygons on commit
   autoOffsetsOnCommit: false, // when true, a POLYGON drawn via CLICK tool inherits offsetZ/height + per-point offsetBottom/offsetTop from snapped neighbors so the 3D surface stays continuous
@@ -553,6 +557,9 @@ export const mapEditorSlice = createSlice({
     },
     setDrawingHasFirstPoint: (state, action) => {
       state.drawingHasFirstPoint = action.payload;
+    },
+    setTouchFreehandEnabled: (state, action) => {
+      state.touchFreehandEnabled = Boolean(action.payload);
     },
     setRepairMode: (state, action) => {
       state.repairMode = action.payload;
@@ -1311,6 +1318,7 @@ export const {
   toggleShowMapListingsPanel,
   setEnabledDrawingMode,
   setDrawingHasFirstPoint,
+  setTouchFreehandEnabled,
   setRepairMode,
   setAutoMergeOnCommit,
   setHeightCutOnCommit,
