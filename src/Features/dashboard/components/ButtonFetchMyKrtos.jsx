@@ -5,7 +5,13 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 
 import { PILL_BUTTON_SX } from "../utils/dashboardStyles";
 
-export default function ButtonFetchMyKrtos({ onClick, loading, variant }) {
+export default function ButtonFetchMyKrtos({
+  onClick,
+  loading,
+  variant,
+  // 40px touch target (phone)
+  large = false,
+}) {
   // data
 
   const appConfig = useAppConfig();
@@ -39,7 +45,7 @@ export default function ButtonFetchMyKrtos({ onClick, loading, variant }) {
           ? undefined
           : {
               ...PILL_BUTTON_SX,
-              height: 30,
+              height: large ? 40 : 30,
               whiteSpace: "nowrap",
               flexShrink: 0,
             }

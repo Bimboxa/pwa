@@ -202,11 +202,18 @@ export default function SectionDailyScopes() {
   return (
     <Box sx={{ mt: 6, ...fadeUp(0.35) }}>
       {/* header */}
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1.25,
+        }}
+      >
         <EventAvailable sx={{ color: accentColor, fontSize: 22 }} />
         <Box
           sx={{
-            flex: 1,
+            flex: "1 0 auto",
             minWidth: 0,
             display: "flex",
             alignItems: "center",

@@ -1,19 +1,24 @@
-import {useEffect} from "react";
+import { useEffect } from "react";
 
-import {useDispatch} from "react-redux";
+import { useDispatch } from "react-redux";
 
-import {setDeviceType} from "../layoutSlice";
+import { setDeviceType } from "../layoutSlice";
 
-import {useMediaQuery} from "@mui/material";
-import theme from "Styles/theme";
+import { useMediaQuery } from "@mui/material";
+
+// A phone: a touch screen whose SMALL side is below the "sm" breakpoint. The
+// test holds in portrait and in landscape (a phone in landscape is ~850px
+// wide, a width-only test would switch it back to the desktop layout). A
+// narrow desktop window (mouse) stays "DESKTOP": it gets the compact layout.
+const PHONE_MEDIA_QUERY =
+  "(pointer: coarse) and (max-width: 599.95px), (pointer: coarse) and (max-height: 599.95px)";
 
 export default function useInitDeviceType() {
   const dispatch = useDispatch();
 
-  // Kept so the hook count stays stable across HMR; result intentionally ignored.
-  useMediaQuery(theme.breakpoints.down("sm"));
+  const isPhone = useMediaQuery(PHONE_MEDIA_QUERY, { noSsr: true });
 
   useEffect(() => {
-    dispatch(setDeviceType("DESKTOP"));
-  }, [dispatch]);
+    dispatch(setDeviceType(isPhone ? "MOBILE" : "DESKTOP"));
+  }, [dispatch, isPhone]);
 }

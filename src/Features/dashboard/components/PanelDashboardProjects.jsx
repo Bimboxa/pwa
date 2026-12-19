@@ -5,6 +5,7 @@ import { alpha } from "@mui/material/styles";
 import { Add, TravelExplore, CloudOff } from "@mui/icons-material";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
 
 import SearchBar from "Features/search/components/SearchBar";
 import ToggleProjectType from "Features/projectSelector/components/ToggleProjectType";
@@ -37,6 +38,8 @@ export default function PanelDashboardProjects({
   onFetchMyKrtos,
   myKrtosLoading,
   remoteSearchLoading,
+  // phone in portrait: the panel takes its natural height, the page scrolls
+  stacked = false,
 }) {
   // data
 
@@ -61,6 +64,9 @@ export default function PanelDashboardProjects({
   const noProjectFoundS =
     appConfig?.strings?.scope?.noProjectFound ??
     "Aucun projet trouvé pour cette recherche.";
+
+  // phone: tighter paddings, one control per line, 40px touch targets
+  const isMobile = useIsMobile();
 
   // helpers
 
@@ -105,11 +111,11 @@ export default function PanelDashboardProjects({
   return (
     <Box
       sx={{
-        flex: "1 1 50%",
+        flex: stacked ? "0 0 auto" : "1 1 50%",
         minWidth: 0,
         display: "flex",
         flexDirection: "column",
-        minHeight: 0,
+        minHeight: stacked ? "auto" : 0,
         position: "relative",
       }}
     >
@@ -118,8 +124,8 @@ export default function PanelDashboardProjects({
       <Box
         sx={{
           position: "absolute",
-          top: 16,
-          left: 24,
+          top: isMobile ? 8 : 16,
+          left: isMobile ? 8 : 24,
           zIndex: 1,
           ...fadeUp(0.05),
         }}
@@ -130,15 +136,22 @@ export default function PanelDashboardProjects({
       {/* line 1: search + create (pill style, model 2a) */}
       <Box
         sx={{
-          px: 4,
-          pt: 12,
+          px: isMobile ? 2 : 4,
+          pt: isMobile ? 7 : 12,
           display: "flex",
           alignItems: "center",
+          flexWrap: isMobile ? "wrap" : "nowrap",
           gap: 1.5,
           ...fadeUp(0.05),
         }}
       >
-        <Box sx={{ flex: 1, minWidth: 0, ...PILL_SEARCH_SX }}>
+        <Box
+          sx={{
+            flex: isMobile ? "1 1 100%" : 1,
+            minWidth: 0,
+            ...PILL_SEARCH_SX,
+          }}
+        >
           <SearchBar
             value={searchText}
             onChange={onSearchTextChange}
@@ -188,12 +201,13 @@ export default function PanelDashboardProjects({
       {/* line 2: list header with filters (left) and actions (right) */}
       <Box
         sx={{
-          px: 4,
-          mt: 8,
+          px: isMobile ? 2 : 4,
+          mt: isMobile ? 2 : 8,
           pb: 1.5,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: isMobile ? "flex-start" : "space-between",
+          flexWrap: isMobile ? "wrap" : "nowrap",
           gap: 1,
           ...fadeUp(0.15),
         }}
@@ -211,7 +225,7 @@ export default function PanelDashboardProjects({
             size="small"
             sx={{
               ...PILL_BUTTON_SX,
-              height: 30,
+              height: isMobile ? 40 : 30,
               whiteSpace: "nowrap",
               flexShrink: 0,
             }}
@@ -219,12 +233,20 @@ export default function PanelDashboardProjects({
           <ButtonFetchMyKrtos
             onClick={onFetchMyKrtos}
             loading={myKrtosLoading}
+            large={isMobile}
           />
         </Box>
       </Box>
 
       {/* projects list */}
-      <Box sx={{ flex: 1, overflowY: "auto", px: 3.5, py: 1 }}>
+      <Box
+        sx={{
+          flex: stacked ? "0 0 auto" : 1,
+          overflowY: stacked ? "visible" : "auto",
+          px: isMobile ? 1.5 : 3.5,
+          py: 1,
+        }}
+      >
         {empty && hasSearch && (
           <Box
             sx={{ textAlign: "center", color: "text.secondary", mt: 6, px: 3 }}

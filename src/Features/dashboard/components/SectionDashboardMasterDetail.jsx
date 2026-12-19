@@ -16,10 +16,13 @@ import useFavoriteKrtoItems from "../hooks/useFavoriteKrtoItems";
 import useScopeFavorites from "Features/scopeFavorites/hooks/useScopeFavorites";
 import useScopeConfigurationsByUser from "Features/remoteScopeConfigurations/hooks/useScopeConfigurationsByUser";
 import useCreateProject from "Features/projects/hooks/useCreateProject";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 
 import db from "App/db/db";
 
-import { Box } from "@mui/material";
+import { Box, Button } from "@mui/material";
+import { ArrowBack } from "@mui/icons-material";
 
 import BackgroundDashboard from "./BackgroundDashboard";
 import PanelDashboardProjects from "./PanelDashboardProjects";
@@ -33,6 +36,10 @@ export default function SectionDashboardMasterDetail() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
+  // strings
+
+  const backS = "Projets";
+
   // data
 
   const getScopeConfigurationsByUser = useScopeConfigurationsByUser();
@@ -43,6 +50,13 @@ export default function SectionDashboardMasterDetail() {
   const selectedKey = useSelector(
     (s) => s.dashboard.selectedProjectKeyInDashboard
   );
+
+  // Phone in portrait: one column, the page scrolls as a whole and the
+  // project detail replaces the list (with a back button). Phone in
+  // landscape keeps the two columns, with tighter paddings.
+  const isMobile = useIsMobile();
+  const isLandscape = useIsLandscape();
+  const stacked = isMobile && !isLandscape;
 
   // state
 
@@ -190,42 +204,59 @@ export default function SectionDashboardMasterDetail() {
       sx={{
         flex: 1,
         display: "flex",
+        flexDirection: stacked ? "column" : "row",
         minHeight: 0,
         position: "relative",
-        overflow: "hidden",
+        overflowX: "hidden",
+        overflowY: stacked ? "auto" : "hidden",
         bgcolor: PAGE_BG,
       }}
     >
       <BackgroundDashboard />
-      <PanelDashboardProjects
-        searchText={searchText}
-        onSearchTextChange={setSearchText}
-        typeFilter={typeFilter}
-        onTypeFilterChange={setTypeFilter}
-        items={items}
-        cloudItems={cloudItems}
-        selectedKey={selectedKey}
-        installingKey={installingKey}
-        onSelectItem={handleSelectItem}
-        onFetchMyKrtos={handleFetchMyKrtos}
-        myKrtosLoading={myKrtosLoading}
-        remoteSearchLoading={remoteSearchLoading}
-      />
+      {!(stacked && selectedItem) && (
+        <PanelDashboardProjects
+          stacked={stacked}
+          searchText={searchText}
+          onSearchTextChange={setSearchText}
+          typeFilter={typeFilter}
+          onTypeFilterChange={setTypeFilter}
+          items={items}
+          cloudItems={cloudItems}
+          selectedKey={selectedKey}
+          installingKey={installingKey}
+          onSelectItem={handleSelectItem}
+          onFetchMyKrtos={handleFetchMyKrtos}
+          myKrtosLoading={myKrtosLoading}
+          remoteSearchLoading={remoteSearchLoading}
+        />
+      )}
       {/* right side: favorites on top, then project detail (inset panel) or
           the "daily scopes" placeholder when no project is selected */}
       <Box
         sx={{
-          flex: "1 1 50%",
+          flex: stacked ? "1 0 auto" : "1 1 50%",
           minWidth: 0,
           display: "flex",
           flexDirection: "column",
           p: 2,
-          px: 4,
-          pt: 6,
+          px: isMobile ? 2 : 4,
+          pt: isMobile ? 2 : 6,
           position: "relative",
-          overflowY: "auto",
+          overflowY: stacked ? "visible" : "auto",
         }}
       >
+        {stacked && selectedItem && (
+          <Box sx={{ pb: 1 }}>
+            <Button
+              color="secondary"
+              startIcon={<ArrowBack />}
+              onClick={() => dispatch(setSelectedProjectKeyInDashboard(null))}
+              sx={{ height: 44, fontWeight: 600 }}
+            >
+              {backS}
+            </Button>
+          </Box>
+        )}
         {selectedItem ? (
           <Box
             sx={{
