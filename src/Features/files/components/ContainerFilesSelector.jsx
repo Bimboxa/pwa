@@ -6,6 +6,7 @@ import { CloudUpload } from "@mui/icons-material";
 import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import BoxCenter from "Features/layout/components/BoxCenter";
 import FilesSelectorButton from "Features/files/components/FilesSelectorButton";
+import canProbeClipboard from "Features/files/utils/canProbeClipboard";
 
 export default function ContainerFilesSelector({
   callToActionLabel = "Glisser & déposer des fichiers",
@@ -98,7 +99,9 @@ export default function ContainerFilesSelector({
         console.log("debug_1707 paste - found images:", files);
         onFilesChange(files);
         // Recheck clipboard after paste
-        setTimeout(checkClipboardForImages, 100);
+        canProbeClipboard().then(
+          (canProbe) => canProbe && checkClipboardForImages()
+        );
       } else {
         console.log("debug_1707 paste - no images found in clipboard");
       }
@@ -159,14 +162,25 @@ export default function ContainerFilesSelector({
     };
   }, [hasImagesInClipboard]);
 
-  // Check clipboard on mount and when component becomes visible
+  // Clipboard watched in the background only where it is silent
+  // (canProbeClipboard); elsewhere the paste button stays enabled and the
+  // clipboard is read on demand.
   useEffect(() => {
-    checkClipboardForImages();
-
-    // Check clipboard periodically (every 2 seconds) when component is visible
-    const interval = setInterval(checkClipboardForImages, 2000);
-
-    return () => clearInterval(interval);
+    let interval = null;
+    let cancelled = false;
+    canProbeClipboard().then((canProbe) => {
+      if (cancelled) return;
+      if (!canProbe) {
+        setHasImagesInClipboard(Boolean(navigator.clipboard?.read));
+        return;
+      }
+      checkClipboardForImages();
+      interval = setInterval(checkClipboardForImages, 2000);
+    });
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   return (

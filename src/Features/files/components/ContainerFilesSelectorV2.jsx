@@ -4,6 +4,7 @@ import { Box, Button, CircularProgress, Typography } from "@mui/material";
 
 import BoxCenter from "Features/layout/components/BoxCenter";
 import ButtonGeneric from "Features/layout/components/ButtonGeneric";
+import canProbeClipboard from "Features/files/utils/canProbeClipboard";
 
 export default function ContainerFilesSelectorV2({
   callToActionLabel = "Glisser & déposer des fichiers",
@@ -93,7 +94,9 @@ export default function ContainerFilesSelectorV2({
       }
       if (files.length > 0) {
         onFilesChange(files);
-        setTimeout(checkClipboardForImages, 100);
+        canProbeClipboard().then(
+          (canProbe) => canProbe && checkClipboardForImages()
+        );
       }
     } catch (error) {
       console.error("Error reading clipboard:", error);
@@ -148,10 +151,25 @@ export default function ContainerFilesSelectorV2({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [hasImagesInClipboard]);
 
+  // Clipboard watched in the background only where it is silent
+  // (canProbeClipboard); elsewhere the paste button stays enabled and the
+  // clipboard is read on demand.
   useEffect(() => {
-    checkClipboardForImages();
-    const interval = setInterval(checkClipboardForImages, 2000);
-    return () => clearInterval(interval);
+    let interval = null;
+    let cancelled = false;
+    canProbeClipboard().then((canProbe) => {
+      if (cancelled) return;
+      if (!canProbe) {
+        setHasImagesInClipboard(Boolean(navigator.clipboard?.read));
+        return;
+      }
+      checkClipboardForImages();
+      interval = setInterval(checkClipboardForImages, 2000);
+    });
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   // render
