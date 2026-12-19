@@ -21,6 +21,7 @@ import DialogCreateAnnotationTemplateFromCommand from "../commands/createAnnotat
 import DialogCreateBusinessObjectFromCommand from "../commands/createBusinessObject/DialogCreateBusinessObjectFromCommand";
 import MenuCommandShortcuts from "./MenuCommandShortcuts";
 import SheetCommandsPhone from "./SheetCommandsPhone";
+import SheetAnnotationTemplatesSoloPhone from "Features/annotations/components/SheetAnnotationTemplatesSoloPhone";
 import ToolbarDrawingTouch from "Features/mapEditor/components/ToolbarDrawingTouch";
 import { COMMANDS_BY_KEY } from "../commands";
 import getToolbarLayout, {
@@ -96,7 +97,10 @@ function DockButton({ label, icon, active, disabled, onClick, buttonRef }) {
 // ---------------------------------------------------------------------------
 // CommandsToolbarPhone — the commands of the editors on a phone, in place of
 // CommandsToolbar (rendered by SectionViewer inside the editors area):
-// - a floating dock: the annotations panel toggle, the pinned commands and
+// - a floating dock: the « Gabarits » toggle — the annotations panel in 2D
+//   (PopperMapListings, where a template is armed to draw), the templates
+//   solo sheet in 3D (SheetAnnotationTemplatesSoloPhone: consultation) —, the
+//   pinned commands and
 //   « Plus », which opens every command of the module (SheetCommandsPhone).
 //   A row at the bottom in portrait, a column on the left in landscape (the
 //   height is the scarce dimension there);
@@ -191,8 +195,8 @@ export default function CommandsToolbarPhone() {
 
   return (
     <>
-      {/* The annotations panel is a sheet on a phone (PopperMapListings):
-          a tap outside closes it */}
+      {/* The annotations panel is a sheet on a phone (PopperMapListings, or
+          the templates solo sheet in 3D): a tap outside closes it */}
       {panelShown && (
         <Box
           data-capture-hide
@@ -266,6 +270,12 @@ export default function CommandsToolbarPhone() {
         </Paper>
         <ToolbarDrawingTouch vertical={isLandscape} />
       </Box>
+      {ctx.isThreedEditor && (
+        <SheetAnnotationTemplatesSoloPhone
+          open={panelShown}
+          onClose={() => dispatch(setPopperHidden(true))}
+        />
+      )}
       <MenuCommandShortcuts ctx={ctx} deps={deps} />
       <SheetCommandsPhone ctx={ctx} deps={deps} anchorEl={anchorEl} />
       <DialogCreateAnnotationTemplateFromCommand />
