@@ -29,13 +29,17 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import CloseIcon from "@mui/icons-material/Close";
 import LayersIcon from "@mui/icons-material/Layers";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 
+import SectionGlbLayers from "Features/glbLayers/components/SectionGlbLayers";
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 
+import createGlbLayersAnnotationsService from "Features/glbLayers/services/createGlbLayersAnnotationsService";
+import readGlbLayersService from "Features/glbLayers/services/readGlbLayersService";
 import getDefaultLocatedEntityModel from "Features/listings/utils/getDefaultLocatedEntityModel";
 import { setPendingBaseMapDropFiles } from "Features/mapEditor/services/pendingBaseMapDropFiles";
 import createObject3DDropAnnotationsService from "Features/object3D/services/createObject3DDropAnnotationsService";
@@ -44,10 +48,13 @@ import testIsGlb from "Features/object3D/utils/testIsGlb";
 import testIsObj from "Features/object3D/utils/testIsObj";
 import { formatReferencePointCoords } from "Features/referencePoints/utils/referencePointUserCoords";
 
+import getBaseMapForRender from "../js/utilsAnnotationsManager/getBaseMapForRender";
+import pixelToWorld from "../js/utilsAnnotationsManager/pixelToWorld";
 import getObject3DPlacementAtWorldPoint from "../utils/getObject3DPlacementAtWorldPoint";
 
 const CHOICE_OBJECT = "OBJECT";
 const CHOICE_BASE_MAP = "BASE_MAP";
+const CHOICE_LAYERS = "LAYERS";
 
 // Same fallback as getObject3DAnnotationRectanglePointsFromOnePoint (meters).
 const FALLBACK_FOOTPRINT_M = 0.5;
@@ -55,6 +62,10 @@ const FALLBACK_FOOTPRINT_M = 0.5;
 const MIN_OFFSET_Z_M = 0.005;
 // Name of the listing created along when the scope has no annotations list.
 const DEFAULT_LISTING_NAME = "Repérage";
+// Layered GLB: name of the layer of the elements that belong to none, and
+// color of a layer whose elements carry no material color.
+const DEFAULT_LAYER_NAME = "Sans calque";
+const DEFAULT_LAYER_COLOR = "#9e9e9e";
 
 const formatMeters = (v) => (v ?? 0).toFixed(2).replace(".", ",");
 
@@ -65,7 +76,7 @@ function getHostGeometry(host) {
   return { meterByPx, imageSize };
 }
 
-// Selectable option tile ("3D object" / "base map").
+// Selectable option tile ("3D object" / "base map" / "annotations by layer").
 function CardChoice({
   title,
   subtitle,
@@ -73,6 +84,7 @@ function CardChoice({
   selected,
   disabled,
   onClick,
+  sx,
 }) {
   return (
     <Paper
@@ -81,6 +93,7 @@ function CardChoice({
       sx={{
         flex: 1,
         minWidth: 0,
+        ...sx,
         p: 1.5,
         display: "flex",
         alignItems: "center",
@@ -117,7 +130,9 @@ function CardChoice({
 // = closed). It shows the top view of each model and asks:
 // - what the model becomes: a 3D object (OBJECT_3D annotation, with its
 //   annotation template, in a listing — created along when the scope has
-//   none) or a base map (« Scène 3D » creation flow);
+//   none), a base map (« Scène 3D » creation flow) or — a single model
+//   organized by layers (docs/threed/GLB_LAYERS.md) — one annotation
+//   template per layer and one annotation mesh per element;
 // - where it lands: under the cursor, or on a reference point of the scope
 //   (one row of chips per model).
 export default function DialogObject3DDropChoice({
@@ -139,6 +154,11 @@ export default function DialogObject3DDropChoice({
   const baseMapSubtitleS = "Le modèle devient un nouveau fond de plan.";
   const baseMapSingleS = "Un seul modèle à la fois.";
   const objectNoBaseMapS = "Créez d'abord un fond de plan.";
+  const layersTitleS = "Annotations par calque";
+  const layersSubtitleS =
+    "Un gabarit par calque du modèle, une annotation par élément.";
+  const layersFailedS = "Les annotations n'ont pas pu être créées.";
+  const listingLayersS = "Les gabarits seront créés dans la liste";
   const noHostS =
     "Aucun fond de plan horizontal avec une échelle à cet endroit : choisissez un autre point.";
   const listingS = "Le gabarit sera créé dans la liste";
@@ -161,8 +181,12 @@ export default function DialogObject3DDropChoice({
 
   // state
 
-  // null while the files are read; then [{ label, object3D }] (readable ones)
+  // null while the files are read; then [{ label, object3D, glbLayers }]
+  // (readable ones) — glbLayers: the layers of the model (getGlbLayers), null
+  // when it has none.
   const [drafts, setDrafts] = useState(null);
+  // index of a layer → true when left out of the import
+  const [uncheckedLayers, setUncheckedLayers] = useState({});
   const [choice, setChoice] = useState(null);
   // index of the model → id of its reference point (none = default spot)
   const [pointIdByIndex, setPointIdByIndex] = useState({});
@@ -176,9 +200,36 @@ export default function DialogObject3DDropChoice({
   const isSingle = drafts?.length === 1;
   const canBeObject = hasBaseMap;
   const canBeBaseMap = isSingle;
+  // Layers of the model (a single one): the choice is offered as soon as the
+  // model has some, and preselected when the file really declares layers.
+  const glbLayers = isSingle ? (drafts[0].glbLayers ?? null) : null;
+  const layerItems = (glbLayers?.layers ?? []).map((layer) => {
+    const elements = layer.elements.filter((element) => !element.isTooDense);
+    return {
+      label: layer.name || DEFAULT_LAYER_NAME,
+      color: layer.color ?? DEFAULT_LAYER_COLOR,
+      elements,
+      elementCount: elements.length,
+      skippedCount: layer.elements.length - elements.length,
+    };
+  });
+  const hasLayers = layerItems.some((layer) => layer.elementCount > 0);
+  const canBeLayers = hasLayers && hasBaseMap;
+  const selectedLayerItems = layerItems.filter(
+    (layer, index) => layer.elementCount > 0 && !uncheckedLayers[index]
+  );
   const effectiveChoice =
     choice ??
-    (canBeObject ? CHOICE_OBJECT : canBeBaseMap ? CHOICE_BASE_MAP : null);
+    (canBeLayers && glbLayers.isStructured
+      ? CHOICE_LAYERS
+      : canBeObject
+        ? CHOICE_OBJECT
+        : canBeBaseMap
+          ? CHOICE_BASE_MAP
+          : null);
+  // The model lands on a base map (object / layers), or becomes one.
+  const isOnBaseMapChoice =
+    effectiveChoice === CHOICE_OBJECT || effectiveChoice === CHOICE_LAYERS;
 
   const titleS =
     (drop?.files?.length ?? 0) > 1
@@ -217,7 +268,7 @@ export default function DialogObject3DDropChoice({
   };
 
   const objectPlacements =
-    effectiveChoice === CHOICE_OBJECT && drafts
+    isOnBaseMapChoice && drafts
       ? drafts.map((_, index) => {
           const placement = getObjectPlacement(index);
           return placement && getHostGeometry(placement.host)
@@ -239,6 +290,9 @@ export default function DialogObject3DDropChoice({
     !isCreating &&
     Boolean(drafts?.length) &&
     ((effectiveChoice === CHOICE_OBJECT && !hasMissingHost) ||
+      (effectiveChoice === CHOICE_LAYERS &&
+        !hasMissingHost &&
+        selectedLayerItems.length > 0) ||
       effectiveChoice === CHOICE_BASE_MAP);
 
   // effects
@@ -248,6 +302,7 @@ export default function DialogObject3DDropChoice({
     setDrafts(null);
     setChoice(null);
     setPointIdByIndex({});
+    setUncheckedLayers({});
     setPickedListingId(null);
     setIsCreating(false);
     const files = drop?.files;
@@ -262,6 +317,11 @@ export default function DialogObject3DDropChoice({
             next.push({
               label: (file.name || "").replace(/\.[^.]+$/, "") || "Objet 3D",
               object3D,
+              // Only a single model can be imported by layers.
+              glbLayers:
+                files.length === 1
+                  ? await readGlbLayersService(object3D.file)
+                  : null,
             });
           }
         } catch (error) {
@@ -286,6 +346,10 @@ export default function DialogObject3DDropChoice({
     setPointIdByIndex((prev) => ({ ...prev, [index]: pointId }));
   }
 
+  function handleLayerToggle(index) {
+    setUncheckedLayers((prev) => ({ ...prev, [index]: !prev[index] }));
+  }
+
   function handleCreateBaseMap() {
     const point = getReferencePoint(0);
     // The stored file is always a glb (a .obj was converted at read time);
@@ -301,6 +365,93 @@ export default function DialogObject3DDropChoice({
     onClose?.();
   }
 
+  // Listing row created along with the templates when the scope has no
+  // annotations list yet (null: the target listing exists).
+  function getNewListing() {
+    if (targetListing) return null;
+    const entityModel = getDefaultLocatedEntityModel(appConfig);
+    return {
+      id: nanoid(),
+      name: DEFAULT_LISTING_NAME,
+      projectId,
+      scopeId,
+      canCreateItem: true,
+      table: entityModel?.defaultTable ?? "entities",
+      ...(entityModel && {
+        entityModel,
+        entityModelKey: entityModel.key,
+      }),
+    };
+  }
+
+  // Under the cursor only a height ABOVE the plane counts; a reference
+  // point is exact, below the plane included.
+  function getPlacementOffsetZ(placement) {
+    const hasOffset = placement.isOnPoint
+      ? Math.abs(placement.offset) > MIN_OFFSET_Z_M
+      : placement.offset > MIN_OFFSET_Z_M;
+    return hasOffset ? placement.offset : null;
+  }
+
+  async function handleCreateLayers() {
+    const [placement] = objectPlacements;
+    const { host } = placement;
+    const metrics = getBaseMapForRender(host);
+    // Landing spot in the base map local frame (meters).
+    const local = pixelToWorld(
+      {
+        x: placement.xNorm * metrics.imageWidth,
+        y: placement.yNorm * metrics.imageHeight,
+      },
+      metrics
+    );
+
+    setIsCreating(true);
+    let result = null;
+    try {
+      result = await createGlbLayersAnnotationsService({
+        layers: selectedLayerItems.map((layer) => ({
+          label: layer.label,
+          color: layer.color,
+          elements: layer.elements.map((element) => ({
+            label: element.name,
+            positions: element.positions,
+          })),
+        })),
+        bbox: glbLayers.bbox,
+        point: { ...local, z: getPlacementOffsetZ(placement) ?? 0 },
+        metrics,
+        baseMapId: host.id,
+        listingId: targetListing?.id,
+        newListing: getNewListing(),
+        projectId,
+        layerId: activeLayerId,
+        createdBy: userEmail,
+      });
+    } catch (error) {
+      console.error("[DialogObject3DDropChoice] layers import failed", error);
+    }
+    if (!result) {
+      setIsCreating(false);
+      dispatch(setToaster({ message: layersFailedS, isError: true }));
+      return;
+    }
+
+    dispatch(triggerAnnotationsUpdate());
+    dispatch(triggerAnnotationTemplatesUpdate());
+    const annotationCount = result.annotations.length;
+    const templateCount = result.templateCount + result.reusedTemplateCount;
+    const skippedS = result.skippedCount
+      ? ` (${result.skippedCount} ${result.skippedCount > 1 ? "éléments ignorés" : "élément ignoré"})`
+      : "";
+    dispatch(
+      setToaster({
+        message: `${annotationCount} ${annotationCount > 1 ? "annotations créées" : "annotation créée"} dans ${templateCount} ${templateCount > 1 ? "gabarits" : "gabarit"}${skippedS}.`,
+      })
+    );
+    onClose?.();
+  }
+
   async function handleCreateObjects() {
     const items = drafts.map((draft, index) => {
       const placement = objectPlacements[index];
@@ -313,11 +464,7 @@ export default function DialogObject3DDropChoice({
         (draft.object3D.bbox?.depth || FALLBACK_FOOTPRINT_M) /
         meterByPx /
         imageSize.height;
-      // Under the cursor only a height ABOVE the plane counts; a reference
-      // point is exact, below the plane included.
-      const hasOffset = placement.isOnPoint
-        ? Math.abs(placement.offset) > MIN_OFFSET_Z_M
-        : placement.offset > MIN_OFFSET_Z_M;
+      const offsetZ = getPlacementOffsetZ(placement);
       return {
         label: draft.label,
         object3D: draft.object3D,
@@ -328,28 +475,14 @@ export default function DialogObject3DDropChoice({
           width: wN,
           height: hN,
         },
-        ...(hasOffset ? { offsetZ: placement.offset } : {}),
+        ...(offsetZ !== null ? { offsetZ } : {}),
         ...(activeLayerId ? { layerId: activeLayerId } : {}),
       };
     });
 
     // No annotations list in the scope yet: created with the template and
     // the annotation, in the same write.
-    const entityModel = getDefaultLocatedEntityModel(appConfig);
-    const newListing = targetListing
-      ? null
-      : {
-          id: nanoid(),
-          name: DEFAULT_LISTING_NAME,
-          projectId,
-          scopeId,
-          canCreateItem: true,
-          table: entityModel?.defaultTable ?? "entities",
-          ...(entityModel && {
-            entityModel,
-            entityModelKey: entityModel.key,
-          }),
-        };
+    const newListing = getNewListing();
 
     setIsCreating(true);
     let result = null;
@@ -396,6 +529,7 @@ export default function DialogObject3DDropChoice({
   function handleConfirm() {
     if (!canConfirm) return;
     if (effectiveChoice === CHOICE_BASE_MAP) handleCreateBaseMap();
+    else if (effectiveChoice === CHOICE_LAYERS) handleCreateLayers();
     else handleCreateObjects();
   }
 
@@ -452,7 +586,7 @@ export default function DialogObject3DDropChoice({
                 const selectedPointId = getReferencePoint(index)?.id ?? null;
                 const showChips =
                   referencePoints.length > 0 &&
-                  (effectiveChoice === CHOICE_OBJECT || index === 0);
+                  (isOnBaseMapChoice || index === 0);
                 return (
                   <Box
                     key={index}
@@ -556,16 +690,15 @@ export default function DialogObject3DDropChoice({
                           })}
                         </Box>
                       )}
-                      {effectiveChoice === CHOICE_OBJECT &&
-                        !objectPlacements[index] && (
-                          <Typography
-                            variant="caption"
-                            color="warning.main"
-                            sx={{ display: "block", mt: 0.5 }}
-                          >
-                            {noHostS}
-                          </Typography>
-                        )}
+                      {isOnBaseMapChoice && !objectPlacements[index] && (
+                        <Typography
+                          variant="caption"
+                          color="warning.main"
+                          sx={{ display: "block", mt: 0.5 }}
+                        >
+                          {noHostS}
+                        </Typography>
+                      )}
                     </Box>
                   </Box>
                 );
@@ -573,7 +706,18 @@ export default function DialogObject3DDropChoice({
             </Box>
 
             {/* what the model becomes */}
-            <Box sx={{ display: "flex", gap: 1.5, mt: 2.5 }}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 2.5 }}>
+              {hasLayers && (
+                <CardChoice
+                  title={layersTitleS}
+                  subtitle={canBeLayers ? layersSubtitleS : objectNoBaseMapS}
+                  icon={AccountTreeIcon}
+                  selected={effectiveChoice === CHOICE_LAYERS}
+                  disabled={!canBeLayers || isCreating}
+                  onClick={() => setChoice(CHOICE_LAYERS)}
+                  sx={{ flexBasis: "100%" }}
+                />
+              )}
               <CardChoice
                 title={objectTitleS}
                 subtitle={canBeObject ? objectSubtitleS : objectNoBaseMapS}
@@ -592,8 +736,18 @@ export default function DialogObject3DDropChoice({
               />
             </Box>
 
-            {/* listing of the annotation template */}
-            {effectiveChoice === CHOICE_OBJECT && (
+            {/* layers of the model: the templates to create */}
+            {effectiveChoice === CHOICE_LAYERS && (
+              <SectionGlbLayers
+                layers={layerItems}
+                uncheckedByIndex={uncheckedLayers}
+                onToggle={handleLayerToggle}
+                disabled={isCreating}
+              />
+            )}
+
+            {/* listing of the annotation template(s) */}
+            {isOnBaseMapChoice && (
               <Box
                 sx={{
                   mt: 1.5,
@@ -611,7 +765,9 @@ export default function DialogObject3DDropChoice({
                   sx={{ color: "text.secondary" }}
                 />
                 <Typography variant="body2" color="text.secondary">
-                  {listingS}
+                  {effectiveChoice === CHOICE_LAYERS
+                    ? listingLayersS
+                    : listingS}
                 </Typography>
                 {listings.length > 1 ? (
                   <TextField
@@ -658,6 +814,11 @@ export default function DialogObject3DDropChoice({
                 variant="contained"
                 disabled={!canConfirm}
                 onClick={handleConfirm}
+                startIcon={
+                  isCreating ? (
+                    <CircularProgress size={16} color="inherit" />
+                  ) : null
+                }
               >
                 {confirmS}
               </Button>
