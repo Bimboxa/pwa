@@ -71,6 +71,7 @@ import SectionLayers from "Features/layers/components/SectionLayers";
 import {
   setShowLayers,
   setCollapsed,
+  setPopperHidden,
   setViewerContentMode,
 } from "Features/popperMapListings/popperMapListingsSlice";
 import { setShowAnnotations } from "Features/baseMapEditor/baseMapEditorSlice";
@@ -158,6 +159,7 @@ import useUpdateAnnotationTemplate from "Features/annotations/hooks/useUpdateAnn
 import ListAnnotationTemplatesGrouped from "Features/annotations/components/ListAnnotationTemplatesGrouped";
 import useDrawFromTemplate from "Features/mapEditor/hooks/useDrawFromTemplate";
 import usePanelDrag from "Features/layout/hooks/usePanelDrag";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import usePanelResize from "Features/layout/hooks/usePanelResize";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
 
@@ -1615,6 +1617,8 @@ function ListingChipsBar({
 export default function PopperMapListings() {
   // strings
 
+  const closeS = "Fermer";
+
   // Only used by the commented ListingChipsBar call site (chip selector).
   // eslint-disable-next-line no-unused-vars
   const addListS = "+ Liste";
@@ -1822,11 +1826,15 @@ export default function PopperMapListings() {
   // ?mode=viewer and the ZONES module force a read-only SELECT legend; a
   // business-objects module without an active object forces EDIT.
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
-  const collapsed = useSelector((s) => s.popperMapListings.collapsed);
   const popperHidden = useSelector((s) => s.popperMapListings.hidden);
   // Phone layout: no keyboard helper (it would cover the whole screen) — the
-  // drawing is driven by ToolbarDrawingTouch.
+  // drawing is driven by ToolbarDrawingTouch — and the panel is a sheet over
+  // the editor (bottom sheet in portrait, right panel in landscape) closed
+  // with a cross: no drag, no resize, no collapsed state.
   const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
+  const isLandscape = useIsLandscape();
+  const collapsed =
+    useSelector((s) => s.popperMapListings.collapsed) && !isPhoneLayout;
   const selectedItem = useSelector((s) => s.selection.selectedItems[0] || null);
 
   // Ouvrages modules — the ACTIVE object is the popper's drawing context:
@@ -2673,62 +2681,94 @@ export default function PopperMapListings() {
   // (explicit width / height, reset on a double-click of the handle).
   const defaultMaxHeight = "calc(100% - 130px)";
 
+  const phoneSheetSx = isLandscape
+    ? {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        width: "min(380px, 58vw)",
+        borderRadius: "20px 0 0 20px",
+        pr: "env(safe-area-inset-right)",
+      }
+    : {
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: "72%",
+        borderRadius: "20px 20px 0 0",
+        pb: "env(safe-area-inset-bottom)",
+      };
+
   return (
     <Paper
       ref={paperRef}
       elevation={4}
       data-capture-hide
       sx={{
-        position: "absolute",
-        top: 50,
-        left: 50,
         zIndex: 10,
-        width: size?.width ?? 320,
-        ...(size && !collapsed
-          ? {
-              height: size.height,
-              // "auto" height: the bottom stays above the bottom reserve.
-              maxHeight: isAutoHeight
-                ? getPanelAutoMaxHeight({ top: "50px", offsetY: position.y })
-                : "calc(100% - 50px)",
-            }
-          : { maxHeight: defaultMaxHeight }),
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
-        borderRadius: 3,
-        border: "1px solid",
-        borderColor: "panel.border",
-        transform: `translate(${position.x}px, ${position.y}px)`,
-        transition: isDragging.current ? "none" : "transform 0.1s ease-out",
+        ...(isPhoneLayout
+          ? { position: "fixed", ...phoneSheetSx }
+          : {
+              position: "absolute",
+              top: 50,
+              left: 50,
+              width: size?.width ?? 320,
+              ...(size && !collapsed
+                ? {
+                    height: size.height,
+                    // "auto" height: the bottom stays above the bottom reserve.
+                    maxHeight: isAutoHeight
+                      ? getPanelAutoMaxHeight({
+                          top: "50px",
+                          offsetY: position.y,
+                        })
+                      : "calc(100% - 50px)",
+                  }
+                : { maxHeight: defaultMaxHeight }),
+              borderRadius: 3,
+              border: "1px solid",
+              borderColor: "panel.border",
+              transform: `translate(${position.x}px, ${position.y}px)`,
+              transition: isDragging.current
+                ? "none"
+                : "transform 0.1s ease-out",
+            }),
       }}
     >
       {/* Draggable header (whole bar except action buttons on the right) */}
       <Box
-        onMouseDown={handleMouseDown}
+        onMouseDown={isPhoneLayout ? undefined : handleMouseDown}
         sx={{
           display: "flex",
           alignItems: "center",
           gap: 0.5,
-          pl: 0.25,
+          pl: isPhoneLayout ? 1.5 : 0.25,
           pr: 1,
           py: 0.75,
+          flexShrink: 0,
           bgcolor: hasActiveObjectHeader
             ? (theme) => selectedBusinessObjectBgcolor(theme)
             : "panel.headerBg",
           borderBottom: collapsed ? "none" : "1px solid",
           borderColor: "panel.border",
-          cursor: "grab",
-          "&:active": { cursor: "grabbing" },
+          ...(!isPhoneLayout && {
+            cursor: "grab",
+            "&:active": { cursor: "grabbing" },
+          }),
           userSelect: "none",
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center" }}>
-          <DragIndicatorIcon
-            fontSize="small"
-            sx={{ color: "panel.textLight" }}
-          />
-        </Box>
+        {!isPhoneLayout && (
+          <Box sx={{ display: "flex", alignItems: "center" }}>
+            <DragIndicatorIcon
+              fontSize="small"
+              sx={{ color: "panel.textLight" }}
+            />
+          </Box>
+        )}
 
         {showContentToggle ? (
           <ToggleContentMode
@@ -2774,10 +2814,20 @@ export default function PopperMapListings() {
         )}
 
         {/* Collapse / expand of the popper, far right on every side. */}
-        <IconButtonToggleCollapsed
-          collapsed={collapsed}
-          onToggle={() => dispatch(setCollapsed(!collapsed))}
-        />
+        {isPhoneLayout ? (
+          <IconButton
+            aria-label={closeS}
+            onClick={() => dispatch(setPopperHidden(true))}
+            sx={{ width: 40, height: 40, color: "panel.textSecondary" }}
+          >
+            <Close />
+          </IconButton>
+        ) : (
+          <IconButtonToggleCollapsed
+            collapsed={collapsed}
+            onToggle={() => dispatch(setCollapsed(!collapsed))}
+          />
+        )}
       </Box>
 
       {/* BaseMaps module: "Afficher les annotations" switch (same state as
@@ -3307,7 +3357,7 @@ export default function PopperMapListings() {
       {/* Bottom band: "auto" height and the resize handle in its reserved
           right margin. Gone while collapsed (the collapse / expand toggle
           lives in the header). */}
-      {!collapsed && (
+      {!collapsed && !isPhoneLayout && (
         <PanelFooter
           onResizeMouseDown={handleResizeMouseDown}
           onResetSize={resetSize}

@@ -185,6 +185,20 @@ export default function CommandsToolbarPhone() {
 
   return (
     <>
+      {/* The annotations panel is a sheet on a phone (PopperMapListings):
+          a tap outside closes it */}
+      {panelShown && (
+        <Box
+          data-capture-hide
+          onClick={() => dispatch(setPopperHidden(true))}
+          sx={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 3,
+            bgcolor: "rgba(0, 0, 0, 0.3)",
+          }}
+        />
+      )}
       <Box
         data-capture-hide
         sx={{
