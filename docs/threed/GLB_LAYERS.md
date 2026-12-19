@@ -16,45 +16,79 @@ Code: [`src/Features/glbLayers/`](../../src/Features/glbLayers/), wired in
 
 ## User flow
 
-1. Drop the `.glb` on the 3D editor (a scope with at least one base map).
-2. The dialog « Que faire de ce modèle 3D ? » shows a third choice,
-   **« Annotations par calque »**, as soon as the model has layers. It is
-   preselected when the file really declares layers (2+ layer groups, or
-   `extras.layer`).
-3. The layers are listed (color, number of elements); a layer can be unchecked.
-   The landing spot (under the cursor / a reference point) and the target
-   listing work as for « Objet 3D ».
-4. « Valider » creates the templates and the annotations in **one** write, one
-   undo step for the annotations.
+Two entry points, the same result.
 
-Only a single dropped model can be imported by layers.
+**A. The GLB becomes a base map** (« Scène 3D » creation — the only path on
+a phone, and in a scope without base map):
+
+1. Pick / drop the `.glb` in the base map creation; frame the zone as usual.
+2. When the model has layers, a checkbox **« Créer les gabarits et annotations
+   par calque »** shows above the « Créer le fond de plan » bar, with the
+   number of templates and annotations and the target list. It is checked by
+   default when the file really declares layers (data, or 2+ layer groups).
+3. The base map is created, then the templates and the annotations, lying
+   exactly on the model of the base map (`getGlbSceneToLocal`).
+
+**B. The GLB is dropped on the 3D editor** (a scope with a base map): the
+dialog « Que faire de ce modèle 3D ? » has a third choice, **« Annotations
+par calque »**, with the list of the layers (each one can be unchecked), the
+landing spot (under the cursor / a reference point) and the target listing.
+The model lands like an `OBJECT_3D`: the centre of its footprint on the
+landing spot, its base on the plane. Only a single dropped model can be
+imported by layers.
+
+In both cases everything lands in **one** write, one undo step for the
+annotations.
 
 ## What a "layer" is in a GLB
 
-glTF has no layer concept. Two conventions are read
+glTF has no layer concept. Two sources are read, in this order
 ([`getGlbLayers.js`](../../src/Features/glbLayers/utils/getGlbLayers.js)):
 
-1. **Hierarchy** (default): each top-level group node of the scene is a layer,
+1. **The data of the mesh** — glTF `extras` of the node: `template` (or
+   `layer`, `gabarit`, `calque`), a string. The node and everything below it
+   belong to that template; the nearest one wins.
+2. **The hierarchy**: each top-level group node of the scene is a layer,
    named after the node. Every mesh node below it — at any depth — is an
    element of that layer. A lone wrapper root (`Scene`, `world`…) that holds
    the groups is skipped.
-2. **`extras.layer`** (a string) on a node: the node and everything below it
-   belong to that layer. The nearest one wins, and it wins over the hierarchy —
-   useful for exporters that cannot nest nodes.
 
-Other rules:
+Mesh nodes covered by neither land in a « Sans calque » layer.
 
-| Item             | Source                                                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Element          | one glTF **node carrying a mesh** (all its primitives together)                                                   |
-| Annotation label | the node `name`                                                                                                   |
-| Template label   | the layer name                                                                                                    |
-| Template color   | `extras.color` (`"#rrggbb"`) on the layer node, else the most frequent material `baseColorFactor` of its elements |
-| No layer         | mesh nodes outside any group land in a « Sans calque » layer                                                      |
+An **element** is one glTF node carrying a mesh (all its primitives
+together): it becomes one annotation.
 
-Units are **meters**, **+Y up** (glTF standard). The model lands like an
-`OBJECT_3D`: the centre of its footprint on the landing spot, its base on the
-plane — the relative positions of the elements are kept.
+## Template and annotation props
+
+The template follows the properties of its meshes; the data overrides them.
+
+| Prop                                              | From the mesh                                         | Overridden by (`extras`)                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Template `label`                                  | name of the top-level group                           | `template` / `layer` / `gabarit` / `calque`                                                                                      |
+| Template `fillColor`                              | most frequent material `baseColorFactor` of the layer | `color` (`"#rrggbb"`)                                                                                                            |
+| Template `opacity3D` (and `fillOpacity` when < 1) | alpha of the material (`alphaMode: "BLEND"`), else 1  | `opacity` (0..1)                                                                                                                 |
+| Other template props                              | —                                                     | `templateProps` object: `groupLabel`, `labelLegend`, `fillColor`, `fillOpacity`, `fillType`, `color3D`, `opacity3D`, `hideSlope` |
+| Annotation `label`                                | node `name`                                           | `label`                                                                                                                          |
+
+`color`, `opacity` and `templateProps` are read on the node that names the
+layer (the group, or the node carrying `template`), else on its elements —
+the first value met stands.
+
+Example of a mesh node:
+
+```json
+{
+  "name": "mesh_07",
+  "mesh": 6,
+  "extras": {
+    "template": "Cuve - parois intérieures",
+    "label": "Virole intérieure",
+    "templateProps": { "groupLabel": "Cuve" }
+  }
+}
+```
+
+Units are **meters**, **+Y up** (glTF standard).
 
 ## Limits
 
@@ -89,8 +123,9 @@ porteurs`, `Dalles`, `Menuiseries`, `Toiture`).
 >   groupe de son calque. Son `name` est un libellé lisible et unique (ex.
 >   `Mur nord RDC`, `Fenêtre F3`). Ne fusionne jamais plusieurs objets dans un
 >   même mesh : un mesh = un objet que l'on veut pouvoir quantifier.
-> - Si ton outil ne sait pas créer de groupes, mets à la place
->   `extras: { "layer": "<nom du calque>" }` sur chaque nœud.
+> - Sur chaque nœud portant un mesh, renseigne aussi ses données (`extras`) :
+>   `{ "template": "<nom du calque>", "label": "<libellé de l'objet>" }`.
+>   Si ton outil ne sait pas créer de groupes, ces données suffisent.
 > - Une couleur par calque : tous les objets d'un calque partagent un même
 >   matériau (`baseColorFactor`), différent d'un calque à l'autre.
 >

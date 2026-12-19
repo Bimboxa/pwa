@@ -40,6 +40,10 @@ import DialogGeneric from "Features/layout/components/DialogGeneric";
 
 import createGlbLayersAnnotationsService from "Features/glbLayers/services/createGlbLayersAnnotationsService";
 import readGlbLayersService from "Features/glbLayers/services/readGlbLayersService";
+import { getGlbDropToLocal } from "Features/glbLayers/utils/buildGlbElementMesh3d";
+import getGlbLayerItems, {
+  getGlbLayersResultMessage,
+} from "Features/glbLayers/utils/getGlbLayerItems";
 import getDefaultLocatedEntityModel from "Features/listings/utils/getDefaultLocatedEntityModel";
 import { setPendingBaseMapDropFiles } from "Features/mapEditor/services/pendingBaseMapDropFiles";
 import createObject3DDropAnnotationsService from "Features/object3D/services/createObject3DDropAnnotationsService";
@@ -62,10 +66,6 @@ const FALLBACK_FOOTPRINT_M = 0.5;
 const MIN_OFFSET_Z_M = 0.005;
 // Name of the listing created along when the scope has no annotations list.
 const DEFAULT_LISTING_NAME = "Repérage";
-// Layered GLB: name of the layer of the elements that belong to none, and
-// color of a layer whose elements carry no material color.
-const DEFAULT_LAYER_NAME = "Sans calque";
-const DEFAULT_LAYER_COLOR = "#9e9e9e";
 
 const formatMeters = (v) => (v ?? 0).toFixed(2).replace(".", ",");
 
@@ -203,16 +203,7 @@ export default function DialogObject3DDropChoice({
   // Layers of the model (a single one): the choice is offered as soon as the
   // model has some, and preselected when the file really declares layers.
   const glbLayers = isSingle ? (drafts[0].glbLayers ?? null) : null;
-  const layerItems = (glbLayers?.layers ?? []).map((layer) => {
-    const elements = layer.elements.filter((element) => !element.isTooDense);
-    return {
-      label: layer.name || DEFAULT_LAYER_NAME,
-      color: layer.color ?? DEFAULT_LAYER_COLOR,
-      elements,
-      elementCount: elements.length,
-      skippedCount: layer.elements.length - elements.length,
-    };
-  });
+  const layerItems = getGlbLayerItems(glbLayers);
   const hasLayers = layerItems.some((layer) => layer.elementCount > 0);
   const canBeLayers = hasLayers && hasBaseMap;
   const selectedLayerItems = layerItems.filter(
@@ -410,16 +401,11 @@ export default function DialogObject3DDropChoice({
     let result = null;
     try {
       result = await createGlbLayersAnnotationsService({
-        layers: selectedLayerItems.map((layer) => ({
-          label: layer.label,
-          color: layer.color,
-          elements: layer.elements.map((element) => ({
-            label: element.name,
-            positions: element.positions,
-          })),
-        })),
-        bbox: glbLayers.bbox,
-        point: { ...local, z: getPlacementOffsetZ(placement) ?? 0 },
+        layers: selectedLayerItems,
+        toLocal: getGlbDropToLocal(glbLayers.bbox, {
+          ...local,
+          z: getPlacementOffsetZ(placement) ?? 0,
+        }),
         metrics,
         baseMapId: host.id,
         listingId: targetListing?.id,
@@ -439,16 +425,7 @@ export default function DialogObject3DDropChoice({
 
     dispatch(triggerAnnotationsUpdate());
     dispatch(triggerAnnotationTemplatesUpdate());
-    const annotationCount = result.annotations.length;
-    const templateCount = result.templateCount + result.reusedTemplateCount;
-    const skippedS = result.skippedCount
-      ? ` (${result.skippedCount} ${result.skippedCount > 1 ? "éléments ignorés" : "élément ignoré"})`
-      : "";
-    dispatch(
-      setToaster({
-        message: `${annotationCount} ${annotationCount > 1 ? "annotations créées" : "annotation créée"} dans ${templateCount} ${templateCount > 1 ? "gabarits" : "gabarit"}${skippedS}.`,
-      })
-    );
+    dispatch(setToaster({ message: getGlbLayersResultMessage(result) }));
     onClose?.();
   }
 

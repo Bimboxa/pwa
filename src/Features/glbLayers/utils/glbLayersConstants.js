@@ -11,6 +11,25 @@ export const GLB_ELEMENT_MAX_TRIANGLES = 20000;
 // Same idea once the triangles are merged into planar faces.
 export const GLB_ELEMENT_MAX_FACES = 5000;
 
-// glTF `extras` keys read on the nodes (GLTFLoader copies them to userData).
-export const GLB_LAYER_EXTRA_KEY = "layer";
+// glTF `extras` read on the nodes (GLTFLoader copies them to userData) — the
+// "data" attached to a mesh, see docs/threed/GLB_LAYERS.md.
+// Name of the annotation template (= the layer) of the node: first key set.
+export const GLB_LAYER_EXTRA_KEYS = ["template", "layer", "gabarit", "calque"];
+// Label of the annotation, in place of the node name.
+export const GLB_LABEL_EXTRA_KEY = "label";
+// Color ("#rrggbb") and opacity (0..1) of the template, in place of the
+// material ones.
 export const GLB_COLOR_EXTRA_KEY = "color";
+export const GLB_OPACITY_EXTRA_KEY = "opacity";
+// Other props of the template (an object), restricted to this list.
+export const GLB_TEMPLATE_PROPS_EXTRA_KEY = "templateProps";
+export const GLB_TEMPLATE_PROP_KEYS = [
+  "groupLabel",
+  "labelLegend",
+  "fillColor",
+  "fillOpacity",
+  "fillType",
+  "color3D",
+  "opacity3D",
+  "hideSlope",
+];

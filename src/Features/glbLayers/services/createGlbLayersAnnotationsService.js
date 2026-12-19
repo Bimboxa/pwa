@@ -14,9 +14,7 @@ import getNewAnnotationPropsFromAnnotationTemplate from "Features/annotations/ut
 import { buildMesh3dStorage } from "Features/annotationMesh3d/services/writeMesh3dService";
 import buildFaceAnnotationFields from "Features/threedDrawing/utils/buildFaceAnnotationFields";
 
-import buildGlbElementMesh3d, {
-  getGlbToLocalOffset,
-} from "../utils/buildGlbElementMesh3d";
+import buildGlbElementMesh3d from "../utils/buildGlbElementMesh3d";
 
 const normalizeLabel = (label) => (label ?? "").trim().toLowerCase();
 
@@ -24,16 +22,16 @@ const normalizeLabel = (label) => (label ?? "").trim().toLowerCase();
 // is synchronous work, the dialog spinner must keep turning.
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// A layered GLB dropped on the 3D scene (docs/threed/GLB_LAYERS.md): one
+// A layered GLB (docs/threed/GLB_LAYERS.md), dropped on the 3D scene or
+// turned into a « Scène 3D » base map: one
 // POLYGON annotation template per layer and one annotation mesh (`isMesh3d`)
 // per element, in the target listing.
 //
-//   layers      [{ label, color, elements: [{ label, positions }] }] — the
-//               layers kept by the user; positions: triangle soup in the
-//               glTF frame (getGlbLayers)
-//   bbox        { min, max } of the WHOLE model (glTF frame)
-//   point       { x, y, z } landing spot in the LOCAL frame of the base map
-//               (meters): footprint centre of the model, z = its base
+//   layers      [{ label, color, opacity?, templateProps?, elements:
+//               [{ label, positions }] }] — the layers kept by the user;
+//               positions: triangle soup in the glTF frame (getGlbLayers)
+//   toLocal     glTF frame -> LOCAL frame of the base map (getGlbDropToLocal
+//               / getGlbSceneToLocal)
 //   metrics     { imageWidth, imageHeight, meterByPx } of the base map
 //               (getBaseMapForRender)
 //   listingId   target listing, OR
@@ -51,8 +49,7 @@ const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 // that could not be turned into a mesh — or null when nothing was created.
 export default async function createGlbLayersAnnotationsService({
   layers,
-  bbox,
-  point,
+  toLocal,
   metrics,
   baseMapId,
   listingId: listingIdProp,
@@ -62,7 +59,7 @@ export default async function createGlbLayersAnnotationsService({
   createdBy,
 }) {
   const listingId = newListing?.id ?? listingIdProp;
-  if (!layers?.length || !bbox || !point || !metrics) return null;
+  if (!layers?.length || !toLocal || !metrics) return null;
   if (!baseMapId || !listingId || !projectId) return null;
 
   // ── rows, built before the transaction ──────────────────────────────────
@@ -94,7 +91,6 @@ export default async function createGlbLayersAnnotationsService({
     ? null
     : createAutoNumberLabelAllocator();
 
-  const offset = getGlbToLocalOffset(bbox, point);
   const polygonDefaults = getDefaultsForShape("POLYGON");
   const now = new Date().toISOString();
 
@@ -121,6 +117,11 @@ export default async function createGlbLayersAnnotationsService({
         drawingShape: "POLYGON",
         fillColor,
         strokeColor: fillColor,
+        // The 3D render follows the material: opaque, or see-through like a
+        // glazing — which also shows in 2D.
+        opacity3D: layer.opacity ?? 1,
+        ...(layer.opacity < 1 ? { fillOpacity: layer.opacity } : {}),
+        ...(layer.templateProps ?? {}),
       };
       lastOrderIndex = generateKeyBetween(lastOrderIndex, null);
       template = {
@@ -138,7 +139,7 @@ export default async function createGlbLayersAnnotationsService({
     for (const element of layer.elements) {
       const mesh = buildGlbElementMesh3d({
         positions: element.positions,
-        offset,
+        toLocal,
       });
       const storage = mesh
         ? buildMesh3dStorage({

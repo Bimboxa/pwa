@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
+import {
+  triggerAnnotationsUpdate,
+  triggerAnnotationTemplatesUpdate,
+} from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
 
 import {
   Alert,
   Box,
+  Checkbox,
   Dialog,
   LinearProgress,
   Paper,
@@ -20,7 +25,9 @@ import {
 import ButtonGeneric from "Features/layout/components/ButtonGeneric";
 import IconButtonClose from "Features/layout/components/IconButtonClose";
 
+import useUserEmail from "Features/auth/hooks/useUserEmail";
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
+import useGlbLayersTargetListing from "Features/glbLayers/hooks/useGlbLayersTargetListing";
 
 import Scene3dZoneEditor from "./Scene3dZoneEditor";
 
@@ -57,6 +64,14 @@ import getScene3dBaseMapDescriptor, {
 } from "../utils/getScene3dBaseMapDescriptor";
 import { getZoneFromPolygon } from "../utils/scene3dZoneTransform";
 
+import db from "App/db/db";
+import createGlbLayersAnnotationsService from "Features/glbLayers/services/createGlbLayersAnnotationsService";
+import readGlbLayersService from "Features/glbLayers/services/readGlbLayersService";
+import { getGlbSceneToLocal } from "Features/glbLayers/utils/buildGlbElementMesh3d";
+import getGlbLayerItems, {
+  getGlbLayersResultMessage,
+} from "Features/glbLayers/utils/getGlbLayerItems";
+import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
 import scanResources from "Features/localScans/services/scanResources";
 import {
   buildLocalScanZonePreview,
@@ -205,6 +220,9 @@ export default function DialogCreateBaseMapFromScene3d({
   const pointsS = "Nuage de points";
   const splatS =
     "Mode Réaliste : la zone limite les points, les gaussiennes restent entières.";
+  const glbLayersS = "Créer les gabarits et annotations par calque";
+  const glbLayersFailedS =
+    "Le fond de plan est créé, mais pas les annotations par calque.";
   const zoneSizeS = (zone) =>
     `Zone : ${zone.width.toFixed(1)} m × ${zone.height.toFixed(1)} m`;
 
@@ -212,7 +230,10 @@ export default function DialogCreateBaseMapFromScene3d({
 
   const projectId = useSelector((s) => s.projects.selectedProjectId);
   const axesYawDeg = useSelector((s) => s.threedEditor.axesSettings.yawDeg);
+  const activeLayerId = useSelector((s) => s.layers?.activeLayerId);
+  const { value: userEmail } = useUserEmail();
   const createBaseMapFromImage = useCreateBaseMapFromImage();
+  const glbLayersListing = useGlbLayersTargetListing();
   const isReload = Boolean(reloadBaseMap);
 
   // state
@@ -231,6 +252,9 @@ export default function DialogCreateBaseMapFromScene3d({
     polygonScan: null,
   });
   const [name, setName] = useState("");
+  // GLB organized by layers (docs/threed/GLB_LAYERS.md): also create one
+  // annotation template per layer and one annotation per element.
+  const [createGlbLayers, setCreateGlbLayers] = useState(false);
   // point cloud: the preview sample, its vertical axis and image mode
   const [sample, setSample] = useState(null);
   const [up, setUp] = useState("Z");
@@ -260,6 +284,7 @@ export default function DialogCreateBaseMapFromScene3d({
     setUp("Z");
     setImageMode("density");
     setName("");
+    setCreateGlbLayers(false);
     purgeOrphanScene3dAssetsService().catch((error) => {
       console.error("[scene3d] orphan purge failed", error);
     });
@@ -668,7 +693,11 @@ export default function DialogCreateBaseMapFromScene3d({
         onProgress: setImportProgress,
         signal: controller.signal,
       });
-      setImported({ ...result, sourceFile: current.sourceFile });
+      // Layers of the model (null: none) — offered as annotation templates,
+      // the option being on when the file really declares layers.
+      const glbLayers = await readGlbLayersService(current.sourceFile);
+      setImported({ ...result, sourceFile: current.sourceFile, glbLayers });
+      setCreateGlbLayers(Boolean(glbLayers?.isStructured));
       setStep("ZONE");
     } catch (error) {
       if (error?.code !== "SCENE_3D_IMPORT_CANCELLED") {
@@ -802,6 +831,32 @@ export default function DialogCreateBaseMapFromScene3d({
   // GLB: the image is the top view of the zone (the model itself is never
   // clipped), the file goes to db.files and the parsed model seeds the 3D
   // cache (no second parse when the 3D editor attaches it).
+  // The layers of the GLB as annotations lying on the model of the new base
+  // map. A failure keeps the base map: it is reported, nothing else.
+  async function createGlbLayersAnnotations({ entity, scene3d }) {
+    try {
+      const record = await db.baseMaps.get(entity.id);
+      const result = await createGlbLayersAnnotationsService({
+        layers: glbLayerItems,
+        toLocal: getGlbSceneToLocal(scene3d),
+        metrics: getBaseMapForRender(record),
+        baseMapId: entity.id,
+        listingId: glbLayersListing.listing?.id,
+        newListing: glbLayersListing.getNewListing(),
+        projectId,
+        layerId: activeLayerId,
+        createdBy: userEmail,
+      });
+      if (!result) throw new Error("No annotation could be created.");
+      dispatch(triggerAnnotationsUpdate());
+      dispatch(triggerAnnotationTemplatesUpdate());
+      dispatch(setToaster({ message: getGlbLayersResultMessage(result) }));
+    } catch (error) {
+      console.error("[scene3d] GLB layers import failed", error);
+      dispatch(setToaster({ message: glbLayersFailedS, isError: true }));
+    }
+  }
+
   async function handleCreateGlb() {
     const { descriptor, model, sourceFile } = imported;
     const rotationDeg = zoneValue.rotationDeg || 0;
@@ -834,23 +889,25 @@ export default function DialogCreateBaseMapFromScene3d({
       const file = new File([image.blob], `${name.trim()}.${extension}`, {
         type: image.fileMime,
       });
+      const scene3d = getScene3dGlbBaseMapDescriptor({
+        descriptor,
+        glbFileName,
+        polygon,
+        rotationDeg,
+      });
       const entity = await createBaseMapFromImage({
         file,
         name: name.trim(),
         listing,
         meterByPx: 1 / image.pxPerMeter,
         orientation: "HORIZONTAL",
-        scene3d: getScene3dGlbBaseMapDescriptor({
-          descriptor,
-          glbFileName,
-          polygon,
-          rotationDeg,
-        }),
+        scene3d,
         source: "scene3d",
       });
       if (!entity) throw new Error("Le fond de plan n'a pas pu être créé.");
       // the base map owns the model now
       seedScene3dGlb(glbFileName, model);
+      if (withGlbLayers) await createGlbLayersAnnotations({ entity, scene3d });
       importedRef.current = null;
       setImported(null);
       setFinalizeProgress({ step: "CREATE", ratio: 1 });
@@ -918,6 +975,18 @@ export default function DialogCreateBaseMapFromScene3d({
   }
 
   // render
+
+  // Layers of the GLB (empty: none, or not a GLB).
+  const glbLayerItems = getGlbLayerItems(imported?.glbLayers).filter(
+    (layer) => layer.elementCount > 0
+  );
+  const hasGlbLayers = isGlb && glbLayerItems.length > 0;
+  const withGlbLayers = hasGlbLayers && createGlbLayers;
+  const glbElementCount = glbLayerItems.reduce(
+    (sum, layer) => sum + layer.elementCount,
+    0
+  );
+  const glbLayersInfoS = `${glbLayerItems.length} ${glbLayerItems.length > 1 ? "gabarits" : "gabarit"} · ${glbElementCount} ${glbElementCount > 1 ? "annotations" : "annotation"} · liste « ${glbLayersListing.listingName} »`;
 
   const importRatio = getProgressRatio(IMPORT_STEP_RANGES, importProgress);
   const finalizeRatio = getProgressRatio(
@@ -1199,8 +1268,41 @@ export default function DialogCreateBaseMapFromScene3d({
               left: "50%",
               transform: "translateX(-50%)",
               zIndex: 2,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 1,
             }}
           >
+            {hasGlbLayers && (
+              <Paper
+                onClick={() => setCreateGlbLayers((value) => !value)}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.5,
+                  pl: 0.5,
+                  pr: 2,
+                  py: 0.5,
+                  maxWidth: "calc(100vw - 32px)",
+                  cursor: "pointer",
+                }}
+              >
+                <Checkbox size="small" checked={createGlbLayers} />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {glbLayersS}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block" }}
+                  >
+                    {glbLayersInfoS}
+                  </Typography>
+                </Box>
+              </Paper>
+            )}
             <Paper
               sx={{
                 display: "flex",

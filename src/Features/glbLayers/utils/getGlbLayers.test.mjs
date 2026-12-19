@@ -7,7 +7,8 @@ import getMesh3dQties from "../../annotationMesh3d/utils/getMesh3dQties.js";
 import isMesh3dClosed from "../../annotationMesh3d/utils/isMesh3dClosed.js";
 
 import buildGlbElementMesh3d, {
-  getGlbToLocalOffset,
+  getGlbDropToLocal,
+  getGlbSceneToLocal,
 } from "./buildGlbElementMesh3d.js";
 import getGlbLayers from "./getGlbLayers.js";
 
@@ -136,10 +137,9 @@ test("an element becomes a closed local mesh, landed like an OBJECT_3D", () => {
   scene.add(group("Murs", [box("Mur", [4, 2.5, 0.2], [10, 2.25, -6])]));
   const { layers, bbox } = getGlbLayers(scene);
 
-  const offset = getGlbToLocalOffset(bbox, { x: 3, y: -2, z: 0.5 });
   const mesh = buildGlbElementMesh3d({
     positions: layers[0].elements[0].positions,
-    offset,
+    toLocal: getGlbDropToLocal(bbox, { x: 3, y: -2, z: 0.5 }),
   });
 
   assert.equal(mesh.faces.length, 6);
@@ -159,4 +159,66 @@ test("an element becomes a closed local mesh, landed like an OBJECT_3D", () => {
   near(Math.max(...ys), -2 + 0.1);
   near(Math.min(...zs), 0.5);
   near(Math.max(...zs), 0.5 + 2.5);
+});
+
+test("the data of the meshes names the template and sets its props", () => {
+  const scene = new Scene();
+  const glass = new Mesh(
+    new BoxGeometry(1, 1, 0.05),
+    new MeshStandardMaterial({
+      color: 0x0000ff,
+      transparent: true,
+      opacity: 0.4,
+    })
+  );
+  glass.name = "node_12";
+  Object.assign(glass.userData, {
+    template: "Vitrages",
+    label: "Fenêtre F1",
+    templateProps: { groupLabel: "Menuiseries", unknown: "dropped" },
+  });
+  const frame = box("Cadre", [1, 1, 0.1], [2, 0, 0], 0xffffff);
+  Object.assign(frame.userData, { calque: "Cadres", color: "#333333" });
+  scene.add(glass, frame);
+
+  const { layers, isStructured } = getGlbLayers(scene);
+  assert.equal(isStructured, true);
+  assert.deepEqual(
+    layers.map(({ name, color, opacity, templateProps, elements }) => ({
+      name,
+      color,
+      opacity,
+      templateProps,
+      labels: elements.map((element) => element.name),
+    })),
+    [
+      {
+        name: "Vitrages",
+        color: "#0000ff",
+        opacity: 0.4,
+        templateProps: { groupLabel: "Menuiseries" },
+        labels: ["Fenêtre F1"],
+      },
+      {
+        name: "Cadres",
+        color: "#333333",
+        opacity: 1,
+        templateProps: null,
+        labels: ["Cadre"],
+      },
+    ]
+  );
+});
+
+test("a scene base map model lands in the frame of its zone", () => {
+  // glTF point (x, y, z) = (5, 2, -3) -> scan (5, 3, 2)
+  const toLocal = getGlbSceneToLocal({
+    zone: { center: [4, 3], rotationDeg: 90 },
+    bbox: { min: [0, 0, 0.5] },
+  });
+  const [x, y, z] = toLocal(5, 2, -3);
+  // scan - center = (1, 0), turned by -90° -> (0, -1); z above the lowest point
+  assert.ok(Math.abs(x) < 1e-9);
+  assert.ok(Math.abs(y + 1) < 1e-9);
+  assert.ok(Math.abs(z - 1.5) < 1e-9);
 });
