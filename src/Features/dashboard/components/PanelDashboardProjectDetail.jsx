@@ -22,6 +22,7 @@ import { setOpenScopeCreator } from "Features/scopeCreator/scopeCreatorSlice";
 import { setSelectedProjectKeyInDashboard } from "../dashboardSlice";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
 import useScopeFavorites from "Features/scopeFavorites/hooks/useScopeFavorites";
 import useReorderScopes from "Features/scopes/hooks/useReorderScopes";
 import useFetchProjectScopeConfigurations from "../hooks/useFetchProjectScopeConfigurations";
@@ -63,6 +64,7 @@ export default function PanelDashboardProjectDetail({ item }) {
   // data
 
   const appConfig = useAppConfig();
+  const isMobile = useIsMobile();
   const { isFavorite, toggleFavorite } = useScopeFavorites();
   const {
     loading: remoteScopesLoading,
@@ -249,9 +251,12 @@ export default function PanelDashboardProjectDetail({ item }) {
         bgcolor: "#fbfbfd",
         minWidth: 0,
         minHeight: 0,
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 2,
+        // phone: the outer card of the dashboard is the only frame
+        ...(!isMobile && {
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: 2,
+        }),
         overflow: "hidden",
       }}
     >
@@ -275,16 +280,25 @@ export default function PanelDashboardProjectDetail({ item }) {
       {/* krtos bar */}
       <Box
         sx={{
-          px: 3,
+          px: isMobile ? 2 : 3,
           py: 2,
           display: "flex",
-          alignItems: "center",
+          // phone: the title line, then the button on its own full-width line
+          flexDirection: isMobile ? "column" : "row",
+          alignItems: isMobile ? "stretch" : "center",
           justifyContent: "space-between",
+          gap: isMobile ? 1.5 : 1,
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Typography variant="h6">{scopesS}</Typography>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          <Typography variant="h6" noWrap>
+            {scopesS}
+          </Typography>
+          <Typography
+            variant="body2"
+            noWrap
+            sx={{ color: "text.secondary", flex: isMobile ? 1 : "none" }}
+          >
             {count} élément{count > 1 ? "s" : ""}
           </Typography>
           {remoteScopesLoading ? (
@@ -327,13 +341,25 @@ export default function PanelDashboardProjectDetail({ item }) {
           startIcon={<Add />}
           onClick={handleNewKrto}
           disabled={!item.projectId}
+          sx={{
+            flexShrink: 0,
+            whiteSpace: "nowrap",
+            ...(isMobile && { minHeight: 44, borderRadius: 99 }),
+          }}
         >
           {newScopeS}
         </Button>
       </Box>
 
       {/* krtos list */}
-      <Box sx={{ flex: 1, overflowY: "auto", px: 3, pb: 3 }}>
+      <Box
+        sx={{
+          flex: 1,
+          overflowY: "auto",
+          px: isMobile ? 2 : 3,
+          pb: isMobile ? 2 : 3,
+        }}
+      >
         {count === 0 && remoteScopesLoading ? (
           <Box
             sx={{

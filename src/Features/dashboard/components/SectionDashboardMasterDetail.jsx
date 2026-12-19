@@ -268,7 +268,7 @@ export default function SectionDashboardMasterDetail() {
               borderRadius: 4,
               boxShadow: "0 2px 10px rgba(28,27,26,.06)",
               overflow: "hidden",
-              p: 1,
+              p: isMobile ? 0 : 1,
             }}
           >
             <PanelDashboardProjectDetail item={selectedItem} />

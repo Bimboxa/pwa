@@ -25,6 +25,8 @@ import {
   FolderZip,
 } from "@mui/icons-material";
 
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+
 import ChipProjectType from "./ChipProjectType";
 import { getProjectTypeProps } from "../utils/projectTypes";
 
@@ -38,6 +40,10 @@ export default function HeaderDashboardProject({
   onDownloadProjectData,
   downloadingProjectData,
 }) {
+  // data
+
+  const isMobile = useIsMobile();
+
   // state
 
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -91,9 +97,9 @@ export default function HeaderDashboardProject({
   return (
     <Box
       sx={{
-        px: 3,
-        pt: 3,
-        pb: 2.5,
+        px: isMobile ? 2 : 3,
+        pt: isMobile ? 2 : 3,
+        pb: isMobile ? 2 : 2.5,
         bgcolor: "white",
         borderBottom: "1px solid",
         borderColor: "divider",
