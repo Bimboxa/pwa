@@ -1,6 +1,8 @@
 // components/MapEditorViewport.jsx
-import { useRef, useImperativeHandle, forwardRef, useCallback, useLayoutEffect, useEffect } from 'react';
+import { useRef, useImperativeHandle, forwardRef, useCallback, useLayoutEffect, useEffect, useId } from 'react';
 import screenToWorld from '../utils/screenToWorld';
+import dispatchSyntheticMouseEvent from '../utils/dispatchSyntheticMouseEvent';
+import TouchLoupe from './TouchLoupe';
 import { MapZoomContext, createMapZoomStore } from '../hooks/useMapZoom';
 import { MapCameraContext, createMapCameraStore } from '../hooks/useMapCamera';
 
@@ -16,10 +18,22 @@ const ZOOM_SENSITIVITY = 1.0015;
 const FREEZE_MAP_ZOOM_DURING_GESTURE = true;
 const MAP_ZOOM_FLUSH_DELAY_MS = 150;
 
-// Touch gestures: a finger must travel this far (px) before the gesture is a
-// pan; below, it stays a tap (the browser then emits the compatibility mouse
-// events, handled by the mouse path as a regular click).
-const TOUCH_PAN_THRESHOLD_PX = 6;
+// Touch → mouse bridge (see "TOUCH GESTURES" below).
+// A finger must travel this far before the gesture is a drag; below, a tap.
+const TOUCH_DRAG_THRESHOLD_PX = 8;
+const TOUCH_LONG_PRESS_DELAY_MS = 550;
+const TOUCH_DOUBLE_TAP_DELAY_MS = 320;
+const TOUCH_DOUBLE_TAP_DISTANCE_PX = 30;
+// While aiming (touch drawing), the pointer sits this far above the finger.
+const TOUCH_AIM_OFFSET_PX = 64;
+// Native controls inside the svg (foreignObject inputs, buttons…) keep the
+// browser's own touch handling: focus, text selection, click.
+const TOUCH_INTERACTIVE_SELECTOR =
+    'input, textarea, select, button, a[href], [contenteditable="true"], [contenteditable=""]';
+
+function isTouchInteractiveTarget(target) {
+    return Boolean(target?.closest?.(TOUCH_INTERACTIVE_SELECTOR));
+}
 
 const MapEditorViewport = forwardRef(({
     children,
@@ -29,8 +43,15 @@ const MapEditorViewport = forwardRef(({
     staticOverlay,
     htmlOverlay,
     shouldDisablePan,
+    // true while a drawing tool is on: a one-finger drag AIMS (offset pointer
+    // + loupe) and clicks on release, instead of panning the camera
+    touchAimEnabled = false,
 }, ref) => {
     const svgRef = useRef(null);
+    // ids of the groups mirrored by the touch loupe (svg <use>)
+    const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const cameraGroupId = `map-camera-${reactId}`;
+    const overlayGroupId = `map-overlay-${reactId}`;
     const cameraGroupRef = useRef(null);
     // JS mirror of --map-zoom (see useMapZoom): same value, same moment.
     const zoomStoreRef = useRef(null);
@@ -336,19 +357,99 @@ const MapEditorViewport = forwardRef(({
     };
 
 
-    // --- B'. TOUCH GESTURES (1 finger = pan, 2 fingers = pinch zoom + pan) ---
-    // Only touch pointers are handled here: the mouse keeps the mouse path
-    // above. A tap is left to the browser's compatibility mouse events
-    // (mousemove / mousedown / mouseup), so it reaches onWorldClick and the
-    // parent's mouse handlers exactly like a click. No pointer capture: it
-    // would retarget those compatibility events to the svg and break the hit
-    // detection of the nodes.
+    // --- B'. TOUCH GESTURES ---
+    // The whole editor interaction (pan, click, node / vertex drag, hover,
+    // context menu) is written with mouse events. A single finger REPLAYS
+    // them (touch → mouse bridge), two fingers pinch-zoom / pan the camera:
+    //   - tap                 → mousedown + mouseup + click (+ dblclick)
+    //   - drag                → mousedown at the start point, mousemove…,
+    //                           mouseup: a pan on the background, a drag on a
+    //                           node, exactly like the mouse
+    //   - long press          → contextmenu
+    //   - drag while AIMING   → (touchAimEnabled, i.e. a drawing tool is on)
+    //                           the pointer is offset ABOVE the finger and
+    //                           only hovers; the click happens on release, a
+    //                           loupe shows the aimed area
+    //   - 2 fingers           → pinch zoom + pan, never a click
+    // The browser's own compatibility mouse events are cancelled (touchstart
+    // preventDefault) so nothing is handled twice. No pointer capture: the
+    // synthetic events are dispatched on the element under the point, which
+    // keeps the hit detection of the nodes.
+    const touchAimEnabledRef = useRef(touchAimEnabled);
+    touchAimEnabledRef.current = touchAimEnabled;
+    const loupeRef = useRef(null);
     const touchRef = useRef({
         pointers: new Map(), // pointerId -> { x, y } in client coordinates
-        moved: false,        // the gesture panned or pinched (not a tap)
-        panStart: null,      // { x, y, matrixX, matrixY }
+        mode: null,          // PENDING | MOUSE | AIM | PINCH | PINCH_PAN | DONE
+        start: null,         // { x, y, target } of the first finger
+        last: null,          // last { x, y } sent to the editor
+        hoverTarget: null,   // element under the last synthetic mousemove
+        longPressTimeout: null,
         pinchStart: null,    // { distance, centerX, centerY, matrix }
+        panStart: null,      // { x, y, matrixX, matrixY } (PINCH_PAN)
+        lastTap: null,       // { x, y, time } for the double tap
     });
+
+    const getTouchTarget = (x, y) => {
+        const element = document.elementFromPoint(x, y);
+        return element && svgRef.current?.contains(element) ? element : svgRef.current;
+    };
+
+    // mousemove at (x, y), with the mouseout / mouseover pair when the element
+    // under the point changes (React derives onMouseEnter / onMouseLeave).
+    const emitTouchMove = (x, y, buttons = 0) => {
+        const touch = touchRef.current;
+        const target = getTouchTarget(x, y);
+        const previous = touch.hoverTarget?.isConnected ? touch.hoverTarget : null;
+        if (previous !== target) {
+            if (previous) {
+                dispatchSyntheticMouseEvent('mouseout', { target: previous, x, y, buttons, relatedTarget: target });
+            }
+            dispatchSyntheticMouseEvent('mouseover', { target, x, y, buttons, relatedTarget: previous });
+            touch.hoverTarget = target;
+        }
+        dispatchSyntheticMouseEvent('mousemove', { target, x, y, buttons });
+        touch.last = { x, y };
+    };
+
+    const emitTouchClick = (x, y) => {
+        const touch = touchRef.current;
+        const target = getTouchTarget(x, y);
+        const now = Date.now();
+        const isDoubleTap = Boolean(
+            touch.lastTap &&
+            now - touch.lastTap.time < TOUCH_DOUBLE_TAP_DELAY_MS &&
+            Math.hypot(x - touch.lastTap.x, y - touch.lastTap.y) < TOUCH_DOUBLE_TAP_DISTANCE_PX
+        );
+        const detail = isDoubleTap ? 2 : 1;
+        dispatchSyntheticMouseEvent('mousedown', { target, x, y, buttons: 1, detail });
+        dispatchSyntheticMouseEvent('mouseup', { target, x, y, detail });
+        dispatchSyntheticMouseEvent('click', { target, x, y, detail });
+        if (isDoubleTap) dispatchSyntheticMouseEvent('dblclick', { target, x, y, detail });
+        touch.lastTap = isDoubleTap ? null : { x, y, time: now };
+    };
+
+    const getAimPoint = (x, y) => {
+        const rect = svgRef.current.getBoundingClientRect();
+        return { x, y: Math.max(rect.top + 1, y - TOUCH_AIM_OFFSET_PX) };
+    };
+
+    const updateLoupe = (x, y) => {
+        const rect = svgRef.current.getBoundingClientRect();
+        loupeRef.current?.show({
+            x: x - rect.left,
+            y: y - rect.top,
+            viewportWidth: rect.width,
+            mapZoom: lastAppliedZoomRef.current ?? cameraMatrix.current.k,
+        });
+    };
+
+    const clearLongPress = () => {
+        if (touchRef.current.longPressTimeout) {
+            clearTimeout(touchRef.current.longPressTimeout);
+            touchRef.current.longPressTimeout = null;
+        }
+    };
 
     const getPinchState = () => {
         const [a, b] = [...touchRef.current.pointers.values()];
@@ -360,15 +461,16 @@ const MapEditorViewport = forwardRef(({
         };
     };
 
-    const startTouchPan = () => {
-        const [pointer] = [...touchRef.current.pointers.values()];
-        touchRef.current.pinchStart = null;
-        touchRef.current.panStart = {
-            x: pointer.x,
-            y: pointer.y,
-            matrixX: cameraMatrix.current.x,
-            matrixY: cameraMatrix.current.y,
-        };
+    const startPinch = () => {
+        const touch = touchRef.current;
+        touch.mode = 'PINCH';
+        touch.pinchStart = { ...getPinchState(), matrix: { ...cameraMatrix.current } };
+    };
+
+    const removeTouchWindowListeners = () => {
+        window.removeEventListener('pointermove', handleWindowPointerMove);
+        window.removeEventListener('pointerup', handleWindowPointerEnd);
+        window.removeEventListener('pointercancel', handleWindowPointerEnd);
     };
 
     const handleWindowPointerMove = (e) => {
@@ -376,7 +478,8 @@ const MapEditorViewport = forwardRef(({
         if (!touch.pointers.has(e.pointerId)) return;
         touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        if (touch.pointers.size >= 2 && touch.pinchStart) {
+        if (touch.mode === 'PINCH') {
+            if (touch.pointers.size < 2) return;
             const start = touch.pinchStart;
             const { distance, centerX, centerY } = getPinchState();
             if (!(start.distance > 0) || !(distance > 0)) return;
@@ -392,24 +495,38 @@ const MapEditorViewport = forwardRef(({
             return;
         }
 
-        if (touch.pointers.size === 1 && touch.panStart) {
-            const dx = e.clientX - touch.panStart.x;
-            const dy = e.clientY - touch.panStart.y;
-            if (!touch.moved) {
-                if (Math.hypot(dx, dy) < TOUCH_PAN_THRESHOLD_PX) return;
-                touch.moved = true;
-            }
-            cameraMatrix.current.x = touch.panStart.matrixX + dx;
-            cameraMatrix.current.y = touch.panStart.matrixY + dy;
+        if (touch.mode === 'PINCH_PAN') {
+            cameraMatrix.current.x = touch.panStart.matrixX + e.clientX - touch.panStart.x;
+            cameraMatrix.current.y = touch.panStart.matrixY + e.clientY - touch.panStart.y;
             scheduleUpdateTransform();
-            if (onWorldMouseMove) {
-                onWorldMouseMove({
-                    worldPos: _screenToWorld(e.clientX, e.clientY),
-                    viewportPos: _screenToViewport(e.clientX, e.clientY),
-                    event: e,
-                    isPanning: true,
+            return;
+        }
+
+        if (touch.mode === 'PENDING') {
+            const dx = e.clientX - touch.start.x;
+            const dy = e.clientY - touch.start.y;
+            if (Math.hypot(dx, dy) < TOUCH_DRAG_THRESHOLD_PX) return;
+            clearLongPress();
+            if (touchAimEnabledRef.current) {
+                touch.mode = 'AIM';
+            } else {
+                touch.mode = 'MOUSE';
+                dispatchSyntheticMouseEvent('mousedown', {
+                    target: touch.start.target?.isConnected ? touch.start.target : svgRef.current,
+                    x: touch.start.x,
+                    y: touch.start.y,
+                    buttons: 1,
+                    detail: 1,
                 });
             }
+        }
+
+        if (touch.mode === 'MOUSE') {
+            emitTouchMove(e.clientX, e.clientY, 1);
+        } else if (touch.mode === 'AIM') {
+            const aim = getAimPoint(e.clientX, e.clientY);
+            emitTouchMove(aim.x, aim.y);
+            updateLoupe(aim.x, aim.y);
         }
     };
 
@@ -417,60 +534,102 @@ const MapEditorViewport = forwardRef(({
         const touch = touchRef.current;
         if (!touch.pointers.delete(e.pointerId)) return;
 
-        if (touch.pointers.size === 1) {
+        if (touch.pointers.size > 0) {
             // one finger lifted after a pinch: the other one keeps panning
-            startTouchPan();
-        } else if (touch.pointers.size === 0) {
-            window.removeEventListener('pointermove', handleWindowPointerMove);
-            window.removeEventListener('pointerup', handleWindowPointerEnd);
-            window.removeEventListener('pointercancel', handleWindowPointerEnd);
-            touch.panStart = null;
-            touch.pinchStart = null;
+            const [pointer] = [...touch.pointers.values()];
+            touch.mode = 'PINCH_PAN';
+            touch.panStart = {
+                x: pointer.x,
+                y: pointer.y,
+                matrixX: cameraMatrix.current.x,
+                matrixY: cameraMatrix.current.y,
+            };
+            return;
+        }
+
+        removeTouchWindowListeners();
+        clearLongPress();
+        const mode = touch.mode;
+        const cancelled = e.type === 'pointercancel';
+        touch.mode = null;
+        loupeRef.current?.hide();
+
+        if (mode === 'MOUSE') {
+            // end of the drag (released or cancelled): never leave it open
+            const target = getTouchTarget(e.clientX, e.clientY);
+            dispatchSyntheticMouseEvent('mouseup', { target, x: e.clientX, y: e.clientY });
+        } else if (mode === 'PENDING' && !cancelled) {
+            emitTouchClick(e.clientX, e.clientY);
+        } else if (mode === 'AIM' && !cancelled) {
+            const aim = getAimPoint(e.clientX, e.clientY);
+            emitTouchMove(aim.x, aim.y);
+            emitTouchClick(aim.x, aim.y);
         }
     };
 
     const handlePointerDown = (e) => {
         if (e.pointerType !== 'touch') return;
+        if (isTouchInteractiveTarget(e.target)) return;
         const touch = touchRef.current;
 
         if (touch.pointers.size === 0) {
-            if (shouldDisablePan && shouldDisablePan(e)) return;
-            touch.moved = false;
+            touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            touch.mode = 'PENDING';
+            touch.start = { x: e.clientX, y: e.clientY, target: e.target };
             window.addEventListener('pointermove', handleWindowPointerMove);
             window.addEventListener('pointerup', handleWindowPointerEnd);
             window.addEventListener('pointercancel', handleWindowPointerEnd);
+            // hover first, like a mouse reaching the point before it clicks
+            emitTouchMove(e.clientX, e.clientY);
+            clearLongPress();
+            touch.longPressTimeout = setTimeout(() => {
+                touch.longPressTimeout = null;
+                if (touch.mode !== 'PENDING') return;
+                touch.mode = 'DONE';
+                dispatchSyntheticMouseEvent('contextmenu', {
+                    target: getTouchTarget(touch.start.x, touch.start.y),
+                    x: touch.start.x,
+                    y: touch.start.y,
+                });
+            }, TOUCH_LONG_PRESS_DELAY_MS);
+            return;
         }
-        // a 3rd finger is ignored
-        if (touch.pointers.size >= 2) return;
 
+        // second finger
+        if (touch.pointers.size !== 1) return;
+        if (touch.mode === 'MOUSE') {
+            // Only a camera pan turns into a pinch: its mouseup is a plain
+            // "end of pan" (no click). A node / vertex drag keeps going, the
+            // second finger is ignored.
+            if (!dragRef.current.isPanning) return;
+            dispatchSyntheticMouseEvent('mouseup', {
+                target: svgRef.current,
+                x: touch.last?.x ?? e.clientX,
+                y: touch.last?.y ?? e.clientY,
+            });
+        } else if (touch.mode !== 'PENDING' && touch.mode !== 'AIM' && touch.mode !== 'PINCH_PAN') {
+            return;
+        }
+        clearLongPress();
+        loupeRef.current?.hide();
         touch.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-        if (touch.pointers.size === 1) {
-            startTouchPan();
-        } else {
-            touch.moved = true;
-            touch.panStart = null;
-            touch.pinchStart = {
-                ...getPinchState(),
-                matrix: { ...cameraMatrix.current },
-            };
-        }
+        startPinch();
     };
 
-    // After a pan / pinch, cancel the compatibility mouse events (and the
-    // click) the browser may still emit when the finger barely moved.
+    // Cancels the browser's compatibility mouse events of the touches handled
+    // by the bridge (they would replay the click a second time).
     useEffect(() => {
         const svg = svgRef.current;
         if (!svg) return;
-        const handleTouchEnd = (e) => {
-            if (touchRef.current.moved && e.cancelable) e.preventDefault();
+        const handleTouchStart = (e) => {
+            if (isTouchInteractiveTarget(e.target)) return;
+            if (e.cancelable) e.preventDefault();
         };
-        svg.addEventListener('touchend', handleTouchEnd, { passive: false });
+        svg.addEventListener('touchstart', handleTouchStart, { passive: false });
         return () => {
-            svg.removeEventListener('touchend', handleTouchEnd);
-            window.removeEventListener('pointermove', handleWindowPointerMove);
-            window.removeEventListener('pointerup', handleWindowPointerEnd);
-            window.removeEventListener('pointercancel', handleWindowPointerEnd);
+            svg.removeEventListener('touchstart', handleTouchStart);
+            removeTouchWindowListeners();
+            clearLongPress();
         };
     }, []);
 
@@ -505,12 +664,17 @@ const MapEditorViewport = forwardRef(({
                     touchAction: 'none' // Empêche le zoom/scroll natif sur tactile
                 }}
             >
-                <g ref={cameraGroupRef}>
+                <g ref={cameraGroupRef} id={cameraGroupId}>
                     {children}
                 </g>
 
-                {staticOverlay}
+                <g id={overlayGroupId}>{staticOverlay}</g>
             </svg>
+            <TouchLoupe
+                ref={loupeRef}
+                cameraGroupId={cameraGroupId}
+                overlayGroupId={overlayGroupId}
+            />
             <div style={{
                 position: 'absolute', inset: 0,
                 pointerEvents: 'none'

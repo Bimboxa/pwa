@@ -11496,6 +11496,7 @@ const InteractionLayer = forwardRef(({
       <MapEditorViewport
         ref={viewportRef}
         shouldDisablePan={shouldDisablePan}
+        touchAimEnabled={!!enabledDrawingMode && !POINTER_CLICK_MODES.includes(enabledDrawingMode)}
         onWorldClick={handleWorldClick}
         onWorldMouseMove={handleWorldMouseMove}
         onCameraChange={handleCameraChange}
