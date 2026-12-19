@@ -24,6 +24,8 @@ import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutl
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import useDataImageUrl from "Features/appConfig/hooks/useDataImageUrl";
 import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings";
 import useSourceScopeTemplateLibraries from "../hooks/useSourceScopeTemplateLibraries";
@@ -94,6 +96,11 @@ export default function DialogKrtoRecap({
   isCreating,
   canCreate,
 }) {
+  // phone: full screen; in portrait, the form alone
+  const isMobile = useIsMobile();
+  const isLandscape = useIsLandscape();
+  const stacked = isMobile && !isLandscape;
+
   // state — "Nouvelle liste" dialog (deferred mode)
 
   const [createListingOpen, setCreateListingOpen] = useState(false);
@@ -719,15 +726,19 @@ export default function DialogKrtoRecap({
       onClose={isCreating ? undefined : onClose}
       maxWidth="lg"
       fullWidth
-      PaperProps={{ sx: { borderRadius: 4, height: "85vh" } }}
+      fullScreen={isMobile}
+      PaperProps={{
+        sx: isMobile ? undefined : { borderRadius: 4, height: "85vh" },
+      }}
     >
       {/* header */}
       <Box
         sx={{
           display: "flex",
           alignItems: "center",
-          gap: 2,
-          px: 3,
+          flexWrap: stacked ? "wrap" : "nowrap",
+          gap: stacked ? 1 : 2,
+          px: stacked ? 2 : 3,
           py: 2,
           borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
         }}
@@ -789,7 +800,7 @@ export default function DialogKrtoRecap({
         {/* left — form on a "background" surface, with the create band */}
         <Box
           sx={{
-            width: 400,
+            width: stacked ? 1 : 400,
             flexShrink: 0,
             display: "flex",
             flexDirection: "column",
@@ -920,7 +931,9 @@ export default function DialogKrtoRecap({
           </Box>
         </Box>
 
-        {/* right — templates panel + configuration illustration */}
+        {/* right — templates panel + configuration illustration (left out
+            on a phone in portrait: the form takes the whole width) */}
+        {!stacked && (
         <SectionKrtoPreview
           libraries={previewLibraries}
           sourceLibraries={hasSourceSection ? sourceLibraries : undefined}
@@ -956,6 +969,7 @@ export default function DialogKrtoRecap({
           imageAlt={titleS}
           code={configuration?.code ?? null}
         />
+        )}
 
         {/* "Nouvelle liste" — the app's add-listing dialog in deferred mode:
             choices land in the pre-creation state instead of the db. */}

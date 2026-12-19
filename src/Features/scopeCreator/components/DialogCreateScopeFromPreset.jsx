@@ -4,6 +4,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLiveQuery } from "dexie-react-hooks";
 
 import { setToaster } from "Features/layout/layoutSlice";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 
 import {
   Box,
@@ -65,6 +67,11 @@ export default function DialogCreateScopeFromPreset({
   onClose,
   projectId,
 }) {
+  // phone in portrait: header and body stack, the page scrolls
+  const isMobile = useIsMobile();
+  const isLandscape = useIsLandscape();
+  const stacked = isMobile && !isLandscape;
+
   const dispatch = useDispatch();
 
   // data
@@ -437,11 +444,12 @@ export default function DialogCreateScopeFromPreset({
             sx={{
               position: "relative",
               display: "flex",
-              alignItems: "flex-start",
+              flexDirection: stacked ? "column" : "row",
+              alignItems: stacked ? "stretch" : "flex-start",
               justifyContent: "space-between",
               gap: 2,
-              px: 4,
-              pt: 3,
+              px: isMobile ? 2 : 4,
+              pt: isMobile ? 2 : 3,
               pb: 2,
             }}
           >
@@ -460,7 +468,9 @@ export default function DialogCreateScopeFromPreset({
                 placeholder={searchPlaceholderS}
                 size="small"
                 sx={{
-                  width: 300,
+                  width: stacked ? "auto" : 300,
+                  flex: stacked ? 1 : "none",
+                  minWidth: 0,
                   "& .MuiOutlinedInput-root": {
                     borderRadius: 99,
                     bgcolor: "background.paper",
@@ -503,11 +513,13 @@ export default function DialogCreateScopeFromPreset({
             sx={{
               position: "relative",
               display: "flex",
+              flexDirection: stacked ? "column" : "row",
               flexGrow: 1,
               minHeight: 0,
-              px: 4,
+              overflowY: stacked ? "auto" : "visible",
+              px: isMobile ? 2 : 4,
               pb: 3,
-              gap: 3,
+              gap: stacked ? 2 : 3,
             }}
           >
             <MenuKrtoConfigurationsFilter
@@ -515,7 +527,13 @@ export default function DialogCreateScopeFromPreset({
               activeFilter={activeFilter}
               onChange={setActiveFilter}
             />
-            <Box sx={{ flexGrow: 1, overflow: "auto", pr: 1 }}>
+            <Box
+              sx={{
+                flexGrow: 1,
+                overflow: stacked ? "visible" : "auto",
+                pr: stacked ? 0 : 1,
+              }}
+            >
               <SectionSelectKrtoConfiguration
                 selectedKey={selectedKey === GENERIC_KEY ? null : selectedKey}
                 onSelect={handleConfigurationSelect}
