@@ -35,6 +35,8 @@ export default function ButtonBaseMapsGrid({
       {shortcut && (
         <Box
           sx={{
+            // no keyboard on a touch screen
+            "@media (pointer: coarse)": { display: "none" },
             position: "absolute",
             ...(shortcutPlacement === "top"
               ? { top: -14, transformOrigin: "top right" }
@@ -57,7 +59,11 @@ export default function ButtonBaseMapsGrid({
             color={active ? "inherit" : "default"}
             disabled={disabled}
             onClick={onClick}
-            sx={{ p: FLOATING_BUTTON_PADDING }}
+            sx={{
+              p: FLOATING_BUTTON_PADDING,
+              // touch target (44 px)
+              "@media (pointer: coarse)": { p: "10px" },
+            }}
           >
             {icon}
           </IconButton>

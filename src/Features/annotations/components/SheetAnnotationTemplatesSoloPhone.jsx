@@ -16,8 +16,15 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import useAnnotationTemplateSoloRows from "../hooks/useAnnotationTemplateSoloRows";
 import { BASE_MAPS_SCAN_MODE } from "Features/baseMaps/constants/baseMapsScanMode";
 
-// Room kept for the axes gizmo of the 3D editor (top right corner).
-const GIZMO_RESERVE_PX = 136;
+// Solo bar: margin around it (the editor stays visible behind) and height.
+// The axes gizmo of the 3D editor sits under it (see MainThreedEditor).
+const SOLO_BAR_MARGIN_PX = 8;
+const SOLO_BAR_HEIGHT_PX = 56;
+export const SOLO_BAR_BOTTOM_PX = SOLO_BAR_MARGIN_PX + SOLO_BAR_HEIGHT_PX;
+// landscape: the commands dock is a column on the left of the editor
+const SOLO_BAR_LANDSCAPE_LEFT_PX = 84;
+// touch target of the buttons of the bar
+const SOLO_BAR_BUTTON_SX = { width: 48, height: 48, flexShrink: 0 };
 
 function ColorSwatch({ color, size = 18 }) {
   return (
@@ -44,9 +51,10 @@ function ColorSwatch({ color, size = 18 }) {
 //   with their main quantity. A tap on a row SOLOES the template and closes
 //   the sheet, so the model shows right away; a tap on the soloed row, or on
 //   « Tout afficher », leaves the solo.
-// - sheet closed and a template soloed: a bar at the top of the editor names
-//   it, steps to the previous / next template and leaves the solo — the
-//   templates are browsed without reopening the sheet.
+// - sheet closed and a template soloed: a bar across the top of the editor
+//   (full width, with a margin) names it, steps to the previous / next
+//   template and leaves the solo — the templates are browsed without
+//   reopening the sheet; a tap on the name reopens it (`onOpen`).
 //
 // While a template is soloed from here, the 3D models of the « Scène 3D »
 // base maps are hidden (scan mode NONE): an opaque model would cover the
@@ -55,7 +63,11 @@ function ColorSwatch({ color, size = 18 }) {
 // Rendered by CommandsToolbarPhone, which owns the backdrop (a tap outside
 // the sheet closes it).
 // ---------------------------------------------------------------------------
-export default function SheetAnnotationTemplatesSoloPhone({ open, onClose }) {
+export default function SheetAnnotationTemplatesSoloPhone({
+  open,
+  onOpen,
+  onClose,
+}) {
   const dispatch = useDispatch();
 
   // strings
@@ -127,49 +139,64 @@ export default function SheetAnnotationTemplatesSoloPhone({ open, onClose }) {
         sx={{
           position: "absolute",
           zIndex: 2,
-          top: 8,
-          left: 8,
-          maxWidth: `calc(100% - ${GIZMO_RESERVE_PX}px)`,
+          top: SOLO_BAR_MARGIN_PX,
+          left: isLandscape ? SOLO_BAR_LANDSCAPE_LEFT_PX : SOLO_BAR_MARGIN_PX,
+          right: SOLO_BAR_MARGIN_PX,
+          height: SOLO_BAR_HEIGHT_PX,
+          px: 0.5,
           display: "flex",
           alignItems: "center",
           borderRadius: 3,
           userSelect: "none",
         }}
       >
-        <IconButton onClick={() => handleStep(-1)} disabled={rows.length < 2}>
+        <IconButton
+          onClick={() => handleStep(-1)}
+          disabled={rows.length < 2}
+          sx={SOLO_BAR_BUTTON_SX}
+        >
           <ChevronLeftIcon />
         </IconButton>
-        <Box
+        <ButtonBase
+          onClick={() => onOpen?.()}
           sx={{
+            flex: 1,
             minWidth: 0,
+            height: 1,
             display: "flex",
             alignItems: "center",
-            gap: 1,
-            py: 0.5,
+            justifyContent: "center",
+            gap: 1.25,
+            px: 0.5,
+            borderRadius: 2,
           }}
         >
-          <ColorSwatch color={soloRow.color} size={14} />
-          <Box sx={{ minWidth: 0 }}>
+          <ColorSwatch color={soloRow.color} size={18} />
+          <Box sx={{ minWidth: 0, textAlign: "left" }}>
             <Typography
               noWrap
-              sx={{ fontSize: 13, fontWeight: 600, lineHeight: "16px" }}
+              sx={{ fontSize: 14, fontWeight: 600, lineHeight: "18px" }}
             >
               {soloRow.label}
             </Typography>
             <Typography
               noWrap
               color="text.secondary"
-              sx={{ fontSize: 11, lineHeight: "14px" }}
+              sx={{ fontSize: 12, lineHeight: "16px" }}
             >
               {`${soloRow.qtyLabel} · ${soloIndex + 1}/${rows.length}`}
             </Typography>
           </Box>
-        </Box>
-        <IconButton onClick={() => handleStep(1)} disabled={rows.length < 2}>
+        </ButtonBase>
+        <IconButton
+          onClick={() => handleStep(1)}
+          disabled={rows.length < 2}
+          sx={SOLO_BAR_BUTTON_SX}
+        >
           <ChevronRightIcon />
         </IconButton>
-        <IconButton onClick={handleShowAll}>
-          <CloseIcon fontSize="small" />
+        <IconButton onClick={handleShowAll} sx={SOLO_BAR_BUTTON_SX}>
+          <CloseIcon />
         </IconButton>
       </Paper>
     );

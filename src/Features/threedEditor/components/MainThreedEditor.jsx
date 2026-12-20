@@ -191,6 +191,7 @@ import ClippingToolbarThreed from "./ClippingToolbarThreed";
 import ButtonToggleWalkMode from "./ButtonToggleWalkMode";
 import ButtonZoomOutThreed from "./ButtonZoomOutThreed";
 import AxesGizmoThreed from "./AxesGizmoThreed";
+import { SOLO_BAR_BOTTOM_PX } from "Features/annotations/components/SheetAnnotationTemplatesSoloPhone";
 import ButtonToggleThreedViewer from "Features/viewers/components/ButtonToggleThreedViewer";
 import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThreedTool";
@@ -736,6 +737,11 @@ export default function MainThreedEditor() {
   const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
   const isPhoneLandscape = useIsLandscape() && isPhoneLayout;
   const phoneDockInset = isPhoneLayout && !isPhoneLandscape ? 76 : 0;
+  // … and the solo bar (SheetAnnotationTemplatesSoloPhone) spans the top of
+  // the editor: the axes gizmo moves under it.
+  const phoneSoloBarShown = useSelector(
+    (s) => isPhoneLayout && Boolean(s.annotations.soloAnnotationTemplateId)
+  );
   const walkActiveRef = useRef(walkActive);
   useEffect(() => {
     walkActiveRef.current = walkActive;
@@ -4373,10 +4379,14 @@ export default function MainThreedEditor() {
             threedEditorRef={threedEditorRef}
             sx={{
               position: "absolute",
-              right: rightPanelOpen ? `${rightPanelWidth + 24}px` : "24px",
-              top: "12px",
+              right: rightPanelOpen
+                ? `${rightPanelWidth + 24}px`
+                : isPhoneLayout
+                  ? "8px"
+                  : "24px",
+              top: phoneSoloBarShown ? `${SOLO_BAR_BOTTOM_PX + 4}px` : "12px",
               zIndex: 10,
-              transition: "right 0.2s ease",
+              transition: "right 0.2s ease, top 0.2s ease",
             }}
           />
         )}

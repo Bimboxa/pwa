@@ -61,7 +61,11 @@ export default function ButtonToggleThreedViewer() {
             px: 1.5,
             py: 0.25,
             // touch target
-            "@media (pointer: coarse)": { minHeight: 36, px: 2 },
+            "@media (pointer: coarse)": {
+              minHeight: 44,
+              px: 2.5,
+              fontSize: 15,
+            },
             fontWeight: "bold",
             borderColor: "secondary.main",
             color: "secondary.main",

@@ -273,6 +273,7 @@ export default function CommandsToolbarPhone() {
       {ctx.isThreedEditor && (
         <SheetAnnotationTemplatesSoloPhone
           open={panelShown}
+          onOpen={() => dispatch(setPopperHidden(false))}
           onClose={() => dispatch(setPopperHidden(true))}
         />
       )}
