@@ -59,6 +59,8 @@ import { GENERIC_BASE_MAP_LISTING_NAME } from "../utils/genericBaseMapListing";
 export default function DialogKrtoRecap({
   open,
   onClose,
+  // closes the whole creator (recap + configurations page)
+  onCloseAll,
   configuration,
   projectId,
   nameField,
@@ -109,6 +111,7 @@ export default function DialogKrtoRecap({
 
   const overlineS = "Configuration initiale";
   const changeConfigS = "Changer de configuration";
+  const closeS = "Fermer";
   const modulesS = "Modules";
   const dpgfS = "DPGF";
   const dpgfCaptionS =
@@ -720,6 +723,18 @@ export default function DialogKrtoRecap({
       </Box>
     ) : null;
 
+  // quits the creator without going back through the configurations page
+  const closeButton = onCloseAll ? (
+    <IconButton
+      onClick={onCloseAll}
+      disabled={isCreating}
+      aria-label={closeS}
+      sx={{ flexShrink: 0, border: "1px solid", borderColor: "divider" }}
+    >
+      <CloseIcon fontSize="small" />
+    </IconButton>
+  ) : null;
+
   return (
     <Dialog
       open={open}
@@ -778,6 +793,9 @@ export default function DialogKrtoRecap({
             {titleS}
           </Typography>
         </Box>
+        {/* portrait phone: the close button stays on the title row, the
+            "change configuration" button wraps below */}
+        {stacked && closeButton}
         <Button
           variant="outlined"
           onClick={onClose}
@@ -786,6 +804,7 @@ export default function DialogKrtoRecap({
         >
           {changeConfigS}
         </Button>
+        {!stacked && closeButton}
       </Box>
 
       {/* body */}
