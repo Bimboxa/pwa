@@ -107,9 +107,11 @@ const EXPORT_MODE_OPTIONS = [
 // endpoint as the POV flow) and the capture button. Positioned `fixed` from
 // screenRect: unlike the POV module, the host's origin does not always
 // coincide with SectionViewer's box (MESHES nests the editor).
-// Phone layout: the bar never is wider than the screen — its items wrap on
-// two rows in portrait, the capture button shows the short format label —
-// and it stays above the options band (PanelCaptureTool, phone format).
+// Phone layout in portrait (`stacked`): the bar takes the screen width on two
+// rows — the title between the "center" and "quit" buttons, then the options
+// and the capture button, which fills the row with the short format label.
+// The DOM order is unchanged: the items are placed with `order`. The bar
+// stays above the options band (PanelCaptureTool, phone format).
 export default function ButtonSaveCapture() {
   const dispatch = useDispatch();
   // Read for clearAnnotationSelectionForCapture (below).
@@ -245,6 +247,7 @@ export default function ButtonSaveCapture() {
   // Phone: the bar stays inside the editor, above the options band that
   // floats at its bottom in portrait.
   const phoneBottomGap = isLandscape ? 8 : CAPTURE_PHONE_BAND_HEIGHT + 20;
+  const stacked = isMobile && !isLandscape;
   const maxBarTop = isMobile
     ? hostBounds.top + hostBounds.height - barHeight - phoneBottomGap
     : window.innerHeight - 56;
@@ -563,10 +566,11 @@ export default function ButtonSaveCapture() {
             borderRadius: 2,
             boxShadow: 4,
             overflow: "hidden",
-            ...(isMobile && {
-              maxWidth: "calc(100vw - 16px)",
+            ...(stacked && {
+              width: "min(calc(100vw - 16px), 440px)",
               flexWrap: "wrap",
-              "& > *": { minHeight: 44 },
+              "& > *": { minHeight: 48 },
+              "& > .MuiDivider-root": { display: "none" },
             }),
             ...barPositionSx,
           }}
@@ -575,7 +579,14 @@ export default function ButtonSaveCapture() {
           {(is2dMapHost || isThreed) && (
             <>
               <Tooltip title={isThreed ? centerThreedS : centerBaseMapS}>
-                <Box sx={{ display: "flex", alignItems: "center", px: 0.5 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    px: 0.5,
+                    ...(stacked && { order: 1, px: 1 }),
+                  }}
+                >
                   <IconButton size="small" onClick={handleCenterContent}>
                     <CenterFocusStrong fontSize="small" />
                   </IconButton>
@@ -598,11 +609,30 @@ export default function ButtonSaveCapture() {
               px: 2,
               "& .MuiInputBase-root": { height: "100%" },
               // phone: fills its row, the options wrap below
-              ...(isMobile && { flex: "1 0 200px", width: "auto" }),
+              ...(stacked && {
+                order: 2,
+                flex: "1 1 0",
+                minWidth: 0,
+                width: "auto",
+              }),
             }}
           />
 
-          {!isMobile && <Divider orientation="vertical" flexItem />}
+          <Divider orientation="vertical" flexItem />
+
+          {/* phone: end of the first row */}
+          {stacked && (
+            <Box
+              sx={{
+                order: 4,
+                flexBasis: "100%",
+                height: 0,
+                minHeight: "0 !important",
+                borderTop: "1px solid",
+                borderColor: "divider",
+              }}
+            />
+          )}
 
           {/* "Amélioration IA": toggle + prompt edition, in one pill with
               the capture button (same option state as the POV flow) */}
@@ -616,6 +646,7 @@ export default function ButtonSaveCapture() {
                     gap: 0.5,
                     pl: 0.5,
                     pr: 1.5,
+                    ...(stacked && { order: 5 }),
                   }}
                 >
                   <Checkbox
@@ -640,7 +671,12 @@ export default function ButtonSaveCapture() {
 
                   <Tooltip title={editPromptS}>
                     <Box
-                      sx={{ display: "flex", alignItems: "center", px: 0.5 }}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        px: 0.5,
+                        ...(stacked && { order: 5 }),
+                      }}
                     >
                       <IconButton
                         size="small"
@@ -677,10 +713,10 @@ export default function ButtonSaveCapture() {
               // the label must stay on one line whatever the pill's width
               whiteSpace: "nowrap",
               flexShrink: 0,
-              ...(isMobile && { flexGrow: 1 }),
+              ...(stacked && { order: 6, flexGrow: 1 }),
             }}
           >
-            {isMobile ? exportOption.label : exportOption.buttonLabel}
+            {stacked ? exportOption.label : exportOption.buttonLabel}
           </Button>
 
           {/* dropdown arrow: picks the export mode the button runs */}
@@ -696,6 +732,7 @@ export default function ButtonSaveCapture() {
                 px: 0.5,
                 flexShrink: 0,
                 borderLeft: "1px solid rgba(255,255,255,0.35)",
+                ...(stacked && { order: 7, px: 1.5 }),
               }}
             >
               <ArrowDropDown />
@@ -736,6 +773,7 @@ export default function ButtonSaveCapture() {
                   gap: 0.5,
                   pl: 0.5,
                   pr: 1,
+                  ...(stacked && { order: 5 }),
                 }}
               >
                 <Checkbox
@@ -752,7 +790,14 @@ export default function ButtonSaveCapture() {
           )}
 
           <Tooltip title={closeS}>
-            <Box sx={{ display: "flex", alignItems: "center", px: 0.5 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                px: 0.5,
+                ...(stacked && { order: 3, px: 1 }),
+              }}
+            >
               <IconButton size="small" onClick={handleQuit}>
                 <Close fontSize="small" />
               </IconButton>
