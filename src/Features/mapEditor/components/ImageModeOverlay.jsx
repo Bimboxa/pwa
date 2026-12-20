@@ -8,7 +8,9 @@
 //   the legend keeps the same printed size whatever the viewport.
 //
 // The legend body is the move target. A small SE-corner handle is the
-// resize-width target. The dim mask and rect border are pointer-events:
+// resize-width target. Both drags run on pointer events, so they work with a
+// mouse and with a finger (touch-action: none keeps the browser from
+// scrolling / zooming instead). The dim mask and rect border are pointer-events:
 // none so the user can still pan/zoom the map underneath.
 
 import {
@@ -65,7 +67,15 @@ import theme from "Styles/theme";
 const DIM_FILL = "rgba(0,0,0,0.45)";
 const RECT_STROKE = "rgba(255,255,255,0.95)";
 const HANDLE_SIZE = 12;
+const HANDLE_HIT_SIZE = 32;
 const EDIT_BUTTON_SIZE = 22;
+// The drags start on pointerdown; the matching mouse / touch events are kept
+// away from the editor underneath, which would pan or draw with them.
+const stopPropagation = (e) => e.stopPropagation();
+const STOP_EDITOR_GESTURE_PROPS = {
+  onMouseDown: stopPropagation,
+  onTouchStart: stopPropagation,
+};
 // legend width bounds, in page points
 const MIN_LEGEND_WIDTH = 120;
 const MAX_LEGEND_WIDTH = 600;
@@ -230,7 +240,7 @@ export default function ImageModeOverlay({
     );
   }, []);
 
-  // drag state (refs to keep mousemove listener identity stable)
+  // drag state (refs to keep pointermove listener identity stable)
   const dragRef = useRef(null); // { type: "MOVE" | "RESIZE", startX, startY, base }
   const overlayRef = useRef(overlay);
   useEffect(() => {
@@ -255,7 +265,7 @@ export default function ImageModeOverlay({
     [dispatch]
   );
 
-  // global mousemove / mouseup during a drag
+  // global pointermove / pointerup during a drag (mouse and touch)
   useEffect(() => {
     function handleMove(e) {
       if (!dragRef.current) return;
@@ -283,11 +293,20 @@ export default function ImageModeOverlay({
       dragRef.current = null;
       document.body.style.cursor = "";
     }
-    document.addEventListener("mousemove", handleMove);
-    document.addEventListener("mouseup", handleUp);
+    // A finger drag is the browser's to scroll with unless its touchmove is
+    // cancelled — it would end the drag with a pointercancel.
+    function handleTouchMove(e) {
+      if (dragRef.current) e.preventDefault();
+    }
+    document.addEventListener("touchmove", handleTouchMove, { passive: false });
+    document.addEventListener("pointermove", handleMove);
+    document.addEventListener("pointerup", handleUp);
+    document.addEventListener("pointercancel", handleUp);
     return () => {
-      document.removeEventListener("mousemove", handleMove);
-      document.removeEventListener("mouseup", handleUp);
+      document.removeEventListener("touchmove", handleTouchMove);
+      document.removeEventListener("pointermove", handleMove);
+      document.removeEventListener("pointerup", handleUp);
+      document.removeEventListener("pointercancel", handleUp);
     };
   }, [commitOverlay, rect.width, rect.height, k]);
 
@@ -509,8 +528,9 @@ export default function ImageModeOverlay({
         <g
           data-capture-keep
           transform={`translate(${legendX}, ${legendY})`}
-          onMouseDown={startMove}
-          style={{ cursor: "grab" }}
+          onPointerDown={startMove}
+          {...STOP_EDITOR_GESTURE_PROPS}
+          style={{ cursor: "grab", touchAction: "none" }}
         >
           <g transform={`scale(${k})`}>
             {displayedLegendItems.length > 0 ? (
@@ -584,7 +604,8 @@ export default function ImageModeOverlay({
                 <IconButton
                   size="small"
                   title="Modifier la légende"
-                  onMouseDown={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  {...STOP_EDITOR_GESTURE_PROPS}
                   onClick={() => setLegendDialogOpen(true)}
                   sx={{
                     pointerEvents: "auto",
@@ -614,8 +635,22 @@ export default function ImageModeOverlay({
               stroke="white"
               strokeWidth={1}
               rx={2}
-              style={{ cursor: "ew-resize", pointerEvents: "auto" }}
-              onMouseDown={startResize}
+              style={{ pointerEvents: "none" }}
+            />
+            {/* hit area: larger than the handle, for a finger */}
+            <rect
+              x={legendWidthPx - HANDLE_HIT_SIZE / 2}
+              y={legendHeightPx - HANDLE_HIT_SIZE / 2}
+              width={HANDLE_HIT_SIZE}
+              height={HANDLE_HIT_SIZE}
+              fill="transparent"
+              style={{
+                cursor: "ew-resize",
+                pointerEvents: "auto",
+                touchAction: "none",
+              }}
+              onPointerDown={startResize}
+              {...STOP_EDITOR_GESTURE_PROPS}
             />
           </g>
         </g>
