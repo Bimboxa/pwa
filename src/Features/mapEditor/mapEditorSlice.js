@@ -25,6 +25,7 @@ function resetDrawingSessionState(state) {
   state.enabledDrawingMode = null;
   state.showLayerScreenCursor = false;
   state.drawingHasFirstPoint = false;
+  state.touchHasPendingPoint = false;
   state.repairMode = "AUTO";
   state.rectNormalAxis = "AUTO";
   state.smartDetectEnabled = false;
@@ -63,6 +64,10 @@ const mapEditorInitialState = {
   // drag traces a freehand stroke, vectorized into drawing points on release
   // (MapEditorViewport), instead of aiming a single point.
   touchFreehandEnabled: false,
+  // Touch screens, point-by-point drawing: a point has been aimed but not
+  // committed yet (blinking green marker, « Placer le point » of
+  // ToolbarDrawingTouch). Mirror of the pending point of MapEditorViewport.
+  touchHasPendingPoint: false,
   repairMode: "AUTO", // localized-repair type override: "AUTO" | "L" | "T" | "SMOOTH"
   autoMergeOnCommit: true, // when true, a POLYGON drawn via RECTANGLE tool is auto-merged with overlapping same-template polygons on commit
   autoOffsetsOnCommit: false, // when true, a POLYGON drawn via CLICK tool inherits offsetZ/height + per-point offsetBottom/offsetTop from snapped neighbors so the 3D surface stays continuous
@@ -560,6 +565,9 @@ export const mapEditorSlice = createSlice({
     },
     setTouchFreehandEnabled: (state, action) => {
       state.touchFreehandEnabled = Boolean(action.payload);
+    },
+    setTouchHasPendingPoint: (state, action) => {
+      state.touchHasPendingPoint = Boolean(action.payload);
     },
     setRepairMode: (state, action) => {
       state.repairMode = action.payload;
@@ -1319,6 +1327,7 @@ export const {
   setEnabledDrawingMode,
   setDrawingHasFirstPoint,
   setTouchFreehandEnabled,
+  setTouchHasPendingPoint,
   setRepairMode,
   setAutoMergeOnCommit,
   setHeightCutOnCommit,

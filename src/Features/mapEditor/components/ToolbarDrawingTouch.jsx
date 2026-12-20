@@ -5,9 +5,32 @@ import { setTouchFreehandEnabled } from "../mapEditorSlice";
 import useExitDrawingMode from "../hooks/useExitDrawingMode";
 
 import { Button, IconButton, Paper } from "@mui/material";
-import { Check, Close, Gesture, Undo } from "@mui/icons-material";
+import {
+  AddLocationAlt,
+  Check,
+  Close,
+  Gesture,
+  Undo,
+} from "@mui/icons-material";
 
 import { isTouchFreehandMode } from "../constants/touchFreehandModes";
+import {
+  clearTouchPendingPoint,
+  confirmTouchPendingPoint,
+} from "Features/mapEditorGeneric/utils/touchPendingPointEvents";
+
+// Same fluorescent green as the pending point marker of MapEditorViewport.
+const PENDING_POINT_COLOR = "#00ff00";
+const pendingPointSx = {
+  bgcolor: PENDING_POINT_COLOR,
+  color: "grey.900",
+  "&:hover": { bgcolor: PENDING_POINT_COLOR },
+  "@keyframes touchPendingPointPulse": {
+    "0%, 100%": { boxShadow: "0 0 0 0 rgba(0, 255, 0, 0.7)" },
+    "50%": { boxShadow: "0 0 0 6px rgba(0, 255, 0, 0)" },
+  },
+  animation: "touchPendingPointPulse 1s infinite ease-in-out",
+};
 
 // The 2D editor drives a drawing with the keyboard (InteractionLayer keydown
 // listener): Enter commits, Ctrl+Z removes the last point. A touch screen has
@@ -21,6 +44,9 @@ function pressKey(key, options = {}) {
 // On-screen controls of a drawing in progress, for touch screens: leave the
 // tool, « Main levée » (trace with the finger instead of placing the points
 // one by one — point-by-point tools only), remove the last point, validate.
+// Point by point, a touch only aims a pending point (blinking green marker
+// on the map): « Placer le point » commits it — the button shows up with the
+// marker, « Valider » shrinks to its icon meanwhile.
 // Shown while a drawing tool is on.
 export default function ToolbarDrawingTouch({ vertical = false, sx }) {
   const dispatch = useDispatch();
@@ -32,13 +58,32 @@ export default function ToolbarDrawingTouch({ vertical = false, sx }) {
   const exitS = "Quitter le dessin";
   const undoS = "Retirer le dernier point";
   const validateS = "Valider";
+  const placePointS = "Placer le point";
 
   // data
 
   const enabledDrawingMode = useSelector((s) => s.mapEditor.enabledDrawingMode);
   const hasFirstPoint = useSelector((s) => s.mapEditor.drawingHasFirstPoint);
   const freehandEnabled = useSelector((s) => s.mapEditor.touchFreehandEnabled);
+  const hasPendingPoint = useSelector((s) => s.mapEditor.touchHasPendingPoint);
   const exitDrawingMode = useExitDrawingMode();
+
+  // helpers
+
+  const compactValidate = vertical || hasPendingPoint;
+
+  // handlers
+
+  function handleUndo() {
+    clearTouchPendingPoint();
+    pressKey("z", { ctrlKey: true });
+  }
+
+  // the pending point is not part of the drawing: it is dropped
+  function handleValidate() {
+    clearTouchPendingPoint();
+    pressKey("Enter");
+  }
 
   // render
 
@@ -87,7 +132,7 @@ export default function ToolbarDrawingTouch({ vertical = false, sx }) {
         </IconButton>
       )}
       <IconButton
-        onClick={() => pressKey("z", { ctrlKey: true })}
+        onClick={handleUndo}
         disabled={!hasFirstPoint}
         aria-label={undoS}
         sx={{
@@ -99,9 +144,34 @@ export default function ToolbarDrawingTouch({ vertical = false, sx }) {
       >
         <Undo />
       </IconButton>
-      {vertical ? (
+      {hasPendingPoint &&
+        (vertical ? (
+          <IconButton
+            onClick={confirmTouchPendingPoint}
+            aria-label={placePointS}
+            sx={{ width: 44, height: 44, ...pendingPointSx }}
+          >
+            <AddLocationAlt />
+          </IconButton>
+        ) : (
+          <Button
+            onClick={confirmTouchPendingPoint}
+            startIcon={<AddLocationAlt />}
+            sx={{
+              height: 44,
+              px: 2,
+              borderRadius: 999,
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+              ...pendingPointSx,
+            }}
+          >
+            {placePointS}
+          </Button>
+        ))}
+      {compactValidate ? (
         <IconButton
-          onClick={() => pressKey("Enter")}
+          onClick={handleValidate}
           disabled={!hasFirstPoint}
           aria-label={validateS}
           sx={{
@@ -117,7 +187,7 @@ export default function ToolbarDrawingTouch({ vertical = false, sx }) {
         </IconButton>
       ) : (
         <Button
-          onClick={() => pressKey("Enter")}
+          onClick={handleValidate}
           disabled={!hasFirstPoint}
           startIcon={<Check />}
           sx={{

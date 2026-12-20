@@ -10,6 +10,7 @@ import { useInteraction } from '../context/InteractionContext';
 import { setSelectedEntityId } from 'Features/entities/entitiesSlice';
 import { setEnabledDrawingMode, setSelectedNodes, setMapEditorMode, setDraftPropsForTemplate } from 'Features/mapEditor/mapEditorSlice';
 import { setSelectedNode, toggleSelectedNode } from 'Features/mapEditor/mapEditorSlice';
+import { setTouchHasPendingPoint } from 'Features/mapEditor/mapEditorSlice';
 import { setSelectedPhotoId } from 'Features/photos/photosSlice';
 import { isPhotoNodeId, getPhotoIdFromNodeId } from 'Features/photos/constants/photoNode';
 import { setSelectedMenuItemKey } from 'Features/rightPanel/rightPanelSlice';
@@ -686,6 +687,13 @@ const InteractionLayer = forwardRef(({
   // (global padlock shown with the segment-length cotes).
   const anglesLocked = useSelector((s) => s.mapEditor.anglesLocked);
   const touchFreehandEnabled = useSelector((s) => s.mapEditor.touchFreehandEnabled);
+  // Phone layout: the drawing bar (ToolbarDrawingTouch) is on screen, a
+  // touch only AIMS a pending point, committed with « Placer le point ».
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
+  const handleTouchPendingPointChange = useCallback(
+    (hasPendingPoint) => dispatch(setTouchHasPendingPoint(hasPendingPoint)),
+    [dispatch]
+  );
   // No-mode overlay toggle: hovering a segment of the selected annotation
   // drags it (EDIT-like) instead of offering the add-vertex projection.
   const segmentDragEnabled = useSelector((s) => s.mapEditor.segmentDragEnabled);
@@ -11500,6 +11508,9 @@ const InteractionLayer = forwardRef(({
         shouldDisablePan={shouldDisablePan}
         touchAimEnabled={!!enabledDrawingMode && !POINTER_CLICK_MODES.includes(enabledDrawingMode)}
         touchFreehandEnabled={touchFreehandEnabled && isTouchFreehandMode(enabledDrawingMode)}
+        touchConfirmEnabled={isPhoneLayout}
+        touchPendingPointKey={enabledDrawingMode}
+        onTouchPendingPointChange={handleTouchPendingPointChange}
         onWorldClick={handleWorldClick}
         onWorldMouseMove={handleWorldMouseMove}
         onCameraChange={handleCameraChange}
