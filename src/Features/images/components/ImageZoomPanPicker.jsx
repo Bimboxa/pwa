@@ -19,6 +19,17 @@ const HANDLE_RADIUS_MOUSE = 12;
 // loupe shown while a handle is dragged (the finger hides it)
 const LOUPE_SIZE = 116;
 const LOUPE_ZOOM = 2.5;
+// while aiming a pending point, it sits this far above the finger
+const AIM_OFFSET = 64;
+// pending point: same blinking fluorescent green as the map editor's
+const PENDING_POINT_COLOR = "#00ff00";
+const pendingPointSx = {
+  "@keyframes pickerPendingPointBlink": {
+    "0%, 100%": { opacity: 0.35 },
+    "50%": { opacity: 1 },
+  },
+  animation: "pickerPendingPointBlink 1s infinite ease-in-out",
+};
 
 /**
  * Image viewer with zoom (wheel anchored on the cursor, two-finger pinch),
@@ -28,6 +39,13 @@ const LOUPE_ZOOM = 2.5;
  * While `picking`, a click adds a point; a click with 2 points already set
  * starts a new pair. The points can be dragged to adjust them.
  *
+ * With `onPendingPointChange`, a finger (or a pen) no longer adds the point
+ * directly, same UX as the touch drawing of the map editor: a tap, or a drag
+ * aiming above the finger with the loupe, moves a PENDING point (blinking
+ * green marker, `pendingPoint` in image px) that the parent commits with an
+ * explicit control. The segment from the first point follows it. The camera
+ * is then moved with two fingers. A mouse keeps clicking the points.
+ *
  * `quad` (4 image px points: top-left, top-right, bottom-right, bottom-left)
  * shows a quadrilateral whose corners are dragged (onQuadChange).
  */
@@ -36,6 +54,8 @@ export default function ImageZoomPanPicker({
   picking = false,
   points = [],
   onPointsChange,
+  pendingPoint = null,
+  onPendingPointChange,
   quad = null,
   onQuadChange,
   // color of the picked points and of the segment between them
@@ -95,7 +115,11 @@ export default function ImageZoomPanPicker({
   const previewPoints = transform ? points.map(toPreview) : [];
   const previewQuad = transform && quad ? quad.map(toPreview) : null;
   const quadExtensions = previewQuad ? getQuadExtensions(previewQuad) : [];
-  const showRubberBand = picking && previewPoints.length === 1 && cursor;
+  const previewPending =
+    transform && picking && pendingPoint ? toPreview(pendingPoint) : null;
+  // free end of the segment being defined: the pending point, else the mouse
+  const rubberBandEnd =
+    picking && previewPoints.length === 1 ? (previewPending ?? cursor) : null;
 
   // Dashed prolongations of the quad edges, beyond each corner, long enough
   // to reach the border of the viewport (the svg clips them).
@@ -223,6 +247,12 @@ export default function ImageZoomPanPicker({
       viewport,
       moved: false,
       handle,
+      // touch picking: the drag aims a pending point instead of panning
+      aim:
+        picking &&
+        Boolean(onPendingPointChange) &&
+        e.pointerType !== "mouse" &&
+        !handle,
       // the handle keeps its offset to the pointer
       offset: handle
         ? { x: handle.point.x - point.x, y: handle.point.y - point.y }
@@ -285,6 +315,18 @@ export default function ImageZoomPanPicker({
       return;
     }
 
+    if (drag.aim && transform) {
+      const imagePoint = clampToImage(
+        previewToImage(
+          { x: point.x, y: Math.max(1, point.y - AIM_OFFSET) },
+          transform
+        )
+      );
+      setDraggedPoint(imagePoint);
+      onPendingPointChange(imagePoint);
+      return;
+    }
+
     setPanning(true);
     setViewport({
       ...drag.viewport,
@@ -320,7 +362,8 @@ export default function ImageZoomPanPicker({
       point.y <= imageSize.height;
     if (!isInImage) return;
 
-    onPointsChange?.(points.length >= 2 ? [point] : [...points, point]);
+    if (drag.aim) onPendingPointChange(point);
+    else onPointsChange?.(points.length >= 2 ? [point] : [...points, point]);
   }
 
   function handlePointerLeave() {
@@ -412,6 +455,19 @@ export default function ImageZoomPanPicker({
             vectorEffect="non-scaling-stroke"
           />
         )}
+        {rubberBandEnd && (
+          <line
+            x1={previewPoints[0].x}
+            y1={previewPoints[0].y}
+            x2={rubberBandEnd.x}
+            y2={rubberBandEnd.y}
+            stroke={markerColor}
+            // a pending point draws the segment, a mouse only previews it
+            strokeWidth={previewPending ? 2 : 1.5}
+            strokeDasharray={previewPending ? undefined : "6 4"}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
       </>
     );
   }
@@ -485,16 +541,26 @@ export default function ImageZoomPanPicker({
             )}
           </>
         )}
-        {showRubberBand && (
-          <line
-            x1={previewPoints[0].x}
-            y1={previewPoints[0].y}
-            x2={cursor.x}
-            y2={cursor.y}
-            stroke={markerColor}
-            strokeWidth={1.5}
-            strokeDasharray="6 4"
-          />
+        {previewPending && (
+          <g transform={`translate(${previewPending.x} ${previewPending.y})`}>
+            <Box
+              component="g"
+              fill="none"
+              stroke={PENDING_POINT_COLOR}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              sx={pendingPointSx}
+            >
+              {/* dark halo: the green stays readable on a light image */}
+              <circle r={12} stroke="rgba(0, 0, 0, 0.55)" strokeWidth={5} />
+              <circle r={12} />
+              <line x1={-22} y1={0} x2={-6} y2={0} />
+              <line x1={6} y1={0} x2={22} y2={0} />
+              <line x1={0} y1={-22} x2={0} y2={-6} />
+              <line x1={0} y1={6} x2={0} y2={22} />
+              <circle r={2} fill={PENDING_POINT_COLOR} stroke="none" />
+            </Box>
+          </g>
         )}
         {previewPoints.map((point, index) => renderHandle(point, index))}
       </Box>
