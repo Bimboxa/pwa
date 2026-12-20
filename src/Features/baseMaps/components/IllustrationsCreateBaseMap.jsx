@@ -94,6 +94,47 @@ export function IllustrationImage() {
   );
 }
 
+export function IllustrationCamera() {
+  return (
+    <SvgFrame bgcolor="#f4f1f5">
+      <g stroke={STROKE} strokeWidth="3" strokeLinejoin="round" fill="#fff">
+        <path d="M 50 40 H 70 L 76 30 H 96 L 102 40 H 122 V 84 H 50 Z" />
+        <circle cx="86" cy="61" r="13" />
+      </g>
+      <circle cx="86" cy="61" r="5" fill={LIGHT} />
+      <circle cx="112" cy="49" r="2.5" fill={STROKE} />
+    </SvgFrame>
+  );
+}
+
+export function IllustrationImportFile() {
+  return (
+    <SvgFrame>
+      <rect
+        x="40"
+        y="18"
+        width="92"
+        height="74"
+        rx="8"
+        fill="none"
+        stroke={LIGHT}
+        strokeWidth="2"
+        strokeDasharray="6 5"
+      />
+      <g
+        stroke={STROKE}
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <line x1="86" y1="72" x2="86" y2="40" />
+        <polyline points="73,52 86,39 99,52" />
+      </g>
+    </SvgFrame>
+  );
+}
+
 export function IllustrationBlankPage() {
   return (
     <SvgFrame>
