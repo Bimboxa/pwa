@@ -3,12 +3,15 @@ import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setCompactLayout, setPhonePanel } from "../layoutSlice";
+import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 
 import useSyncLegendWithModule from "Features/legend/hooks/useSyncLegendWithModule";
 import useInitViewerModuleOnScopeOpen from "Features/viewers/hooks/useInitViewerModuleOnScopeOpen";
 import useLandingViewerModuleOnScopeOpen from "Features/viewers/hooks/useLandingViewerModuleOnScopeOpen";
 import useEnsureEnabledModule from "Features/viewers/hooks/useEnsureEnabledModule";
+import useRightPanelTools from "Features/rightPanel/hooks/useRightPanelTools";
+import useCloseUnavailableRightPanelTool from "Features/rightPanel/hooks/useCloseUnavailableRightPanelTool";
 
 import { Box } from "@mui/material";
 
@@ -19,6 +22,8 @@ import DrawerPhone from "./DrawerPhone";
 import PanelMenuPhone from "./PanelMenuPhone";
 import SectionReadOnlyScopeInBottomBar from "Features/scopes/components/SectionReadOnlyScopeInBottomBar";
 import PanelSelectionProperties from "Features/selection/components/PanelSelectionProperties";
+import RightPanelContent from "Features/rightPanel/components/RightPanelContent";
+import PanelCaptureTool from "Features/mapEditor/components/PanelCaptureTool";
 
 import {
   EDITOR_FLOATING_PANELS_HOST_ID,
@@ -26,9 +31,12 @@ import {
 } from "../constants/editorFloatingPanelsHost";
 
 // Phone layout (portrait and landscape): the editor takes the whole screen
-// under a thin top bar. No module band, no docked side panel: the modules and
+// under a thin top bar. No module band, no docked side panel: the modules,
+// the tools (the right band of the desktop layout, listed in the menu) and
 // the selection properties open as drawers, the commands float over the
-// editor (CommandsToolbarPhone, rendered by SectionViewer). The safe-area
+// editor (CommandsToolbarPhone, rendered by SectionViewer). The Capture tool
+// is the exception: its frame must stay visible, so it floats over the editor
+// too (PanelCaptureTool, phone format). The safe-area
 // paddings keep the chrome off the notch / home indicator in both
 // orientations.
 export default function LayoutMobile() {
@@ -38,17 +46,25 @@ export default function LayoutMobile() {
 
   const menuS = "Menu";
   const propertiesS = "Propriétés";
+  const toolS = "Outil";
 
   // data
 
   const phonePanel = useSelector((s) => s.layout.phonePanel);
   const pdfEditorOpen = useSelector(selectPdfEditorOpen);
+  // Tool picked in the menu (PanelMenuPhone). Only the Capture tool and the
+  // "TOOL" drawer show it: the keys set by the editors themselves (e.g.
+  // "Propriétés" on a selection) open nothing on a phone.
+  const selectedToolKey = useSelector((s) => s.rightPanel.selectedMenuItemKey);
+  const { toolsByKey } = useRightPanelTools();
 
   // Same module lifecycle as the desktop layout (see LayoutDesktop).
   useSyncLegendWithModule();
   useInitViewerModuleOnScopeOpen();
   useLandingViewerModuleOnScopeOpen();
   useEnsureEnabledModule();
+  // A tool left open is closed when the module no longer offers it.
+  useCloseUnavailableRightPanelTool(toolsByKey);
 
   // effects
 
@@ -62,10 +78,21 @@ export default function LayoutMobile() {
     };
   }, [dispatch]);
 
+  // helpers
+
+  const captureToolOpen = selectedToolKey === "CAPTURE";
+  const toolDrawerOpen =
+    phonePanel === "TOOL" && Boolean(selectedToolKey) && !captureToolOpen;
+
   // handlers
 
   function handleClosePanel() {
     dispatch(setPhonePanel(null));
+  }
+
+  function handleCloseTool() {
+    dispatch(setPhonePanel(null));
+    dispatch(setSelectedMenuItemKey(null));
   }
 
   // render
@@ -94,6 +121,7 @@ export default function LayoutMobile() {
       >
         <Box sx={{ flex: 1, minWidth: 0, position: "relative" }}>
           <SectionViewer />
+          {captureToolOpen && <PanelCaptureTool phone />}
         </Box>
       </Box>
       <SectionReadOnlyScopeInBottomBar />
@@ -121,6 +149,13 @@ export default function LayoutMobile() {
         title={propertiesS}
       >
         {phonePanel === "PROPERTIES" && <PanelSelectionProperties />}
+      </DrawerPhone>
+      <DrawerPhone
+        open={toolDrawerOpen}
+        onClose={handleCloseTool}
+        title={toolsByKey[selectedToolKey]?.label ?? toolS}
+      >
+        {toolDrawerOpen && <RightPanelContent selectedKey={selectedToolKey} />}
       </DrawerPhone>
     </BoxFlexV>
   );

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setSelectedMenuItemKey } from "../rightPanelSlice";
@@ -7,9 +6,8 @@ import { Box } from "@mui/material";
 
 import VerticalMenuV2 from "Features/layout/components/VerticalMenuV2";
 
-import useRightPanelTools, {
-  VIEWER_MODE_TOOL_KEYS,
-} from "../hooks/useRightPanelTools";
+import useRightPanelTools from "../hooks/useRightPanelTools";
+import useCloseUnavailableRightPanelTool from "../hooks/useCloseUnavailableRightPanelTool";
 
 export default function VerticalMenuRightPanel() {
   const dispatch = useDispatch();
@@ -17,37 +15,15 @@ export default function VerticalMenuRightPanel() {
   // data
 
   const selectedKey = useSelector((s) => s.rightPanel.selectedMenuItemKey);
-  const selectedViewerKey = useSelector((s) => s.viewers.selectedViewerKey);
-  const viewerMode = useSelector((s) => s.urlParams.viewerMode);
 
   // The tool list (filtered by module + appConfig.features.tools) is built in a
   // shared hook so the keyboard shortcuts (useRightPanelToolHotkeys) bind exactly
   // the tools shown here.
   const { menuItems, toolsByKey } = useRightPanelTools();
 
-  // effect - close the panel when its tool leaves the menu: viewer-restricted
-  // tools when the viewer changes, tools disabled from the Configuration
-  // dialog (scopeConfig). Keys without a `viewers` constraint (incl. panels
-  // opened programmatically, e.g. NODE_FORMAT) are left untouched.
+  // effect - close the panel when its tool leaves the menu
 
-  const selectedToolScopeDisabled = Boolean(
-    toolsByKey[selectedKey]?.scopeDisabled
-  );
-
-  useEffect(() => {
-    const selectedTool = toolsByKey[selectedKey];
-    const viewerMismatch =
-      selectedTool?.viewers &&
-      !selectedTool.viewers.includes(selectedViewerKey);
-    // Shared viewer link: any panel other than "Capture" / "Export" is
-    // closed, including the ones opened programmatically (e.g. "Propriétés"
-    // on an annotation click).
-    const viewerModeMismatch =
-      viewerMode && selectedKey && !VIEWER_MODE_TOOL_KEYS.has(selectedKey);
-    if (viewerMismatch || selectedToolScopeDisabled || viewerModeMismatch) {
-      dispatch(setSelectedMenuItemKey(null));
-    }
-  }, [selectedKey, selectedViewerKey, selectedToolScopeDisabled, viewerMode]);
+  useCloseUnavailableRightPanelTool(toolsByKey);
 
   // handlers
 
