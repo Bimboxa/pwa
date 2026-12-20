@@ -1,10 +1,16 @@
 // components/MapEditorViewport.jsx
 import { useRef, useImperativeHandle, forwardRef, useCallback, useLayoutEffect, useEffect, useId } from 'react';
 import { useTheme } from '@mui/material/styles';
+import { keyframes } from '@emotion/react';
+import styled from '@emotion/styled';
 import screenToWorld from '../utils/screenToWorld';
 import dispatchSyntheticMouseEvent from '../utils/dispatchSyntheticMouseEvent';
 import TouchLoupe from './TouchLoupe';
 import simplifyPolylineRdp from 'Features/geometry/utils/simplifyPolylineRdp';
+import {
+    TOUCH_PENDING_POINT_CONFIRM_EVENT,
+    TOUCH_PENDING_POINT_CLEAR_EVENT,
+} from '../utils/touchPendingPointEvents';
 import { MapZoomContext, createMapZoomStore } from '../hooks/useMapZoom';
 import { MapCameraContext, createMapCameraStore } from '../hooks/useMapCamera';
 
@@ -45,6 +51,19 @@ const TOUCH_GRAB_SELECTOR = '[data-node-type="VERTEX"], [data-snap-type]';
 const TOUCH_INTERACTIVE_SELECTOR =
     'input, textarea, select, button, a[href], [contenteditable="true"], [contenteditable=""]';
 
+// Pending point of a touch drawing: same blinking fluorescent green as the
+// automatic detections (TransientDetectedShapeLayer), constant screen size.
+const TOUCH_PENDING_POINT_COLOR = '#00ff00';
+const touchPendingPointBlink = keyframes`
+  0% { opacity: 0.35; }
+  50% { opacity: 1; }
+  100% { opacity: 0.35; }
+`;
+const TouchPendingPointMarker = styled.g`
+  animation: ${touchPendingPointBlink} 1s infinite ease-in-out;
+  transform: scale(calc(1 / var(--map-zoom, 1)));
+`;
+
 function isTouchInteractiveTarget(target) {
     return Boolean(target?.closest?.(TOUCH_INTERACTIVE_SELECTOR));
 }
@@ -64,6 +83,14 @@ const MapEditorViewport = forwardRef(({
     // one-finger drag traces a freehand stroke under the finger, vectorized
     // into clicks (one per kept vertex) when the finger is lifted
     touchFreehandEnabled = false,
+    // true when an on-screen control can commit a point (drawing bar of the
+    // phone layout): while aiming is on, a tap / the release of an aim drag
+    // no longer clicks — it places a PENDING point (blinking green marker),
+    // clicked later on TOUCH_PENDING_POINT_CONFIRM_EVENT
+    touchConfirmEnabled = false,
+    // the pending point is dropped when this key changes (drawing tool)
+    touchPendingPointKey = null,
+    onTouchPendingPointChange,
 }, ref) => {
     const theme = useTheme();
     const svgRef = useRef(null);
@@ -389,6 +416,11 @@ const MapEditorViewport = forwardRef(({
     //                           the pointer is offset ABOVE the finger and
     //                           only hovers; the click happens on release, a
     //                           loupe shows the aimed area
+    //   - PENDING POINT       → (touchConfirmEnabled, while aiming) neither
+    //                           the tap nor the release of an aim drag
+    //                           clicks: they place a blinking pending point,
+    //                           moved by the next tap / aim and clicked when
+    //                           the drawing bar confirms it
     //   - drag in FREEHAND    → (touchFreehandEnabled) the finger traces a
     //                           stroke; on release it is simplified
     //                           (Ramer-Douglas-Peucker) and each kept vertex
@@ -403,8 +435,14 @@ const MapEditorViewport = forwardRef(({
     touchAimEnabledRef.current = touchAimEnabled;
     const touchFreehandEnabledRef = useRef(touchFreehandEnabled);
     touchFreehandEnabledRef.current = touchFreehandEnabled;
+    const touchConfirmEnabledRef = useRef(touchConfirmEnabled);
+    touchConfirmEnabledRef.current = touchConfirmEnabled;
+    const onTouchPendingPointChangeRef = useRef(onTouchPendingPointChange);
+    onTouchPendingPointChangeRef.current = onTouchPendingPointChange;
     const loupeRef = useRef(null);
     const freehandPathRef = useRef(null);
+    const pendingPointGroupRef = useRef(null);
+    const pendingPointRef = useRef(null); // { x, y } in world coordinates
     const touchRef = useRef({
         stroke: [],          // FREEHAND: finger positions, client coordinates
         replaying: false,    // FREEHAND: the vertices are being clicked
@@ -457,6 +495,43 @@ const MapEditorViewport = forwardRef(({
         dispatchSyntheticMouseEvent('click', { target, x, y, detail });
         if (isDoubleTap) dispatchSyntheticMouseEvent('dblclick', { target, x, y, detail });
         touch.lastTap = isDoubleTap ? null : { x, y, time: now };
+    };
+
+    // PENDING POINT (touchConfirmEnabled): stored in world coordinates, so it
+    // follows the map when the camera is pinched / panned before the commit.
+    const setPendingPoint = (x, y) => {
+        const world = _screenToWorld(x, y);
+        const hadPendingPoint = Boolean(pendingPointRef.current);
+        pendingPointRef.current = world;
+        const group = pendingPointGroupRef.current;
+        if (group) {
+            group.setAttribute('transform', `translate(${world.x}, ${world.y})`);
+            group.style.display = '';
+        }
+        if (!hadPendingPoint) onTouchPendingPointChangeRef.current?.(true);
+    };
+
+    const clearPendingPoint = () => {
+        if (!pendingPointRef.current) return;
+        pendingPointRef.current = null;
+        if (pendingPointGroupRef.current) pendingPointGroupRef.current.style.display = 'none';
+        onTouchPendingPointChangeRef.current?.(false);
+    };
+
+    // Commits the pending point: the click the tap / aim did not send.
+    const confirmPendingPoint = () => {
+        const world = pendingPointRef.current;
+        const touch = touchRef.current;
+        if (!world || !svgRef.current || touch.replaying || touch.mode) return;
+        const rect = svgRef.current.getBoundingClientRect();
+        const { x: cx, y: cy, k } = cameraMatrix.current;
+        const x = world.x * k + cx + rect.left;
+        const y = world.y * k + cy + rect.top;
+        clearPendingPoint();
+        // two points committed quickly are never a double click
+        touch.lastTap = null;
+        emitTouchMove(x, y);
+        emitTouchClick(x, y);
     };
 
     // Nearest grab handle around (x, y): its center, or null.
@@ -654,15 +729,19 @@ const MapEditorViewport = forwardRef(({
 
         const x = e.clientX + touch.offset.x;
         const y = e.clientY + touch.offset.y;
+        // the point is only aimed: committed by an explicit confirmation
+        const confirmsPoint = touchConfirmEnabledRef.current && touchAimEnabledRef.current;
         if (mode === 'MOUSE') {
             // end of the drag (released or cancelled): never leave it open
             dispatchSyntheticMouseEvent('mouseup', { target: getTouchTarget(x, y), x, y });
         } else if (mode === 'PENDING' && !cancelled) {
-            emitTouchClick(x, y);
+            if (confirmsPoint) setPendingPoint(x, y);
+            else emitTouchClick(x, y);
         } else if (mode === 'AIM' && !cancelled) {
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
-            emitTouchClick(aim.x, aim.y);
+            if (confirmsPoint) setPendingPoint(aim.x, aim.y);
+            else emitTouchClick(aim.x, aim.y);
         } else if (mode === 'FREEHAND') {
             if (cancelled) {
                 touch.stroke = [];
@@ -748,6 +827,28 @@ const MapEditorViewport = forwardRef(({
         };
     }, []);
 
+    // The pending point only lives while a point-by-point tool is aiming.
+    useEffect(() => {
+        clearPendingPoint();
+    }, [touchAimEnabled, touchConfirmEnabled, touchFreehandEnabled, touchPendingPointKey]);
+
+    // Requests of the on-screen drawing bar (see touchPendingPointEvents).
+    const confirmPendingPointRef = useRef(confirmPendingPoint);
+    confirmPendingPointRef.current = confirmPendingPoint;
+    const clearPendingPointRef = useRef(clearPendingPoint);
+    clearPendingPointRef.current = clearPendingPoint;
+    useEffect(() => {
+        const handleConfirm = () => confirmPendingPointRef.current();
+        const handleClear = () => clearPendingPointRef.current();
+        window.addEventListener(TOUCH_PENDING_POINT_CONFIRM_EVENT, handleConfirm);
+        window.addEventListener(TOUCH_PENDING_POINT_CLEAR_EVENT, handleClear);
+        return () => {
+            window.removeEventListener(TOUCH_PENDING_POINT_CONFIRM_EVENT, handleConfirm);
+            window.removeEventListener(TOUCH_PENDING_POINT_CLEAR_EVENT, handleClear);
+            clearPendingPointRef.current();
+        };
+    }, []);
+
 
     // --- C. GESTION DU HOVER ---
     const handleMouseMove = (e) => {
@@ -781,6 +882,28 @@ const MapEditorViewport = forwardRef(({
             >
                 <g ref={cameraGroupRef} id={cameraGroupId}>
                     {children}
+
+                    {/* pending point of a touch drawing, world coordinates */}
+                    <g
+                        ref={pendingPointGroupRef}
+                        style={{ display: 'none', pointerEvents: 'none' }}
+                    >
+                        <TouchPendingPointMarker
+                            fill="none"
+                            stroke={TOUCH_PENDING_POINT_COLOR}
+                            strokeWidth={2.5}
+                            strokeLinecap="round"
+                        >
+                            {/* dark halo: the green stays readable on a white plan */}
+                            <circle r={12} stroke="rgba(0, 0, 0, 0.55)" strokeWidth={5} />
+                            <circle r={12} />
+                            <line x1={-22} y1={0} x2={-6} y2={0} />
+                            <line x1={6} y1={0} x2={22} y2={0} />
+                            <line x1={0} y1={-22} x2={0} y2={-6} />
+                            <line x1={0} y1={6} x2={0} y2={22} />
+                            <circle r={2} fill={TOUCH_PENDING_POINT_COLOR} stroke="none" />
+                        </TouchPendingPointMarker>
+                    </g>
                 </g>
 
                 <g id={overlayGroupId}>{staticOverlay}</g>
