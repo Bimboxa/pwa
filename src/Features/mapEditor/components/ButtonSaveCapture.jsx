@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
@@ -55,11 +55,13 @@ import useCreatePov from "Features/pov/hooks/useCreatePov";
 import useSavePovTransformedImage from "Features/pov/hooks/useSavePovTransformedImage";
 import usePushPovPreview from "Features/pov/hooks/usePushPovPreview";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 
 import useMainBaseMap from "../hooks/useMainBaseMap";
 import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
 import { selectCaptureRightInset } from "../utils/captureRightInset";
+import { CAPTURE_PHONE_BAND_HEIGHT } from "./PanelCaptureTool";
 import { getActiveMapEditor } from "../services/mapEditorRegistry";
 import captureMapAsPng, { getPdfPageSize } from "../utils/captureMapAsPng";
 import snapshotThreedCanvasForCapture from "Features/threedEditor/utils/snapshotThreedCanvasForCapture";
@@ -105,6 +107,9 @@ const EXPORT_MODE_OPTIONS = [
 // endpoint as the POV flow) and the capture button. Positioned `fixed` from
 // screenRect: unlike the POV module, the host's origin does not always
 // coincide with SectionViewer's box (MESHES nests the editor).
+// Phone layout: the bar never is wider than the screen — its items wrap on
+// two rows in portrait, the capture button shows the short format label —
+// and it stays above the options band (PanelCaptureTool, phone format).
 export default function ButtonSaveCapture() {
   const dispatch = useDispatch();
   // Read for clearAnnotationSelectionForCapture (below).
@@ -177,6 +182,9 @@ export default function ButtonSaveCapture() {
   const pushPovPreview = usePushPovPreview();
   const appConfig = useAppConfig();
 
+  const isMobile = useSelector((s) => s.layout.deviceType === "MOBILE");
+  const isLandscape = useIsLandscape();
+
   // state
 
   const [busy, setBusy] = useState(false);
@@ -184,6 +192,13 @@ export default function ButtonSaveCapture() {
   const [aiState, setAiState] = useState(null);
   const [openPrompt, setOpenPrompt] = useState(false);
   const [exportMenuAnchorEl, setExportMenuAnchorEl] = useState(null);
+  // Measured height of the bar (it wraps on a phone) — caps its position.
+  const barRef = useRef(null);
+  const [barHeight, setBarHeight] = useState(48);
+  useLayoutEffect(() => {
+    const height = barRef.current?.offsetHeight;
+    if (height && height !== barHeight) setBarHeight(height);
+  });
 
   // helpers
 
@@ -222,12 +237,17 @@ export default function ButtonSaveCapture() {
 
   // helpers - bar position (viewport space, centered just below the frame)
 
-  const { screenRect } = frameBounds;
+  const { screenRect, hostBounds } = frameBounds;
   // Always BELOW the frame (never over the captured page): with the 40 px
   // frame margin the ~48 px bar runs past the editor's bottom edge, over
   // the app's bottom bar — hence the z-index above it. Only the viewport
   // bottom caps it, so it stays on screen.
-  const maxBarTop = window.innerHeight - 56;
+  // Phone: the bar stays inside the editor, above the options band that
+  // floats at its bottom in portrait.
+  const phoneBottomGap = isLandscape ? 8 : CAPTURE_PHONE_BAND_HEIGHT + 20;
+  const maxBarTop = isMobile
+    ? hostBounds.top + hostBounds.height - barHeight - phoneBottomGap
+    : window.innerHeight - 56;
   const barPositionSx = {
     left: screenRect.left + screenRect.width / 2,
     top: Math.min(screenRect.top + screenRect.height + 12, maxBarTop),
@@ -531,6 +551,7 @@ export default function ButtonSaveCapture() {
     <>
       {!aiState && (
         <Box
+          ref={barRef}
           sx={{
             position: "fixed",
             // Above the bottom bar (400): the bar may overlap its top edge.
@@ -542,6 +563,11 @@ export default function ButtonSaveCapture() {
             borderRadius: 2,
             boxShadow: 4,
             overflow: "hidden",
+            ...(isMobile && {
+              maxWidth: "calc(100vw - 16px)",
+              flexWrap: "wrap",
+              "& > *": { minHeight: 44 },
+            }),
             ...barPositionSx,
           }}
         >
@@ -571,10 +597,12 @@ export default function ButtonSaveCapture() {
               width: 200,
               px: 2,
               "& .MuiInputBase-root": { height: "100%" },
+              // phone: fills its row, the options wrap below
+              ...(isMobile && { flex: "1 0 200px", width: "auto" }),
             }}
           />
 
-          <Divider orientation="vertical" flexItem />
+          {!isMobile && <Divider orientation="vertical" flexItem />}
 
           {/* "Amélioration IA": toggle + prompt edition, in one pill with
               the capture button (same option state as the POV flow) */}
@@ -649,9 +677,10 @@ export default function ButtonSaveCapture() {
               // the label must stay on one line whatever the pill's width
               whiteSpace: "nowrap",
               flexShrink: 0,
+              ...(isMobile && { flexGrow: 1 }),
             }}
           >
-            {exportOption.buttonLabel}
+            {isMobile ? exportOption.label : exportOption.buttonLabel}
           </Button>
 
           {/* dropdown arrow: picks the export mode the button runs */}

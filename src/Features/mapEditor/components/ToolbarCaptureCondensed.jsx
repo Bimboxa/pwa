@@ -107,6 +107,24 @@ const LABEL_SX = {
   textAlign: "center",
 };
 
+// Row layout of the band: the buttons keep a fixed width and the band scrolls
+// sideways, the group dividers turn vertical.
+const HORIZONTAL_SX = {
+  flexDirection: "row",
+  py: 0,
+  px: 1,
+  overflowX: "auto",
+  overflowY: "hidden",
+  "& > .MuiButtonBase-root": { width: 60, flexShrink: 0 },
+  "& > .MuiDivider-root": {
+    width: "auto",
+    alignSelf: "stretch",
+    my: 1.5,
+    borderBottomWidth: 0,
+    borderRightWidth: "thin",
+  },
+};
+
 // One button of the band: icon over a small white caption. `active` renders
 // the "pressed" state of the toggles (same visual language as
 // VerticalMenuViewers: full opacity + translucent white background).
@@ -142,6 +160,7 @@ function ToolbarSelect({
   value,
   onChange,
   disabled = false,
+  horizontal = false,
 }) {
   const [anchorEl, setAnchorEl] = useState(null);
 
@@ -177,8 +196,16 @@ function ToolbarSelect({
         open={Boolean(anchorEl)}
         anchorEl={anchorEl}
         onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: "center", horizontal: "left" }}
-        transformOrigin={{ vertical: "center", horizontal: "right" }}
+        anchorOrigin={
+          horizontal
+            ? { vertical: "top", horizontal: "center" }
+            : { vertical: "center", horizontal: "left" }
+        }
+        transformOrigin={
+          horizontal
+            ? { vertical: "bottom", horizontal: "center" }
+            : { vertical: "center", horizontal: "right" }
+        }
       >
         {options.map((option) => (
           <MenuItem
@@ -216,7 +243,9 @@ function BandDivider() {
 // capture button's dropdown (ButtonSaveCapture). The full tabbed panel
 // (PanelCaptureTool) stays one click away via "Options"; every other setting
 // (file name, logo, labels, filters) lives there only.
-export default function ToolbarCaptureCondensed() {
+// `horizontal` lays the same buttons out in a scrollable row (phone layout in
+// portrait: the band floats at the bottom of the editor).
+export default function ToolbarCaptureCondensed({ horizontal = false }) {
   const dispatch = useDispatch();
 
   // strings
@@ -301,6 +330,7 @@ export default function ToolbarCaptureCondensed() {
         gap: 0.5,
         py: 1,
         overflowY: "auto",
+        ...(horizontal && HORIZONTAL_SX),
       }}
     >
       {/* 1. quitter le mode capture */}
@@ -315,6 +345,7 @@ export default function ToolbarCaptureCondensed() {
 
       {/* 2. paramètres du cadre */}
       <ToolbarSelect
+        horizontal={horizontal}
         label={frameS}
         tooltip="Format du cadre"
         options={ASPECT_RATIO_OPTIONS}
@@ -322,6 +353,7 @@ export default function ToolbarCaptureCondensed() {
         onChange={(value) => dispatch(setImageModeAspectRatio(value))}
       />
       <ToolbarSelect
+        horizontal={horizontal}
         label={pageFormatS}
         tooltip={
           pageFormatLocked
@@ -385,6 +417,7 @@ export default function ToolbarCaptureCondensed() {
       />
       {/* Same display mode as the bottom bar selector, hidden while framing. */}
       <ToolbarSelect
+        horizontal={horizontal}
         label={photosModeS}
         tooltip="Affichage des photos : in situ, overlay ou zones"
         options={IMAGES_MODE_OPTIONS}

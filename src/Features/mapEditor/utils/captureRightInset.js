@@ -9,7 +9,10 @@ import { CAPTURE_TOOLBAR_WIDTH } from "../components/ToolbarCaptureCondensed";
 //   or the full tabbed panel — so the frame's right edge stays visible.
 // - POV framing: 0 on purpose — the frame must not move with the panel, so
 //   snapshot and restore always agree on the same rect.
+// - Phone layout: 0 — no panel docks on the right there (the capture options
+//   are a floating band outside the frame, the panels are sheets).
 export const selectCaptureRightInset = (s) => {
+  if (s.layout.deviceType === "MOBILE") return 0;
   const panelKey = s.rightPanel.selectedMenuItemKey;
   if (s.mapEditor.imageModeEnabled) return panelKey ? s.rightPanel.width : 0;
   if (s.mapEditor.captureToolActive && panelKey === "CAPTURE")

@@ -124,6 +124,8 @@ export default function CommandsToolbarPhone() {
   const isLandscape = useIsLandscape();
   const shortcutKeys = useSelector(selectShortcutCommandKeys);
   const popperHidden = useSelector(selectPopperHidden);
+  // Capture tool: its options band takes the place of the dock.
+  const captureToolActive = useSelector((s) => s.mapEditor.captureToolActive);
   const { ctx } = useCommandsContext({ enabled: true });
 
   // state
@@ -237,7 +239,7 @@ export default function CommandsToolbarPhone() {
         <Paper
           elevation={4}
           sx={{
-            display: isDrawing ? "none" : "flex",
+            display: isDrawing || captureToolActive ? "none" : "flex",
             flexDirection: isLandscape ? "column" : "row",
             alignItems: "center",
             gap: "2px",

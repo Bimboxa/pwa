@@ -12,10 +12,20 @@ import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 import { selectCaptureHostViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 
-import { Box, Button, IconButton, Tab, Tabs, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  IconButton,
+  Paper,
+  Tab,
+  Tabs,
+  Typography,
+} from "@mui/material";
 import { Close, KeyboardDoubleArrowRight } from "@mui/icons-material";
 
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
+import DrawerPhone from "Features/layout/components/DrawerPhone";
+import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import PanelPovFilters from "Features/pov/components/PanelPovFilters";
 import SectionPovCadrage from "Features/pov/components/SectionPovCadrage";
@@ -23,7 +33,9 @@ import SectionCaptureLabels from "./SectionCaptureLabels";
 import SectionCaptureImages from "./SectionCaptureImages";
 import SectionCaptureTitleBlock from "./SectionCaptureTitleBlock";
 import SectionCaptureExport from "./SectionCaptureExport";
-import ToolbarCaptureCondensed from "./ToolbarCaptureCondensed";
+import ToolbarCaptureCondensed, {
+  CAPTURE_TOOLBAR_WIDTH,
+} from "./ToolbarCaptureCondensed";
 
 import useExitCaptureTool from "../hooks/useExitCaptureTool";
 
@@ -38,7 +50,14 @@ import useExitCaptureTool from "../hooks/useExitCaptureTool";
 // the panel format, so the lifecycle effects below run in both: the condensed
 // black band (ToolbarCaptureCondensed) is rendered instead of the tabs when
 // capturePanelCondensed is on.
-export default function PanelCaptureTool() {
+// `phone` (LayoutMobile): the band floats over the editor — a row at the
+// bottom in portrait, a column on the left in landscape, where the commands
+// dock stands otherwise — and "Options" opens the tabs in a sheet. The frame
+// stays visible while it is set: nothing docks beside the editor there.
+const PHONE_BAND_MARGIN = 10; // px, from the edge of the editors area
+export const CAPTURE_PHONE_BAND_HEIGHT = 60; // px, portrait row
+
+export default function PanelCaptureTool({ phone = false }) {
   const dispatch = useDispatch();
 
   // strings
@@ -57,6 +76,7 @@ export default function PanelCaptureTool() {
   // File name delivered by the save bar's "Créer la capture" — the panel's
   // field edits it, the bar consumes it.
   const captureFileName = useSelector((s) => s.mapEditor.captureFileName);
+  const isLandscape = useIsLandscape();
 
   // state
 
@@ -76,6 +96,13 @@ export default function PanelCaptureTool() {
     return () => dispatch(setCaptureToolActive(false));
   }, [dispatch]);
 
+  // effect - phone: the tool always opens on its band (the sheet of the
+  // options would hide the frame).
+
+  useEffect(() => {
+    if (phone) dispatch(setCapturePanelCondensed(true));
+  }, [phone, dispatch]);
+
   // effect - an external exit (save bar X, floating quit button) closes the
   // panel too. Transition-only (true → false), so the pre-arming first
   // render doesn't self-close.
@@ -91,45 +118,10 @@ export default function PanelCaptureTool() {
 
   const handleClose = useExitCaptureTool();
 
-  // render - condensed format (all hooks above run in both formats)
+  // render - tabs of the full panel (desktop drawer, phone sheet)
 
-  if (capturePanelCondensed) return <ToolbarCaptureCondensed />;
-
-  // render - full panel
-
-  return (
-    <BoxFlexVStretch sx={{ height: "100%" }}>
-      {/* Header */}
-      <Box
-        sx={{
-          p: 0.5,
-          pl: 2,
-          pr: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Box>
-          <Typography
-            variant="subtitle2"
-            color="text.secondary"
-            sx={{
-              fontStyle: "italic",
-              fontSize: (theme) => theme.typography.caption.fontSize,
-            }}
-          >
-            {captionS}
-          </Typography>
-          <Typography variant="body2" sx={{ fontWeight: "bold" }}>
-            {titleS}
-          </Typography>
-        </Box>
-        <IconButton size="small" onClick={handleClose} title="Quitter l'outil">
-          <Close fontSize="small" />
-        </IconButton>
-      </Box>
-
+  const tabsContent = (
+    <>
       <Tabs
         value={tab}
         onChange={(_, v) => setTab(v)}
@@ -193,6 +185,90 @@ export default function PanelCaptureTool() {
           </WhiteSectionGeneric>
         </Box>
       )}
+    </>
+  );
+
+  // render - phone: floating band + sheet of the options
+
+  if (phone) {
+    return (
+      <>
+        <Paper
+          elevation={4}
+          sx={{
+            position: "absolute",
+            zIndex: 10,
+            overflow: "hidden",
+            borderRadius: 4,
+            bgcolor: "common.black",
+            ...(isLandscape
+              ? {
+                  left: PHONE_BAND_MARGIN,
+                  top: PHONE_BAND_MARGIN,
+                  bottom: PHONE_BAND_MARGIN,
+                  width: CAPTURE_TOOLBAR_WIDTH,
+                }
+              : {
+                  left: PHONE_BAND_MARGIN,
+                  right: PHONE_BAND_MARGIN,
+                  bottom: PHONE_BAND_MARGIN,
+                  height: CAPTURE_PHONE_BAND_HEIGHT,
+                }),
+          }}
+        >
+          <ToolbarCaptureCondensed horizontal={!isLandscape} />
+        </Paper>
+        <DrawerPhone
+          open={!capturePanelCondensed}
+          onClose={() => dispatch(setCapturePanelCondensed(true))}
+          title={titleS}
+        >
+          {tabsContent}
+        </DrawerPhone>
+      </>
+    );
+  }
+
+  // render - condensed format (all hooks above run in both formats)
+
+  if (capturePanelCondensed) return <ToolbarCaptureCondensed />;
+
+  // render - full panel
+
+  return (
+    <BoxFlexVStretch sx={{ height: "100%" }}>
+      {/* Header */}
+      <Box
+        sx={{
+          p: 0.5,
+          pl: 2,
+          pr: 1,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Box>
+          <Typography
+            variant="subtitle2"
+            color="text.secondary"
+            sx={{
+              fontStyle: "italic",
+              fontSize: (theme) => theme.typography.caption.fontSize,
+            }}
+          >
+            {captionS}
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: "bold" }}>
+            {titleS}
+          </Typography>
+        </Box>
+        <IconButton size="small" onClick={handleClose} title="Quitter l'outil">
+          <Close fontSize="small" />
+        </IconButton>
+      </Box>
+
+      {tabsContent}
 
       {/* back to the condensed band — anchored below the tab content */}
       <Box sx={{ bgcolor: "common.black", flexShrink: 0 }}>

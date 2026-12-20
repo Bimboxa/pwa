@@ -2,10 +2,12 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setPhonePanel } from "../layoutSlice";
 import { setOpenAppConfig } from "Features/appConfig/appConfigSlice";
+import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 import { setViewerReturnContext } from "Features/viewers/viewersSlice";
 
 import useViewers from "Features/viewers/hooks/useViewers";
 import useSwitchViewer from "Features/viewers/hooks/useSwitchViewer";
+import useRightPanelTools from "Features/rightPanel/hooks/useRightPanelTools";
 
 import {
   Box,
@@ -19,8 +21,16 @@ import { Tune } from "@mui/icons-material";
 
 import ButtonSaveScope from "Features/remoteScopeConfigurations/components/ButtonSaveScope";
 
-// Menu of the phone layout: the modules (the vertical band of the desktop
-// layout), the save button and the configuration.
+// Tools left out of the menu: the selection properties have their own button
+// in the top bar (TopBarMobile).
+const HIDDEN_TOOL_KEYS = new Set(["SELECTION_PROPERTIES"]);
+
+const CAPTION_SX = { px: 2, pt: 1, color: "text.secondary", fontWeight: 600 };
+
+// Menu of the phone layout: the save button, the tools of the module (the
+// right band of the desktop layout), the modules (its left band) and the
+// configuration. A tool opens as a sheet (LayoutMobile), the Capture tool as
+// a band floating over the editor.
 export default function PanelMenuPhone() {
   const dispatch = useDispatch();
   const switchViewer = useSwitchViewer();
@@ -28,6 +38,7 @@ export default function PanelMenuPhone() {
   // strings
 
   const modulesS = "Modules";
+  const toolsS = "Outils";
   const configurationS = "Configuration";
 
   // data
@@ -35,6 +46,14 @@ export default function PanelMenuPhone() {
   const viewers = useViewers();
   const selectedViewerKey = useSelector((s) => s.viewers.selectedViewerKey);
   const viewerMode = useSelector((s) => s.urlParams.viewerMode);
+  const { menuItems } = useRightPanelTools();
+  const selectedToolKey = useSelector((s) => s.rightPanel.selectedMenuItemKey);
+
+  // helpers
+
+  const tools = menuItems.filter(
+    (tool) => tool.type !== "divider" && !HIDDEN_TOOL_KEYS.has(tool.key)
+  );
 
   // handlers
 
@@ -42,6 +61,12 @@ export default function PanelMenuPhone() {
     dispatch(setViewerReturnContext(null));
     switchViewer(viewerKey);
     dispatch(setPhonePanel(null));
+  }
+
+  function handleToolClick(toolKey) {
+    dispatch(setSelectedMenuItemKey(toolKey));
+    // the Capture tool floats over the editor, the others open as a sheet
+    dispatch(setPhonePanel(toolKey === "CAPTURE" ? null : "TOOL"));
   }
 
   function handleConfigurationClick() {
@@ -56,12 +81,29 @@ export default function PanelMenuPhone() {
       <Box sx={{ px: 2, py: 1.5 }}>
         <ButtonSaveScope />
       </Box>
+      {tools.length > 0 && (
+        <>
+          <Typography variant="caption" sx={CAPTION_SX}>
+            {toolsS}
+          </Typography>
+          <List>
+            {tools.map((tool) => (
+              <ListItemButton
+                key={tool.key}
+                selected={tool.key === selectedToolKey}
+                onClick={() => handleToolClick(tool.key)}
+                sx={{ minHeight: 48 }}
+              >
+                <ListItemIcon sx={{ minWidth: 40 }}>{tool.icon}</ListItemIcon>
+                <ListItemText primary={tool.label} />
+              </ListItemButton>
+            ))}
+          </List>
+        </>
+      )}
       {!viewerMode && (
         <>
-          <Typography
-            variant="caption"
-            sx={{ px: 2, pt: 1, color: "text.secondary", fontWeight: 600 }}
-          >
+          <Typography variant="caption" sx={CAPTION_SX}>
             {modulesS}
           </Typography>
           <List>
