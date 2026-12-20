@@ -191,6 +191,8 @@ const mapEditorInitialState = {
   canTransformNode: false, // boolean
   wrapperMode: false, // true = show bbox wrapper for point-based annotations
   annotationToolbarPosition: null,
+  // true while a finger drags a point (vertex): the selection toolbars hide
+  touchPointDragActive: false,
   annotationsToolbarPosition: null,
   // 3D only: where the selected annotation was clicked (MainThreedEditor),
   // the 3D quick-action row renders just above that point. `space` =
@@ -848,6 +850,9 @@ export const mapEditorSlice = createSlice({
     setCanTransformNode: (state, action) => {
       state.canTransformNode = action.payload;
     },
+    setTouchPointDragActive: (state, action) => {
+      state.touchPointDragActive = Boolean(action.payload);
+    },
     setAnnotationToolbarPosition: (state, action) => {
       state.annotationToolbarPosition = action.payload;
     },
@@ -1390,6 +1395,7 @@ export const {
   setEditedNode,
   setCanTransformNode,
   setAnnotationToolbarPosition,
+  setTouchPointDragActive,
   setToolbarDragOffset,
   setAnnotationsToolbarPosition,
   setTempAnnotationToolbarPosition,

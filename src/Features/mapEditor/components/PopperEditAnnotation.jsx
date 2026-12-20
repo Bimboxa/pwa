@@ -37,6 +37,12 @@ export default function PopperEditAnnotation({ viewerKey = null }) {
   // The selection itself is kept, so the toolbar comes back on exit.
   const captureFramingActive = useSelector(selectCaptureFramingActive);
 
+  // Hidden (kept mounted) while a finger drags a point: on a phone the
+  // toolbar covers the plan for nothing during the gesture.
+  const touchPointDragActive = useSelector(
+    (s) => s.mapEditor.touchPointDragActive
+  );
+
   // Note: used annotationType if available in item (it wasn't in InteractionLayer), falling back to selectedAnnotation logic
   const type = selectedNode?.annotationType || selectedAnnotation?.type;
 
@@ -68,6 +74,7 @@ export default function PopperEditAnnotation({ viewerKey = null }) {
     <Box
       sx={{
         position: "absolute",
+        display: touchPointDragActive ? "none" : "block",
         top: 16,
         left: "50%",
         transform: `translate(calc(-50% + ${dragOffset.x}px), ${dragOffset.y}px)`,

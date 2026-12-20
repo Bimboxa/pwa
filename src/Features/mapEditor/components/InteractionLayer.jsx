@@ -10,7 +10,7 @@ import { useInteraction } from '../context/InteractionContext';
 import { setSelectedEntityId } from 'Features/entities/entitiesSlice';
 import { setEnabledDrawingMode, setSelectedNodes, setMapEditorMode, setDraftPropsForTemplate } from 'Features/mapEditor/mapEditorSlice';
 import { setSelectedNode, toggleSelectedNode } from 'Features/mapEditor/mapEditorSlice';
-import { setTouchHasPendingPoint } from 'Features/mapEditor/mapEditorSlice';
+import { setTouchHasPendingPoint, setTouchPointDragActive } from 'Features/mapEditor/mapEditorSlice';
 import { setSelectedPhotoId } from 'Features/photos/photosSlice';
 import { isPhotoNodeId, getPhotoIdFromNodeId } from 'Features/photos/constants/photoNode';
 import { setSelectedMenuItemKey } from 'Features/rightPanel/rightPanelSlice';
@@ -692,6 +692,10 @@ const InteractionLayer = forwardRef(({
   const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
   const handleTouchPendingPointChange = useCallback(
     (hasPendingPoint) => dispatch(setTouchHasPendingPoint(hasPendingPoint)),
+    [dispatch]
+  );
+  const handleTouchDragLoupeChange = useCallback(
+    (active) => dispatch(setTouchPointDragActive(active)),
     [dispatch]
   );
   // No-mode overlay toggle: hovering a segment of the selected annotation
@@ -11511,6 +11515,8 @@ const InteractionLayer = forwardRef(({
         touchConfirmEnabled={isPhoneLayout}
         touchPendingPointKey={enabledDrawingMode}
         onTouchPendingPointChange={handleTouchPendingPointChange}
+        touchDragLoupeEnabled={Boolean(dragState?.active)}
+        onTouchDragLoupeChange={handleTouchDragLoupeChange}
         onWorldClick={handleWorldClick}
         onWorldMouseMove={handleWorldMouseMove}
         onCameraChange={handleCameraChange}

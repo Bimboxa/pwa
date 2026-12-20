@@ -91,6 +91,11 @@ const MapEditorViewport = forwardRef(({
     // the pending point is dropped when this key changes (drawing tool)
     touchPendingPointKey = null,
     onTouchPendingPointChange,
+    // true while a point (vertex) of an annotation is being dragged: a touch
+    // drag then shows the loupe, the finger hides the point it moves
+    touchDragLoupeEnabled = false,
+    // (active) => void, the loupe of a touch point drag is shown / hidden
+    onTouchDragLoupeChange,
 }, ref) => {
     const theme = useTheme();
     const svgRef = useRef(null);
@@ -439,6 +444,11 @@ const MapEditorViewport = forwardRef(({
     touchConfirmEnabledRef.current = touchConfirmEnabled;
     const onTouchPendingPointChangeRef = useRef(onTouchPendingPointChange);
     onTouchPendingPointChangeRef.current = onTouchPendingPointChange;
+    const touchDragLoupeEnabledRef = useRef(touchDragLoupeEnabled);
+    touchDragLoupeEnabledRef.current = touchDragLoupeEnabled;
+    const onTouchDragLoupeChangeRef = useRef(onTouchDragLoupeChange);
+    onTouchDragLoupeChangeRef.current = onTouchDragLoupeChange;
+    const touchDragLoupeActiveRef = useRef(false);
     const loupeRef = useRef(null);
     const freehandPathRef = useRef(null);
     const pendingPointGroupRef = useRef(null);
@@ -561,6 +571,13 @@ const MapEditorViewport = forwardRef(({
             viewportWidth: rect.width,
             mapZoom: lastAppliedZoomRef.current ?? cameraMatrix.current.k,
         });
+    };
+
+    // Loupe of a touch point drag (MOUSE mode): notifies only on change.
+    const setTouchDragLoupeActive = (active) => {
+        if (touchDragLoupeActiveRef.current === active) return;
+        touchDragLoupeActiveRef.current = active;
+        onTouchDragLoupeChangeRef.current?.(active);
     };
 
     // Raw freehand stroke, drawn in viewport coordinates over the map.
@@ -690,7 +707,14 @@ const MapEditorViewport = forwardRef(({
         }
 
         if (touch.mode === 'MOUSE') {
-            emitTouchMove(e.clientX + touch.offset.x, e.clientY + touch.offset.y, 1);
+            const x = e.clientX + touch.offset.x;
+            const y = e.clientY + touch.offset.y;
+            emitTouchMove(x, y, 1);
+            // point drag: the dragged point sits under the finger
+            if (touchDragLoupeEnabledRef.current) {
+                updateLoupe(x, y);
+                setTouchDragLoupeActive(true);
+            }
         } else if (touch.mode === 'AIM') {
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
@@ -726,6 +750,7 @@ const MapEditorViewport = forwardRef(({
         const cancelled = e.type === 'pointercancel';
         touch.mode = null;
         loupeRef.current?.hide();
+        setTouchDragLoupeActive(false);
 
         const x = e.clientX + touch.offset.x;
         const y = e.clientY + touch.offset.y;
@@ -824,6 +849,7 @@ const MapEditorViewport = forwardRef(({
             svg.removeEventListener('touchstart', handleTouchStart);
             removeTouchWindowListeners();
             clearLongPress();
+            setTouchDragLoupeActive(false);
         };
     }, []);
 
