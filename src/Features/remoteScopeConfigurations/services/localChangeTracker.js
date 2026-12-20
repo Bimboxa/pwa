@@ -62,6 +62,9 @@ export async function evaluateAndOpenSyncDialog({
   if (now - _lastDismissedAt < DIALOG_DISMISS_COOLDOWN_MS) return;
 
   const stateNow = store.getState().remoteScopeConfigurations;
+  // The user opted out of the save reminder ("Ne plus afficher"): nothing to
+  // prompt, so skip the remote pull as well.
+  if (stateNow.staleChangesReminderDisabled) return;
   if (stateNow.staleChangesDialogOpen || stateNow.remoteNewerDialogOpen) return;
 
   const pull = getPullHandle();
@@ -79,7 +82,7 @@ export async function evaluateAndOpenSyncDialog({
 
   if (remoteV != null && syncedV != null && remoteV > syncedV) {
     store.dispatch(setRemoteNewerDialogOpen(true));
-  } else {
+  } else if (!after.staleChangesReminderDisabled) {
     store.dispatch(setStaleChangesDialogOpen(true));
   }
 }
