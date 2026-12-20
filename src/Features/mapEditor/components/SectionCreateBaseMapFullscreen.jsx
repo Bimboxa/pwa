@@ -17,6 +17,7 @@ import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMap
 import useDefaultBaseMapsListingProps from "Features/baseMaps/hooks/useDefaultBaseMapsListingProps";
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
 import useOpenBaseMapCreatorFromResource from "Features/baseMapCreator/hooks/useOpenBaseMapCreatorFromResource";
+import useIsMobile from "Features/layout/hooks/useIsMobile";
 
 import {
   Box,
@@ -43,6 +44,8 @@ import {
   IllustrationPdf,
   IllustrationImage,
   IllustrationBlankPage,
+  IllustrationCamera,
+  IllustrationImportFile,
   IllustrationOrthophoto,
   IllustrationReconstruction3d,
   IllustrationSatellite,
@@ -108,6 +111,14 @@ export default function SectionCreateBaseMapFullscreen({
   const orCreateFromS = "OU CRÉER DEPUIS";
   const otherMethodsS = "Autres méthodes";
   const closeS = "Fermer";
+  const mobileTitleS = "Nouveau fond de plan";
+
+  const photoTitleS = "Prendre une photo";
+  const photoSubtitleS = "Plan papier, croquis ou vue du chantier";
+  const photoActionS = "Appareil photo";
+  const importTitleS = "Importer un fichier";
+  const importActionS = "Parcourir";
+  const filesS = "Fichiers";
 
   const dwgTitleS = "Fichier DWG";
   const dwgSubtitleS = "Calques et échelle conservés";
@@ -147,6 +158,8 @@ export default function SectionCreateBaseMapFullscreen({
 
   const pdfInputRef = useRef();
   const imageInputRef = useRef();
+  const cameraInputRef = useRef();
+  const importInputRef = useRef();
   const dxfInputRef = useRef();
   const svgInputRef = useRef();
   const syncedListingPropRef = useRef(false);
@@ -172,6 +185,7 @@ export default function SectionCreateBaseMapFullscreen({
 
   // data
 
+  const isMobile = useIsMobile();
   const listings = useProjectBaseMapListings();
   const defaultListingName =
     useDefaultBaseMapsListingProps().name ?? "Fonds de plan";
@@ -190,6 +204,27 @@ export default function SectionCreateBaseMapFullscreen({
   // helpers
 
   const dropSubtitleS = `${DROP_FORMATS.join(" · ")} — ${dropSubtitleSuffixS}`;
+
+  // phone: no drag & drop, the files come from the device
+  const deviceS = isMobile ? filesS : computerS;
+  const importSubtitleS = DROP_FORMATS.join(" · ");
+
+  // option cards: wrapping row on desktop, 2-column grid on a phone
+  const cardsSx = isMobile
+    ? {
+        width: 1,
+        display: "grid",
+        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+        columnGap: 2,
+        rowGap: 3,
+      }
+    : {
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: 3,
+        maxWidth: 1000,
+      };
 
   // resolved target listing for the new baseMap
   const listing =
@@ -291,6 +326,12 @@ export default function SectionCreateBaseMapFullscreen({
     if (file) handleImageFile(file);
   }
 
+  function handleImportInputChange(e) {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (files.length > 0) handleDropZoneFiles(files);
+  }
+
   function handleListingSelect(listingId) {
     dispatch(setSelectedBaseMapsListingId(listingId));
   }
@@ -381,12 +422,7 @@ export default function SectionCreateBaseMapFullscreen({
 
   // image flow: name, orientation and optional scale come from the dialog
   // (file: the rectified photo, when the dialog's « Redresser » was used)
-  async function handleCreateFromImage({
-    name,
-    orientation,
-    meterByPx,
-    file,
-  }) {
+  async function handleCreateFromImage({ name, orientation, meterByPx, file }) {
     const _entity = await createBaseMapFromImage({
       file: file ?? imageFile,
       name,
@@ -457,7 +493,7 @@ export default function SectionCreateBaseMapFullscreen({
           backgroundSize: "22px 22px",
         }}
       >
-        {showClose && (
+        {showClose && !isMobile && (
           <Box sx={{ position: "absolute", top: 0, right: 0, p: 2, zIndex: 2 }}>
             <Button
               variant="outlined"
@@ -487,28 +523,60 @@ export default function SectionCreateBaseMapFullscreen({
               flexDirection: "column",
               alignItems: "center",
               gap: 2.5,
-              py: 5,
+              py: isMobile ? 2 : 5,
               px: 2,
             }}
           >
-            {/* Main drop zone */}
+            {/* Phone header: title + close button, in the flow */}
 
-            <Paper
-              elevation={3}
-              sx={{ width: 1, maxWidth: 560, borderRadius: "12px", p: 2 }}
-            >
-              <ContainerFilesSelectorV2
-                callToActionLabel={dropTitleS}
-                subLabel={dropSubtitleS}
-                accept={DROP_ACCEPT}
-                onFilesChange={handleDropZoneFiles}
-                sxDropZone={{
-                  minHeight: 220,
-                  borderColor: (theme) =>
-                    alpha(theme.palette.secondary.main, 0.5),
+            {isMobile && (
+              <Box
+                sx={{
+                  width: 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
                 }}
-              />
-            </Paper>
+              >
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                  {mobileTitleS}
+                </Typography>
+                {showClose && (
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    size="small"
+                    endIcon={<CloseIcon />}
+                    onClick={onClose}
+                    sx={{ flexShrink: 0 }}
+                  >
+                    {closeS}
+                  </Button>
+                )}
+              </Box>
+            )}
+
+            {/* Main drop zone (desktop) */}
+
+            {!isMobile && (
+              <Paper
+                elevation={3}
+                sx={{ width: 1, maxWidth: 560, borderRadius: "12px", p: 2 }}
+              >
+                <ContainerFilesSelectorV2
+                  callToActionLabel={dropTitleS}
+                  subLabel={dropSubtitleS}
+                  accept={DROP_ACCEPT}
+                  onFilesChange={handleDropZoneFiles}
+                  sxDropZone={{
+                    minHeight: 220,
+                    borderColor: (theme) =>
+                      alpha(theme.palette.secondary.main, 0.5),
+                  }}
+                />
+              </Paper>
+            )}
 
             {/* Destination listing */}
 
@@ -576,25 +644,58 @@ export default function SectionCreateBaseMapFullscreen({
             {/* Other creation options: main methods, then the collapsible
                 « Autres méthodes » sub-section */}
 
-            <Divider sx={{ width: 1, maxWidth: 720, my: 1 }}>
-              <Typography
-                variant="overline"
-                sx={{ color: "text.disabled", letterSpacing: 1 }}
-              >
-                {orCreateFromS}
-              </Typography>
-            </Divider>
+            {!isMobile && (
+              <Divider sx={{ width: 1, maxWidth: 720, my: 1 }}>
+                <Typography
+                  variant="overline"
+                  sx={{ color: "text.disabled", letterSpacing: 1 }}
+                >
+                  {orCreateFromS}
+                </Typography>
+              </Divider>
+            )}
 
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                justifyContent: "center",
-                gap: 3,
-                maxWidth: 1000,
-              }}
-            >
+            <Box sx={cardsSx}>
+              {/* Phone only: camera shot, then the file import standing in
+                  for the drop zone */}
+              {isMobile && (
+                <CardCreateBaseMapOption
+                  fullWidth
+                  title={photoTitleS}
+                  subtitle={photoSubtitleS}
+                  illustration={<IllustrationCamera />}
+                  actions={
+                    <Button
+                      variant="contained"
+                      color="secondary"
+                      size="small"
+                      onClick={() => cameraInputRef.current?.click()}
+                    >
+                      {photoActionS}
+                    </Button>
+                  }
+                />
+              )}
+              {isMobile && (
+                <CardCreateBaseMapOption
+                  fullWidth
+                  title={importTitleS}
+                  subtitle={importSubtitleS}
+                  illustration={<IllustrationImportFile />}
+                  actions={
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => importInputRef.current?.click()}
+                    >
+                      {importActionS}
+                    </Button>
+                  }
+                />
+              )}
               <CardCreateBaseMapOption
+                fullWidth={isMobile}
                 title={pdfTitleS}
                 subtitle={pdfSubtitleS}
                 illustration={<IllustrationPdf />}
@@ -606,7 +707,7 @@ export default function SectionCreateBaseMapFullscreen({
                       size="small"
                       onClick={() => pdfInputRef.current?.click()}
                     >
-                      {computerS}
+                      {deviceS}
                     </Button>
                     <Button
                       variant="outlined"
@@ -620,6 +721,7 @@ export default function SectionCreateBaseMapFullscreen({
                 }
               />
               <CardCreateBaseMapOption
+                fullWidth={isMobile}
                 title={imageTitleS}
                 subtitle={imageSubtitleS}
                 illustration={<IllustrationImage />}
@@ -630,11 +732,12 @@ export default function SectionCreateBaseMapFullscreen({
                     size="small"
                     onClick={() => imageInputRef.current?.click()}
                   >
-                    {computerS}
+                    {deviceS}
                   </Button>
                 }
               />
               <CardCreateBaseMapOption
+                fullWidth={isMobile}
                 title={blankTitleS}
                 subtitle={blankSubtitleS}
                 illustration={<IllustrationBlankPage />}
@@ -661,6 +764,7 @@ export default function SectionCreateBaseMapFullscreen({
                 }
               />
               <CardCreateBaseMapOption
+                fullWidth={isMobile}
                 title={satelliteTitleS}
                 subtitle={satelliteSubtitleS}
                 illustration={<IllustrationSatellite />}
@@ -702,17 +806,9 @@ export default function SectionCreateBaseMapFullscreen({
             </Box>
 
             <Collapse in={openOtherMethods} unmountOnExit sx={{ width: 1 }}>
-              <Box
-                sx={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  justifyContent: "center",
-                  gap: 3,
-                  maxWidth: 1000,
-                  mx: "auto",
-                }}
-              >
+              <Box sx={{ ...cardsSx, mx: "auto" }}>
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title={orthophotoTitleS}
                   subtitle={orthophotoSubtitleS}
                   illustration={<IllustrationOrthophoto />}
@@ -728,6 +824,7 @@ export default function SectionCreateBaseMapFullscreen({
                   }
                 />
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title={reconstructionTitleS}
                   subtitle={reconstructionSubtitleS}
                   illustration={<IllustrationReconstruction3d />}
@@ -743,6 +840,7 @@ export default function SectionCreateBaseMapFullscreen({
                   }
                 />
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title={scene3dTitleS}
                   subtitle={scene3dSubtitleS}
                   illustration={<IllustrationScene3d />}
@@ -754,7 +852,7 @@ export default function SectionCreateBaseMapFullscreen({
                         size="small"
                         onClick={() => setOpenScene3d(true)}
                       >
-                        {computerS}
+                        {deviceS}
                       </Button>
                       {hasScanResources && (
                         <Button
@@ -770,6 +868,7 @@ export default function SectionCreateBaseMapFullscreen({
                   }
                 />
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title="Fichier DXF"
                   subtitle="Calques et annotations 2D"
                   illustration={<IllustrationDwg />}
@@ -780,11 +879,12 @@ export default function SectionCreateBaseMapFullscreen({
                       size="small"
                       onClick={() => dxfInputRef.current?.click()}
                     >
-                      {computerS}
+                      {deviceS}
                     </Button>
                   }
                 />
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title="Fichier SVG"
                   subtitle="Calques et annotations 2D"
                   illustration={<IllustrationDwg />}
@@ -795,11 +895,12 @@ export default function SectionCreateBaseMapFullscreen({
                       size="small"
                       onClick={() => svgInputRef.current?.click()}
                     >
-                      {computerS}
+                      {deviceS}
                     </Button>
                   }
                 />
                 <CardCreateBaseMapOption
+                  fullWidth={isMobile}
                   title={dwgTitleS}
                   subtitle={dwgSubtitleS}
                   illustration={<IllustrationDwg />}
@@ -812,7 +913,7 @@ export default function SectionCreateBaseMapFullscreen({
                       size="small"
                       disabled
                     >
-                      {computerS}
+                      {deviceS}
                     </Button>
                   }
                 />
@@ -860,6 +961,24 @@ export default function SectionCreateBaseMapFullscreen({
           accept=".png,.jpg,.jpeg"
           style={{ display: "none" }}
           onChange={handleImageInputChange}
+        />
+        {/* phone: rear camera shot, then the image flow */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          style={{ display: "none" }}
+          onChange={handleImageInputChange}
+        />
+        {/* phone: any supported file, format recognised like a drop */}
+        <input
+          ref={importInputRef}
+          type="file"
+          accept={DROP_ACCEPT}
+          multiple
+          style={{ display: "none" }}
+          onChange={handleImportInputChange}
         />
       </Box>
 

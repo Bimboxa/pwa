@@ -8,13 +8,16 @@ export default function CardCreateBaseMapOption({
   actions,
   badge,
   disabled,
+  // fills its grid cell instead of the fixed desktop width (phone layout)
+  fullWidth,
 }) {
   // render
 
   return (
     <Box
       sx={{
-        width: 172,
+        width: fullWidth ? 1 : 172,
+        minWidth: 0,
         position: "relative",
         display: "flex",
         flexDirection: "column",
@@ -68,7 +71,15 @@ export default function CardCreateBaseMapOption({
         {subtitle}
       </Typography>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mt: 1 }}>
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 0.5,
+          mt: 1,
+        }}
+      >
         {actions}
       </Box>
     </Box>
