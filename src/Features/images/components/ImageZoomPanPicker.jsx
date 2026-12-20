@@ -353,10 +353,70 @@ export default function ImageZoomPanPicker({
     );
   }
 
+  // Lines of the overlay (quad, its dashed prolongations, picked segment):
+  // shared by the viewport and by the loupe, which mirrors them zoomed.
+  function renderOverlayLines() {
+    return (
+      <>
+        {previewQuad && (
+          <>
+            {quadExtensions.map((line, index) => (
+              <g key={`extension-${index}`}>
+                <line
+                  {...line}
+                  stroke="white"
+                  strokeOpacity={0.7}
+                  strokeWidth={3}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <line
+                  {...line}
+                  stroke={markerColor}
+                  strokeWidth={1.5}
+                  strokeDasharray="6 5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            ))}
+            <polygon
+              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill={markerColor}
+              fillOpacity={0.12}
+              stroke="white"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <polygon
+              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill="none"
+              stroke={markerColor}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
+        {previewPoints.length === 2 && (
+          <line
+            x1={previewPoints[0].x}
+            y1={previewPoints[0].y}
+            x2={previewPoints[1].x}
+            y2={previewPoints[1].y}
+            stroke={markerColor}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </>
+    );
+  }
+
   // the loupe sits in the top corner away from the dragged handle
   const draggedPreview = draggedPoint && transform && toPreview(draggedPoint);
   const loupeOnRight = draggedPreview && draggedPreview.x < size.width / 2;
   const loupeScale = transform ? transform.scale * LOUPE_ZOOM : 1;
+  const loupeSpan = LOUPE_SIZE / LOUPE_ZOOM;
 
   return (
     <Box
@@ -412,53 +472,13 @@ export default function ImageZoomPanPicker({
           pointerEvents: "none",
         }}
       >
+        {renderOverlayLines()}
         {previewQuad && (
           <>
-            {quadExtensions.map((line, index) => (
-              <g key={`extension-${index}`}>
-                <line
-                  {...line}
-                  stroke="white"
-                  strokeOpacity={0.7}
-                  strokeWidth={3}
-                />
-                <line
-                  {...line}
-                  stroke={markerColor}
-                  strokeWidth={1.5}
-                  strokeDasharray="6 5"
-                />
-              </g>
-            ))}
-            <polygon
-              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
-              fill={markerColor}
-              fillOpacity={0.12}
-              stroke="white"
-              strokeWidth={4}
-              strokeLinejoin="round"
-            />
-            <polygon
-              points={previewQuad.map((p) => `${p.x},${p.y}`).join(" ")}
-              fill="none"
-              stroke={markerColor}
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
             {previewQuad.map((point, index) =>
               renderHandle(point, `quad-${index}`, 11)
             )}
           </>
-        )}
-        {previewPoints.length === 2 && (
-          <line
-            x1={previewPoints[0].x}
-            y1={previewPoints[0].y}
-            x2={previewPoints[1].x}
-            y2={previewPoints[1].y}
-            stroke={markerColor}
-            strokeWidth={2}
-          />
         )}
         {showRubberBand && (
           <line
@@ -501,6 +521,7 @@ export default function ImageZoomPanPicker({
               content: '""',
               position: "absolute",
               bgcolor: markerColor,
+              zIndex: 1,
             },
             "&::before": {
               left: "50%",
@@ -517,7 +538,18 @@ export default function ImageZoomPanPicker({
               transform: "translateY(-50%)",
             },
           }}
-        />
+        >
+          {/* live overlay under the finger, like the map editor loupe */}
+          <Box
+            component="svg"
+            viewBox={`${draggedPreview.x - loupeSpan / 2} ${
+              draggedPreview.y - loupeSpan / 2
+            } ${loupeSpan} ${loupeSpan}`}
+            sx={{ position: "absolute", inset: 0, width: 1, height: 1 }}
+          >
+            {renderOverlayLines()}
+          </Box>
+        </Box>
       )}
 
       <Tooltip title={resetS}>
