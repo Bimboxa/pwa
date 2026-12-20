@@ -49,7 +49,10 @@ export default function ImageZoomPanPicker({
   // state
 
   const [size, setSize] = useState(null);
-  const [imageSize, setImageSize] = useState(null);
+  // natural size of the loaded image, tagged with its url: the size of a
+  // previous image is never applied to the next one, and a load event cannot
+  // be lost to a reset running after it (blank viewer on WebKit)
+  const [loadedImage, setLoadedImage] = useState(null);
   const [viewport, setViewport] = useState(INITIAL_VIEWPORT);
   const [cursor, setCursor] = useState(null);
   const [panning, setPanning] = useState(false);
@@ -64,6 +67,8 @@ export default function ImageZoomPanPicker({
   const pinchRef = useRef(null);
 
   // helpers
+
+  const imageSize = loadedImage?.url === url ? loadedImage.size : null;
 
   const transform =
     size && imageSize ? getPreviewTransform(size, imageSize, viewport) : null;
@@ -182,7 +187,6 @@ export default function ImageZoomPanPicker({
   }, []);
 
   useEffect(() => {
-    setImageSize(null);
     setViewport(INITIAL_VIEWPORT);
   }, [url]);
 
@@ -193,7 +197,7 @@ export default function ImageZoomPanPicker({
       width: e.target.naturalWidth,
       height: e.target.naturalHeight,
     };
-    setImageSize(nextSize);
+    setLoadedImage({ url, size: nextSize });
     onImageSizeChange?.(nextSize);
   }
 
@@ -442,6 +446,7 @@ export default function ImageZoomPanPicker({
       {url && (
         <Box
           component="img"
+          key={url}
           src={url}
           onLoad={handleImageLoad}
           draggable={false}
