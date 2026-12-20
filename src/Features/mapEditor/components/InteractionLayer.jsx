@@ -7156,6 +7156,36 @@ const InteractionLayer = forwardRef(({
 
 
   // --- GESTION DES CLICS (Ajout de point) ---
+  // Touch pending point (phone layout): client position of the snap shown
+  // for the aimed point (clientX, clientY), null when the cursor is free.
+  // Read right after the hover of that point, with the precedence of the
+  // click: point snap, else distant-point axis lock, else editor grid.
+  const getTouchSnappedPoint = (clientX, clientY) => {
+    const viewport = viewportRef.current;
+    if (!viewport || !enabledDrawingModeRef.current) return null;
+    const pose = getTargetPose();
+    const toClient = (local) =>
+      viewport.worldToScreen(local.x * pose.k + pose.x, local.y * pose.k + pose.y);
+    const isLocalPoint = (local) =>
+      Number.isFinite(local?.x) && Number.isFinite(local?.y);
+
+    // currentSnapRef may hold a stale snap: only honoured near the aim
+    const snap = currentSnapRef.current;
+    if (isLocalPoint(snap)) {
+      const client = toClient(snap);
+      const maxDistance =
+        snap.type === "PROJECTION"
+          ? TRANSFORM_PROJECTION_SNAP_MAX_PX
+          : SNAP_THRESHOLD_ABSOLUTE;
+      if (Math.hypot(client.x - clientX, client.y - clientY) <= maxDistance) {
+        return client;
+      }
+    }
+    if (isLocalPoint(axisSnapRef.current)) return toClient(axisSnapRef.current);
+    if (isLocalPoint(gridSnapRef.current)) return toClient(gridSnapRef.current);
+    return null;
+  };
+
   const handleWorldClick = async ({ worldPos, viewportPos, event }) => {
 
     // CAPTURE / image mode: all annotation interactions are disabled.
@@ -11515,6 +11545,7 @@ const InteractionLayer = forwardRef(({
         touchConfirmEnabled={isPhoneLayout}
         touchPendingPointKey={enabledDrawingMode}
         onTouchPendingPointChange={handleTouchPendingPointChange}
+        getTouchSnappedPoint={getTouchSnappedPoint}
         touchDragLoupeEnabled={Boolean(dragState?.active)}
         onTouchDragLoupeChange={handleTouchDragLoupeChange}
         onWorldClick={handleWorldClick}

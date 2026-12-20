@@ -91,6 +91,10 @@ const MapEditorViewport = forwardRef(({
     // the pending point is dropped when this key changes (drawing tool)
     touchPendingPointKey = null,
     onTouchPendingPointChange,
+    // (clientX, clientY) of the aimed point → client position of the snap the
+    // editor shows for it (axis lock, vertex…), or null: the pending point is
+    // placed ON the snap, not at the raw aim
+    getTouchSnappedPoint,
     // true while a point (vertex) of an annotation is being dragged: a touch
     // drag then shows the loupe, the finger hides the point it moves
     touchDragLoupeEnabled = false,
@@ -444,6 +448,8 @@ const MapEditorViewport = forwardRef(({
     touchConfirmEnabledRef.current = touchConfirmEnabled;
     const onTouchPendingPointChangeRef = useRef(onTouchPendingPointChange);
     onTouchPendingPointChangeRef.current = onTouchPendingPointChange;
+    const getTouchSnappedPointRef = useRef(getTouchSnappedPoint);
+    getTouchSnappedPointRef.current = getTouchSnappedPoint;
     const touchDragLoupeEnabledRef = useRef(touchDragLoupeEnabled);
     touchDragLoupeEnabledRef.current = touchDragLoupeEnabled;
     const onTouchDragLoupeChangeRef = useRef(onTouchDragLoupeChange);
@@ -509,8 +515,11 @@ const MapEditorViewport = forwardRef(({
 
     // PENDING POINT (touchConfirmEnabled): stored in world coordinates, so it
     // follows the map when the camera is pinched / panned before the commit.
+    // The editor has just hovered (x, y) (emitTouchMove): when it snapped the
+    // cursor, the marker lands on the snapped position.
     const setPendingPoint = (x, y) => {
-        const world = _screenToWorld(x, y);
+        const snapped = getTouchSnappedPointRef.current?.(x, y);
+        const world = _screenToWorld(snapped?.x ?? x, snapped?.y ?? y);
         const hadPendingPoint = Boolean(pendingPointRef.current);
         pendingPointRef.current = world;
         const group = pendingPointGroupRef.current;
@@ -760,8 +769,10 @@ const MapEditorViewport = forwardRef(({
             // end of the drag (released or cancelled): never leave it open
             dispatchSyntheticMouseEvent('mouseup', { target: getTouchTarget(x, y), x, y });
         } else if (mode === 'PENDING' && !cancelled) {
-            if (confirmsPoint) setPendingPoint(x, y);
-            else emitTouchClick(x, y);
+            if (confirmsPoint) {
+                emitTouchMove(x, y);
+                setPendingPoint(x, y);
+            } else emitTouchClick(x, y);
         } else if (mode === 'AIM' && !cancelled) {
             const aim = getAimPoint(e.clientX, e.clientY);
             emitTouchMove(aim.x, aim.y);
