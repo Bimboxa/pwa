@@ -72,6 +72,27 @@ function setLastSyncToStorage(scopeId, ts) {
   setNumberToStorage(LAST_SYNC_PREFIX + scopeId, ts);
 }
 
+// Device-level preference: the user opted out of the "stale changes" save
+// reminder ("Ne plus afficher"). Re-enabled from the save options dialog.
+const STALE_REMINDER_DISABLED_KEY = "staleChangesReminderDisabled";
+
+function getStaleReminderDisabledFromStorage() {
+  try {
+    return localStorage.getItem(STALE_REMINDER_DISABLED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function setStaleReminderDisabledToStorage(disabled) {
+  try {
+    if (disabled) localStorage.setItem(STALE_REMINDER_DISABLED_KEY, "true");
+    else localStorage.removeItem(STALE_REMINDER_DISABLED_KEY);
+  } catch (e) {
+    console.error("[remoteScopeConfigurations] storage error", e);
+  }
+}
+
 // --- Slice ---
 
 const remoteScopeConfigurationsInitialState = {
@@ -86,6 +107,7 @@ const remoteScopeConfigurationsInitialState = {
   lastLocalChangeAt: null,
   lastSyncAt: null,
   staleChangesDialogOpen: false,
+  staleChangesReminderDisabled: getStaleReminderDisabledFromStorage(),
   remoteNewerDialogOpen: false,
   dialogSyncOpen: false,
   confirmSaveDialogOpen: false,
@@ -134,6 +156,12 @@ export const remoteScopeConfigurationsSlice = createSlice({
     },
     setStaleChangesDialogOpen: (state, action) => {
       state.staleChangesDialogOpen = action.payload;
+    },
+    setStaleChangesReminderDisabled: (state, action) => {
+      state.staleChangesReminderDisabled = Boolean(action.payload);
+      if (state.staleChangesReminderDisabled) {
+        state.staleChangesDialogOpen = false;
+      }
     },
     setRemoteNewerDialogOpen: (state, action) => {
       state.remoteNewerDialogOpen = action.payload;
@@ -191,6 +219,7 @@ export const {
   setLastSyncAt,
   restoreScopeSyncStateFromStorage,
   setStaleChangesDialogOpen,
+  setStaleChangesReminderDisabled,
   setRemoteNewerDialogOpen,
   setDialogSyncOpen,
   setConfirmSaveDialogOpen,
@@ -222,6 +251,9 @@ export const syncedVersionPersistMiddleware = (store) => (next) => (action) => {
       break;
     case setLastSyncAt.type:
       setLastSyncToStorage(scopeId, action.payload);
+      break;
+    case setStaleChangesReminderDisabled.type:
+      setStaleReminderDisabledToStorage(Boolean(action.payload));
       break;
     default:
       break;

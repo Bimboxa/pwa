@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 
 import { setToaster } from "Features/layout/layoutSlice";
+import { setStaleChangesReminderDisabled } from "../remoteScopeConfigurationsSlice";
 
 import usePushRemoteScopeConfiguration from "../hooks/usePushRemoteScopeConfiguration";
 
@@ -13,7 +14,11 @@ import {
   LinearProgress,
   Alert,
 } from "@mui/material";
-import { Download, CloudUpload } from "@mui/icons-material";
+import {
+  Download,
+  CloudUpload,
+  NotificationsActive,
+} from "@mui/icons-material";
 
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 import SectionPullRemoteScopeConfiguration from "./SectionPullRemoteScopeConfiguration";
@@ -31,6 +36,9 @@ export default function DialogSync({ open, onClose, isPullRequired }) {
   const push = usePushRemoteScopeConfiguration();
   const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   const saving = useSelector((s) => s.remoteScopeConfigurations.saving);
+  const reminderDisabled = useSelector(
+    (s) => s.remoteScopeConfigurations.staleChangesReminderDisabled
+  );
 
   // state
 
@@ -89,6 +97,16 @@ export default function DialogSync({ open, onClose, isPullRequired }) {
     if (zipFile) {
       downloadBlob(zipFile, zipFile.name);
     }
+  }
+
+  function handleEnableReminder() {
+    dispatch(setStaleChangesReminderDisabled(false));
+    dispatch(
+      setToaster({
+        message: "Rappel de sauvegarde réactivé",
+        severity: "success",
+      })
+    );
   }
 
   async function handlePush() {
@@ -168,6 +186,31 @@ export default function DialogSync({ open, onClose, isPullRequired }) {
           </Box>
         )}
       </Box>
+
+      {reminderDisabled && (
+        <Box
+          sx={{
+            px: 3,
+            py: 2,
+            borderTop: (t) => `1px solid ${t.palette.divider}`,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: 1,
+          }}
+        >
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            Le rappel de sauvegarde (modifications non sauvegardées depuis plus
+            de 30 minutes) est désactivé sur cet appareil.
+          </Typography>
+          <ButtonGeneric
+            variant="outlined"
+            startIcon={<NotificationsActive />}
+            onClick={handleEnableReminder}
+            label="Réactiver le rappel de sauvegarde"
+          />
+        </Box>
+      )}
     </DialogGeneric>
   );
 }
