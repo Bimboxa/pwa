@@ -40,6 +40,12 @@ export default function PopperEditAnnotations({
   // The selection itself is kept, so the toolbar comes back on exit.
   const captureFramingActive = useSelector(selectCaptureFramingActive);
 
+  // Hidden (kept mounted) while a finger drags a point: on a phone the
+  // toolbar covers the plan for nothing during the gesture.
+  const touchPointDragActive = useSelector(
+    (s) => s.mapEditor.touchPointDragActive
+  );
+
   // Only show if viewerKey matches active viewer (or if viewerKey is not specified, show for MAP)
   const shouldShow = viewerKey
     ? matchesActiveViewerKey(viewerKey, activeViewerKey)
@@ -71,7 +77,7 @@ export default function PopperEditAnnotations({
         // Never taller than the editor: the toolbar scrolls its annotation
         // list instead of pushing its bottom tools out of the viewport.
         // A downward drag eats into the available height accordingly.
-        display: "flex",
+        display: touchPointDragActive ? "none" : "flex",
         maxHeight: `calc(100% - ${32 + Math.max(0, dragOffset.y)}px)`,
       }}
     >
