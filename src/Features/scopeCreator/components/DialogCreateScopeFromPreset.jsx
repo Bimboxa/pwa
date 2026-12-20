@@ -548,6 +548,7 @@ export default function DialogCreateScopeFromPreset({
               <DialogKrtoRecap
                 open={recapOpen}
                 onClose={handleRecapClose}
+                onCloseAll={handleClose}
                 configuration={selectedConfiguration}
                 projectId={projectId}
                 nameField={nameField}
