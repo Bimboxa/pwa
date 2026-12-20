@@ -78,7 +78,7 @@ export default function SectionMainBaseMapControls() {
   if (!show) return null;
 
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
       <BaseMapSelectorInMapEditorV2
         // The BaseMaps module edits the image itself: no eye there.
         showImageToggle={!isBaseMapsModule}

@@ -64,7 +64,9 @@ export default function TopBarMobile() {
           overflowX: "auto",
           overflowY: "hidden",
           whiteSpace: "nowrap",
-          "& > *": { flexShrink: 0 },
+          // the controls shrink to the bar (the base map name is truncated),
+          // and scroll once they cannot shrink any more
+          "& > *": { minWidth: 0 },
         }}
       >
         <SectionMainBaseMapControls />

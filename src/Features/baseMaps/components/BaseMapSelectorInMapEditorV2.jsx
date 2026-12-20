@@ -215,12 +215,16 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
 
     return (
         <ThemeProvider theme={darkTheme}>
-            <Box sx={{ display: "flex", justifyContent: "center" }}>
+            {/* minWidth 0 down to the name: in a narrow bar (phone) the name is
+                truncated, the chips, the count and the "+" stay reachable */}
+            <Box sx={{ display: "flex", justifyContent: "center", minWidth: 0 }}>
                 {/* Single dark pill: selector (ButtonBase) + create affordance (IconButton) */}
                 <Box
                     sx={{
                         display: "inline-flex",
                         alignItems: "center",
+                        minWidth: 0,
+                        maxWidth: 1,
                         height: 32,
                         pr: 0.5,
                         borderRadius: 20,
@@ -239,6 +243,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                         onClick={handleOpen}
                         sx={{
                             height: "100%",
+                            minWidth: 0,
                             pl: componentChips.length > 0 ? 0.5 : 2,
                             pr: 1.5,
                             borderRadius: "20px 0 0 20px",
@@ -286,7 +291,9 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                         ))}
                         <Typography
                             variant="body2"
+                            noWrap
                             sx={{
+                                minWidth: 32,
                                 fontWeight: 600,
                                 mr: 1,
                                 // Texte légèrement grisé quand ouvert pour adoucir
@@ -305,6 +312,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                     onClick={handleToggleAnnotations}
                                     sx={{
                                         minWidth: 24,
+                                        flexShrink: 0,
                                         px: 0.75,
                                         py: 0.125,
                                         mr: 1,
@@ -335,6 +343,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                         <KeyboardArrowDownIcon
                             sx={{
                                 fontSize: 18,
+                                flexShrink: 0,
                                 color: open ? "grey.500" : "rgba(255,255,255,0.7)",
                                 transform: open ? 'rotate(180deg)' : 'none',
                                 transition: '0.2s'
@@ -352,6 +361,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                 ml: 0.5,
                                 width: 24,
                                 height: 24,
+                                flexShrink: 0,
                                 color: "rgba(255,255,255,0.7)",
                                 transition: "0.2s",
                                 "&:hover": {

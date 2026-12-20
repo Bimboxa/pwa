@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
@@ -16,11 +16,14 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import useAnnotationTemplateSoloRows from "../hooks/useAnnotationTemplateSoloRows";
 import { BASE_MAPS_SCAN_MODE } from "Features/baseMaps/constants/baseMapsScanMode";
 
-// Solo bar: margin around it (the editor stays visible behind) and height.
-// The axes gizmo of the 3D editor sits under it (see MainThreedEditor).
+// Solo bar: margin around it (the editor stays visible behind) and minimum
+// height (it grows with a name on several lines).
 const SOLO_BAR_MARGIN_PX = 8;
-const SOLO_BAR_HEIGHT_PX = 56;
-export const SOLO_BAR_BOTTOM_PX = SOLO_BAR_MARGIN_PX + SOLO_BAR_HEIGHT_PX;
+const SOLO_BAR_MIN_HEIGHT_PX = 56;
+// The axes gizmo of the 3D editor sits under the bar: its bottom edge is
+// published in this CSS variable (read by MainThreedEditor), unset while the
+// bar is not shown.
+export const SOLO_BAR_BOTTOM_CSS_VAR = "--phone-solo-bar-bottom";
 // landscape: the commands dock is a column on the left of the editor
 const SOLO_BAR_LANDSCAPE_LEFT_PX = 84;
 // touch target of the buttons of the bar
@@ -88,6 +91,10 @@ export default function SheetAnnotationTemplatesSoloPhone({
     enabled: open || Boolean(soloId),
   });
 
+  // state
+
+  const [barEl, setBarEl] = useState(null);
+
   // helpers
 
   const soloIndex = rows?.findIndex((row) => row.id === soloId) ?? -1;
@@ -101,6 +108,25 @@ export default function SheetAnnotationTemplatesSoloPhone({
     dispatch(setBaseMapsScanMode(replacedScanModeRef.current.mode));
     replacedScanModeRef.current = null;
   }, [soloId, dispatch]);
+
+  // effects — publish the bottom edge of the solo bar
+
+  useEffect(() => {
+    if (!barEl) return undefined;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty(
+        SOLO_BAR_BOTTOM_CSS_VAR,
+        `${barEl.offsetTop + barEl.offsetHeight}px`
+      );
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(barEl);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(SOLO_BAR_BOTTOM_CSS_VAR);
+    };
+  }, [barEl]);
 
   // handlers
 
@@ -134,6 +160,7 @@ export default function SheetAnnotationTemplatesSoloPhone({
     if (!soloRow) return null;
     return (
       <Paper
+        ref={setBarEl}
         elevation={4}
         data-capture-hide
         sx={{
@@ -142,7 +169,7 @@ export default function SheetAnnotationTemplatesSoloPhone({
           top: SOLO_BAR_MARGIN_PX,
           left: isLandscape ? SOLO_BAR_LANDSCAPE_LEFT_PX : SOLO_BAR_MARGIN_PX,
           right: SOLO_BAR_MARGIN_PX,
-          height: SOLO_BAR_HEIGHT_PX,
+          minHeight: SOLO_BAR_MIN_HEIGHT_PX,
           px: 0.5,
           display: "flex",
           alignItems: "center",
@@ -162,20 +189,26 @@ export default function SheetAnnotationTemplatesSoloPhone({
           sx={{
             flex: 1,
             minWidth: 0,
-            height: 1,
+            alignSelf: "stretch",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             gap: 1.25,
             px: 0.5,
+            py: 0.75,
             borderRadius: 2,
           }}
         >
           <ColorSwatch color={soloRow.color} size={18} />
           <Box sx={{ minWidth: 0, textAlign: "left" }}>
+            {/* the whole name, on several lines */}
             <Typography
-              noWrap
-              sx={{ fontSize: 14, fontWeight: 600, lineHeight: "18px" }}
+              sx={{
+                fontSize: 14,
+                fontWeight: 600,
+                lineHeight: "18px",
+                overflowWrap: "anywhere",
+              }}
             >
               {soloRow.label}
             </Typography>
