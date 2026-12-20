@@ -244,6 +244,9 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                         sx={{
                             height: "100%",
                             minWidth: 0,
+                            // shrunk: the overflow goes to the name, not to
+                            // the chips on the left
+                            justifyContent: "flex-start",
                             pl: componentChips.length > 0 ? 0.5 : 2,
                             pr: 1.5,
                             borderRadius: "20px 0 0 20px",

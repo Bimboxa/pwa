@@ -16,7 +16,8 @@ import BaseMapSelectorInMapEditorV2 from "./BaseMapSelectorInMapEditorV2";
 import BaseMapVersionSelectorInTopBar from "./BaseMapVersionSelectorInTopBar";
 import FieldBaseMapZInTopBar from "./FieldBaseMapZInTopBar";
 
-// Controls of the selected (main) base map: selector, versions, altitude (Z)
+// Controls of the selected (main) base map: selector, versions, altitude (Z,
+// not on a phone)
 // and, while a versions calibration runs in the BaseMaps module, its
 // Annuler / Calibrer buttons. Rendered in the center of the top bar, and —
 // in full screen, where the top bar is gone — at the top center of the
@@ -41,6 +42,7 @@ export default function SectionMainBaseMapControls() {
     (s) => s.baseMapEditor.calibrationAnchor
   );
   const baseMap = useMainBaseMap();
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
 
   // helpers
 
@@ -84,7 +86,8 @@ export default function SectionMainBaseMapControls() {
         showImageToggle={!isBaseMapsModule}
       />
       {!isCommentsModule && <BaseMapVersionSelectorInTopBar />}
-      {!isCommentsModule && <FieldBaseMapZInTopBar />}
+      {/* phone: the top bar has no room for the altitude field */}
+      {!isCommentsModule && !isPhoneLayout && <FieldBaseMapZInTopBar />}
       {isBaseMapsModule && isCalibrating && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: 2 }}>
           <FieldCalibrationOptions dense />
