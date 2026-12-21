@@ -10,13 +10,22 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 
 import hasProcedureParams from "../utils/hasProcedureParams";
 import getProceduresForAnnotation from "../utils/getProceduresForAnnotation";
+import getProcedureParamsSplit from "../utils/getProcedureParamsSplit";
 
-import { Box, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
+import {
+  Box,
+  Button,
+  IconButton,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import { lighten } from "@mui/material/styles";
 import { ExpandMore } from "@mui/icons-material";
 
 import RowProcedureLauncher from "./RowProcedureLauncher";
 import SectionProcedureParams from "./SectionProcedureParams";
+import DialogProcedureParams from "./DialogProcedureParams";
 
 /**
  * Toolbar rows (between quantities and actions) for an annotation that can
@@ -24,7 +33,8 @@ import SectionProcedureParams from "./SectionProcedureParams";
  * template, by its listing (source mapping categories) or by its type
  * (getProceduresForAnnotation). A single band for one of them: an optional
  * parameters row (lighter tint of the launch band, so it reads as attached to
- * it) on top of the launch band itself — left = procedure name, right = play /
+ * it; main parameters only, the others behind its hypotheses button, which
+ * opens DialogProcedureParams) on top of the launch band itself — left = procedure name, right = play /
  * reset / refresh applied to this single annotation as source, then a
  * selector arrow when several procedures apply.
  *
@@ -150,7 +160,14 @@ export default function RowProcedureActionAuto({
 // generated row must operate on the annotation it was created from, not
 // relaunch the procedure with itself as source.
 function RowProcedureActionAutoBand({ annotation, procedure, actions }) {
+  // state
+
+  const [openParams, setOpenParams] = useState(false);
+
   // helpers
+
+  const { hasMain, hasOther } = getProcedureParamsSplit(procedure);
+  const paramsS = hasMain ? "Autres hypothèses" : "Hypothèses";
 
   const ownSourceId =
     annotation?.autoCreatedByProcedureKey === procedure.key &&
@@ -164,15 +181,49 @@ function RowProcedureActionAutoBand({ annotation, procedure, actions }) {
   return (
     <Box>
       {hasProcedureParams(procedure) && (
-        <SectionProcedureParams
-          procedure={procedure}
-          row
-          hideHelperText
+        <Box
           sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
             px: 1.25,
             py: 0.25,
             bgcolor: (theme) => lighten(theme.palette.secondary.main, 0.93),
           }}
+        >
+          <SectionProcedureParams
+            procedure={procedure}
+            row
+            hideHelperText
+            mainOnly
+            sx={{ minWidth: 0 }}
+          />
+          {hasOther && (
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setOpenParams(true)}
+              sx={{
+                ml: "auto",
+                flexShrink: 0,
+                textTransform: "none",
+                fontSize: 12,
+                color: "text.secondary",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {paramsS}
+            </Button>
+          )}
+        </Box>
+      )}
+
+      {openParams && (
+        <DialogProcedureParams
+          open
+          onClose={() => setOpenParams(false)}
+          procedure={procedure}
         />
       )}
 

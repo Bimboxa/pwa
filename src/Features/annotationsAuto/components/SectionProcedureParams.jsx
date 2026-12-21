@@ -10,6 +10,7 @@ import {
 
 import hasProcedureParams from "../utils/hasProcedureParams";
 import getProcedureOptions from "../utils/getProcedureOptions";
+import getProcedureParamsSplit from "../utils/getProcedureParamsSplit";
 
 import { Box, Typography, FormControlLabel, Checkbox } from "@mui/material";
 
@@ -24,7 +25,9 @@ import FieldNumberWithUnit from "Features/form/components/FieldNumberWithUnit";
  * time.
  *
  * `row` lays the fields out inline (annotation toolbar), `hideHelperText`
- * drops the per-field description where vertical space is scarce.
+ * drops the per-field description where vertical space is scarce, `mainOnly`
+ * keeps the main parameters only (getProcedureParamsSplit) — the others are
+ * then reached through the hypotheses dialog (DialogProcedureParams).
  *
  * Renders nothing when the procedure exposes no parameter.
  */
@@ -33,6 +36,7 @@ export default function SectionProcedureParams({
   dense = false,
   row = false,
   hideHelperText = false,
+  mainOnly = false,
   sx,
 }) {
   const dispatch = useDispatch();
@@ -54,8 +58,10 @@ export default function SectionProcedureParams({
   const showHeightInput = procedure?.showHeightInput === true;
   const showCuvelageHeight = procedure?.showCuvelageHeight === true;
   const showWaterHeight = procedure?.showWaterHeight === true;
-  const showReturnTechnique = procedure?.showReturnTechnique === true;
-  const options = procedure?.options ?? [];
+  const { mainOptions, hasMain } = getProcedureParamsSplit(procedure);
+  const showReturnTechnique =
+    !mainOnly && procedure?.showReturnTechnique === true;
+  const options = mainOnly ? mainOptions : (procedure?.options ?? []);
   const optionValues = getProcedureOptions(procedure, optionsByProcedureKey);
 
   // handlers
@@ -67,6 +73,7 @@ export default function SectionProcedureParams({
   // render
 
   if (!hasProcedureParams(procedure)) return null;
+  if (mainOnly && !hasMain) return null;
 
   return (
     <Box
