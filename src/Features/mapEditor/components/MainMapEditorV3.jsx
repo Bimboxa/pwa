@@ -30,6 +30,7 @@ import {
 } from "Features/selection/selectionSlice";
 import {
   setPropertiesRequestedView,
+  setPrintZoneFocusedBaseMapId,
   triggerBaseMapsUpdate,
 } from "Features/baseMaps/baseMapsSlice";
 import { resetVersionCompare } from "Features/baseMapEditor/baseMapEditorSlice";
@@ -1089,9 +1090,24 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const isPrintZoneExplicitlySelected =
     selectedItems?.[0]?.type === "BASE_MAP" &&
     selectedItems[0].id === baseMap?.id;
+  // Focused = the PRINT ZONE is the selection target (sheet frame / sheet
+  // label click, or its sub-panel open), not just the base map (name
+  // click, base maps list): only then can the image be dragged / resized
+  // on the sheet. Same rule in the Dessin and Fonds de plan modules.
+  const printZoneFocusedBaseMapId = useSelector(
+    (s) => s.baseMaps.printZoneFocusedBaseMapId
+  );
+  const isPrintZoneFocused =
+    isPrintZoneExplicitlySelected && printZoneFocusedBaseMapId === baseMap?.id;
   const isPrintZoneSelected =
-    isPrintZoneExplicitlySelected ||
+    isPrintZoneFocused ||
     (forViewerKey === "BASE_MAPS" && !(selectedItems?.length > 0));
+  // The focus never outlives the base map selection.
+  useEffect(() => {
+    if (!isPrintZoneExplicitlySelected) {
+      dispatch(setPrintZoneFocusedBaseMapId(null));
+    }
+  }, [isPrintZoneExplicitlySelected, dispatch]);
   const printZoneInteractive =
     !enabledDrawingMode && !isBaseMapSelected && !isLegendSelected;
   // Sheet frame / sheet label: the base map becomes the selected item, on
@@ -1106,6 +1122,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         listingId: baseMap.listingId,
       })
     );
+    dispatch(setPrintZoneFocusedBaseMapId(baseMap.id));
     dispatch(setPropertiesRequestedView("printZone"));
   };
   // Base map name: the base map itself becomes the selected item, on its
@@ -1120,6 +1137,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         listingId: baseMap.listingId,
       })
     );
+    dispatch(setPrintZoneFocusedBaseMapId(null));
     dispatch(setPropertiesRequestedView("main"));
   };
   const handlePrintZoneDeselect = () => {
@@ -3887,6 +3905,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   basePose={basePose}
                   isSelected={isPrintZoneSelected}
                   explicitlySelected={isPrintZoneExplicitlySelected}
+                  printZoneFocused={isPrintZoneFocused}
                   interactive={printZoneInteractive && !imageModeActive}
                   showName={forViewerKey === "MAP"}
                   showSheet={showPrintZoneSheet}

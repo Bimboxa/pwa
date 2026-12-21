@@ -27,6 +27,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useListings from "Features/listings/hooks/useListings";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 import usePopperBaseMapsCounts from "Features/popperMapListings/hooks/usePopperBaseMapsCounts";
+import usePublishBaseMapsListCounts from "Features/popperMapListings/hooks/usePublishBaseMapsListCounts";
 import useQuantitiesBaseMaps from "Features/popperMapListings/hooks/useQuantitiesBaseMaps";
 import BandQuantitiesBaseMaps from "Features/popperMapListings/components/BandQuantitiesBaseMaps";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
@@ -353,6 +354,8 @@ export default function PanelDrawing({ toggleProps, helpersInPanel = true }) {
     listingIds: displayedListings.map((l) => l.id),
     displayedBaseMapIds,
   });
+  // Same counts in the edit toolbar of the selected base map.
+  usePublishBaseMapsListCounts(countByBaseMapId);
 
   // render
 

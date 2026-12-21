@@ -1,8 +1,3 @@
-import { useDispatch } from "react-redux";
-
-import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
-import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
-
 import {
   Box,
   Button,
@@ -19,18 +14,10 @@ import {
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import FieldTextV2 from "Features/form/components/FieldTextV2";
 
-import useUpdateBaseMapPrintZone from "../hooks/useUpdateBaseMapPrintZone";
-import db from "App/db/db";
-import {
-  PRINT_ZONE_FORMATS,
-  applyPrintZoneFormatChange,
-  centerPrintZoneOnImage,
-  fitPrintZoneToImage,
-  formatPrintZoneScale,
-  getMeterByPxFromPrintZone,
-  getPdfPagePrintZone,
-  getScaleFromPrintZone,
-} from "../utils/printZone";
+import useBaseMapPrintZoneEditor, {
+  PRINT_ZONE_SCALE_PRESETS,
+} from "../hooks/useBaseMapPrintZoneEditor";
+import { PRINT_ZONE_FORMATS, formatPrintZoneScale } from "../utils/printZone";
 
 // « Zone d'impression » of a base map (body of PanelBaseMapPrintZone): the
 // physical sheet (format,
@@ -38,10 +25,9 @@ import {
 // map has one (stored, else resolved from the PDF page / A3 landscape by
 // BaseMap.getPrintZone); « Réinitialiser » drops the stored one. The image
 // is also dragged on the sheet in the map editor (PrintZoneLayer); both go
-// through useUpdateBaseMapPrintZone. Hidden for photo base maps.
+// through useUpdateBaseMapPrintZone (state + handlers shared with the edit
+// toolbar: useBaseMapPrintZoneEditor). Hidden for photo base maps.
 export default function SectionBaseMapPrintZone({ baseMap }) {
-  const dispatch = useDispatch();
-
   // strings
 
   const defaultPdfS = "Par défaut : page du PDF";
@@ -69,112 +55,32 @@ export default function SectionBaseMapPrintZone({ baseMap }) {
 
   // data
 
-  const updatePrintZone = useUpdateBaseMapPrintZone();
+  const {
+    zone,
+    isStored,
+    isDefaultFromPdf,
+    locked,
+    derivedScale,
+    scaleMismatch,
+    presetValue,
+    effectiveScale,
+    handlePresetChange,
+    handleFormatChange,
+    handleOrientationChange,
+    handleScaleChange,
+    handleFit,
+    handleCenter,
+    handleApplyScale,
+    handleReset,
+  } = useBaseMapPrintZoneEditor(baseMap);
 
   // helpers
-
-  const zone = baseMap?.getPrintZone?.() ?? null;
-  const isStored = Boolean(baseMap?.printZone);
-  const imageSize = baseMap?.getImageSize?.();
-  const isDefaultFromPdf =
-    !isStored &&
-    Boolean(
-      getPdfPagePrintZone({ createdFrom: baseMap?.createdFrom, imageSize })
-    );
-  const meterByPx = baseMap?.getMeterByPx?.();
-  const hasMeterByPx = meterByPx > 0;
-  const locked = Boolean(zone?.scale > 0 && hasMeterByPx);
-  const derivedScale = zone ? getScaleFromPrintZone(zone, meterByPx) : null;
-  const scaleMismatch =
-    zone?.scale > 0 &&
-    (!hasMeterByPx || Math.abs(derivedScale - zone.scale) > 1e-6);
 
   const sizeS = zone
     ? `${Math.round(zone.width)} × ${Math.round(zone.height)} px` +
       (derivedScale ? ` — 1 : ${formatPrintZoneScale(derivedScale)}` : "")
     : "";
-
-  // Common plan scales; "free" = null (the sheet follows the image size).
-  const scalePresets = [20, 50, 100, 200];
-  const presetValue =
-    zone?.scale > 0
-      ? scalePresets.includes(zone.scale)
-        ? String(zone.scale)
-        : "custom"
-      : "free";
-  const effectiveScale = zone?.scale > 0 ? zone.scale : derivedScale;
-
-  // handlers
-
-  function handlePresetChange(_, value) {
-    if (!value || value === presetValue) return;
-    if (value === "custom") return;
-    const scale = value === "free" ? null : Number(value);
-    updatePrintZone(
-      baseMap.id,
-      applyPrintZoneFormatChange(zone, { scale, meterByPx })
-    );
-  }
-
-  function handleFormatChange(_, format) {
-    if (!format || format === zone.format) return;
-    updatePrintZone(
-      baseMap.id,
-      applyPrintZoneFormatChange(zone, { format, meterByPx })
-    );
-  }
-
-  function handleOrientationChange(_, orientation) {
-    if (!orientation || orientation === zone.orientation) return;
-    updatePrintZone(
-      baseMap.id,
-      applyPrintZoneFormatChange(zone, { orientation, meterByPx })
-    );
-  }
-
-  function handleScaleChange(value) {
-    const raw = String(value ?? "")
-      .replace(",", ".")
-      .trim();
-    const parsed = raw === "" ? null : Number(raw);
-    const scale = parsed > 0 && Number.isFinite(parsed) ? parsed : null;
-    if (scale === (zone.scale ?? null)) return;
-    // Free sheet: blurring the displayed (derived) value unchanged is a no-op.
-    if (!(zone.scale > 0) && scale != null && derivedScale != null) {
-      if (Math.abs(scale - derivedScale) < 0.05) return;
-    }
-    updatePrintZone(
-      baseMap.id,
-      applyPrintZoneFormatChange(zone, { scale, meterByPx })
-    );
-  }
-
-  function handleFit() {
-    const rect = fitPrintZoneToImage({
-      format: zone.format,
-      orientation: zone.orientation,
-      imageSize,
-    });
-    if (rect) updatePrintZone(baseMap.id, { ...zone, ...rect });
-  }
-
-  function handleCenter() {
-    updatePrintZone(baseMap.id, centerPrintZoneOnImage(zone, imageSize));
-  }
-
-  // Inverse calibration: the sheet IS a 1:N print of the plan → meterByPx.
-  // Same side effects as FieldBaseMapBlueprintScale (quantities refresh).
-  async function handleApplyScale() {
-    const next = getMeterByPxFromPrintZone(zone);
-    if (!(next > 0)) return;
-    await db.baseMaps.update(baseMap.id, { meterByPx: next });
-    dispatch(triggerEntitiesTableUpdate("baseMaps"));
-    dispatch(triggerAnnotationsUpdate());
-  }
-
-  function handleReset() {
-    updatePrintZone(baseMap.id, null);
-  }
+  const scalePresets = PRINT_ZONE_SCALE_PRESETS;
 
   // render
 

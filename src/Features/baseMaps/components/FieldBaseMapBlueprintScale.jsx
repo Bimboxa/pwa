@@ -7,7 +7,9 @@ import FieldTextV2 from "Features/form/components/FieldTextV2";
 
 import db from "App/db/db";
 
-const METER_PER_INCH = 0.0254;
+import getBaseMapBlueprintScale, {
+  getMeterByPxFromBlueprintScale,
+} from "../utils/getBaseMapBlueprintScale";
 
 // Blueprint scale ("1 : xx") of a base map cut from a PDF — same notion as
 // the "Echelle" field of the PDF creator. Derived from meterByPx and the
@@ -25,31 +27,23 @@ export default function FieldBaseMapBlueprintScale({ baseMap }) {
   // helpers
 
   const createdFrom = baseMap?.createdFrom;
-  const meterByPx = Number(baseMap?.meterByPx);
-  const storedScale = Number(createdFrom?.blueprintScale);
-  let dpi = Number(createdFrom?.dpi);
-  if (!(dpi > 0) && storedScale > 0 && meterByPx > 0) {
-    // Legacy rows without dpi: recover it from the creation-time pair.
-    dpi = (METER_PER_INCH * storedScale) / meterByPx;
-  }
-  const isPdf = createdFrom?.type === "PDF_PAGE";
-  const scale =
-    meterByPx > 0 && dpi > 0
-      ? (meterByPx * dpi) / METER_PER_INCH
-      : storedScale > 0
-        ? storedScale
-        : null;
-  const displayValue = scale != null ? scale.toFixed(1).replace(/\.0$/, "") : "";
+  const { scale, dpi } = getBaseMapBlueprintScale(baseMap);
+  const displayValue =
+    scale != null ? scale.toFixed(1).replace(/\.0$/, "") : "";
 
   // handlers
 
   async function handleChange(value) {
     if (!baseMap?.id || !(dpi > 0)) return;
-    const next = Number(String(value ?? "").replace(",", ".").trim());
+    const next = Number(
+      String(value ?? "")
+        .replace(",", ".")
+        .trim()
+    );
     if (!Number.isFinite(next) || next <= 0) return;
     if (scale != null && Math.abs(next - scale) < 1e-9) return;
     await db.baseMaps.update(baseMap.id, {
-      meterByPx: (METER_PER_INCH / dpi) * next,
+      meterByPx: getMeterByPxFromBlueprintScale(next, dpi),
       createdFrom: { ...createdFrom, blueprintScale: String(next) },
     });
     dispatch(triggerEntitiesTableUpdate("baseMaps"));
@@ -58,7 +52,7 @@ export default function FieldBaseMapBlueprintScale({ baseMap }) {
 
   // render
 
-  if (!isPdf || !(dpi > 0)) return null;
+  if (!(dpi > 0)) return null;
 
   return (
     <FieldTextV2

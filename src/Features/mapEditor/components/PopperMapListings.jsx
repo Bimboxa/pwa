@@ -83,6 +83,7 @@ import useScopeQuantityListings from "Features/popperMapListings/hooks/useScopeQ
 import BandBaseMapsSummary from "Features/popperMapListings/components/BandBaseMapsSummary";
 import IconButtonToggleCollapsed from "Features/layout/components/IconButtonToggleCollapsed";
 import usePopperBaseMapsCounts from "Features/popperMapListings/hooks/usePopperBaseMapsCounts";
+import usePublishBaseMapsListCounts from "Features/popperMapListings/hooks/usePublishBaseMapsListCounts";
 import useQuantitiesBaseMaps from "Features/popperMapListings/hooks/useQuantitiesBaseMaps";
 import BandQuantitiesBaseMaps from "Features/popperMapListings/components/BandQuantitiesBaseMaps";
 import useScopeListing from "Features/listingViewer/hooks/useScopeListing";
@@ -2488,6 +2489,11 @@ export default function PopperMapListings() {
     displayedBaseMapIds: displayedAnnotationsBaseMapIds,
     enabled: hasListingsBlock,
   });
+  const baseMapsListCountByBaseMapId = hasListingsBlock
+    ? bandCountByBaseMapId
+    : scopeCountByBaseMapId;
+  // Same counts in the edit toolbar of the selected base map.
+  usePublishBaseMapsListCounts(baseMapsListCountByBaseMapId);
   // No listing yet → the "+ Liste" chip becomes the main CTA (contained, orange).
   const hasNoListing = !displayedListings?.length;
   const canAddListing = !isBaseMapsViewer && !isThreedViewer;
@@ -2952,9 +2958,7 @@ export default function PopperMapListings() {
       {!collapsed && showBaseMapsBody && (
         <Box sx={{ overflow: "auto", flex: 1 }}>
           <SectionBaseMapsList
-            countByBaseMapIdOverride={
-              hasListingsBlock ? bandCountByBaseMapId : scopeCountByBaseMapId
-            }
+            countByBaseMapIdOverride={baseMapsListCountByBaseMapId}
             hideAutoVisibility={hasListingsBlock}
             forceAutoVisibility={hasListingsBlock}
             renderHeader={

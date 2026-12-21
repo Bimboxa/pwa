@@ -15,6 +15,7 @@ import { setSelectedMainBaseMapId } from "Features/mapEditor/mapEditorSlice";
 import {
   setSelectedBaseMapId,
   setPropertiesRequestedView,
+  setPrintZoneFocusedBaseMapId,
   setShowPrintZone,
   triggerBaseMapsUpdate,
 } from "Features/baseMaps/baseMapsSlice";
@@ -134,6 +135,17 @@ export default function PanelBaseMapProperties({ isModuleRoot = false }) {
     setView(requestedView);
     dispatch(setPropertiesRequestedView(null));
   }, [requestedView, dispatch]);
+
+  // The print zone is the selection target while its sub-panel is open:
+  // the image is draggable on the sheet only then (PrintZoneLayer).
+  const baseMapId = baseMap?.id;
+  useEffect(() => {
+    dispatch(
+      setPrintZoneFocusedBaseMapId(
+        view === "printZone" && baseMapId ? baseMapId : null
+      )
+    );
+  }, [view, baseMapId, dispatch]);
 
   // helpers
 

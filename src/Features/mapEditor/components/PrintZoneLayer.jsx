@@ -18,7 +18,8 @@ import {
 //   label select it AND open the print zone sub-panel.
 // - The user positions the IMAGE on the sheet, not the sheet. The sheet
 //   centre is the world origin (see MainMapEditorV3), so:
-//   MOVE (frame stroke, or the image itself once explicitly selected) →
+//   MOVE (frame stroke, or the image itself once the PRINT ZONE is the
+//   selection target — sheet frame / label click, not the base map name) →
 //   live `translate` of the world group, zone rect -d in image px on
 //   commit; RESIZE (corner handles of the IMAGE frame) → live `scale`
 //   about the opposite image corner, zone rect scaled inversely on commit.
@@ -53,7 +54,8 @@ export default function PrintZoneLayer({
   baseMap,
   basePose,
   isSelected,
-  explicitlySelected,
+  explicitlySelected, // the base map is the selection item (name, list…)
+  printZoneFocused, // …and its print zone is the target (sheet frame / label)
   interactive,
   showName,
   showSheet = true,
@@ -244,8 +246,10 @@ export default function PrintZoneLayer({
   // render
 
   const showImageFrame = explicitlySelected && interactive && W > 0 && H > 0;
-  // The image is positioned relative to the sheet: no sheet, no drag.
-  const imageDraggable = showImageFrame && showSheet;
+  // The image is positioned relative to the sheet: no sheet, no drag. And
+  // only once the print zone itself is selected: selecting the base map by
+  // its name shows the blue frame, nothing more.
+  const imageDraggable = showImageFrame && showSheet && printZoneFocused;
   const showHandles = imageDraggable && !sizeLocked;
   const counterZoom = `scale(calc(1 / (var(--map-zoom, 1) * ${k})))`;
   const counterZoomLive = `scale(calc(1 / (var(--map-zoom, 1) * ${k} * var(--pz-live-scale, 1))))`;
@@ -348,16 +352,16 @@ export default function PrintZoneLayer({
         <g transform={poseTransform}>
           <g>
             {/* 1. sheet frame (never interactive): grey dashes, solid black
-                once the base map is explicitly selected */}
+                once the print zone is the selection target */}
             <rect
               x={x}
               y={y}
               width={width}
               height={height}
               fill="none"
-              stroke={explicitlySelected ? STROKE_SELECTED : STROKE}
+              stroke={printZoneFocused ? STROKE_SELECTED : STROKE}
               strokeWidth={isSelected ? 1 : 0.75}
-              strokeDasharray={explicitlySelected ? undefined : "4 3"}
+              strokeDasharray={printZoneFocused ? undefined : "4 3"}
               vectorEffect="non-scaling-stroke"
               style={{ pointerEvents: "none" }}
             />
