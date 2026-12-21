@@ -1,4 +1,4 @@
-import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined";
+import IconAddAnnotationGroup from "Features/icons/IconAddAnnotationGroup";
 
 import { setAnnotationGroupsDialog } from "../../commandsToolbarSlice";
 
@@ -12,7 +12,7 @@ export default {
   usesSelection: true,
   tags: ["DRAWING_COMMAND"],
   label: "Ajouter un groupe",
-  Icon: CreateNewFolderOutlined,
+  Icon: IconAddAnnotationGroup,
   getState(ctx) {
     if (ctx.readOnly) return { enabled: false, reason: ctx.readOnlyReason };
     return { enabled: true };
