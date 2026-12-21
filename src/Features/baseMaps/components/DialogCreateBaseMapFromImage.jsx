@@ -16,6 +16,7 @@ import {
   ToggleButton,
 } from "@mui/material";
 import {
+  AddLocationAlt as PlacePointIcon,
   Architecture as ScaleIcon,
   CheckCircle as DoneIcon,
   Close as CloseIcon,
@@ -34,6 +35,8 @@ const MIN_DISTANCE_PX = 2;
 // same color as the editor's scale tool (ButtonEditScaleVariantFirst + its
 // MEASURE stroke), shared by the shapes drawn on the image
 const TOOL_COLOR = theme.palette.secondary.main;
+// same fluorescent green as the pending point of the picker / the map editor
+const PENDING_POINT_COLOR = "#00ff00";
 // initial rectification quad: this share of the image is left on each side
 const QUAD_INSET = 0.25;
 
@@ -125,6 +128,9 @@ export default function DialogCreateBaseMapFromImage({
   const scaleS = "Échelle";
   const firstPointS = "Touchez le 1er point d'une longueur connue";
   const secondPointS = "Touchez le 2e point";
+  const placePointS = "Placer le point";
+  const pendingPointS =
+    "Ajustez le point (glissez pour viser), puis placez-le.";
   const distanceLabelS = "Distance (m)";
   const enterDistanceS = "Saisissez la distance entre les 2 points";
   const tooCloseS = "Les deux points sont trop proches";
@@ -161,6 +167,8 @@ export default function DialogCreateBaseMapFromImage({
   const [rectifyError, setRectifyError] = useState(false);
   // scale points, px of the displayed image (rectified when it is)
   const [points, setPoints] = useState([]);
+  // touch: point aimed on the image, not yet placed (same px as the points)
+  const [pendingPoint, setPendingPoint] = useState(null);
   const [distance, setDistance] = useState("");
   const [creating, setCreating] = useState(false);
   // the scale was dropped by a rectification (or its reset): the cote is
@@ -189,7 +197,8 @@ export default function DialogCreateBaseMapFromImage({
   const showDistanceField = points.length === 2 && !isTooClose;
 
   let scaleHelper = enterDistanceS;
-  if (points.length === 0) scaleHelper = firstPointS;
+  if (pendingPoint) scaleHelper = pendingPointS;
+  else if (points.length === 0) scaleHelper = firstPointS;
   else if (points.length === 1) scaleHelper = secondPointS;
   else if (isTooClose) scaleHelper = tooCloseS;
   else if (meterByPx) scaleHelper = scaleDefinedS;
@@ -224,12 +233,21 @@ export default function DialogCreateBaseMapFromImage({
 
   function clearScale() {
     setPoints([]);
+    setPendingPoint(null);
     setDistance("");
   }
 
   function handlePointsChange(nextPoints) {
     setPoints(nextPoints);
     if (nextPoints.length < 2) setDistance("");
+  }
+
+  function handlePlacePendingPoint() {
+    if (!pendingPoint) return;
+    handlePointsChange(
+      points.length >= 2 ? [pendingPoint] : [...points, pendingPoint]
+    );
+    setPendingPoint(null);
   }
 
   function handleOpenRectify() {
@@ -379,6 +397,8 @@ export default function DialogCreateBaseMapFromImage({
             picking={isScaleTool}
             points={isScaleTool || meterByPx ? points : []}
             onPointsChange={handlePointsChange}
+            pendingPoint={isScaleTool ? pendingPoint : null}
+            onPendingPointChange={setPendingPoint}
             quad={isRectifyTool ? quad : null}
             onQuadChange={setQuad}
             markerColor={TOOL_COLOR}
@@ -470,7 +490,11 @@ export default function DialogCreateBaseMapFromImage({
             <>
               <Typography
                 variant="body2"
-                sx={meterByPx ? { color: "success.main" } : hintSx}
+                sx={
+                  meterByPx && !pendingPoint
+                    ? { color: "success.main" }
+                    : hintSx
+                }
               >
                 {scaleHelper}
               </Typography>
@@ -482,7 +506,7 @@ export default function DialogCreateBaseMapFromImage({
                   flexWrap: "wrap",
                 }}
               >
-                {showDistanceField && (
+                {showDistanceField && !pendingPoint && (
                   <TextField
                     label={distanceLabelS}
                     value={distance}
@@ -504,9 +528,26 @@ export default function DialogCreateBaseMapFromImage({
                 >
                   {points.length > 0 ? clearScaleS : cancelS}
                 </Button>
+                {pendingPoint && (
+                  <Button
+                    onClick={handlePlacePendingPoint}
+                    startIcon={<PlacePointIcon />}
+                    sx={{
+                      ...actionSx,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      bgcolor: PENDING_POINT_COLOR,
+                      color: "grey.900",
+                      "&:hover": { bgcolor: PENDING_POINT_COLOR },
+                    }}
+                  >
+                    {placePointS}
+                  </Button>
+                )}
                 <Button
                   onClick={() => {
                     if (!meterByPx) clearScale();
+                    setPendingPoint(null);
                     setTool(null);
                   }}
                   variant="contained"
