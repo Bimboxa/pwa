@@ -11,6 +11,7 @@ import resolveCuts from "Features/annotations/utils/resolveCuts";
 import resyncRevolutionAxisPlacementsService from "Features/elevation/services/resyncRevolutionAxisPlacementsService";
 import getItemsByKey from "Features/misc/utils/getItemsByKey";
 import getAnnotationAsPolygons from "Features/geometry/utils/getAnnotationAsPolygons";
+import applyRectangleLockedSize from "Features/rectangles/utils/applyRectangleLockedSize";
 import getProcedureOptions from "../utils/getProcedureOptions";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
@@ -147,9 +148,14 @@ export default function useAnnotationsAutoRun() {
       // selected. They are flagged isAdjacencyOnly so the procedure uses
       // them for segment classification but generates no geometry from them.
       // The standard (whole-listing) flow already passes them unflagged.
+      // RECTANGLE annotations (bbox + rotation, no points) only ever join
+      // through this category match (e.g. the pit floors of "Cuvelage auto").
       const adjacencyCategories = procedureEntry?.adjacencyMappingCategories;
       if (adjacencyCategories?.length) {
-        const candidates = polylikes.filter((a) => !idSet.has(a.id));
+        const candidates = [
+          ...polylikes,
+          ...(visibleAnnotations ?? []).filter((a) => a.type === "RECTANGLE"),
+        ].filter((a) => !idSet.has(a.id));
         const candidateTemplateIds = [
           ...new Set(
             candidates.map((a) => a.annotationTemplateId).filter(Boolean)
@@ -216,6 +222,48 @@ export default function useAnnotationsAutoRun() {
             ? resolveCuts({ cuts: annotation.cuts, pointsIndex, imageSize })
             : null,
         }));
+
+      // RECTANGLE annotations of the listing whose template carries one of
+      // the procedure's adjacencyMappingCategories (e.g. the pit floors of
+      // "Cuvelage auto") join as adjacency-only context, their bbox resolved
+      // to pixels like useAnnotationsV2 does.
+      const listingAdjacencyCategories =
+        procedureEntry?.adjacencyMappingCategories ?? [];
+      const rawRectangles = listingAdjacencyCategories.length
+        ? rawAnnotations.filter((a) => a.type === "RECTANGLE" && a.bbox)
+        : [];
+      if (rawRectangles.length) {
+        const rectangleTemplates = (
+          await db.annotationTemplates.bulkGet([
+            ...new Set(
+              rawRectangles.map((a) => a.annotationTemplateId).filter(Boolean)
+            ),
+          ])
+        ).filter(Boolean);
+        const rectangleTemplateById = new Map(
+          rectangleTemplates.map((t) => [t.id, t])
+        );
+        for (const a of rawRectangles) {
+          const template = rectangleTemplateById.get(a.annotationTemplateId);
+          const categories = template?.mappingCategories ?? [];
+          if (!listingAdjacencyCategories.some((c) => categories.includes(c)))
+            continue;
+          sourceAnnotations.push({
+            ...a,
+            bbox: applyRectangleLockedSize({
+              bbox: {
+                x: a.bbox.x * imageSize.width,
+                y: a.bbox.y * imageSize.height,
+                width: a.bbox.width * imageSize.width,
+                height: a.bbox.height * imageSize.height,
+              },
+              templateProps: template,
+              meterByPx,
+            }),
+            isAdjacencyOnly: true,
+          });
+        }
+      }
     } else {
       // source-less flow: use visible annotations (already resolved by useAnnotationsV2)
       let visible = (visibleAnnotations ?? []).filter(
@@ -228,9 +276,12 @@ export default function useAnnotationsAutoRun() {
       // STRIP annotations whose template carries an adjacencyMappingCategories
       // category (e.g. COTE:EXT guides drawn as strips) join the run as
       // adjacency-only context, exactly like guide polylines. Other strips
-      // (RTP bands...) stay excluded as before.
+      // (RTP bands...) stay excluded as before. Same rule for the RECTANGLE
+      // annotations (e.g. the pit floors of "Cuvelage auto").
       const strips = adjacencyCategories.length
-        ? (visibleAnnotations ?? []).filter((a) => a.type === "STRIP")
+        ? (visibleAnnotations ?? []).filter(
+            (a) => a.type === "STRIP" || a.type === "RECTANGLE"
+          )
         : [];
       if (strips.length) {
         const stripTemplateIds = [
