@@ -8,6 +8,33 @@ function roundHeight(h) {
   return Math.round(h * HEIGHT_ROUND) / HEIGHT_ROUND;
 }
 
+// Two tops closer than this (meters) are the same top.
+const TOP_EPS = 1e-3;
+
+// Absolute top of the guide wall at the projection of `p` on the guide edge.
+// Edges without per-end tops (topA / topB) have the constant `fallbackTop`.
+// A contour running at a distance d from the guide (inner face of a wall
+// drawn on its axis) meets the next wall d before the guide vertex: the
+// abscissa is rescaled over [d, L − d] so the contour corner gets the top of
+// the guide vertex itself, and the top stays continuous around the corner.
+function guideTopAt(edge, p, fallbackTop) {
+  if (!Number.isFinite(edge.topA) || !Number.isFinite(edge.topB)) {
+    return fallbackTop;
+  }
+  const dx = edge.bx - edge.ax;
+  const dy = edge.by - edge.ay;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return Math.max(edge.topA, edge.topB);
+  const s = ((p.x - edge.ax) * dx + (p.y - edge.ay) * dy) / len;
+  const d = Math.abs((p.x - edge.ax) * dy - (p.y - edge.ay) * dx) / len;
+  const span = len - 2 * d;
+  const t =
+    span > 1e-6
+      ? Math.max(0, Math.min(1, (s - d) / span))
+      : Math.max(0, Math.min(1, s / len));
+  return edge.topA + t * (edge.topB - edge.topA);
+}
+
 /**
  * Classify one sub-edge against the water level and return its emission
  * class, or null when the segment must be dropped (polygon floor at or above
@@ -47,13 +74,30 @@ function classifySegment(
   // Full-height rule: the VCT climbs to the top of the wall it runs along,
   // minus the margin, whatever the water level; nothing rests on it (no RTP).
   // Only a real wall (matching guide with a height) is measured: with none,
-  // the fallback height is kept as is.
+  // the fallback height is kept as is. A guide whose top varies along its
+  // length (per-vertex offsetTop → edge.topA / topB) gives the segment a
+  // start and an end top instead of a single height.
   if (fullHeightMargin != null) {
     const hasWall = edge != null && edge.wallHeight != null;
-    const top = hasWall ? wallTop - fullHeightMargin : wallTop;
-    if (top == null) return { height: null, rtpEligible: false };
-    if (top <= floor) return null;
-    return { height: roundHeight(top - floor), rtpEligible: false };
+    if (!hasWall) {
+      if (wallTop == null) return { height: null, rtpEligible: false };
+      if (wallTop <= floor) return null;
+      return { height: roundHeight(wallTop - floor), rtpEligible: false };
+    }
+    const topAtA = guideTopAt(edge, a, wallTop) - fullHeightMargin - floor;
+    const topAtB = guideTopAt(edge, b, wallTop) - fullHeightMargin - floor;
+    if (topAtA <= 0 && topAtB <= 0) return null;
+    const startTop = roundHeight(Math.max(topAtA, 0));
+    const endTop = roundHeight(Math.max(topAtB, 0));
+    if (Math.abs(startTop - endTop) <= TOP_EPS) {
+      return { height: startTop, rtpEligible: false };
+    }
+    return {
+      height: Math.max(startTop, endTop),
+      startTop,
+      endTop,
+      rtpEligible: false,
+    };
   }
 
   if (floor >= waterRel) return null;
@@ -64,9 +108,47 @@ function classifySegment(
   return { height: roundHeight(waterRel - floor), rtpEligible: false };
 }
 
-function sameClass(c1, c2) {
-  if (c1 === null || c2 === null) return c1 === c2;
-  return c1.height === c2.height && c1.rtpEligible === c2.rtpEligible;
+// Tops (above the polygon floor) at the two ends of a classified segment: a
+// constant class has a single height, a variable one a start and an end top.
+function startTopOf(c) {
+  return c.startTop ?? c.height;
+}
+function endTopOf(c) {
+  return c.endTop ?? c.height;
+}
+
+/**
+ * True when `next` extends the run `prev` belongs to: same class for
+ * constant-height segments; as soon as one of the two has a variable top, the
+ * top must be continuous at their shared vertex.
+ */
+function continuesRun(prev, next) {
+  if (prev === null || next === null) return prev === next;
+  if (prev.rtpEligible !== next.rtpEligible) return false;
+  if (prev.startTop == null && next.startTop == null) {
+    return prev.height === next.height;
+  }
+  const end = endTopOf(prev);
+  const start = startTopOf(next);
+  if (end == null || start == null) return false;
+  return Math.abs(end - start) <= TOP_EPS;
+}
+
+// Run of consecutive segments. `tops` (one top per chain vertex, above the
+// polygon floor) is only set when the top varies along the run; `height` is
+// then its highest top.
+function makeRun(chain, classes) {
+  const first = classes[0];
+  if (classes.every((c) => c.startTop == null)) {
+    return { chain, height: first.height, rtpEligible: first.rtpEligible };
+  }
+  const tops = [startTopOf(first), ...classes.map(endTopOf)];
+  return {
+    chain,
+    height: Math.max(...tops),
+    rtpEligible: first.rtpEligible,
+    tops,
+  };
 }
 
 /**
@@ -80,8 +162,10 @@ function sameClass(c1, c2) {
  *   chain[0] === chain[last] (same object reference)
  * @param {number|null} waterRel - water level relative to the baseMap
  *   (offsetZ space); null → strict passthrough (current behavior)
- * @param {Array<{ax,ay,bx,by,padPx?,bottomZ?,wallHeight?}>} guideEdges -
- *   enriched COTE:EXT guide edges (pixels); [] in non-guide mode
+ * @param {Array<{ax,ay,bx,by,padPx?,bottomZ?,wallHeight?,topA?,topB?}>} guideEdges -
+ *   enriched COTE:EXT guide edges (pixels); [] in non-guide mode. `topA` /
+ *   `topB` = absolute wall top at each end (walls of variable height), read
+ *   by the full-height rule only
  * @param {number} tolPx - guide detection tolerance (pixels)
  * @param {number} fallbackBottomZ - wall bottom when no guide matches
  * @param {number|null} fallbackWallHeight - wall height when no guide matches
@@ -90,8 +174,10 @@ function sameClass(c1, c2) {
  * @param {number|null} [fullHeightMargin] - "full height" option (meters,
  *   0 allowed): when set, every run takes the height (wall top − margin −
  *   floor) of the guide wall it runs along, is never RTP-eligible, and the
- *   water level is ignored; null → off
- * @returns {{runs: Array<{chain, height, rtpEligible}>, splitOccurred: boolean}}
+ *   water level is ignored; null → off. Along a guide wall whose top varies,
+ *   the run carries `tops` (one top above the floor per chain vertex) and
+ *   `height` is its highest top
+ * @returns {{runs: Array<{chain, height, rtpEligible, tops?}>, splitOccurred: boolean}}
  *   `splitOccurred` is true when any segment was dropped or any chain yielded
  *   more than one run — a formerly closed ring can no longer auto-close.
  */
@@ -142,7 +228,14 @@ export default function splitChainsByWaterLevel({
       );
     }
 
-    const allSame = segClasses.every((c) => sameClass(c, segClasses[0]));
+    const isCyclic = chain[0] === chain[chain.length - 1];
+    const M = segClasses.length;
+    // One single run: every segment extends the previous one (and, on a
+    // closed loop, the first one extends the last one across the seam).
+    let allSame = !isCyclic || continuesRun(segClasses[M - 1], segClasses[0]);
+    for (let i = 1; allSame && i < M; i++) {
+      allSame = continuesRun(segClasses[i - 1], segClasses[i]);
+    }
     if (allSame) {
       if (segClasses[0] === null) {
         // whole chain above water → dropped
@@ -151,49 +244,55 @@ export default function splitChainsByWaterLevel({
       }
       // uniform class → chain returned untouched (a cyclic chain keeps its
       // first === last convention, so closed rings survive with one height)
-      runs.push({ chain, ...segClasses[0] });
+      runs.push(makeRun(chain, segClasses));
       continue;
     }
 
     splitOccurred = true;
 
-    const isCyclic = chain[0] === chain[chain.length - 1];
     if (isCyclic) {
       // Closed loop: split cyclically so a run can wrap across the seam.
       // Work on the unique vertices (same walk as the RTP mixed-height split).
-      const V = chain.slice(0, chain.length - 1);
-      const M = segClasses.length; // === V.length
+      const V = chain.slice(0, chain.length - 1); // V.length === M
       let start = 0;
       for (let i = 0; i < M; i++) {
-        if (!sameClass(segClasses[i], segClasses[(i - 1 + M) % M])) {
+        if (!continuesRun(segClasses[(i - 1 + M) % M], segClasses[i])) {
           start = i;
           break;
         }
       }
       let i = 0;
       while (i < M) {
-        const cls = segClasses[(start + i) % M];
-        const runPoints = [V[(start + i) % M]];
-        let j = i;
-        while (j < M && sameClass(segClasses[(start + j) % M], cls)) {
+        const classes = [segClasses[(start + i) % M]];
+        const runPoints = [V[(start + i) % M], V[(start + i + 1) % M]];
+        let j = i + 1;
+        while (
+          j < M &&
+          continuesRun(
+            segClasses[(start + j - 1) % M],
+            segClasses[(start + j) % M]
+          )
+        ) {
+          classes.push(segClasses[(start + j) % M]);
           runPoints.push(V[(start + j + 1) % M]);
           j++;
         }
-        if (cls !== null) runs.push({ chain: runPoints, ...cls });
+        if (classes[0] !== null) runs.push(makeRun(runPoints, classes));
         i = j;
       }
     } else {
       // Open chain: split linearly. Adjacent runs share their boundary point
       // objects (array slices), preserving intra-polygon point sharing.
       let runStart = 0;
-      for (let i = 1; i <= segClasses.length; i++) {
-        if (
-          i === segClasses.length ||
-          !sameClass(segClasses[i], segClasses[runStart])
-        ) {
-          const cls = segClasses[runStart];
-          if (cls !== null) {
-            runs.push({ chain: chain.slice(runStart, i + 1), ...cls });
+      for (let i = 1; i <= M; i++) {
+        if (i === M || !continuesRun(segClasses[i - 1], segClasses[i])) {
+          if (segClasses[runStart] !== null) {
+            runs.push(
+              makeRun(
+                chain.slice(runStart, i + 1),
+                segClasses.slice(runStart, i)
+              )
+            );
           }
           runStart = i;
         }
