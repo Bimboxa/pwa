@@ -66,6 +66,12 @@ const popperMapListingsSlice = createSlice({
     // base maps without annotations — except the main one and those whose
     // image / annotations are currently shown in 3D.
     hideEmptyBaseMapsInList: false,
+    // null | { [baseMapId]: count } — the annotation counts the displayed
+    // base maps list shows when its host narrows them (listings displayed in
+    // the popper…), null = the whole count per base map. Published by the
+    // hosts (usePublishBaseMapsListCounts), read by the edit toolbar of the
+    // selected base map so both show the same number.
+    baseMapsListCountByBaseMapId: null,
     // "Visibilité auto" option of the base maps list: selecting a base map
     // as main hides the image / annotations of every other base map in the
     // displayed editor (useHideOtherBaseMaps).
@@ -143,6 +149,9 @@ const popperMapListingsSlice = createSlice({
     setAutoBaseMapVisibility(state, action) {
       state.autoBaseMapVisibility = Boolean(action.payload);
     },
+    setBaseMapsListCountByBaseMapId(state, action) {
+      state.baseMapsListCountByBaseMapId = action.payload ?? null;
+    },
     setListingsPanelExpanded(state, action) {
       state.listingsPanelExpanded = Boolean(action.payload);
     },
@@ -189,6 +198,7 @@ export const {
   setLayersPanelExpanded,
   setHideEmptyBaseMapsInList,
   setAutoBaseMapVisibility,
+  setBaseMapsListCountByBaseMapId,
   setBaseMapsListDetached,
   setCompact,
   setShowSectionMarks,

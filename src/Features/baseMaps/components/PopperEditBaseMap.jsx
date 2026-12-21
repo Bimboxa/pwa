@@ -10,16 +10,23 @@ import { Box } from "@mui/material";
 
 import useIsWidestCoupledTab from "Features/layout/hooks/useIsWidestCoupledTab";
 import useToolbarDrag from "Features/mapEditor/hooks/useToolbarDrag";
-import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys";
+import {
+  isThreedFamilyViewerKey,
+  matchesActiveViewerKey,
+} from "Features/viewers/utils/threedViewerKeys";
 
 import useBaseMap from "../hooks/useBaseMap";
 import ToolbarEditBaseMap from "./ToolbarEditBaseMap";
+import ToolbarEditPrintZone from "./ToolbarEditPrintZone";
 
 // Edit toolbar of the selected base map, where the edit toolbar of a
 // selected annotation stands (PopperEditAnnotation): shown while the single
 // selection item is a base map (`{ type: "BASE_MAP", id }` — a click on its
 // image in 3D, on its name / sheet in 2D). One instance per editor
-// (`viewerKey`), only the one of the displayed editor renders.
+// (`viewerKey`), only the one of the displayed editor renders. While the
+// PRINT ZONE of that base map is the selection target (2D: sheet frame /
+// sheet label click, baseMaps.printZoneFocusedBaseMapId), the toolbar of
+// the print zone (ToolbarEditPrintZone) stands in its place.
 export default function PopperEditBaseMap({ viewerKey = null }) {
   // data
 
@@ -27,6 +34,9 @@ export default function PopperEditBaseMap({ viewerKey = null }) {
   const activeViewerKey = useSelector(selectEffectiveViewerKey);
   const captureFramingActive = useSelector(selectCaptureFramingActive);
   const isWidest = useIsWidestCoupledTab();
+  const printZoneFocusedBaseMapId = useSelector(
+    (s) => s.baseMaps.printZoneFocusedBaseMapId
+  );
 
   // helpers
 
@@ -51,6 +61,13 @@ export default function PopperEditBaseMap({ viewerKey = null }) {
   // changed: never show the toolbar of another base map.
   if (!baseMapId || baseMap?.id !== baseMapId) return null;
 
+  // The print zone only exists in the 2D editors, and not on photos.
+  const isPrintZoneFocused =
+    printZoneFocusedBaseMapId === baseMapId &&
+    !isThreedFamilyViewerKey(activeViewerKey) &&
+    !baseMap.isPhoto &&
+    Boolean(baseMap.getPrintZone?.());
+
   return (
     <Box
       sx={{
@@ -64,7 +81,14 @@ export default function PopperEditBaseMap({ viewerKey = null }) {
       }}
     >
       <Box sx={{ pointerEvents: "auto" }}>
-        <ToolbarEditBaseMap baseMap={baseMap} onDragStart={handleDragStart} />
+        {isPrintZoneFocused ? (
+          <ToolbarEditPrintZone
+            baseMap={baseMap}
+            onDragStart={handleDragStart}
+          />
+        ) : (
+          <ToolbarEditBaseMap baseMap={baseMap} onDragStart={handleDragStart} />
+        )}
       </Box>
     </Box>
   );

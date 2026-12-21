@@ -18,15 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { generateKeyBetween } from "fractional-indexing";
 
-import {
-  toggleBaseMapVisibleIn3d,
-  setBaseMapAnnotationsModeIn3d,
-} from "Features/threedEditor/threedEditorSlice";
 import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
-import {
-  toggleBaseMapVisibleIn2d,
-  toggleBaseMapAnnotationsIn2d,
-} from "Features/viewers/viewersSlice";
 import {
   setBaseMapsGridSelectedBaseMapId,
   toggleBaseMapsGridImageHidden,
@@ -40,7 +32,6 @@ import {
 } from "Features/baseMapEditor/baseMapEditorSlice";
 import { setLeftPanelDocked } from "Features/leftPanel/leftPanelSlice";
 import { setAutoBaseMapVisibility } from "Features/popperMapListings/popperMapListingsSlice";
-import { setElevationViewPinned } from "Features/baseMapTraces/baseMapTracesSlice";
 
 import {
   Box,
@@ -81,7 +72,7 @@ import createBaseMapVersionFromSource from "../services/createBaseMapVersionFrom
 import useBaseMaps from "../hooks/useBaseMaps";
 import useProjectBaseMapListings from "../hooks/useProjectBaseMapListings";
 import useMainBaseMapVisibilityToggles from "../hooks/useMainBaseMapVisibilityToggles";
-import useBaseMapComponentToggles from "../hooks/useBaseMapComponentToggles";
+import useBaseMapRowToggles from "../hooks/useBaseMapRowToggles";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnotationsCountByBaseMapId";
@@ -90,11 +81,9 @@ import useMoveBaseMapToListing from "../hooks/useMoveBaseMapToListing";
 import reorderBaseMapInListing from "../utils/reorderBaseMapInListing";
 import ensureBaseMapSortIndexes from "../utils/ensureBaseMapSortIndexes";
 import areBaseMapsParallel from "../js/areBaseMapsParallel";
-import canOverlayBaseMapIn2d from "../js/canOverlayBaseMapIn2d";
 import canTraceBaseMapIn2d from "Features/baseMapTraces/utils/canTraceBaseMapIn2d";
 import { selectBaseMapsGridScopeOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridPinned";
 import { selectBaseMapsGridBaseMapsModuleOpen } from "Features/baseMapsGrid/utils/selectBaseMapsGridBaseMapsModule";
-import { ANNOTATIONS_DISPLAY_MODE } from "Features/threedEditor/constants/annotationsDisplayModeIn3d";
 
 // ---------------------------------------------------------------------------
 // SectionBaseMapsList — "Fonds de plan" side of the popper / PanelDrawing /
@@ -188,9 +177,6 @@ export default function SectionBaseMapsList({
 
   // data
 
-  const elevationViewPinned = useSelector(
-    (s) => s.baseMapTraces.elevationViewPinned
-  );
   const autoBaseMapVisibility = useSelector(
     (s) => s.popperMapListings.autoBaseMapVisibility
   );
@@ -225,19 +211,13 @@ export default function SectionBaseMapsList({
     countByBaseMapIdOverride
       ? (countByBaseMapIdOverride[baseMapId] ?? 0)
       : (annotationsCountByBaseMapId[baseMapId] ?? 0);
-  const {
-    isThreedDisplayed,
-    imageOn: mainImageOn,
-    annotationsOn: mainAnnotationsOn,
-    toggleImage: toggleMainImage,
-    toggleAnnotations: toggleMainAnnotations,
-  } = useMainBaseMapVisibilityToggles();
+  const { isThreedDisplayed } = useMainBaseMapVisibilityToggles();
 
   const visibleIds = useSelector((s) => s.threedEditor.visibleBaseMapIdsIn3d);
-  // 3D model / vectors / clipping plane toggles (shared with the top bar
-  // base map selector).
-  const { getScanButton, getVectorButton, getClipButton, getClipBoxButton } =
-    useBaseMapComponentToggles();
+  // Row controls (image eye, annotations badge, 3D model, vectors,
+  // clipping plane), shared with the edit toolbar of the selected base map.
+  const { getRowToggles, getScanButton, getVectorButton } =
+    useBaseMapRowToggles();
   const annotationsModeByBaseMapId = useSelector(
     (s) => s.threedEditor.annotationsModeByBaseMapIdIn3d
   );
@@ -246,9 +226,6 @@ export default function SectionBaseMapsList({
     (s) => s.viewers.annotationsBaseMapIdsIn2d
   );
   const viewerKey = useSelector((s) => s.viewers.selectedViewerKey);
-  const showAnnotationsInBaseMaps = useSelector(
-    (s) => s.baseMapEditor.showAnnotations
-  );
   const hideEmpty = useSelector(
     (s) => s.popperMapListings.hideEmptyBaseMapsInList
   );
@@ -294,14 +271,9 @@ export default function SectionBaseMapsList({
   // helpers
 
   const isViewerModule = viewerKey === "THREED";
-  // BaseMaps module: the image is edited in its 2D editor (no eye there,
-  // same as the top bar — the 3D editor keeps the eyes), and the drawing
-  // annotations are loaded only with the panel switch.
   const isBaseMapsModule = viewerKey === "BASE_MAPS";
   // BaseMaps module: editing affordances (see the header comment).
   const editable = isBaseMapsModule && !pinned;
-  const showMainImageEye = !isBaseMapsModule || isThreedDisplayed;
-  const hideAnnotationsBadge = isBaseMapsModule && !showAnnotationsInBaseMaps;
   // 2D editors: the other base maps can be overlaid on the main one — only
   // the ones parallel to it. The BaseMaps module (its editing surface) and
   // the Dessin module list EVERY base map and offer the overlay eye on the
@@ -403,82 +375,7 @@ export default function SectionBaseMapsList({
 
   function getRowProps(map) {
     if (pinned) return getPinnedRowProps(map);
-    const isMain = map.id === mainBaseMap?.id;
-    // Overlay on the main base map (2D): both scales are needed to place it,
-    // and the base map must be parallel to the main one (already the case in
-    // the editors listing the parallel ones alone).
-    const canOverlayIn2d =
-      overlaysIn2d && canOverlayBaseMapIn2d(map, mainBaseMap);
-    // VERTICAL base map on a HORIZONTAL main one: the eye shows its trace.
-    const canTraceIn2d =
-      overlaysIn2d && !isMain && canTraceBaseMapIn2d(map, mainBaseMap);
-
-    const imageEye = isMain
-      ? showMainImageEye
-        ? { on: mainImageOn, onToggle: toggleMainImage }
-        : null
-      : isThreedDisplayed
-        ? {
-            on: visibleIds.includes(map.id),
-            onToggle: () => dispatch(toggleBaseMapVisibleIn3d(map.id)),
-          }
-        : canOverlayIn2d || canTraceIn2d
-          ? {
-              on: visibleIdsIn2d.includes(map.id),
-              onToggle: () => {
-                // a trace switched on is shown: the traces only exist
-                // while « Vue de l'élévation » is on
-                if (
-                  canTraceIn2d &&
-                  !elevationViewPinned &&
-                  !visibleIdsIn2d.includes(map.id)
-                ) {
-                  dispatch(setElevationViewPinned(true));
-                }
-                dispatch(toggleBaseMapVisibleIn2d(map.id));
-              },
-            }
-          : null;
-
-    const count = getCount(map.id);
-    const annotationsMode =
-      annotationsModeByBaseMapId?.[map.id] ?? ANNOTATIONS_DISPLAY_MODE.NONE;
-    const otherAnnotationsOn =
-      annotationsMode !== ANNOTATIONS_DISPLAY_MODE.NONE;
-    const annotationsBadge = hideAnnotationsBadge
-      ? null
-      : isMain
-        ? { count, on: mainAnnotationsOn, onToggle: toggleMainAnnotations }
-        : isThreedDisplayed
-          ? {
-              count,
-              on: otherAnnotationsOn,
-              onToggle: () =>
-                dispatch(
-                  setBaseMapAnnotationsModeIn3d({
-                    baseMapId: map.id,
-                    mode: otherAnnotationsOn
-                      ? ANNOTATIONS_DISPLAY_MODE.NONE
-                      : ANNOTATIONS_DISPLAY_MODE.NORMAL,
-                  })
-                ),
-            }
-          : // parallel base map: its annotations overlaid on the main
-            // one; section (VERTICAL) base map: their plan footprints
-            // (useSectionFootprintAnnotations)
-            canOverlayIn2d || canTraceIn2d
-            ? {
-                count,
-                on: annotationsIdsIn2d.includes(map.id),
-                onToggle: () => dispatch(toggleBaseMapAnnotationsIn2d(map.id)),
-              }
-            : { count, on: false, onToggle: null };
-
-    const scanButton = getScanButton(map);
-    const vectorButton = getVectorButton(map);
-
-    const clipButton = getClipButton(map);
-    const clipBoxButton = getClipBoxButton(map);
+    const { isMain, ...toggles } = getRowToggles(map, getCount(map.id));
 
     // The Viewer module has no version selector in the top bar.
     const versionChip =
@@ -490,13 +387,8 @@ export default function SectionBaseMapsList({
         : null;
 
     return {
+      ...toggles,
       isMain: gridSelectsRows ? map.id === gridSelectedBaseMapId : isMain,
-      imageEye,
-      annotationsBadge,
-      scanButton,
-      vectorButton,
-      clipButton,
-      clipBoxButton,
       versionChip,
     };
   }

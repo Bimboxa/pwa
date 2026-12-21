@@ -16,6 +16,11 @@ const baseMapsInitialState = {
   // specific subview (e.g. "position3d" from the left panel's Position 3D
   // section) — consumed and cleared by the panel.
   propertiesRequestedView: null,
+  // Base map whose PRINT ZONE is the selection target (sheet frame / sheet
+  // label click in the editor, or the « Zone d'impression » sub-panel
+  // open), not just the base map itself: the only state in which the image
+  // can be dragged / resized on the sheet (PrintZoneLayer). null otherwise.
+  printZoneFocusedBaseMapId: null,
   // « Vue impression » of the 2D editors: dashed sheet of the print zone
   // (PrintZoneLayer) + px / pt sizes in page points (usePxSizing). On by
   // default, toggled from the bottom bar or the base map properties panel.
@@ -75,6 +80,9 @@ export const baseMapsSlice = createSlice({
     },
     setPropertiesRequestedView: (state, action) => {
       state.propertiesRequestedView = action.payload;
+    },
+    setPrintZoneFocusedBaseMapId: (state, action) => {
+      state.printZoneFocusedBaseMapId = action.payload ?? null;
     },
     setShowPrintZone: (state, action) => {
       state.showPrintZone = Boolean(action.payload);
@@ -154,6 +162,7 @@ export const {
   setIsCreatingBaseMap,
   setEditedBaseMap,
   setPropertiesRequestedView,
+  setPrintZoneFocusedBaseMapId,
   setShowPrintZone,
   //
   setEnhancedImageResult,
