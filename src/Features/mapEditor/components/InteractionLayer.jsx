@@ -4578,7 +4578,8 @@ const InteractionLayer = forwardRef(({
   // --- FREEHAND GESTURE (isFreehandDrawingMode: « Dessin libre ») ---
   // A click starts the trace: the mouse then draws it — no button held, so
   // the left drag still pans. A second click ends it and commits the shape
-  // it is converted to (mapEditor.freehandShape, F cycles — see
+  // it is converted to (mapEditor.freehandShape, F cycles; curved runs of a
+  // polyline as arcs with mapEditor.freehandDetectArcs — see
   // utils/fitFreehandShape.js). Escape drops the trace being drawn. No snap:
   // the trace is a sketch.
   const transientFreehandStrokeRef = useRef(null);
@@ -4602,9 +4603,11 @@ const InteractionLayer = forwardRef(({
     }
     cancelFreehandStrokeRef.current();
     const type = newAnnotationRef.current?.type;
+    const { freehandShape, freehandDetectArcs } = store.getState().mapEditor;
     const result = fitFreehandShape({
       points: [...stroke, localPos],
-      shape: store.getState().mapEditor.freehandShape,
+      shape: freehandShape,
+      detectArcs: freehandDetectArcs,
       unit: 1 / getHighlightScale(),
       frameAngleDeg: orthoSnapAngleOffsetRef.current || 0,
     });

@@ -1,10 +1,11 @@
 import { useDispatch, useSelector } from "react-redux";
 
-import { setFreehandShape } from "../mapEditorSlice";
+import { setFreehandDetectArcs, setFreehandShape } from "../mapEditorSlice";
 
 import {
   Box,
   SvgIcon,
+  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -30,18 +31,25 @@ const SHAPES = {
 // Options of the « Dessin libre » drawing tools, shown in the drawing
 // helper: the shape the trace becomes at the commit (toggle buttons, F
 // cycles them then none — mapEditor.freehandShape). No button on: the trace
-// is kept as drawn.
+// is kept as drawn. « Détection des arcs » (mapEditor.freehandDetectArcs,
+// polyline only): its curved runs become circular arcs.
 export default function SectionFreehandOptions() {
   // strings
 
   const titleS = "Forme";
   const noShapeS = "Aucune forme : le tracé est conservé tel que dessiné.";
   const shapeS = "Le tracé est converti en forme propre à la validation.";
+  const detectArcsS = "Détection des arcs";
 
   // data
 
   const dispatch = useDispatch();
   const shape = useSelector((s) => s.mapEditor.freehandShape);
+  const detectArcs = useSelector((s) => s.mapEditor.freehandDetectArcs);
+
+  // helpers
+
+  const canDetectArcs = shape === "POLYLINE";
 
   // handlers
 
@@ -109,6 +117,23 @@ export default function SectionFreehandOptions() {
           })}
         </ToggleButtonGroup>
         <ShortcutBadge>F</ShortcutBadge>
+      </Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            flex: 1,
+            color: canDetectArcs ? "text.primary" : "text.disabled",
+          }}
+        >
+          {detectArcsS}
+        </Typography>
+        <Switch
+          size="small"
+          disabled={!canDetectArcs}
+          checked={Boolean(detectArcs)}
+          onChange={(e) => dispatch(setFreehandDetectArcs(e.target.checked))}
+        />
       </Box>
       <Typography
         variant="caption"
