@@ -102,6 +102,17 @@ export function isDiscDraftFor3d(na, enabledDrawingMode) {
   return na?.type === "DISC" && enabledDrawingMode === "POLYGON_CIRCLE_RADIUS";
 }
 
+// POINT draft (POINT template row, ONE_CLICK tool): one click on the snap
+// cascade of the drawing (plan, face, vertex, edge) creates the annotation
+// — commitDrawnPointService —, the tool staying armed for the next point.
+export function isPointDraftFor3d(na, enabledDrawingMode) {
+  return (
+    na?.type === "POINT" &&
+    enabledDrawingMode === "ONE_CLICK" &&
+    Boolean(na?.annotationTemplateId)
+  );
+}
+
 // REVOLUTION_AXIS draft (the "Axe de révolution" row / A): a template-less
 // draft on the same two-click flow as the disc — centre on a HORIZONTAL base
 // map plane, then a rim point on that plane (radius + diameter direction).
@@ -237,10 +248,11 @@ export function selectIsThreedAxisLockAvailable(s) {
 export function selectIsTemplateFaceDrawActive(s) {
   const na = s.annotations.newAnnotation;
   return (
-    FACE_DRAW_TOOL_KEYS.has(s.mapEditor.enabledDrawingMode) &&
-    (na?.type === "POLYGON" ||
-      isLineDraftType(na?.type) ||
-      isDiscDraftFor3d(na, s.mapEditor.enabledDrawingMode)) &&
+    ((FACE_DRAW_TOOL_KEYS.has(s.mapEditor.enabledDrawingMode) &&
+      (na?.type === "POLYGON" ||
+        isLineDraftType(na?.type) ||
+        isDiscDraftFor3d(na, s.mapEditor.enabledDrawingMode))) ||
+      isPointDraftFor3d(na, s.mapEditor.enabledDrawingMode)) &&
     !na?.isOpening &&
     Boolean(na?.annotationTemplateId) &&
     isThreedFamilyViewerKey(selectEffectiveViewerKey(s))
