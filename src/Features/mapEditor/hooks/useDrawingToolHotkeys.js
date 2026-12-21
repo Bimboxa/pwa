@@ -11,6 +11,7 @@ import {
   clearConstraintBuffer,
   setRectHasFirstPoint,
   setRevolutionOnCommit,
+  cycleFreehandShape,
 } from "../mapEditorSlice";
 import { setNewAnnotation } from "Features/annotations/annotationsSlice";
 import {
@@ -23,6 +24,7 @@ import {
   HIGHLIGHT_VECTORIZE_MODE,
   isHighlightStrokeMode,
 } from "Features/mapEditor/constants/highlightVectorizeMode";
+import { isFreehandDrawingMode } from "Features/mapEditor/constants/freehandDrawingMode";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectDrawingToolsEditor } from "Features/meshPaint/utils/meshBrushSelectors";
 
@@ -165,6 +167,15 @@ export default function useDrawingToolHotkeys() {
       // the highlighted pixels (arc / line / right angle / free).
       if (mode === HIGHLIGHT_VECTORIZE_MODE && e.key.toLowerCase() === "f") {
         dispatch(cycleHighlightVectorizeShape());
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+
+      // « Dessin libre » tools: F cycles the shape the trace is converted
+      // to at the commit (square / circle / rectangle / polyline / none).
+      if (isFreehandDrawingMode(mode) && e.key.toLowerCase() === "f") {
+        dispatch(cycleFreehandShape());
         e.preventDefault();
         e.stopImmediatePropagation();
         return;

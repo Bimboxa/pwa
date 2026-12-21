@@ -181,6 +181,7 @@ import TransientDetectedStripsLayer from 'Features/mapEditorGeneric/components/T
 import TransientDetectedPolygonLayer from 'Features/mapEditorGeneric/components/TransientDetectedPolygonLayer';
 import TransientRoomWindowLayer from 'Features/mapEditorGeneric/components/TransientRoomWindowLayer';
 import TransientHighlightStrokeLayer from 'Features/mapEditorGeneric/components/TransientHighlightStrokeLayer';
+import TransientFreehandStrokeLayer from 'Features/mapEditorGeneric/components/TransientFreehandStrokeLayer';
 import TransientDetectedPatternLayer from 'Features/mapEditorGeneric/components/TransientDetectedPatternLayer';
 import getConcernedAnnotationIds from 'Features/localizedRepair/utils/getConcernedAnnotationIds';
 import buildRepairProposal from 'Features/localizedRepair/utils/buildRepairProposal';
@@ -292,6 +293,12 @@ import { HIGHLIGHT_VECTORIZE_MODE, isHighlightStrokeMode } from "Features/mapEdi
 import { isTouchFreehandMode } from "Features/mapEditor/constants/touchFreehandModes";
 import detectRegionBoundary from "Features/smartDetect/utils/detectRegionBoundary";
 import vectorizeHighlightStroke from "Features/smartDetect/utils/vectorizeHighlightStroke";
+import {
+  POLYGON_FREEHAND_MODE,
+  POLYLINE_FREEHAND_MODE,
+  isFreehandDrawingMode,
+} from "Features/mapEditor/constants/freehandDrawingMode";
+import fitFreehandShape from "Features/mapEditor/utils/fitFreehandShape";
 import boundaryChainToPolylinePoints from "Features/smartDetect/utils/boundaryChainToPolylinePoints";
 import expandConstraintLengths from "Features/mapEditor/utils/expandConstraintLengths";
 import useUndo from "App/db/useUndo";
@@ -2912,7 +2919,7 @@ const InteractionLayer = forwardRef(({
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
   const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, ...TRANSFORM_TOOL_MODES];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, POLYLINE_FREEHAND_MODE, POLYGON_FREEHAND_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -4529,6 +4536,77 @@ const InteractionLayer = forwardRef(({
     if (highlightCursorRef.current) renderHighlightStrokeRef.current();
   }, [enabledDrawingMode, highlightBrushSizePx]);
 
+  // --- FREEHAND GESTURE (isFreehandDrawingMode: « Dessin libre ») ---
+  // A click starts the trace: the mouse then draws it — no button held, so
+  // the left drag still pans. A second click ends it and commits the shape
+  // it is converted to (mapEditor.freehandShape, F cycles — see
+  // utils/fitFreehandShape.js). Escape drops the trace being drawn. No snap:
+  // the trace is a sketch.
+  const transientFreehandStrokeRef = useRef(null);
+  const freehandStrokeRef = useRef(null); // trace being drawn, local coords
+
+  const cancelFreehandStrokeRef = useRef(null);
+  cancelFreehandStrokeRef.current = () => {
+    const hadStroke = Boolean(freehandStrokeRef.current);
+    freehandStrokeRef.current = null;
+    transientFreehandStrokeRef.current?.clear();
+    return hadStroke;
+  };
+
+  // Click: starts the trace, or ends and commits the one being drawn.
+  const toggleFreehandStroke = (localPos) => {
+    const stroke = freehandStrokeRef.current;
+    if (!stroke) {
+      freehandStrokeRef.current = [localPos];
+      transientFreehandStrokeRef.current?.update(freehandStrokeRef.current);
+      return;
+    }
+    cancelFreehandStrokeRef.current();
+    const type = newAnnotationRef.current?.type;
+    const result = fitFreehandShape({
+      points: [...stroke, localPos],
+      shape: store.getState().mapEditor.freehandShape,
+      unit: 1 / getHighlightScale(),
+      frameAngleDeg: orthoSnapAngleOffsetRef.current || 0,
+    });
+    if (!result || result.points.length < (type === "POLYGON" ? 3 : 2)) {
+      dispatch(
+        setToaster({
+          message: "Tracé trop court pour en faire une forme.",
+          severity: "info",
+        })
+      );
+      return;
+    }
+    onCommitDrawingRef.current?.({
+      points: result.points,
+      // a closed line; a surface is closed by nature
+      options: type === "POLYLINE" ? { closeLine: result.closed } : {},
+    });
+  };
+
+  const moveFreehandStroke = (localPos, event, isPanning) => {
+    const stroke = freehandStrokeRef.current;
+    // button held: a pan (or a click being made), not a trace
+    if (!stroke || isPanning || event.buttons) return;
+    const last = stroke[stroke.length - 1];
+    // one sample per screen px
+    if (
+      Math.hypot(localPos.x - last.x, localPos.y - last.y) <
+      1 / getHighlightScale()
+    ) {
+      return;
+    }
+    stroke.push(localPos);
+    transientFreehandStrokeRef.current?.update(stroke);
+  };
+
+  // Leaving the tool: drop the trace.
+  useEffect(() => {
+    if (!isFreehandDrawingMode(enabledDrawingMode)) return;
+    return () => cancelFreehandStrokeRef.current();
+  }, [enabledDrawingMode]);
+
   const {
     drawingPoints, setDrawingPoints, drawingPointsRef,
     cutHostId, setCutHostId,
@@ -6089,6 +6167,16 @@ const InteractionLayer = forwardRef(({
             return;
           }
 
+          // « Dessin libre »: Escape drops the trace being drawn (with no
+          // trace, it quits the tool as usual).
+          if (
+            isFreehandDrawingMode(enabledDrawingModeRef.current) &&
+            cancelFreehandStrokeRef.current()
+          ) {
+            e.stopPropagation();
+            return;
+          }
+
           // Highlighter tools: Escape commits the strokes, same as Enter
           // (with no stroke, it quits the tool as usual).
           if (
@@ -7196,6 +7284,12 @@ const InteractionLayer = forwardRef(({
     // drawn (Enter / Escape commit).
     if (isHighlightStrokeMode(enabledDrawingModeRef.current)) {
       toggleHighlightStroke(toLocalCoords(worldPos));
+      return;
+    }
+
+    // « Dessin libre »: a click starts the trace or ends and commits it.
+    if (isFreehandDrawingMode(enabledDrawingModeRef.current)) {
+      toggleFreehandStroke(toLocalCoords(worldPos));
       return;
     }
 
@@ -9059,6 +9153,13 @@ const InteractionLayer = forwardRef(({
       return;
     }
 
+    // « Dessin libre »: the move only draws the trace (no snap, no hover).
+    if (isFreehandDrawingMode(enabledDrawingModeRef.current)) {
+      moveFreehandStroke(toLocalCoords(worldPos), event, isPanning);
+      screenCursorRef.current?.move(viewportPos.x, viewportPos.y);
+      return;
+    }
+
     // Paste ghost follows the cursor in local image-pixel space.
     if (pasteClipboardRef.current) {
       const localPos = toLocalCoords(worldPos);
@@ -10465,6 +10566,8 @@ const InteractionLayer = forwardRef(({
     // Highlighter tools: no drag nor pending click to finalize (see
     // handleMouseDownCapture).
     if (isHighlightStrokeMode(enabledDrawingModeRef.current)) return;
+    // « Dessin libre »: same.
+    if (isFreehandDrawingMode(enabledDrawingModeRef.current)) return;
 
     // SEGMENT DRAG end. A real drag commits the moved points; a click-without-
     // move falls back to the regular single-part toggle (the mousedown was
@@ -10835,6 +10938,8 @@ const InteractionLayer = forwardRef(({
     // handleWorldClick starts / ends a stroke); no annotation drag nor
     // selection starts from it.
     if (isHighlightStrokeMode(enabledDrawingModeRef.current)) return;
+    // « Dessin libre »: same (a click starts / ends the trace).
+    if (isFreehandDrawingMode(enabledDrawingModeRef.current)) return;
 
     // ==================
     // Annotation
@@ -11721,6 +11826,10 @@ const InteractionLayer = forwardRef(({
           <TransientRoomWindowLayer ref={transientRoomWindowRef} />
           <TransientHighlightStrokeLayer
             ref={transientHighlightStrokeRef}
+            color={newAnnotation?.strokeColor ?? newAnnotation?.fillColor}
+          />
+          <TransientFreehandStrokeLayer
+            ref={transientFreehandStrokeRef}
             color={newAnnotation?.strokeColor ?? newAnnotation?.fillColor}
           />
           <TransientDetectedPatternLayer

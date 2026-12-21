@@ -4,6 +4,7 @@ import { setSelectedViewerKey } from "Features/viewers/viewersSlice";
 import { SMART_DETECT_UI_MODES } from "Features/mapEditor/utils/getEffectiveDetectionMode";
 import { appendToPatternRepeatBuffer as appendKeyToPatternRepeatBuffer } from "Features/mapEditor/utils/patternRepeat";
 import { sanitizeStepsBuffer } from "Features/mapEditor/utils/drawingSteps";
+import { getNextFreehandShape } from "Features/mapEditor/constants/freehandDrawingMode";
 import {
   DEFAULT_EDGE_SCOPE_MODE,
   normalizeEdgeScopeMode,
@@ -64,6 +65,10 @@ const mapEditorInitialState = {
   // drag traces a freehand stroke, vectorized into drawing points on release
   // (MapEditorViewport), instead of aiming a single point.
   touchFreehandEnabled: false,
+  // « Dessin libre » tools: shape the trace is converted to at the commit
+  // (FREEHAND_SHAPES of constants/freehandDrawingMode.js) — null keeps the
+  // trace as drawn. Toggle buttons of SectionFreehandOptions, F cycles.
+  freehandShape: "POLYLINE",
   // Touch screens, point-by-point drawing: a point has been aimed but not
   // committed yet (blinking green marker, « Placer le point » of
   // ToolbarDrawingTouch). Mirror of the pending point of MapEditorViewport.
@@ -567,6 +572,12 @@ export const mapEditorSlice = createSlice({
     },
     setTouchFreehandEnabled: (state, action) => {
       state.touchFreehandEnabled = Boolean(action.payload);
+    },
+    setFreehandShape: (state, action) => {
+      state.freehandShape = action.payload ?? null;
+    },
+    cycleFreehandShape: (state) => {
+      state.freehandShape = getNextFreehandShape(state.freehandShape);
     },
     setTouchHasPendingPoint: (state, action) => {
       state.touchHasPendingPoint = Boolean(action.payload);
@@ -1332,6 +1343,8 @@ export const {
   setEnabledDrawingMode,
   setDrawingHasFirstPoint,
   setTouchFreehandEnabled,
+  setFreehandShape,
+  cycleFreehandShape,
   setTouchHasPendingPoint,
   setRepairMode,
   setAutoMergeOnCommit,
