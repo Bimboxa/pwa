@@ -232,6 +232,7 @@ function RowProcedureActionAutoBand({ annotation, procedure, actions }) {
         baseMapId={annotation?.baseMapId}
         sourceAnnotationIds={sourceAnnotationIds}
         actions={actions}
+        showOtherParams
         sx={{ borderBottom: "1px solid", borderColor: "divider" }}
       />
     </Box>

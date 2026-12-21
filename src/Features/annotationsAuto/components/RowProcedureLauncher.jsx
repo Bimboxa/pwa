@@ -1,5 +1,7 @@
 import { useSelector } from "react-redux";
 
+import getProcedureOtherParamsSummary from "../utils/getProcedureOtherParamsSummary";
+
 import { Box, Typography } from "@mui/material";
 import { lighten } from "@mui/material/styles";
 import { AutoFixHigh } from "@mui/icons-material";
@@ -13,7 +15,9 @@ import ProcedureActionButtons from "./ProcedureActionButtons";
  * annotation toolbar rows and the "Dessin auto" panel.
  *
  * `actions` (optional) is rendered after the buttons (e.g. a procedure
- * selector).
+ * selector). `showOtherParams` appends to the secondary text the secondary
+ * parameters holding a value (getProcedureOtherParamsSummary), for hosts that
+ * do not show them inline (annotation toolbar).
  */
 export default function RowProcedureLauncher({
   procedure,
@@ -23,11 +27,19 @@ export default function RowProcedureLauncher({
   standardRun = false,
   disabled = false,
   actions = null,
+  showOtherParams = false,
   sx,
 }) {
   // data
 
   const waterHeight = useSelector((s) => s.annotationsAuto.waterHeight);
+  const returnTechnique = useSelector((s) => s.annotationsAuto.returnTechnique);
+  const ignoreInteriorWalls = useSelector(
+    (s) => s.annotationsAuto.ignoreInteriorWalls
+  );
+  const optionsByProcedureKey = useSelector(
+    (s) => s.annotationsAuto.optionsByProcedureKey
+  );
 
   // helpers
 
@@ -37,6 +49,16 @@ export default function RowProcedureLauncher({
     procedure?.showWaterHeight === true &&
     parsedWater != null &&
     Number.isFinite(parsedWater);
+  const summaryItems = [
+    ...(showWater ? [`Ht. eau: ${parsedWater.toFixed(2)} m`] : []),
+    ...(showOtherParams
+      ? getProcedureOtherParamsSummary(procedure, {
+          returnTechnique,
+          ignoreInteriorWalls,
+          optionsByProcedureKey,
+        })
+      : []),
+  ];
 
   // render
 
@@ -66,14 +88,14 @@ export default function RowProcedureLauncher({
           <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
             {procedure?.label}
           </Typography>
-          {showWater && (
+          {summaryItems.length > 0 && (
             <Typography
               variant="caption"
               color="text.secondary"
-              noWrap
+              noWrap={!showOtherParams}
               sx={{ display: "block", lineHeight: 1.2 }}
             >
-              {`Ht. eau: ${parsedWater.toFixed(2)} m`}
+              {summaryItems.join(" · ")}
             </Typography>
           )}
         </Box>
