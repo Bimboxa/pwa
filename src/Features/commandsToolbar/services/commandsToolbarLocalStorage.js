@@ -1,8 +1,10 @@
 // Persisted layout of the unified commands toolbar (CommandsToolbar): dock
 // side, floating position, the last-used command of every UI group and the
 // ordered commands of the right-click shortcuts menu, the « hide the disabled
-// commands » option. Same read/write pattern
+// commands » option, the size of the buttons. Same read/write pattern
 // as mapEditor/services/editorSettingsLocalStorage.js.
+import { isCommandButtonSize } from "../constants/commandButtonSizes";
+
 const STORAGE_KEY = "commandsToolbar";
 
 export const TOOLBAR_DOCKS = ["TOP", "BOTTOM", "LEFT", "FLOATING"];
@@ -49,12 +51,16 @@ export function loadCommandsToolbarLayout() {
     typeof store.hideDisabledCommands === "boolean"
       ? store.hideDisabledCommands
       : undefined;
+  const buttonSize = isCommandButtonSize(store.buttonSize)
+    ? store.buttonSize
+    : undefined;
   return {
     dock,
     position,
     lastUsedByGroup,
     shortcutCommandKeys,
     hideDisabledCommands,
+    buttonSize,
   };
 }
 
@@ -64,6 +70,7 @@ export function saveCommandsToolbarLayout({
   lastUsedByGroup,
   shortcutCommandKeys,
   hideDisabledCommands,
+  buttonSize,
 }) {
   const store = readStore();
   if (dock !== undefined) store.dock = dock;
@@ -73,5 +80,6 @@ export function saveCommandsToolbarLayout({
     store.shortcutCommandKeys = shortcutCommandKeys;
   if (hideDisabledCommands !== undefined)
     store.hideDisabledCommands = hideDisabledCommands;
+  if (buttonSize !== undefined) store.buttonSize = buttonSize;
   writeStore(store);
 }

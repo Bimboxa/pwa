@@ -28,6 +28,7 @@ import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
 import formatGridStep from "Features/editorGrid/utils/formatGridStep";
+import { COMMAND_ARROW_BUTTON_SX } from "../../constants/commandButtonSizes";
 
 const STEP_PRESETS_M = [0.1, 0.25, 0.5, 1, 2, 5, 10];
 
@@ -62,9 +63,7 @@ export default function ButtonToggleGrid({ command, state, hotkeyLabel }) {
 
   // helpers
 
-  const finalState = state.enabled
-    ? { ...state, active: gridEnabled }
-    : state;
+  const finalState = state.enabled ? { ...state, active: gridEnabled } : state;
   const sizeS = dynamic ? dynamicS.toLowerCase() : formatGridStep(stepM);
   const label = gridEnabled ? `${command.label} — ${sizeS}` : command.label;
   const isPreset = STEP_PRESETS_M.includes(stepM);
@@ -125,12 +124,8 @@ export default function ButtonToggleGrid({ command, state, hotkeyLabel }) {
             onClick={handleOpen}
             disabled={!state.enabled}
             sx={{
-              p: 0,
-              width: 14,
-              height: 30,
-              borderRadius: "4px",
+              ...COMMAND_ARROW_BUTTON_SX,
               color: open ? "secondary.main" : "text.disabled",
-              "& .MuiSvgIcon-root": { fontSize: 16 },
             }}
           >
             <ArrowDropDownIcon />
@@ -203,7 +198,11 @@ export default function ButtonToggleGrid({ command, state, hotkeyLabel }) {
               {dynamicHelperS}
             </Typography>
           </Box>
-          <Switch size="small" checked={dynamic} onChange={handleDynamicChange} />
+          <Switch
+            size="small"
+            checked={dynamic}
+            onChange={handleDynamicChange}
+          />
         </Box>
       </Popover>
     </Box>

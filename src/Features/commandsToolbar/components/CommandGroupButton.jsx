@@ -5,6 +5,7 @@ import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 
 import CommandMenuContext from "./CommandMenuContext";
 import CommandSlot from "./CommandSlot";
+import { COMMAND_ARROW_BUTTON_SX } from "../constants/commandButtonSizes";
 
 // Split button of a UI group of the toolbar (constants/toolbarLayout.js) or
 // of a command with variants (Ouverture…): the primary slot is the last-used
@@ -59,12 +60,8 @@ export default function CommandGroupButton({
           size="small"
           onClick={handleOpen}
           sx={{
-            p: 0,
-            width: 14,
-            height: 30,
-            borderRadius: "4px",
+            ...COMMAND_ARROW_BUTTON_SX,
             color: open ? "secondary.main" : "text.disabled",
-            "& .MuiSvgIcon-root": { fontSize: 16 },
           }}
         >
           <ArrowDropDownIcon />

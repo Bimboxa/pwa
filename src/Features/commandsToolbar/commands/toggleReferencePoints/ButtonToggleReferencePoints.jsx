@@ -36,6 +36,7 @@ import {
   buildReferencePointSelectionItem,
   selectSelectedReferencePointId,
 } from "Features/referencePoints/utils/referencePointSelection";
+import { COMMAND_ARROW_BUTTON_SX } from "../../constants/commandButtonSizes";
 
 // Button of « Points de repère »: the show / hide toggle itself, plus — in
 // the toolbar row — a small arrow opening the list of the scope's reference
@@ -144,12 +145,8 @@ export default function ButtonToggleReferencePoints({
           size="small"
           onClick={() => setOpen(true)}
           sx={{
-            p: 0,
-            width: 14,
-            height: 30,
-            borderRadius: "4px",
+            ...COMMAND_ARROW_BUTTON_SX,
             color: open ? "secondary.main" : "text.disabled",
-            "& .MuiSvgIcon-root": { fontSize: 16 },
           }}
         >
           <ArrowDropDownIcon />

@@ -7,6 +7,10 @@ import {
 
 import { IconButton, Tooltip } from "@mui/material";
 import IconRightClickShortcut from "Features/icons/IconRightClickShortcut";
+import {
+  COMMAND_BUTTON_ICON_SIZE,
+  COMMAND_BUTTON_PADDING,
+} from "../constants/commandButtonSizes";
 
 // Last button of the commands toolbar: opens the « Commandes » dialog
 // (DialogCommands) — the list of every command with its helper, and the
@@ -35,7 +39,8 @@ export default function ButtonOpenCommandsDialog() {
           borderRadius: "8px",
           color: open ? "secondary.contrastText" : "secondary.main",
           bgcolor: open ? "secondary.main" : "transparent",
-          "& .MuiSvgIcon-root": { fontSize: 18 },
+          p: COMMAND_BUTTON_PADDING,
+          "& .MuiSvgIcon-root": { fontSize: COMMAND_BUTTON_ICON_SIZE },
           "&:hover": {
             color: open ? "secondary.contrastText" : "secondary.dark",
             bgcolor: open ? "secondary.dark" : "action.hover",
