@@ -664,6 +664,19 @@ db.version(50).stores({
   referencePoints: "id,projectId,scopeId,[projectId+scopeId]",
 });
 
+// v51 — Annotation groups (Features/annotationGroups, « Groupes »).
+//   annotationGroups: {id, projectId, scopeId, name, orderIndex}
+//   A named group of the SCOPE, sorted by a fractional index (orderIndex).
+//   An annotation belongs to at most one group (annotation.annotationGroupId,
+//   not indexed; an id pointing at a deleted group reads as "no group").
+//   A business object flagged splitByGroup breaks its quantities down per
+//   group (computeBusinessObjectQties → qtiesByGroupIdByObjectId).
+//   Shared (anyone renames / reorders / deletes them), soft-deleted.
+//   Ships in the scope's Krto zip and in the project export.
+db.version(51).stores({
+  annotationGroups: "id,projectId,scopeId,[projectId+scopeId]",
+});
+
 // --- AUDIT HOOKS ---
 
 const AUDIT_TABLES = [
@@ -723,6 +736,7 @@ const AUDIT_TABLES = [
   "comments",
   "aiSessions",
   "referencePoints",
+  "annotationGroups",
 ];
 
 // Shared/collaborative tables exempt from the ownership guard: records here can
@@ -778,7 +792,8 @@ const OWNERSHIP_EXEMPT_TABLES = new Set([
   // Comments are a shared guide: anyone reorders, edits or deletes them.
   "comments",
   // Reference points are shared landmarks: anyone moves or renames them.
-  "referencePoints",
+  "referencePoints", // Annotation groups are shared structure: anyone renames / reorders them.
+  "annotationGroups",
 ]);
 
 // --- READ-ONLY SCOPE GUARD ---
@@ -1080,6 +1095,7 @@ const SOFT_DELETE_TABLES = new Set([
   "comments",
   "aiSessions",
   "referencePoints",
+  "annotationGroups",
 ]);
 
 let _skipSoftDelete = false;

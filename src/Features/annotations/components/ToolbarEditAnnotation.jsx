@@ -65,6 +65,7 @@ import RowProcedureActionAuto from "Features/annotationsAuto/components/RowProce
 import ToolbarPartGroupRow from "./ToolbarPartGroupRow";
 import SelectorAnnotationTemplateVariantDense from "./SelectorAnnotationTemplateVariantDense";
 import ChipLayerSelector from "Features/layers/components/ChipLayerSelector";
+import ChipAnnotationGroupSelector from "Features/annotationGroups/components/ChipAnnotationGroupSelector";
 import ChipBlockLink from "Features/blocks/components/ChipBlockLink";
 import FieldAnnotationHeight from "./FieldAnnotationHeight";
 import FieldAnnotationLabelDense from "./FieldAnnotationLabelDense";
@@ -949,6 +950,9 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
                     annotationIds={[selectedAnnotation.id]}
                     annotations={[selectedAnnotation]}
                     baseMapId={selectedAnnotation.baseMapId}
+                  />
+                  <ChipAnnotationGroupSelector
+                    annotations={[selectedAnnotation]}
                   />
                 </>
               ) : null

@@ -83,6 +83,8 @@ import closeWallFootprintCommand from "./closeWallFootprint/closeWallFootprintCo
 import autoWallsCommand from "./autoWalls/autoWallsCommand";
 import slopeWallsCommand from "./slopeWalls/slopeWallsCommand";
 import assignBusinessObjectCommand from "./assignBusinessObject/assignBusinessObjectCommand";
+import addAnnotationGroupCommand from "./addAnnotationGroup/addAnnotationGroupCommand";
+import manageAnnotationGroupsCommand from "./manageAnnotationGroups/manageAnnotationGroupsCommand";
 import toggleSegmentCotesCommand from "./toggleSegmentCotes/toggleSegmentCotesCommand";
 import toggleSegmentDragCommand from "./toggleSegmentDrag/toggleSegmentDragCommand";
 import toggleAnglesLockedCommand from "./toggleAnglesLocked/toggleAnglesLockedCommand";
@@ -233,6 +235,9 @@ export const COMMANDS = [
   autoWallsCommand,
   slopeWallsCommand,
   assignBusinessObjectCommand,
+  // annotation groups of the scope (Features/annotationGroups)
+  addAnnotationGroupCommand,
+  manageAnnotationGroupsCommand,
   // view: session hide of annotations / mesh faces (2D + 3D)
   hideAnnotationCommand,
   // 2D view toggles

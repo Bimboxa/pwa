@@ -105,6 +105,7 @@ export default async function deleteProjectLocalDataService(projectId) {
           db.comments,
           db.aiSessions,
           db.referencePoints,
+          db.annotationGroups,
           db.portfolioPages,
           db.portfolioBaseMapContainers,
           db.scopeConfigs,

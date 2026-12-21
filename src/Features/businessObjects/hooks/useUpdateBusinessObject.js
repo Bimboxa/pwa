@@ -17,7 +17,7 @@ export default function useUpdateBusinessObject() {
   // Edit a business object's props (label / code / color / description /
   // unit / refQty / isTitle / hoursRatio / hoursRatioMode / hoursRatioUnit /
   // globalLayerId / qtyFormulas / linkedTemplateIds / templateViews3d /
-  // status). code: "" or null clears the code; refQty: null (or a
+  // status / splitByGroup). code: "" or null clears the code; refQty: null (or a
   // non-finite value) clears the reference quantity.
   // unit: null
   // clears the unit (unit-less row, and every task — the quantity unit is an
@@ -67,6 +67,9 @@ export default function useUpdateBusinessObject() {
       linkingDisabled,
       // true drops the object from the legend block (capture legend editor)
       hiddenInLegend,
+      // true breaks the object's quantities down per annotation group
+      // (« Décomposer par groupe », Features/annotationGroups)
+      splitByGroup,
     } = {}
   ) => {
     const updates = {};
@@ -75,6 +78,8 @@ export default function useUpdateBusinessObject() {
       updates.linkingDisabled = Boolean(linkingDisabled);
     if (hiddenInLegend !== undefined)
       updates.hiddenInLegend = Boolean(hiddenInLegend);
+    if (splitByGroup !== undefined)
+      updates.splitByGroup = Boolean(splitByGroup);
     if (color != null) updates.color = color;
     if (fillType != null) updates.fillType = fillType;
     if (description != null) updates.description = description;

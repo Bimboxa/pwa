@@ -8,6 +8,7 @@ import {
   getPaintedPartQtyAnnotation,
   getTemplatePaintedPartsByTemplateId,
 } from "./businessObjectTemplatePaintedParts.js";
+import { getAnnotationGroupKey } from "../../annotationGroups/utils/annotationGroupKeys.js";
 
 // Rolls up the quantities of every business object from the annotations
 // feeding it: the rel-linked ones and, for the objects linked to whole
@@ -37,8 +38,20 @@ import {
 // annotations). A template linked as a whole also brings the faces / edges
 // painted with it (businessObjectTemplatePaintedParts.js): their surface /
 // length, never a unit, the template's custom formula applied.
+// annotationGroups (optional): the annotation groups of the scope
+// (Features/annotationGroups). An object flagged `splitByGroup`
+// ("Décomposer par groupe") also gets its quantities broken down per group
+// of its annotations — qtiesByGroupKeyByObjectId[objectId][groupKey] =
+// {count, length, surface, formula?}, groupKey = the group id, or
+// NO_ANNOTATION_GROUP_KEY for the annotations without group (or whose group
+// is not in `annotationGroups`; a caller omitting the groups trusts the
+// stored ids). Parts and painted parts go to the group of their host
+// annotation. Same rule per bucket as for the object — a constant formula
+// (hand-entered quantity of a template) therefore counts once in EACH group
+// holding annotations of that template.
 // => {qtiesByObjectId, annotationsByObjectId, mainRelsByObjectId,
-//     mainAnnotationsByObjectId, partsByObjectId, paintedPartsByObjectId} —
+//     mainAnnotationsByObjectId, partsByObjectId, paintedPartsByObjectId,
+//     qtiesByGroupKeyByObjectId} —
 // paintedPartsByObjectId: the painted parts counted per object; mainRels /
 // mainAnnotations hold the objects' MAIN annotations (rels flagged isMain;
 // one per base map, or several when the listing allows it —
@@ -50,7 +63,26 @@ export default function computeBusinessObjectQties({
   businessObjects,
   partLinks,
   paintedParts,
+  annotationGroups,
 } = {}) {
+  // "Décomposer par groupe": per-group buckets of the flagged objects
+  const splitObjectIdSet = new Set(
+    (businessObjects ?? [])
+      .filter((businessObject) => businessObject.splitByGroup)
+      .map((businessObject) => businessObject.id)
+  );
+  const groupIdSet = annotationGroups
+    ? new Set(annotationGroups.map((group) => group.id))
+    : null;
+  const qtiesByGroupKeyByObjectId = {};
+  // bucket of `annotation`'s group for the object, null when not split
+  const getGroupQties = (objectId, annotation) => {
+    if (!splitObjectIdSet.has(objectId)) return null;
+    const byGroupKey = (qtiesByGroupKeyByObjectId[objectId] ??= {});
+    const groupKey = getAnnotationGroupKey(annotation, groupIdSet);
+    return (byGroupKey[groupKey] ??= createEmptyQties());
+  };
+
   const formulasByObjectId = {};
   (businessObjects ?? []).forEach((businessObject) => {
     const formulas = getQtyFormulasByTemplateId(businessObject);
@@ -92,6 +124,13 @@ export default function computeBusinessObjectQties({
         annotation,
         formulasByObjectId[objectId]
       );
+      const groupQties = getGroupQties(objectId, annotation);
+      if (groupQties)
+        accumulateAnnotationQties(
+          groupQties,
+          annotation,
+          formulasByObjectId[objectId]
+        );
     });
   });
 
@@ -148,6 +187,8 @@ export default function computeBusinessObjectQties({
           formulasByObjectId[objectId]
         );
         mergeSignedQties(qtiesByObjectId[objectId], partStats, sign);
+        const groupQties = getGroupQties(objectId, host);
+        if (groupQties) mergeSignedQties(groupQties, partStats, sign);
       });
     });
   }
@@ -182,6 +223,13 @@ export default function computeBusinessObjectQties({
           getPaintedPartQtyAnnotation(part, host),
           formulasByObjectId[objectId]
         );
+        const groupQties = getGroupQties(objectId, host);
+        if (groupQties)
+          accumulateAnnotationQties(
+            groupQties,
+            getPaintedPartQtyAnnotation(part, host),
+            formulasByObjectId[objectId]
+          );
       });
     });
   }
@@ -194,6 +242,7 @@ export default function computeBusinessObjectQties({
     partsByObjectId,
     partHostsByObjectId,
     paintedPartsByObjectId,
+    qtiesByGroupKeyByObjectId,
   };
 }
 

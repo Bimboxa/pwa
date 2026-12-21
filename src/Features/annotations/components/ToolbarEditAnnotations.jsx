@@ -55,6 +55,7 @@ import Shape3DBatchSelector from "./Shape3DBatchSelector";
 import ToolbarAnnotationActions from "./ToolbarAnnotationActions";
 import SelectorAnnotationTemplateVariantDense from "./SelectorAnnotationTemplateVariantDense";
 import ChipLayerSelector from "Features/layers/components/ChipLayerSelector";
+import ChipAnnotationGroupSelector from "Features/annotationGroups/components/ChipAnnotationGroupSelector";
 import ChipBlockLink from "Features/blocks/components/ChipBlockLink";
 import ButtonsAlignAnnotations from "Features/annotationAlign/components/ButtonsAlignAnnotations";
 import useBlocks from "Features/blocks/hooks/useBlocks";
@@ -706,6 +707,7 @@ export default function ToolbarEditAnnotations({
                     annotations={annotations}
                     baseMapId={baseMap?.id}
                   />
+                  <ChipAnnotationGroupSelector annotations={annotations} />
                 </>
               ) : null
             }

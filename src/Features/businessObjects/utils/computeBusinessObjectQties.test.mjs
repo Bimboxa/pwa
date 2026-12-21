@@ -203,3 +203,33 @@ test("painted parts follow the custom formula of their template", () => {
   assert.equal(qtiesByObjectId.o1.formula.value, 20);
   assert.equal(qtiesByObjectId.o1.formula.length, 10);
 });
+
+test("splitByGroup: quantities broken down per annotation group", () => {
+  const g1 = { ...a1, annotationGroupId: "g1" };
+  const g2 = { ...a2, annotationGroupId: "g2" };
+  const gone = { ...a3, annotationGroupId: "deleted" };
+  const rels = [
+    { id: "r1", annotationId: "a1", businessObjectId: "o1" },
+    { id: "r2", annotationId: "a2", businessObjectId: "o1" },
+    { id: "r3", annotationId: "a3", businessObjectId: "o1" },
+    { id: "r4", annotationId: "a1", businessObjectId: "o2" },
+  ];
+  const { qtiesByObjectId, qtiesByGroupKeyByObjectId } =
+    computeBusinessObjectQties({
+      rels,
+      annotations: [g1, g2, gone],
+      businessObjects: [
+        { id: "o1", unit: "m²", splitByGroup: true },
+        { id: "o2", unit: "m²" },
+      ],
+      annotationGroups: [{ id: "g1" }, { id: "g2" }],
+    });
+  assert.equal(qtiesByObjectId.o1.surface, 35);
+  assert.equal(qtiesByGroupKeyByObjectId.o1.g1.surface, 10);
+  assert.equal(qtiesByGroupKeyByObjectId.o1.g2.surface, 20);
+  // a group that no longer exists reads as "no group"
+  assert.equal(qtiesByGroupKeyByObjectId.o1[""].surface, 5);
+  assert.equal(qtiesByGroupKeyByObjectId.o1.deleted, undefined);
+  // not flagged: no breakdown
+  assert.equal(qtiesByGroupKeyByObjectId.o2, undefined);
+});
