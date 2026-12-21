@@ -13,7 +13,8 @@ import useCreateAnnotation from "Features/annotations/hooks/useCreateAnnotation"
 import useDrawingPreferredBaseMapId from "Features/threedDrawing/hooks/useDrawingPreferredBaseMapId";
 import useBaseMapFileDropHandlers from "Features/threedEditor/hooks/useBaseMapFileDropHandlers";
 
-import ThreedNoBaseMapHint from "./ThreedNoBaseMapHint";
+import NoBaseMapHint from "Features/baseMaps/components/NoBaseMapHint";
+
 import DialogImageDropChoice from "./DialogImageDropChoice";
 import DialogObject3DDropChoice from "./DialogObject3DDropChoice";
 
@@ -262,7 +263,7 @@ export default function ThreedBaseMapFileDrop({ containerRef }) {
 
   return (
     <>
-      {hasNoBaseMap && <ThreedNoBaseMapHint />}
+      {hasNoBaseMap && <NoBaseMapHint />}
       <DialogImageDropChoice
         open={Boolean(pendingImageDrop)}
         onClose={handleClose}

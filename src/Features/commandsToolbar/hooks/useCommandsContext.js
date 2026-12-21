@@ -249,7 +249,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const meterByPx = baseMap?.getMeterByPx?.() ?? baseMap?.meterByPx;
   const hasScale = Number.isFinite(meterByPx) && meterByPx > 0;
   const isVerticalBaseMap = baseMap?.orientation === "VERTICAL";
-  // Scope without any base map (same test as ThreedNoBaseMapHint: none
+  // Scope without any base map (same test as NoBaseMapHint: none
   // visible in the scope; undefined while the query loads): the commands
   // tagged DRAWING_COMMAND are left out (utils/getCommandState).
   const { value: baseMaps } = useBaseMaps();

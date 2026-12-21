@@ -153,9 +153,8 @@ export default function useLandingViewerModuleOnScopeOpen() {
       lastPopperSeededScopeId = selectedScopeId;
       if (landing?.showScaleFigure) dispatch(setScaleFigureEnabled(true));
       if (landing?.showGrid) dispatch(setEditorGridEnabled(true));
-      // A scope without base map auto-opens the "create a base map" section
-      // while the 2D editor is displayed (MainMapEditorV3), i.e. possibly
-      // before this landing: the 3D editor shows its own hint instead.
+      // The "create a base map" section may still be open from the previous
+      // scope: a 3D landing shows the "no base map" hint instead.
       if (isThreedFamilyViewerKey(landingEditorKey)) {
         dispatch(setShowCreateBaseMapSection(false));
         // Initial 3D camera pose: handed to the 3D editor, which applies it

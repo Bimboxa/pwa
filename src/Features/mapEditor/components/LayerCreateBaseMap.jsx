@@ -26,8 +26,7 @@ import SectionCreateBaseMapFullscreen from "Features/mapEditor/components/Sectio
 // - s.baseMapEditor.creatingInListingId — "+" of a listing in the Fonds de
 //   plan module tree (BASE_MAPS module only, target listing forced).
 // - s.mapEditor.showCreateBaseMapSection — topbar chips "+", and the
-//   auto-open of a project without any base map (closable too: the user
-//   can leave the section and work on the empty project).
+//   "no base map" hint of the editors (NoBaseMapHint: button, file drop).
 export default function LayerCreateBaseMap() {
   const dispatch = useDispatch();
 
@@ -44,9 +43,8 @@ export default function LayerCreateBaseMap() {
 
   // helpers
 
-  // The flag stays raised for a project without any base map (set by the
-  // always-mounted MAP editor): only overlay the plan editors, never the
-  // Table / Portfolio / Scope / Admin viewers.
+  // The flag may stay raised when leaving the plan editors: only overlay
+  // them, never the Table / Portfolio / Scope / Admin viewers.
   const isPlanEditorDisplayed =
     effectiveKey === "MAP" ||
     effectiveKey === "BASE_MAPS" ||

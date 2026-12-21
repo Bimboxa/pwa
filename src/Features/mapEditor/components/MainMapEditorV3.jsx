@@ -21,7 +21,6 @@ import {
   triggerAnnotationsUpdate,
 } from "Features/annotations/annotationsSlice";
 import { setBaseMapPoseInBg, setLegendFormat } from "../mapEditorSlice";
-import { setShowCreateBaseMapSection } from "Features/mapEditor/mapEditorSlice";
 import {
   selectSelectedItems,
   setSelectedItem,
@@ -115,6 +114,7 @@ import useAnnotationTemplateQtiesByIdForBaseMap from "Features/annotations/hooks
 import { Box } from "@mui/material";
 
 import InteractionLayer from "./InteractionLayer";
+import MapNoBaseMapHint from "./MapNoBaseMapHint";
 import PrintableMap from "./PrintableMap";
 
 import UILayer from "./UILayer";
@@ -544,8 +544,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // baseMaps
 
-  // Only read for "the project has no base map at all" (create section):
-  // the folders hidden in the scope must not make it show up.
+  // Every base map of the project, folders hidden in the scope included
+  // (render tracking only; the "no base map" hint is MapNoBaseMapHint).
   const { value: baseMaps } = useBaseMaps({ includeDisabledListings: true });
   const isThreedEditorDisplayed = useSelector(
     (s) =>
@@ -3475,14 +3475,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   //if (!baseMap) return <ScreenNoBaseMap />;
 
-  // No base map: the create section opens by itself — except over the 3D
-  // editor, which shows its own hint and takes file drops instead
-  // (ThreedNoBaseMapHint); the section then opens when coming back to 2D.
-  useEffect(() => {
-    if (baseMaps?.length === 0 && !isThreedEditorDisplayed) {
-      dispatch(setShowCreateBaseMapSection(true));
-    }
-  }, [baseMaps?.length, isThreedEditorDisplayed]);
+  // No base map: MapNoBaseMapHint invites to add one (button, file drop,
+  // « F » for a default blank page) — the create section no longer opens by
+  // itself. The 3D editor shows the same hint (ThreedBaseMapFileDrop).
 
   return (
     <SmartZoomProvider>
@@ -3497,6 +3492,9 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             bgcolor: "background.default",
           }}
         >
+          {!isThreedEditorDisplayed && (
+            <MapNoBaseMapHint containerRef={containerRef} />
+          )}
           <InteractionProvider>
             {/* px / pt sizes of the annotations: page points of the print
                 zone under « Vue impression », fixed on screen otherwise */}
