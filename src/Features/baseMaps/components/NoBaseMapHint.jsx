@@ -7,26 +7,31 @@ import useIsMobile from "Features/layout/hooks/useIsMobile";
 import { Box, Button, Typography } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 
-// Message laid over the 3D scene while the scope has no base map: an
+// Message laid over an editor (2D or 3D) while the scope has no base map: an
 // annotation always needs a host base map, so nothing can be drawn yet. The
-// scene stays usable underneath (orbit, grid, scale figure); the button opens
-// the "create a base map" section, and so does a file dropped on the scene.
-// The « F » line points at the CREATE_BLANK_BASE_MAP command hotkey.
-// Mounted by ThreedBaseMapFileDrop, which owns the "no base map" test (none
-// visible in the scope — the folders hidden for the scope do not count) and
-// the file drop.
+// editor stays usable underneath; the button opens the "create a base map"
+// section, and so does a file dropped on the editor.
+// The « F » line points at the blank page shortcut: the CREATE_BLANK_BASE_MAP
+// command in 3D (placement under the cursor), a direct A3 landscape 1:50 page
+// in 2D (MapNoBaseMapHint).
+// Mounted by ThreedBaseMapFileDrop (3D) and MapNoBaseMapHint (2D), which own
+// the "no base map" test (none visible in the scope — the folders hidden for
+// the scope do not count), the file drop and the « F » key.
+//
+// `dropS`: the drag and drop line (names the editor).
 //
 // Phone: no file drop and no keyboard — a compact card (message + full-width
 // button) under the axes gizmo of the top right corner.
 const PHONE_TOP_PX = 136;
 
-export default function ThreedNoBaseMapHint() {
+export default function NoBaseMapHint({
+  dropS = "Glissez-déposez une image ou un PDF dans la scène",
+}) {
   const dispatch = useDispatch();
 
   // strings
 
   const messageS = "Ajoutez un fond de plan pour commencer à dessiner";
-  const dropS = "Glissez-déposez une image ou un PDF dans la scène";
   const blankPageBeforeS = "Ou appuyez sur";
   const blankPageKeyS = "F";
   const blankPageAfterS = "pour partir d'une page blanche";
