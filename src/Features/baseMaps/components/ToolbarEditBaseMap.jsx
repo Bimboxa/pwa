@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
+import { setSelectedBaseMapsListingId } from "Features/mapEditor/mapEditorSlice";
 import { setSelectedItem } from "Features/selection/selectionSlice";
 import {
   setBaseMapClipBoxShownIn3d,
@@ -30,8 +31,10 @@ import {
 import db from "App/db/db";
 
 import useUpdateEntity from "Features/entities/hooks/useUpdateEntity";
+import IconSetMainBaseMap from "Features/icons/IconSetMainBaseMap";
 import useListingById from "Features/listings/hooks/useListingById";
 import useReadOnlyScope from "Features/scopes/hooks/useReadOnlyScope";
+import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 import FieldNumberCompact from "Features/threedMesh/components/FieldNumberCompact";
 
 import getBaseMapClipping3d from "Features/baseMapClipping/utils/getBaseMapClipping3d";
@@ -59,7 +62,10 @@ function parseNumber(text) {
 //     horizontal plane, the rotation around the vertical axis in degrees of
 //     a vertical one;
 //   - the « Plan de coupe » toggle (baseMap.clipping3d.enabled — same effect
-//     as the switch of SectionBaseMapClipping3d).
+//     as the switch of SectionBaseMapClipping3d);
+//   - in the header, while it is not the main base map of the editor
+//     (mapEditor.selectedBaseMapId): a button making it the main one, like a
+//     click on its row of the base maps list.
 // A photo base map is not a plane: only its name is offered.
 export default function ToolbarEditBaseMap({ baseMap, onDragStart }) {
   const dispatch = useDispatch();
@@ -75,11 +81,14 @@ export default function ToolbarEditBaseMap({ baseMap, onDragStart }) {
   const rotationS = "Rotation";
   const rotationUnitS = "°";
   const clippingS = "Plan de coupe";
+  const setMainS = "Définir comme fond de plan principal";
 
   // data
 
   const { isReadOnly: isReadOnlyScope } = useReadOnlyScope();
   const viewerMode = useSelector((s) => s.urlParams.viewerMode);
+  const mainBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
+  const selectMainBaseMap = useSelectMainBaseMap();
   const updateEntity = useUpdateEntity();
   const listingRaw = useListingById(baseMap?.listingId);
   const listing = useMemo(
@@ -181,6 +190,15 @@ export default function ToolbarEditBaseMap({ baseMap, onDragStart }) {
     }
   }
 
+  function handleSetMain() {
+    selectMainBaseMap(baseMapId);
+    // Kept in sync like the base maps list: base map creation and the url
+    // params still read selectedBaseMapsListingId.
+    if (baseMap.listingId) {
+      dispatch(setSelectedBaseMapsListingId(baseMap.listingId));
+    }
+  }
+
   function handleEnterBlur(e) {
     if (e.key === "Enter") e.target.blur?.();
   }
@@ -252,6 +270,22 @@ export default function ToolbarEditBaseMap({ baseMap, onDragStart }) {
             }}
           />
         </Box>
+        {baseMapId !== mainBaseMapId && (
+          <Tooltip title={setMainS}>
+            <IconButton
+              size="small"
+              onClick={handleSetMain}
+              onMouseDown={stop}
+              sx={{
+                flexShrink: 0,
+                color: "text.secondary",
+                "&:hover": { bgcolor: "action.hover", color: "secondary.main" },
+              }}
+            >
+              <IconSetMainBaseMap sx={{ fontSize: 20 }} />
+            </IconButton>
+          </Tooltip>
+        )}
         <IconButton
           size="small"
           onClick={handleClose}
