@@ -196,3 +196,37 @@ test("a clipped sheet stays on the surface it was cut from", () => {
   // Two pieces per strip: no strips merged, no fragment.
   assert.equal(mesh.faces.length, 8);
 });
+
+// Prism on a regular n-gon of radius r (m), height h, as a float32 soup.
+function prismSoup(n, r, h, phase) {
+  const ring = Array.from({ length: n }, (_, i) => {
+    const angle = phase + (2 * Math.PI * i) / n;
+    return [Math.fround(r * Math.cos(angle)), Math.fround(r * Math.sin(angle))];
+  });
+  const positions = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[(i + 1) % n];
+    positions.push(ax, ay, 0, bx, by, 0, bx, by, h);
+    positions.push(ax, ay, 0, bx, by, h, ax, ay, h);
+    if (i > 0 && i < n - 1) {
+      const [ox, oy] = ring[0];
+      positions.push(ox, oy, h, ax, ay, h, bx, by, h);
+      positions.push(ox, oy, 0, bx, by, 0, ax, ay, 0);
+    }
+  }
+  return positions;
+}
+
+test("a large faceted solid stays closed: shared corners are not torn by the per-plane snap", () => {
+  // 48 m across: the snap grid of each facet reaches the weld precision, and
+  // each facet snaps a shared corner in its own 2D frame.
+  for (let step = 0; step < 10; step++) {
+    const mesh = buildMesh3dFromCarvedTriangles({
+      positions: prismSoup(48, 24, 29, 0.1 + 0.013 * step),
+    });
+    assert.ok(mesh);
+    assert.equal(mesh.faces.length, 50);
+    assert.ok(isMesh3dClosed(mesh));
+  }
+});
