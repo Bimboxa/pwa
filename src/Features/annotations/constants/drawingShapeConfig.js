@@ -155,6 +155,8 @@ const DRAWING_SHAPE_CONFIG = {
       "POLYLINE_CIRCLE",
       "POLYLINE_CIRCLE_RADIUS",
       "POLYLINE_ARC",
+      // « Dessin libre » (2D editor): trace between two clicks.
+      "POLYLINE_FREEHAND",
       "STRIP",
       "STRIP_SEGMENT",
       // « Pinceau » (paints edges in 3D, converts / duplicates annotations
@@ -217,6 +219,8 @@ const DRAWING_SHAPE_CONFIG = {
       "POLYGON_RECTANGLE",
       "POLYGON_CIRCLE",
       "POLYGON_CIRCLE_RADIUS",
+      // « Dessin libre » (2D editor): trace between two clicks.
+      "POLYGON_FREEHAND",
       "SURFACE_DROP",
       "ROOM_CLICK",
       COLOR_DETECT_MODE,

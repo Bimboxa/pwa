@@ -21,6 +21,7 @@ import {
   GridView as RectangleFillZoneIcon,
   AutoAwesome as ColorDetectIcon,
   Grid4x4 as SurfaceLayoutIcon,
+  Gesture as FreehandIcon,
 } from "@mui/icons-material";
 
 import IconPolylineClick from "Features/icons/IconPolylineClick";
@@ -76,6 +77,10 @@ import { SURFACE_LAYOUT_TOOL_KEY } from "Features/surfaceLayout/constants/surfac
 import { BOUNDARY_DETECT_MODE } from "./boundaryDetectMode";
 import { COLOR_DETECT_MODE } from "./colorDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "./highlightVectorizeMode";
+import {
+  POLYGON_FREEHAND_MODE,
+  POLYLINE_FREEHAND_MODE,
+} from "./freehandDrawingMode";
 
 import filterDrawingToolsForEditor, {
   filterShapeToolsForEditor,
@@ -204,6 +209,27 @@ const DRAWING_TOOLS = [
     Icon: IconPolygonCircleRadius,
     annotationType: "POLYGON",
     behavior: "CIRCLE_RADIUS",
+  },
+  // « Dessin libre » (2D editor): a click starts the trace, the mouse draws
+  // it, a second click commits it — as the clean shape picked in the drawing
+  // helper (F), see constants/freehandDrawingMode.js. Never a default tool.
+  {
+    key: POLYLINE_FREEHAND_MODE,
+    label: "Dessin libre (ligne)",
+    Icon: FreehandIcon,
+    annotationType: "POLYLINE",
+    behavior: "FREEHAND",
+    editor: "2D",
+    neverDefaultTool: true,
+  },
+  {
+    key: POLYGON_FREEHAND_MODE,
+    label: "Dessin libre (surface)",
+    Icon: FreehandIcon,
+    annotationType: "POLYGON",
+    behavior: "FREEHAND",
+    editor: "2D",
+    neverDefaultTool: true,
   },
   // DISC tools: same click gestures (and live preview) as the POLYGON circle
   // tools — `drawingMode` delegates to them — but the commit keeps the DISC

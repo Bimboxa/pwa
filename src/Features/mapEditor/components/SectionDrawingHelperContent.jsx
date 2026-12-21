@@ -81,10 +81,12 @@ import {
   isBaseMapLinkLocateDraft,
 } from "Features/baseMapLinks/utils/startBaseMapLinkTools";
 import SectionDrawingPatternRepeat from "./SectionDrawingPatternRepeat";
+import SectionFreehandOptions from "./SectionFreehandOptions";
 import SectionDrawingSteps from "./SectionDrawingSteps";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
 import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "Features/mapEditor/constants/highlightVectorizeMode";
+import { isFreehandDrawingMode } from "Features/mapEditor/constants/freehandDrawingMode";
 import getEffectiveDetectionMode, {
   SMART_DETECT_UI_MODES,
 } from "Features/mapEditor/utils/getEffectiveDetectionMode";
@@ -263,6 +265,13 @@ const HIGHLIGHT_VECTORIZE_SHORTCUTS = [
   { key: "Shift", label: "Verrouiller la direction du geste" },
   { key: "Entrée", label: "Vectoriser les zones surlignées" },
   { key: "Esc", label: "Vectoriser / Quitter" },
+];
+
+// Shortcuts of the « Dessin libre » tools (InteractionLayer freehand
+// gesture; F is shown in their options card).
+const FREEHAND_SHORTCUTS = [
+  { key: "Clic", label: "Démarrer / terminer le tracé" },
+  { key: "Esc", label: "Annuler le tracé / Quitter" },
 ];
 
 // Shortcuts of the « Détection de frontière auto » tool (same gesture; Z / W
@@ -779,6 +788,7 @@ export default function SectionDrawingHelperContent() {
         enabledDrawingMode !== "CHAT_REPAIR" &&
         enabledDrawingMode !== BOUNDARY_DETECT_MODE &&
         enabledDrawingMode !== HIGHLIGHT_VECTORIZE_MODE &&
+        !isFreehandDrawingMode(enabledDrawingMode) &&
         enabledDrawingMode !== COLOR_DETECT_MODE && (
           <LoupeSlot enabled={loupeEnabled} />
         )}
@@ -1313,6 +1323,10 @@ export default function SectionDrawingHelperContent() {
       {enabledDrawingMode === HIGHLIGHT_VECTORIZE_MODE && (
         <SectionHighlightVectorizeOptions />
       )}
+      {/* « Dessin libre »: shape the trace becomes at the commit (F) */}
+      {!isThreedToggledEditor && isFreehandDrawingMode(enabledDrawingMode) && (
+        <SectionFreehandOptions />
+      )}
       {enabledDrawingMode === BOUNDARY_DETECT_MODE && (
         <SectionHighlightVectorizeOptions
           showShape={false}
@@ -1415,7 +1429,9 @@ export default function SectionDrawingHelperContent() {
                     ? HIGHLIGHT_VECTORIZE_SHORTCUTS
                     : enabledDrawingMode === BOUNDARY_DETECT_MODE
                       ? BOUNDARY_DETECT_SHORTCUTS
-                      : undefined
+                      : isFreehandDrawingMode(enabledDrawingMode)
+                        ? FREEHAND_SHORTCUTS
+                        : undefined
         }
       />
     </Box>
