@@ -17,28 +17,26 @@ export function setBaseMapClipPlaneEntries(entries) {
 }
 
 // Moves the planes of a base map (preview) to the given overrides of its
-// record: `positionY` (world altitude of a horizontal base map), `frontM`,
+// record: `position` (world position { x, y, z } of the base map), `frontM`,
 // `backM`. Fields left undefined keep the stored value. No-op when the base
 // map is not cutting; a side without limit has no plane to move.
-export function previewBaseMapClip(baseMapId, { positionY, frontM, backM }) {
+export function previewBaseMapClip(baseMapId, { position, frontM, backM }) {
   const entry = _entries.get(baseMapId);
   if (!entry) return;
   const { record } = entry;
   const clipping3d = { ...record.clipping3d };
   if (frontM !== undefined) clipping3d.frontM = frontM;
   if (backM !== undefined) clipping3d.backM = backM;
-  const position =
-    positionY === undefined
-      ? record.position
-      : { x: 0, z: 0, ...record.position, y: positionY };
-  getBaseMapClipSlabPlanes({ ...record, position, clipping3d }).forEach(
-    ({ side, normal, constant }) => {
-      const plane = entry.planes[side];
-      if (!plane) return;
-      plane.normal.set(normal.x, normal.y, normal.z);
-      plane.constant = constant;
-    }
-  );
+  getBaseMapClipSlabPlanes({
+    ...record,
+    position: position ?? record.position,
+    clipping3d,
+  }).forEach(({ side, normal, constant }) => {
+    const plane = entry.planes[side];
+    if (!plane) return;
+    plane.normal.set(normal.x, normal.y, normal.z);
+    plane.constant = constant;
+  });
 }
 
 // Moves the plane of `side` to `depthM` (preview).

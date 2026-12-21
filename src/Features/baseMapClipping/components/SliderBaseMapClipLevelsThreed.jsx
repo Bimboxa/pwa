@@ -10,6 +10,7 @@ import { Box, InputBase, Typography } from "@mui/material";
 
 import db from "App/db/db";
 
+import getBaseMapNormalWorldFromRow from "Features/baseMaps/js/getBaseMapNormalWorldFromRow";
 import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import syncRevolutionAxesFromVerticalBaseMapService from "Features/revolutionAxes/services/syncRevolutionAxesFromVerticalBaseMapService";
@@ -39,16 +40,39 @@ function parseNumber(text) {
   return Number.isFinite(value) ? value : undefined;
 }
 
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+// Extent of a Box3 along the unit vector `n` → { min, max } (or {}).
+function getBoxExtentAlong(box, n) {
+  if (!box) return {};
+  let min = Infinity;
+  let max = -Infinity;
+  [box.min.x, box.max.x].forEach((x) =>
+    [box.min.y, box.max.y].forEach((y) =>
+      [box.min.z, box.max.z].forEach((z) => {
+        const d = dot(n, { x, y, z });
+        min = Math.min(min, d);
+        max = Math.max(max, d);
+      })
+    )
+  );
+  return { min, max };
+}
+
 /**
  * Vertical slider of the clip levels of the selected base map, on the left
- * of the 3D editor — shown when the selected base map is HORIZONTAL and has
- * its « Plan de coupe » enabled. Three thumbs on one altitude scale (« Z »
- * on the left of the track, the box faces on its right, so they never hide
- * each other):
- *   - « Z »: the altitude of the base map. Its clipping box is defined
- *     relative to it, so the two other thumbs follow in parallel;
- *   - « Haut » / « Bas »: the top / bottom faces of the box, as offsets
- *     from the base map (clipping3d.frontM / backM).
+ * of the 3D editor — shown when the selected base map (HORIZONTAL or
+ * VERTICAL) has its « Plan de coupe » enabled. Three thumbs on one scale,
+ * measured ALONG THE NORMAL of the base map (« Z » / « Pos. » on the left
+ * of the track, the box faces on its right, so they never hide each other):
+ *   - horizontal base map — « Z »: its altitude; « Haut » / « Bas »: the
+ *     top / bottom faces of its clipping box;
+ *   - vertical base map — « Pos. »: its position along its normal (signed
+ *     distance of its plane to the origin: the plane slides without
+ *     turning); « Devant » / « Derrière »: the faces of its clipping box,
+ *     the front one (+normal side) towards the top of the track.
+ * The box is defined relative to the base map (clipping3d.frontM / backM,
+ * offsets from it), so its two thumbs follow the first one in parallel.
  * Each value is shown next to its thumb and can be typed (committed on
  * blur / Enter, never while typing).
  *
@@ -81,13 +105,20 @@ export default function SliderBaseMapClipLevelsThreed({ enabled }) {
     record.id !== selectedBaseMapId ||
     record.deletedAt ||
     record.isPhoto ||
-    !record.clipping3d?.enabled ||
-    getBaseMapTransform(record).orientation !== "HORIZONTAL"
+    !record.clipping3d?.enabled
   ) {
     return null;
   }
 
-  return <ClipLevelsSlider key={record.id} record={record} />;
+  // A new orientation / angle changes what the scale measures: fresh range.
+  const { orientation, angleDeg } = getBaseMapTransform(record);
+
+  return (
+    <ClipLevelsSlider
+      key={`${record.id}-${orientation}-${angleDeg}`}
+      record={record}
+    />
+  );
 }
 
 function ClipLevelsSlider({ record }) {
@@ -95,29 +126,57 @@ function ClipLevelsSlider({ record }) {
 
   // strings
 
-  const labels = { z: "Z", top: "Haut", bottom: "Bas" };
-  const titles = {
+  const horizontalLabels = { z: "Z", top: "Haut", bottom: "Bas" };
+  const horizontalTitles = {
     z: "Altitude du fond de plan (la boîte de coupe suit)",
     top: "Haut de la boîte de coupe, au-dessus du fond de plan",
     bottom: "Bas de la boîte de coupe, sous le fond de plan",
+  };
+  const verticalLabels = { z: "Pos.", top: "Devant", bottom: "Derrière" };
+  const verticalTitles = {
+    z: "Position du fond de plan le long de sa normale (la boîte de coupe suit)",
+    top: "Face avant de la boîte de coupe, devant le fond de plan",
+    bottom: "Face arrière de la boîte de coupe, derrière le fond de plan",
   };
 
   // data
 
   const baseMapId = record.id;
-  const { position } = getBaseMapTransform(record);
+  const { position, orientation } = getBaseMapTransform(record);
+  const isVertical = orientation === "VERTICAL";
+  const labels = isVertical ? verticalLabels : horizontalLabels;
+  const titles = isVertical ? verticalTitles : horizontalTitles;
+  // Axis of the scale: the normal of the base map (world up when horizontal).
+  const normal = isVertical
+    ? getBaseMapNormalWorldFromRow(record)
+    : { x: 0, y: 1, z: 0 };
+  // Level of the committed base map on that axis (its altitude when
+  // horizontal).
+  const committedLevel = isVertical ? dot(normal, position) : position.y;
   const { frontM, backM } = getBaseMapClipping3d(record);
-  // committed levels (altitude of the base map + depths of its box)
-  const levels = { z: position.y, frontM, backM };
+  // committed levels (level of the base map + depths of its box)
+  const levels = { z: committedLevel, frontM, backM };
+
+  // World position of the base map slid along its normal to `level`.
+  function getPositionAt(level) {
+    if (!isVertical) return { x: position.x, y: level, z: position.z };
+    const delta = level - committedLevel;
+    return {
+      x: position.x + normal.x * delta,
+      y: position.y + normal.y * delta,
+      z: position.z + normal.z * delta,
+    };
+  }
 
   // The range is kept across renders while the levels stay inside it.
   const rangeRef = useRef(null);
   const sceneBox =
     getActiveThreedEditor()?.sceneManager?.clippingManager?.getSceneBox?.();
+  const sceneExtent = getBoxExtentAlong(sceneBox, normal);
   const range = getClipLevelsRange({
     levels,
-    sceneMinY: sceneBox?.min.y,
-    sceneMaxY: sceneBox?.max.y,
+    sceneMinY: sceneExtent.min,
+    sceneMaxY: sceneExtent.max,
     previous: rangeRef.current,
   });
   rangeRef.current = range;
@@ -176,7 +235,8 @@ function ClipLevelsSlider({ record }) {
     const sceneManager = getActiveThreedEditor()?.sceneManager;
     if (kind === "z") {
       const group = sceneManager?.imagesManager?.getGroup(baseMapId);
-      if (group) group.position.y = lv.z;
+      const p = getPositionAt(lv.z);
+      if (group) group.position.set(p.x, p.y, p.z);
     } else {
       const side = kind === "top" ? "front" : "back";
       const depth = kind === "top" ? lv.frontM : lv.backM;
@@ -186,7 +246,7 @@ function ClipLevelsSlider({ record }) {
       if (face && depth !== null) face.setDepth(depth);
     }
     previewBaseMapClip(baseMapId, {
-      positionY: lv.z,
+      position: getPositionAt(lv.z),
       frontM: lv.frontM,
       backM: lv.backM,
     });
@@ -204,7 +264,7 @@ function ClipLevelsSlider({ record }) {
     if (kind === "z") {
       if (Math.abs(lv.z - committed.z) < 1e-6) return;
       await db.baseMaps.update(baseMapId, {
-        position: { x: position.x, y: lv.z, z: position.z },
+        position: getPositionAt(lv.z),
       });
       dispatch(triggerEntitiesTableUpdate("baseMaps"));
       dispatch(triggerBaseMapsUpdate());
@@ -369,8 +429,8 @@ function ClipLevelsSlider({ record }) {
     <Box
       sx={{
         position: "absolute",
-        // room on the left for the « Z » value
-        left: 116,
+        // room on the left for the « Z » / « Pos. » value
+        left: isVertical ? 132 : 116,
         top: "50%",
         width: TRACK_X_PX * 2 + TRACK_WIDTH_PX,
         height: TRACK_HEIGHT_PX,
