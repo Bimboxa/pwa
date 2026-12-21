@@ -4,6 +4,7 @@ import groupTrianglesByPlane, {
 } from "../../threedMesh/utils/groupTrianglesByPlane.js";
 
 import { buildMesh3dFromPlanarFaces } from "./buildMesh3dFromTriangles.js";
+import { WELD_PRECISION_M } from "./mesh3dConstants.js";
 
 // Triangle soup of a CSG-carved solid -> mesh of planar polygon faces (LOCAL
 // form), for the « Soustraire définitivement » bake.
@@ -21,10 +22,71 @@ import { buildMesh3dFromPlanarFaces } from "./buildMesh3dFromTriangles.js";
 // shared with the carved edge lines): the first-come grouping of
 // coalesceCoplanarFaces is defeated by the slivers of a CSG soup.
 //
+// The union snaps the corners of each plane group on its OWN 2D grid (up to
+// 0.1 mm on a large solid: the grid follows the largest coordinate), so the
+// copies of a corner shared by several faces drift apart — past the reach of
+// the weld on a solid of some 20 m and more, whose mesh then never reads as
+// closed. Each corner is therefore put back on the soup vertex it comes from
+// (restoreSoupVertices): shared corners are the same point again.
+//
 // Pure (no three.js). positions: flat xyz array; index: triangle index or
 // null (soup). Returns { vertices, faces } or null.
 
 const MIN_TRIANGLE_AREA2 = 1e-10;
+
+// How far the union may move a corner off its soup vertex: the diagonal of
+// its largest snap cell, plus the flattening on the plane of the group.
+const RESTORE_REACH_M = 2 * WELD_PRECISION_M;
+
+// Puts the corners of `faces` back on the vertices of the soup, in place.
+// The soup vertices closer than the weld precision count as one (the first
+// seen), so that float32 twins do not come back as two corners. A corner
+// without a soup vertex within reach (born from the union) is left as it is.
+function restoreSoupVertices(faces, triangles) {
+  const cell = RESTORE_REACH_M;
+  const cellOf = (value) => Math.floor(value / cell);
+  const buckets = new Map();
+  const findNearest = (p, reach) => {
+    const cx = cellOf(p.x);
+    const cy = cellOf(p.y);
+    const cz = cellOf(p.z);
+    let best = null;
+    let bestSq = reach * reach;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const bucket = buckets.get(`${cx + dx},${cy + dy},${cz + dz}`);
+          if (!bucket) continue;
+          for (const v of bucket) {
+            const dSq = (v.x - p.x) ** 2 + (v.y - p.y) ** 2 + (v.z - p.z) ** 2;
+            if (dSq <= bestSq) {
+              bestSq = dSq;
+              best = v;
+            }
+          }
+        }
+      }
+    }
+    return best;
+  };
+  for (const triangle of triangles) {
+    for (const p of triangle.contour) {
+      if (findNearest(p, WELD_PRECISION_M)) continue;
+      const key = `${cellOf(p.x)},${cellOf(p.y)},${cellOf(p.z)}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push({ x: p.x, y: p.y, z: p.z });
+    }
+  }
+  const restore = (p) => {
+    const v = findNearest(p, RESTORE_REACH_M);
+    return v ? { ...p, x: v.x, y: v.y, z: v.z } : p;
+  };
+  for (const face of faces) {
+    face.contour = face.contour.map(restore);
+    if (face.holes) face.holes = face.holes.map((hole) => hole.map(restore));
+  }
+  return faces;
+}
 
 export default function buildMesh3dFromCarvedTriangles({
   positions,
@@ -53,5 +115,5 @@ export default function buildMesh3dFromCarvedTriangles({
   const faces = groupTrianglesByPlane(triangles)
     .flatMap((group) => coalesceCoplanarFaces(group.faces))
     .filter((face) => face?.contour?.length >= 3);
-  return buildMesh3dFromPlanarFaces(faces);
+  return buildMesh3dFromPlanarFaces(restoreSoupVertices(faces, triangles));
 }
