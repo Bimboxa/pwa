@@ -10,9 +10,10 @@ const initialState = {
   waterHeight: null,
   returnTechnique: true,
   ignoreInteriorWalls: false,
-  // {[procedureKey]: {[optionKey]: boolean}} — values of the boolean options a
-  // procedure declares in its registry entry (`options`); a missing value
-  // falls back to the option's `default` (see getProcedureOptions).
+  // {[procedureKey]: {[optionKey]: boolean | number | null}} — values of the
+  // options (checkboxes, `type: "NUMBER"` fields) a procedure declares in its
+  // registry entry (`options`); a missing value falls back to the option's
+  // `default` (see getProcedureOptions).
   optionsByProcedureKey: {},
   running: false,
   // {procedureKey, sourceAnnotationId} | null — armed by the drawing commit

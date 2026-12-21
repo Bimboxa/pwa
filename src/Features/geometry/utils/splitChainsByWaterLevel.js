@@ -20,7 +20,15 @@ function roundHeight(h) {
  * Unknown wall height (all fallbacks null) is treated as an emerging wall:
  * capped at the water level, no RTP.
  */
-function classifySegment(a, b, waterRel, guideEdges, tolPx, fallback) {
+function classifySegment(
+  a,
+  b,
+  waterRel,
+  guideEdges,
+  tolPx,
+  fallback,
+  fullHeightMargin
+) {
   const edge = guideEdges.length
     ? findGuideEdgeForSubEdge(a, b, guideEdges, tolPx)
     : null;
@@ -35,6 +43,18 @@ function classifySegment(a, b, waterRel, guideEdges, tolPx, fallback) {
     wallHeight != null
       ? (edge && edge.wallHeight != null ? wallBottom : floor) + wallHeight
       : null;
+
+  // Full-height rule: the VCT climbs to the top of the wall it runs along,
+  // minus the margin, whatever the water level; nothing rests on it (no RTP).
+  // Only a real wall (matching guide with a height) is measured: with none,
+  // the fallback height is kept as is.
+  if (fullHeightMargin != null) {
+    const hasWall = edge != null && edge.wallHeight != null;
+    const top = hasWall ? wallTop - fullHeightMargin : wallTop;
+    if (top == null) return { height: null, rtpEligible: false };
+    if (top <= floor) return null;
+    return { height: roundHeight(top - floor), rtpEligible: false };
+  }
 
   if (floor >= waterRel) return null;
   if (wallTop != null && wallTop <= floor) return null;
@@ -67,6 +87,10 @@ function sameClass(c1, c2) {
  * @param {number|null} fallbackWallHeight - wall height when no guide matches
  * @param {number|null} passthroughHeight - height emitted verbatim when
  *   waterRel is null
+ * @param {number|null} [fullHeightMargin] - "full height" option (meters,
+ *   0 allowed): when set, every run takes the height (wall top − margin −
+ *   floor) of the guide wall it runs along, is never RTP-eligible, and the
+ *   water level is ignored; null → off
  * @returns {{runs: Array<{chain, height, rtpEligible}>, splitOccurred: boolean}}
  *   `splitOccurred` is true when any segment was dropped or any chain yielded
  *   more than one run — a formerly closed ring can no longer auto-close.
@@ -79,8 +103,9 @@ export default function splitChainsByWaterLevel({
   fallbackBottomZ,
   fallbackWallHeight,
   passthroughHeight,
+  fullHeightMargin = null,
 }) {
-  if (waterRel == null) {
+  if (waterRel == null && fullHeightMargin == null) {
     return {
       runs: chains.map((chain) => ({
         chain,
@@ -111,7 +136,8 @@ export default function splitChainsByWaterLevel({
           waterRel,
           guideEdges,
           tolPx,
-          fallback
+          fallback,
+          fullHeightMargin
         )
       );
     }

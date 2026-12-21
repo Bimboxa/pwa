@@ -150,27 +150,46 @@ export default function SectionProcedureParams({
         />
       )}
 
-      {options.map((option) => (
-        <FormControlLabel
-          key={option.key}
-          control={
-            <Checkbox
-              checked={optionValues[option.key]}
-              onChange={(e) =>
-                dispatch(
-                  setProcedureOption({
-                    procedureKey: procedure.key,
-                    key: option.key,
-                    value: e.target.checked,
-                  })
-                )
-              }
-              size="small"
-            />
-          }
-          label={<Typography variant="body2">{option.label}</Typography>}
-        />
-      ))}
+      {options.map((option) =>
+        option.type === "NUMBER" ? (
+          <FieldNumberWithUnit
+            key={option.key}
+            value={optionValues[option.key]}
+            onChange={(v) =>
+              dispatch(
+                setProcedureOption({
+                  procedureKey: procedure.key,
+                  key: option.key,
+                  value: v,
+                })
+              )
+            }
+            label={option.label}
+            unit={option.unit}
+            helperText={hideHelperText ? null : option.helperText}
+          />
+        ) : (
+          <FormControlLabel
+            key={option.key}
+            control={
+              <Checkbox
+                checked={optionValues[option.key]}
+                onChange={(e) =>
+                  dispatch(
+                    setProcedureOption({
+                      procedureKey: procedure.key,
+                      key: option.key,
+                      value: e.target.checked,
+                    })
+                  )
+                }
+                size="small"
+              />
+            }
+            label={<Typography variant="body2">{option.label}</Typography>}
+          />
+        )
+      )}
     </Box>
   );
 }
