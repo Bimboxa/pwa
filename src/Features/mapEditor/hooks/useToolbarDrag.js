@@ -31,6 +31,10 @@ export default function useToolbarDrag() {
     (e) => {
       e.preventDefault();
       e.stopPropagation();
+      // preventDefault keeps the focus where it is: leave the field being
+      // edited by hand, so a click on the grab area commits it (blur).
+      const active = document.activeElement;
+      if (active && active !== document.body) active.blur?.();
       isDragging.current = true;
       dragStart.current = { x: e.clientX, y: e.clientY };
       offsetStart.current = { x: dragOffset.x, y: dragOffset.y };
