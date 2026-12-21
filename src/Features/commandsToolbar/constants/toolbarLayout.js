@@ -58,7 +58,8 @@ const AXES_SECTION = {
   ],
 };
 
-// base map placement (3D editor)
+// base map placement (3D editor), then the heart saving the base map and
+// its annotations as a favorite (both editors — Features/baseMapFavorites)
 const BASE_MAP_SECTION = {
   key: "BASE_MAP",
   label: "Fond de plan",
@@ -68,6 +69,7 @@ const BASE_MAP_SECTION = {
     "ROTATE_BASE_MAP",
     "SET_BASE_MAP_POINT_HEIGHT",
     "CREATE_BLANK_BASE_MAP",
+    "FAVORITE_BASE_MAP",
   ],
 };
 

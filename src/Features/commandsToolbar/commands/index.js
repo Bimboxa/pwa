@@ -90,6 +90,7 @@ import moveBaseMapCommand from "./moveBaseMap/moveBaseMapCommand";
 import moveBaseMapNormalCommand from "./moveBaseMapNormal/moveBaseMapNormalCommand";
 import rotateBaseMapCommand from "./rotateBaseMap/rotateBaseMapCommand";
 import createBlankBaseMapCommand from "./createBlankBaseMap/createBlankBaseMapCommand";
+import favoriteBaseMapCommand from "./favoriteBaseMap/favoriteBaseMapCommand";
 import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
@@ -243,6 +244,8 @@ export const COMMANDS = [
   moveBaseMapNormalCommand,
   rotateBaseMapCommand,
   createBlankBaseMapCommand,
+  // base map favorites (2D + 3D)
+  favoriteBaseMapCommand,
   // user frame (3D)
   placeAxesCommand,
   toggleAxesCommand,

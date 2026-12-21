@@ -40,6 +40,7 @@ import { alpha } from "@mui/material/styles";
 import ContainerFilesSelectorV2 from "Features/files/components/ContainerFilesSelectorV2";
 import SelectorBaseMapListingChipsRow from "Features/baseMaps/components/SelectorBaseMapListingChipsRow";
 import CardCreateBaseMapOption from "Features/baseMaps/components/CardCreateBaseMapOption";
+import CardCreateBaseMapFromFavorites from "Features/baseMapFavorites/components/CardCreateBaseMapFromFavorites";
 import {
   IllustrationDwg,
   IllustrationPdf,
@@ -499,6 +500,11 @@ export default function SectionCreateBaseMapFullscreen({
     if (onClose) onClose();
   }
 
+  function handleFavoriteCreated(entity) {
+    onCreated?.(entity);
+    onClose?.();
+  }
+
   function handleSatelliteCreated(entity) {
     setOpenSatellite(false);
     onCreated?.(entity);
@@ -850,6 +856,12 @@ export default function SectionCreateBaseMapFullscreen({
                     </Button>
                   </>
                 }
+              />
+              {/* Favorite base maps of the device (none: no card) */}
+              <CardCreateBaseMapFromFavorites
+                fullWidth={isMobile}
+                listing={listing}
+                onCreated={handleFavoriteCreated}
               />
               <CardCreateBaseMapOption
                 fullWidth={isMobile}
