@@ -16,6 +16,7 @@ export default function useOpenRegenerateBaseMap() {
   return async (baseMap) => {
     const record = await db.baseMaps.get(baseMap?.id);
     if (!record?.createdFrom?.resourceId) return false;
+    if (record.createdFrom.type === "PHOTO") return false;
     const resource = await resolveDetailResource({
       createdFrom: record.createdFrom,
       projectId: record.projectId,

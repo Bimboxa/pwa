@@ -94,6 +94,36 @@ export function IllustrationImage() {
   );
 }
 
+// Photo of a surface seen in perspective, with the rectification quad
+export function IllustrationPhoto() {
+  return (
+    <SvgFrame bgcolor="#f4f1f5">
+      <path d="M 0 110 L 52 26 H 120 L 172 110 Z" fill="#e9e5ec" />
+      <g stroke="#fff" strokeWidth="2">
+        <line x1="69" y1="26" x2="43" y2="110" />
+        <line x1="86" y1="26" x2="86" y2="110" />
+        <line x1="103" y1="26" x2="129" y2="110" />
+        <line x1="42" y1="42" x2="130" y2="42" />
+        <line x1="29" y1="63" x2="143" y2="63" />
+        <line x1="12" y1="90" x2="160" y2="90" />
+      </g>
+      <path
+        d="M 64 42 H 108 L 124 90 H 48 Z"
+        fill="none"
+        stroke={STROKE}
+        strokeWidth="2"
+        strokeDasharray="5 4"
+      />
+      <g fill="#fff" stroke={STROKE} strokeWidth="2">
+        <circle cx="64" cy="42" r="4" />
+        <circle cx="108" cy="42" r="4" />
+        <circle cx="124" cy="90" r="4" />
+        <circle cx="48" cy="90" r="4" />
+      </g>
+    </SvgFrame>
+  );
+}
+
 export function IllustrationCamera() {
   return (
     <SvgFrame bgcolor="#f4f1f5">

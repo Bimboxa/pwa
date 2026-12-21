@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import useIsMobile from "Features/layout/hooks/useIsMobile";
 import useIsLandscape from "Features/layout/hooks/useIsLandscape";
@@ -98,13 +98,20 @@ function ButtonTool({ icon, label, done, onClick }) {
  * Mount it only while a file is selected: its state is initialized from the
  * file and the listing.
  *
- * onCreate({ name, orientation, meterByPx, file }) — meterByPx is null when
- * no scale was defined, file is the rectified image (undefined when the
- * photo was not rectified: the selected file is used as is).
+ * `isPhoto` (« Photo » source): the two tools are chained right after the
+ * photo is picked — the dialog opens on « Redresser », which leads to
+ * « Échelle » (applied or skipped). Both stay optional.
+ *
+ * onCreate({ name, orientation, meterByPx, file, quad }) — meterByPx is null
+ * when no scale was defined, file is the rectified image (undefined when the
+ * photo was not rectified: the selected file is used as is), quad the
+ * rectification quad, normalized [0..1] on the photo as shot (null when not
+ * rectified).
  */
 export default function DialogCreateBaseMapFromImage({
   file,
   listing,
+  isPhoto,
   onClose,
   onCreate,
 }) {
@@ -116,6 +123,7 @@ export default function DialogCreateBaseMapFromImage({
   const verticalS = "Vertical";
   const closeS = "Fermer";
   const cancelS = "Annuler";
+  const skipS = "Passer";
   const okS = "OK";
   const rectifyS = "Redresser";
   const rectifiedS = "Redressée";
@@ -161,7 +169,7 @@ export default function DialogCreateBaseMapFromImage({
   const [tool, setTool] = useState(null);
   // rectification quad, px of the source image
   const [quad, setQuad] = useState(null);
-  // { file, url } of the rectified image
+  // { file, url, quad } of the rectified image (quad: the one applied)
   const [rectified, setRectified] = useState(null);
   const [rectifying, setRectifying] = useState(false);
   const [rectifyError, setRectifyError] = useState(false);
@@ -174,6 +182,9 @@ export default function DialogCreateBaseMapFromImage({
   // the scale was dropped by a rectification (or its reset): the cote is
   // always taken on the final image, i.e. after the homography
   const [scaleCleared, setScaleCleared] = useState(false);
+  // photo flow: « Redresser » opens by itself, then leads to « Échelle »
+  const [guided, setGuided] = useState(Boolean(isPhoto));
+  const guidedOpenedRef = useRef(false);
 
   // helpers
 
@@ -219,7 +230,22 @@ export default function DialogCreateBaseMapFromImage({
     };
   }, [rectified]);
 
+  // photo flow: straight to « Redresser » once the photo size is known
+  useEffect(() => {
+    if (!guided || !sourceSize || guidedOpenedRef.current) return;
+    guidedOpenedRef.current = true;
+    setQuad(getDefaultQuad(sourceSize));
+    setTool("RECTIFY");
+  }, [guided, sourceSize]);
+
   // handlers
+
+  // end of « Redresser »: back to the tools, or on to « Échelle » in the
+  // photo flow
+  function closeRectifyTool() {
+    setTool(guided ? "SCALE" : null);
+    setGuided(false);
+  }
 
   function handleOrientationChange(_, value) {
     if (value) setOrientation(value);
@@ -280,11 +306,18 @@ export default function DialogCreateBaseMapFromImage({
         setRectifyError(true);
         return;
       }
-      setRectified({ file: baked.file, url: URL.createObjectURL(baked.file) });
+      setRectified({
+        file: baked.file,
+        url: URL.createObjectURL(baked.file),
+        quad: quad.map((point) => ({
+          x: point.x / sourceSize.width,
+          y: point.y / sourceSize.height,
+        })),
+      });
       // the scale points were picked on another image
-      setScaleCleared(Boolean(meterByPx));
+      setScaleCleared(Boolean(meterByPx) && !guided);
       clearScale();
-      setTool(null);
+      closeRectifyTool();
     } catch (error) {
       console.error("[DialogCreateBaseMapFromImage] rectification", error);
       setRectifyError(true);
@@ -310,6 +343,7 @@ export default function DialogCreateBaseMapFromImage({
         orientation,
         meterByPx,
         file: rectified?.file,
+        quad: rectified?.quad ?? null,
       });
     } finally {
       setCreating(false);
@@ -465,12 +499,12 @@ export default function DialogCreateBaseMapFromImage({
                 )}
                 <Box sx={{ flex: 1 }} />
                 <Button
-                  onClick={() => setTool(null)}
+                  onClick={closeRectifyTool}
                   color="inherit"
                   disabled={rectifying}
                   sx={actionSx}
                 >
-                  {cancelS}
+                  {guided ? skipS : cancelS}
                 </Button>
                 <Button
                   onClick={handleApplyRectify}

@@ -5,7 +5,11 @@ import { openResourceAtPage } from "Features/resources/resourcesSlice";
 import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
-import { ArrowForward, PictureAsPdfOutlined } from "@mui/icons-material";
+import {
+  ArrowForward,
+  PhotoCameraOutlined,
+  PictureAsPdfOutlined,
+} from "@mui/icons-material";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 
@@ -15,9 +19,10 @@ import getResourceVisibility from "Features/resources/utils/getResourceVisibilit
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
 import db from "App/db/db";
 
-// "Source : <pdf>" row of the base map panel, for base maps cut from a PDF
-// kept as a resource. The arrow opens the RESOURCES panel on that PDF at
-// the source page. Renders nothing for non-PDF base maps.
+// "Source : <file>" row of the base map panel, for base maps cut from a PDF
+// or made from a photo (« Photo » creation source) kept as a resource. The
+// arrow opens the RESOURCES panel on that PDF at the source page / on the
+// photo as shot. Renders nothing for the other base maps.
 export default function SectionBaseMapSource({ baseMap }) {
   const dispatch = useDispatch();
 
@@ -30,7 +35,10 @@ export default function SectionBaseMapSource({ baseMap }) {
   // data
 
   const createdFrom = baseMap?.createdFrom;
-  const isPdf = createdFrom?.type === "PDF_PAGE" && Boolean(createdFrom.resourceId);
+  const isPhoto = createdFrom?.type === "PHOTO";
+  const isPdf =
+    (createdFrom?.type === "PDF_PAGE" || isPhoto) &&
+    Boolean(createdFrom.resourceId);
   const projectId = baseMap?.projectId;
 
   const resource = useLiveQuery(async () => {
@@ -40,7 +48,12 @@ export default function SectionBaseMapSource({ baseMap }) {
 
   // helpers
 
-  const name = resource?.name ?? createdFrom?.pdfFileName ?? "PDF";
+  const name =
+    resource?.name ??
+    createdFrom?.pdfFileName ??
+    createdFrom?.photoFileName ??
+    (isPhoto ? "Photo" : "PDF");
+  const SourceIcon = isPhoto ? PhotoCameraOutlined : PictureAsPdfOutlined;
   const sourcePage = createdFrom?.sourcePageNumber ?? createdFrom?.pageNumber;
   const pageS =
     resource?.kind === "PDF_SOURCE" && sourcePage ? ` · p.${sourcePage}` : "";
@@ -61,7 +74,13 @@ export default function SectionBaseMapSource({ baseMap }) {
       if (copy) {
         target = copy;
         await db.baseMaps.update(baseMap.id, {
-          createdFrom: { ...createdFrom, resourceId: copy.id, pdfFileName: copy.name },
+          createdFrom: {
+            ...createdFrom,
+            resourceId: copy.id,
+            ...(isPhoto
+              ? { photoFileName: copy.name }
+              : { pdfFileName: copy.name }),
+          },
         });
         dispatch(triggerEntitiesTableUpdate("baseMaps"));
       }
@@ -83,7 +102,7 @@ export default function SectionBaseMapSource({ baseMap }) {
   return (
     <WhiteSectionGeneric>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-        <PictureAsPdfOutlined fontSize="small" color="action" />
+        <SourceIcon fontSize="small" color="action" />
         <Typography variant="body2" sx={{ fontWeight: "bold", flexShrink: 0 }}>
           {sourceS}
         </Typography>

@@ -37,6 +37,14 @@ const BASE_MAP_SOURCE_CATALOG = [
     extensions: [".png", ".jpg", ".jpeg"],
     formats: ["JPG", "PNG"],
   },
+  // Photo of a plan / of the site: an image whose perspective is rectified
+  // and scale set right after the pick. The photo as shot is kept in the
+  // resources (baseMap.createdFrom = { type: "PHOTO", resourceId, quad }).
+  // Not file based: a dropped image goes through the « Image » source.
+  {
+    key: "PHOTO",
+    label: "Photo",
+  },
   {
     key: "BLANK_PAGE",
     label: "Page blanche",
