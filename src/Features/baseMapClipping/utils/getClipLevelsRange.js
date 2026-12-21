@@ -1,9 +1,11 @@
-// Altitude range of the clip levels slider of a horizontal base map
-// (SliderBaseMapClipLevelsThreed): it must show the base map altitude and
-// the two faces of its clipping box, with room to drag them over the scene.
+// Range of the clip levels slider of a base map
+// (SliderBaseMapClipLevelsThreed), measured along its normal (the altitude
+// for a horizontal base map): it must show the base map level and the two
+// faces of its clipping box, with room to drag them over the scene.
 //
-// levels: { z, frontM, backM } (frontM / backM null = no limit);
-// sceneMinY / sceneMaxY: vertical extent of the scene (may be undefined);
+// levels: { z, frontM, backM } (z = level of the base map on that axis;
+// frontM / backM null = no limit);
+// sceneMinY / sceneMaxY: extent of the scene on that axis (may be undefined);
 // previous: the range currently displayed, or null.
 //
 // The previous range is KEPT while every level stays comfortably inside it,
