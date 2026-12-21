@@ -92,9 +92,11 @@ delete (also the Delete key).
 ## Drag & drop (2D)
 
 Once selected, a mark can be dragged in the 2D editor (`LayerReferencePoints2d`,
-self-contained pointer-capture gesture, crosshair cursor). The mark snaps on
-the vertices and segments of the displayed annotations and on the other
-reference points (`getBestSnap`). On drop (`useDropReferencePoint2d` →
+self-contained pointer-capture gesture, crosshair cursor). Within the snap
+radius only, the mark snaps on the vertices and segments of the displayed
+annotations and on the other reference points (`getBestSnap`), else on a node
+of the editor grid when it is displayed (`getGridSnap`); anywhere else it
+follows the pointer freely. On drop (`useDropReferencePoint2d` →
 `getReferencePointDropPatch`), with D = world move of the mark in the plane
 of the base map:
 

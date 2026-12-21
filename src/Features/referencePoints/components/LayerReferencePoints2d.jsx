@@ -17,6 +17,9 @@ import {
   selectSelectedReferencePointId,
 } from "../utils/referencePointSelection";
 
+import useEditorGrid from "Features/editorGrid/hooks/useEditorGrid";
+import getDisplayedGrid from "Features/editorGrid/utils/getDisplayedGrid";
+import getGridSnap from "Features/editorGrid/utils/getGridSnap";
 import getBestSnap from "Features/mapEditor/utils/getBestSnap";
 
 const HALO = "rgba(255, 255, 255, 0.85)";
@@ -38,8 +41,10 @@ const SNAP_MODES = { vertex: true, midpoint: false, projection: true };
 //   when the point does not lie on this base map);
 // - click: selects it (shared selection slice) → PopperReferencePoint;
 // - drag, once selected (not in `readOnly`): moves the mark over the plan,
-//   crosshair cursor, snapped on the vertices / segments of the displayed
-//   `annotations` and on the other reference points. On drop
+//   crosshair cursor. Within the snap radius only, it snaps on the vertices
+//   / segments of the displayed `annotations` and on the other reference
+//   points, else on a node of the editor grid when it is displayed
+//   (« Grille » command); anywhere else the mark follows the pointer. On drop
 //   (useDropReferencePoint2d): the point moves — or, when its position is
 //   locked, the base map moves under it. Self-contained gesture: pointer
 //   capture + getScreenCTM, the editor's pan / draw / selection never see it.
@@ -60,6 +65,9 @@ export default function LayerReferencePoints2d({
 
   const selectedId = useSelector(selectSelectedReferencePointId);
   const dropReferencePoint2d = useDropReferencePoint2d(baseMap);
+  const editorGrid = useEditorGrid();
+  const gridAngleDeg =
+    useSelector((s) => s.mapEditor.orthoSnapAngleOffset) || 0;
 
   // state
 
@@ -120,6 +128,38 @@ export default function LayerReferencePoints2d({
     return sources;
   };
 
+  // Snap of a dragged mark, by priority: vertex, segment, editor grid node —
+  // each one only within `threshold` (base map px). null = free move.
+  // `scale` = screen px per base map px.
+  const getDragSnap = (raw, sources, scale) => {
+    const threshold = SNAP_THRESHOLD / scale;
+    // The projection of getBestSnap is a fallback without threshold (the
+    // nearest segment always wins): keep it only when it is near enough.
+    const snap = getBestSnap(raw, sources, threshold, SNAP_MODES);
+    if (snap) {
+      const distance = Math.hypot(snap.x - raw.x, snap.y - raw.y);
+      if (distance <= threshold) return snap;
+    }
+    if (!editorGrid?.enabled) return null;
+    const meterByPx = baseMap?.getMeterByPx?.() ?? baseMap?.meterByPx;
+    if (!(meterByPx > 0)) return null;
+    // Same grid as the one drawn (LayerEditorGrid).
+    const displayed = getDisplayedGrid({
+      stepM: editorGrid.stepM,
+      dynamic: editorGrid.dynamic,
+      pxPerMeter: scale / meterByPx,
+    });
+    if (!displayed) return null;
+    const node = getGridSnap({
+      point: raw,
+      cellPx: displayed.stepM / meterByPx,
+      angleDeg: gridAngleDeg,
+      imageSize: baseMap?.getImageSize?.(),
+      threshold,
+    });
+    return node ? { ...node, type: "GRID" } : null;
+  };
+
   // handlers
 
   const handlePointerDown = (e, point, px) => {
@@ -157,12 +197,7 @@ export default function LayerReferencePoints2d({
     const local = toLocal(e);
     if (!local) return;
     const raw = { x: local.x + drag.offset.x, y: local.y + drag.offset.y };
-    const snap = getBestSnap(
-      raw,
-      drag.sources,
-      SNAP_THRESHOLD / local.scale,
-      SNAP_MODES
-    );
+    const snap = getDragSnap(raw, drag.sources, local.scale);
     updateDraft({
       id: drag.id,
       x: snap ? snap.x : raw.x,
@@ -282,7 +317,8 @@ export default function LayerReferencePoints2d({
         );
       })}
 
-      {/* snap marker of the drag: square on a vertex, circle on a segment */}
+      {/* snap marker of the drag: square on a vertex, circle on a segment,
+          diamond on a grid node */}
       {isDragging && draft.snapType && (
         <g transform={`translate(${draft.x}, ${draft.y})`}>
           <g
@@ -297,6 +333,14 @@ export default function LayerReferencePoints2d({
                 y={-SNAP_MARKER_SIZE}
                 width={SNAP_MARKER_SIZE * 2}
                 height={SNAP_MARKER_SIZE * 2}
+              />
+            ) : draft.snapType === "GRID" ? (
+              <rect
+                x={-SNAP_MARKER_SIZE / 2}
+                y={-SNAP_MARKER_SIZE / 2}
+                width={SNAP_MARKER_SIZE}
+                height={SNAP_MARKER_SIZE}
+                transform="rotate(45)"
               />
             ) : (
               <circle cx={0} cy={0} r={SNAP_MARKER_SIZE} />
