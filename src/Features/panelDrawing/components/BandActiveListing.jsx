@@ -37,8 +37,10 @@ import activeListingCardSx from "Features/popperMapListings/utils/activeListingC
 // so it survives the popper remount between the 2D and 3D editors.
 // `headerOnly` (compact mode of the popper): the header alone — the
 // host lists every listing itself, there is no active listing to pick.
-// With no listing at all, the header stays (the display mode toggle must
-// remain reachable) and the panel is the create CTA, in every display mode.
+// With no listing at all, the header stays and the panel is the create CTA,
+// in every display mode: the toggle and the "..." menu have nothing to act
+// on, so they are hidden (`visibility`, not unmounted: the "+" keeps its
+// place and nothing jumps when the first listing is created).
 // ---------------------------------------------------------------------------
 
 // The panel lives in the non-scrollable block of the popper, above the
@@ -86,9 +88,13 @@ export default function BandActiveListing({
   // helpers
 
   const activeListingId = activeListing?.id;
-  // No listing yet: the header stays (display mode toggle, "+") and the
-  // panel shows its create CTA whatever the display mode.
+  // No listing yet: the header stays ("+" only) and the panel shows its
+  // create CTA whatever the display mode.
   const hasNoListing = !listings?.length;
+  // Buttons with nothing to act on are hidden but keep their room. The
+  // toggle stays in the compact mode (`headerOnly`), its only way out.
+  const hiddenSx = { display: "flex", visibility: "hidden" };
+  const hideToggle = hasNoListing && !headerOnly;
   const showListingsPanel = hasNoListing
     ? showAddListing || !headerOnly
     : expanded && !headerOnly;
@@ -156,7 +162,9 @@ export default function BandActiveListing({
           {listingsS}
         </Typography>
 
-        <ToggleListingsDisplayMode showCompact={showCompact} />
+        <Box sx={hideToggle ? hiddenSx : { display: "flex" }}>
+          <ToggleListingsDisplayMode showCompact={showCompact} />
+        </Box>
 
         {showAddListing && (
           <Tooltip title={addListingS} arrow placement="top">
@@ -181,6 +189,7 @@ export default function BandActiveListing({
               sx={{
                 ...bandButtonSx,
                 ...(listingsMenuAnchor && { bgcolor: "action.selected" }),
+                ...(hasNoListing && { visibility: "hidden" }),
               }}
             >
               <MoreHoriz sx={{ fontSize: 18 }} />
