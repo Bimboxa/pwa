@@ -119,3 +119,40 @@ the listing whose styles replace the annotations' own colours:
   `viewers.soloDimStyle` (light grey / outline / hidden).
 - Linked parts are drawn over their host in the object's colour, excluded
   parts in grey (`hooks/useDisplayedBusinessObjectPartLinks.js`).
+
+## Libraries and favorites of business-object listings
+
+A business-object listing (quantities, ouvrages, tasks…) can be created from
+three starting points, chosen in `DialogCreateBusinessObjectListing`:
+
+| Starting point   | Source                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| « Liste vide »   | nothing: the listing alone                                                                                  |
+| « Bibliothèque » | org registry `src/Data/<org>/businessObjectsLibraries.js` → `appConfig.businessObjectsLibraries`            |
+| « Mes favoris »  | « Ajouter aux favoris » in the "..." menu of a listing → localStorage (`useFavoriteBusinessObjectListings`) |
+
+Libraries and favorites share one shape (documented next to
+`BUSINESS_OBJECTS_LIBRARIES_LOADERS` in
+`src/Features/appConfig/utils/resolveAppConfig.js`) and one creation path
+(`useCreateBusinessObjectListingFromLibrary`):
+
+1. the listing is created with the type of the library (`typeKey`);
+2. the rows are built by `buildBusinessObjectRowsFromLibrary` (tree through
+   `ref` / `parentRef`, unit, tag links);
+3. the tag links are applied once with `syncBusinessObjectsTagLinksService`
+   against the annotation templates of the scope — same rule as « Mettre à
+   jour les liens ».
+
+A library never carries template links: template ids belong to one project.
+The link to the annotation templates goes through the **tags** only
+(`tagLinks` → `annotationTemplate.mappingCategories`), so a library row is
+linked to every template of the Krto carrying its tag, whatever the
+annotation templates library the template comes from. Templates added after
+the list was created are picked up by « Mettre à jour les liens ».
+
+A favorite is a snapshot (`buildBusinessObjectsLibraryFromListing`): label,
+title flag, unit, code, description, color and tag links of each row. Rows
+linked by template or by annotation only (no tag) come back unlinked.
+
+Only the libraries / favorites of the type of the list being created are
+offered (a library without `typeKey` is a STANDARD one).

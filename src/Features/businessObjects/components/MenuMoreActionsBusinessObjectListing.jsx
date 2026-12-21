@@ -6,8 +6,13 @@ import {
   triggerBusinessObjectsUpdate,
 } from "../businessObjectsSlice";
 
+import { setToaster } from "Features/layout/layoutSlice";
+
 import { Menu, MenuItem, Divider } from "@mui/material";
 
+import db from "App/db/db";
+
+import useFavoriteBusinessObjectListings from "../hooks/useFavoriteBusinessObjectListings";
 import useDeleteBusinessObjectListing from "../hooks/useDeleteBusinessObjectListing";
 import renumberBusinessObjectsService from "../services/renumberBusinessObjectsService";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
@@ -18,7 +23,9 @@ import DialogRenameBusinessObjectListing from "./DialogRenameBusinessObjectListi
 // MenuMoreActionsBusinessObjectListing — "..." menu of a business-object
 // listing (active listing band and selected row of the listings panel):
 // Renuméroter (types with a `code`, not on Krnet-linked listings whose codes
-// come from the remote list), Renommer, Supprimer. One menu per host section,
+// come from the remote list), Renommer, Ajouter aux / Retirer des favoris
+// (the list and its rows kept as a reusable favorite, see
+// useFavoriteBusinessObjectListings), Supprimer. One menu per host section,
 // anchored on the clicked button; `listing` is the listing it acts on.
 // ---------------------------------------------------------------------------
 
@@ -34,10 +41,15 @@ export default function MenuMoreActionsBusinessObjectListing({
   const renumberS = "Renuméroter";
   const renameS = "Renommer";
   const deleteS = "Supprimer";
+  const addFavoriteS = "Ajouter aux favoris";
+  const removeFavoriteS = "Retirer des favoris";
+  const favoriteAddedS = "Liste ajoutée à vos favoris";
 
   // data
 
   const deleteBusinessObjectListing = useDeleteBusinessObjectListing();
+  const { isFavorite, addFavorite, removeFavorite } =
+    useFavoriteBusinessObjectListings();
 
   // state
 
@@ -52,8 +64,25 @@ export default function MenuMoreActionsBusinessObjectListing({
   const hasCode = Boolean(
     getBusinessObjectTypeOfListing(listing).features?.code
   );
+  const isFavoriteListing = Boolean(listing) && isFavorite(listing.id);
 
   // handlers
+
+  // the favorite is a snapshot of the rows at the time it is added
+  const handleToggleFavorite = async () => {
+    onClose();
+    if (!listing) return;
+    if (isFavoriteListing) {
+      removeFavorite(listing.id);
+      return;
+    }
+    const businessObjects = await db.businessObjects
+      .where("listingId")
+      .equals(listing.id)
+      .toArray();
+    addFavorite({ listing, businessObjects });
+    dispatch(setToaster({ message: favoriteAddedS }));
+  };
 
   const handleRename = () => {
     setRenamedListing(listing);
@@ -90,6 +119,9 @@ export default function MenuMoreActionsBusinessObjectListing({
         )}
         {hasCode && <Divider />}
         <MenuItem onClick={handleRename}>{renameS}</MenuItem>
+        <MenuItem onClick={handleToggleFavorite}>
+          {isFavoriteListing ? removeFavoriteS : addFavoriteS}
+        </MenuItem>
         <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
           {deleteS}
         </MenuItem>

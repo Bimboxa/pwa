@@ -36,6 +36,15 @@ const ARTICLES_NOMENCLATURES_LOADERS = import.meta.glob(
   }
 );
 
+// Dynamic loaders for business objects libraries (reusable lists of
+// quantities / ouvrages / tasks…)
+const BUSINESS_OBJECTS_LIBRARIES_LOADERS = import.meta.glob(
+  "../../../Data/*/businessObjectsLibraries.js",
+  {
+    eager: false,
+  }
+);
+
 // Dynamic loaders for mapping categories
 const MAPPING_CATEGORIES_LOADERS = import.meta.glob(
   "../../../Data/*/mappingCategories.js",
@@ -525,6 +534,54 @@ export default async function resolveAppConfig(appConfig) {
       console.warn(
         `[resolveAppConfig] No mappingCategories found for orgaCode "${orgaCode}" at ${categoryKey}`
       );
+    }
+  }
+
+  // Business objects libraries — reusable lists offered by « Depuis une
+  // bibliothèque » when a business-object listing is created
+  // (DialogCreateBusinessObjectListing). Registry:
+  // src/Data/<orgaCode>/businessObjectsLibraries.js — default export is an
+  // array of libraries (the Data files are gitignored, so the schema is
+  // documented here):
+  //   { key, name, description,
+  //     typeKey,                  // business object type of the list
+  //                               // (businessObjectTypesCatalog: "QUANTITY",
+  //                               // "STANDARD"…); absent => STANDARD. A
+  //                               // library is only offered in the module
+  //                               // of its type
+  //     items: [{                 // rows, in display order
+  //       ref,                    // key of the row inside the library
+  //       parentRef,              // ref of the parent row (tree); absent =>
+  //                               // root
+  //       label, isTitle, code, description, color,
+  //       unit,                   // free text ("m²", "ml", "u"…): the
+  //                               // default formula follows it
+  //       tagLinks: [{ tagKey, formula }],
+  //                               // « Configuration par tag »: tagKey =
+  //                               // "NOMENCLATURE:CATEGORY" of
+  //                               // mappingCategories.js; formula "" =>
+  //                               // default formula of the unit. Turned
+  //                               // into template links at creation for
+  //                               // every template of the Krto carrying
+  //                               // the tag, then on « Mettre à jour les
+  //                               // liens »
+  //     }] }
+  // No yaml flag: the registry file is the switch.
+  if (orgaCode) {
+    const librariesKey = `../../../Data/${orgaCode}/businessObjectsLibraries.js`;
+    const loader = BUSINESS_OBJECTS_LIBRARIES_LOADERS[librariesKey];
+    if (loader) {
+      try {
+        const module = await loader();
+        newAppConfig.businessObjectsLibraries = structuredClone(
+          (module.default ?? []).filter((library) => library?.key)
+        );
+      } catch (error) {
+        console.error(
+          `[resolveAppConfig] Error loading businessObjectsLibraries for "${orgaCode}":`,
+          error
+        );
+      }
     }
   }
 
