@@ -80,7 +80,7 @@ export default function DialogCreateBaseMapFromFavorite({
     const counts = favorite.counts ?? {};
     return [
       plural(counts.annotations ?? 0, "annotation", "annotations"),
-      plural(counts.annotationTemplates ?? 0, "modèle", "modèles"),
+      plural(counts.annotationTemplates ?? 0, "gabarit", "gabarits"),
       plural(counts.listings ?? 0, "liste", "listes"),
     ].join(" · ");
   }

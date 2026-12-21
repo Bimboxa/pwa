@@ -19,7 +19,7 @@ export default function CardCreateBaseMapFromFavorites({
   // strings
 
   const titleS = "Favoris";
-  const subtitleS = "Fond de plan, annotations et modèles";
+  const subtitleS = "Fond de plan, annotations et gabarits";
   const chooseS = "Choisir…";
 
   // data
