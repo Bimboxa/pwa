@@ -97,3 +97,26 @@ test("a listing round-trips through a favorite", () => {
     { tagKey: "CUVELAGE:SURFACE_SOL", formula: "" },
   ]);
 });
+
+test("splitByGroup is carried on object rows only", () => {
+  let n = 0;
+  const rows = buildBusinessObjectRowsFromLibrary({
+    listing: { id: "l1", projectId: "p1" },
+    items: [
+      { ref: "T", label: "Fosse", isTitle: true, splitByGroup: true },
+      {
+        ref: "A",
+        parentRef: "T",
+        label: "Surface",
+        unit: "m²",
+        splitByGroup: true,
+      },
+      { ref: "B", parentRef: "T", label: "Gorge", unit: "ml" },
+    ],
+    newId: () => `id${++n}`,
+  });
+  const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
+  assert.equal(byLabel.Surface.splitByGroup, true);
+  assert.equal(byLabel.Gorge.splitByGroup, undefined);
+  assert.equal(byLabel.Fosse.splitByGroup, undefined);
+});

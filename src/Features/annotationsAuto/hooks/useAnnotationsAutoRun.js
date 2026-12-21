@@ -13,6 +13,7 @@ import getItemsByKey from "Features/misc/utils/getItemsByKey";
 import getAnnotationAsPolygons from "Features/geometry/utils/getAnnotationAsPolygons";
 import applyRectangleLockedSize from "Features/rectangles/utils/applyRectangleLockedSize";
 import getProcedureOptions from "../utils/getProcedureOptions";
+import ensureAnnotationGroupsByNameService from "Features/annotationGroups/services/ensureAnnotationGroupsByNameService";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
@@ -52,6 +53,7 @@ export default function useAnnotationsAutoRun() {
   const procedures = appConfig?.automatedAnnotationsProcedures ?? [];
 
   const projectId = useSelector((s) => s.projects.selectedProjectId);
+  const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   const height = useSelector((s) => s.annotationsAuto.height);
   const waterHeight = useSelector((s) => s.annotationsAuto.waterHeight);
   const activeLayerId = useSelector((s) => s.layers?.activeLayerId);
@@ -546,6 +548,31 @@ export default function useAnnotationsAutoRun() {
     const { annotations, points, rels, updatedAnnotations, annotationPatches } =
       result;
 
+    // Annotation groups asked by the procedure (optional `annotationGroups`
+    // on its result: [{name, annotationIds}] — e.g. one group per pit type):
+    // the scope's groups are looked up by name, the missing ones created,
+    // and the listed annotations — created by the run or already existing —
+    // join them (annotation.annotationGroupId, Features/annotationGroups).
+    const groupIdByAnnotationId = new Map();
+    if (result.annotationGroups?.length > 0) {
+      const groupIdByName = await ensureAnnotationGroupsByNameService({
+        projectId,
+        scopeId,
+        names: result.annotationGroups.map((group) => group.name),
+      });
+      result.annotationGroups.forEach((group) => {
+        const groupId = groupIdByName.get(String(group.name ?? "").trim());
+        if (!groupId) return;
+        (group.annotationIds ?? []).forEach((id) =>
+          groupIdByAnnotationId.set(id, groupId)
+        );
+      });
+    }
+    const createdAnnotationIdSet = new Set(annotations.map((a) => a.id));
+    const existingGroupedIds = [...groupIdByAnnotationId.keys()].filter(
+      (id) => !createdAnnotationIdSet.has(id)
+    );
+
     // Single transaction: every write of the run (points, created
     // annotations, rels, normalization bulkPut, per-annotation patches)
     // commits atomically → the useAnnotationsV2 liveQueries re-run ONCE per
@@ -572,6 +599,9 @@ export default function useAnnotationsAutoRun() {
             if (a.type === "REVOLUTION_AXIS_PLACEMENT") return { ...a };
             return {
               ...a,
+              ...(groupIdByAnnotationId.has(a.id)
+                ? { annotationGroupId: groupIdByAnnotationId.get(a.id) }
+                : {}),
               ...(!a.autoCreatedFrom && autoCreatedFrom
                 ? { autoCreatedFrom }
                 : {}),
@@ -601,6 +631,22 @@ export default function useAnnotationsAutoRun() {
           for (const { id, changes } of annotationPatches) {
             await db.annotations.update(id, changes);
           }
+        }
+        if (existingGroupedIds.length > 0) {
+          // existing annotations joining a group of the run (e.g. the pit
+          // floor drawn by the user): written only when the group changes
+          const rows = await db.annotations.bulkGet(existingGroupedIds);
+          const updates = rows
+            .filter(
+              (row) =>
+                row &&
+                row.annotationGroupId !== groupIdByAnnotationId.get(row.id)
+            )
+            .map((row) => ({
+              key: row.id,
+              changes: { annotationGroupId: groupIdByAnnotationId.get(row.id) },
+            }));
+          if (updates.length > 0) await db.annotations.bulkUpdate(updates);
         }
       }
     );

@@ -565,6 +565,9 @@ export default async function resolveAppConfig(appConfig) {
   //                               // every template of the Krto carrying
   //                               // the tag, then on « Mettre à jour les
   //                               // liens »
+  //       splitByGroup: true,     // « Décomposer par groupe »: the row's
+  //                               // quantities broken down per annotation
+  //                               // group (Features/annotationGroups)
   //     }] }
   // No yaml flag: the registry file is the switch.
   if (orgaCode) {

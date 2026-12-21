@@ -8,8 +8,8 @@ import { DEFAULT_BUSINESS_OBJECT_TYPE_KEY } from "../data/businessObjectTypesCat
  * buildBusinessObjectRowsFromLibrary), keyed by `sourceListingId`: what
  * « Ajouter aux favoris » keeps (useFavoriteBusinessObjectListings).
  *
- * Kept per row: label, title flag, unit, code, description, color and the
- * tag links. NOT kept: everything bound to the source project — template
+ * Kept per row: label, title flag, unit, code, description, color, the tag
+ * links and « Décomposer par groupe » (splitByGroup). NOT kept: everything bound to the source project — template
  * links and their formulas (template ids), annotation links, reference
  * quantities. A row is therefore re-linked in another project only through
  * its tags.
@@ -57,6 +57,7 @@ export default function buildBusinessObjectsLibraryFromListing({
       ...(object.description ? { description: object.description } : {}),
       ...(object.color ? { color: object.color } : {}),
       ...(tagLinks.length > 0 ? { tagLinks } : {}),
+      ...(object.splitByGroup && !object.isTitle ? { splitByGroup: true } : {}),
     };
   });
 
