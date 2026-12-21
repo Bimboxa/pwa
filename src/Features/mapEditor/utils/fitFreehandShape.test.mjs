@@ -41,7 +41,12 @@ const sides = (points) =>
 test("too small a trace is nothing", () => {
   assert.equal(fitFreehandShape({ points: [] }), null);
   assert.equal(
-    fitFreehandShape({ points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }),
+    fitFreehandShape({
+      points: [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ],
+    }),
     null
   );
 });
@@ -176,4 +181,57 @@ test("unit scales the tolerances", () => {
   ).slice(0, 175);
   const result = fitFreehandShape({ points, shape: "POLYLINE", unit: 0.01 });
   assert.equal(result.points.length, 3);
+});
+
+test("polyline: a curved run becomes an arc, the straight ones stay lines", () => {
+  const points = [];
+  let k = 0;
+  // straight run, then a half circle (radius 100), then a straight run back
+  for (let x = 0; x < 200; x += 2) {
+    points.push({ x: x + wobble(k++, 1), y: wobble(k++, 1) });
+  }
+  for (let i = 0; i <= 90; i++) {
+    const t = -Math.PI / 2 + (i / 90) * Math.PI;
+    const r = 100 + wobble(k++, 1.5);
+    points.push({ x: 200 + r * Math.cos(t), y: 100 + r * Math.sin(t) });
+  }
+  for (let x = 198; x >= 0; x -= 2) {
+    points.push({ x: x + wobble(k++, 1), y: 200 + wobble(k++, 1) });
+  }
+  const result = fitFreehandShape({ points, shape: "POLYLINE" });
+  assert.equal(result.closed, false);
+  const types = result.points.map((p) => p.type);
+  assert.ok(types.includes("circle"), "an arc is detected");
+  assert.ok(result.points.length <= 9, `few points: ${result.points.length}`);
+  // every arc middle point sits between two vertices, on the circle
+  result.points.forEach((p, i) => {
+    if (p.type !== "circle") return;
+    assert.equal(result.points[i - 1].type, "square");
+    assert.equal(result.points[i + 1].type, "square");
+    near(Math.hypot(p.x - 200, p.y - 100), 100, 6, "arc on the circle");
+  });
+  // option off: segments only
+  const plain = fitFreehandShape({
+    points,
+    shape: "POLYLINE",
+    detectArcs: false,
+  });
+  assert.ok(plain.points.every((p) => p.type !== "circle"));
+  // ends kept
+  near(result.points[0].x, 0, 3, "start");
+  near(result.points[result.points.length - 1].y, 200, 3, "end");
+});
+
+test("polyline: sharp corners never become arcs", () => {
+  const points = traceLoop([
+    { x: 0, y: 0 },
+    { x: 300, y: 0 },
+    { x: 300, y: 200 },
+    { x: 0, y: 200 },
+  ]);
+  const result = fitFreehandShape({ points, shape: "POLYLINE" });
+  assert.equal(result.closed, true);
+  // a wobbly corner may keep a small chamfer, never an arc
+  assert.ok(result.points.length <= 5);
+  assert.ok(result.points.every((p) => p.type !== "circle"));
 });

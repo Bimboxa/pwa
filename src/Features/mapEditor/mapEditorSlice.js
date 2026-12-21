@@ -69,6 +69,9 @@ const mapEditorInitialState = {
   // (FREEHAND_SHAPES of constants/freehandDrawingMode.js) — null keeps the
   // trace as drawn. Toggle buttons of SectionFreehandOptions, F cycles.
   freehandShape: "POLYLINE",
+  // « Détection des arcs » switch of the same card: the curved runs of a
+  // trace converted to a polyline become circular arcs.
+  freehandDetectArcs: true,
   // Touch screens, point-by-point drawing: a point has been aimed but not
   // committed yet (blinking green marker, « Placer le point » of
   // ToolbarDrawingTouch). Mirror of the pending point of MapEditorViewport.
@@ -575,6 +578,9 @@ export const mapEditorSlice = createSlice({
     },
     setFreehandShape: (state, action) => {
       state.freehandShape = action.payload ?? null;
+    },
+    setFreehandDetectArcs: (state, action) => {
+      state.freehandDetectArcs = Boolean(action.payload);
     },
     cycleFreehandShape: (state) => {
       state.freehandShape = getNextFreehandShape(state.freehandShape);
@@ -1345,6 +1351,7 @@ export const {
   setTouchFreehandEnabled,
   setFreehandShape,
   cycleFreehandShape,
+  setFreehandDetectArcs,
   setTouchHasPendingPoint,
   setRepairMode,
   setAutoMergeOnCommit,
