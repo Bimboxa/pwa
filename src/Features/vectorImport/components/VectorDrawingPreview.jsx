@@ -10,10 +10,10 @@ import {
 } from "../utils/vectorFrame.js";
 
 const CLICK_TOLERANCE_PX = 4;
-const SNAP_RADIUS_PX = 10;
+const SNAP_RADIUS_PX = 14;
 
 // Nearest visible vertex within the snap radius (screen px), else the raw
-// position. Returned in drawing coordinates.
+// position. `point` is in drawing coordinates, `snapped` tells which one.
 function snapToVertex(pixel, drawing, frame, hiddenLayers, pxPerScreenPx) {
   const radius = SNAP_RADIUS_PX * pxPerScreenPx;
   let best = null,
@@ -30,7 +30,9 @@ function snapToVertex(pixel, drawing, frame, hiddenLayers, pxPerScreenPx) {
         }
       }
   }
-  return best ? { x: best.x, y: best.y } : pixelToVectorPoint(pixel, frame);
+  return best
+    ? { point: { x: best.x, y: best.y }, snapped: true }
+    : { point: pixelToVectorPoint(pixel, frame), snapped: false };
 }
 
 export default function VectorDrawingPreview({
@@ -53,6 +55,41 @@ export default function VectorDrawingPreview({
   const canvasRef = useRef(null);
   const viewportRef = useRef(null);
   const dragRef = useRef(null);
+  // { point, snapped, unit } under the cursor while picking (unit = frame px
+  // per screen px, keeps the snap marker at a constant screen size)
+  const [hover, setHover] = useState(null);
+
+  // helpers
+
+  // Pointer event → snapped drawing point, null outside the drawing.
+  function getPick(event) {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return null;
+    const unit = frame.width / rect.width;
+    const pixel = {
+      x: (event.clientX - rect.left) * unit,
+      y: (event.clientY - rect.top) * unit,
+    };
+    if (
+      pixel.x < 0 ||
+      pixel.y < 0 ||
+      pixel.x > frame.width ||
+      pixel.y > frame.height
+    )
+      return null;
+    return {
+      ...snapToVertex(pixel, drawing, frame, hiddenLayers, unit),
+      unit,
+    };
+  }
+
+  const hoverPixel =
+    onPickPoint && hover ? vectorPointToPixel(hover.point, frame) : null;
+  const lastMarker = markers?.length ? markers[markers.length - 1] : null;
+  const anchorPixel =
+    hoverPixel && lastMarker ? vectorPointToPixel(lastMarker, frame) : null;
 
   // effects
   useEffect(() => {
@@ -99,7 +136,11 @@ export default function VectorDrawingPreview({
 
   function handlePointerMove(event) {
     const start = dragRef.current;
-    if (!start) return;
+    if (!start) {
+      // Preview of the vertex the next click will snap to.
+      if (onPickPoint) setHover(getPick(event));
+      return;
+    }
     viewportRef.current.scrollLeft = start.left - (event.clientX - start.x);
     viewportRef.current.scrollTop = start.top - (event.clientY - start.y);
   }
@@ -107,31 +148,15 @@ export default function VectorDrawingPreview({
   function handlePointerUp(event) {
     const start = dragRef.current;
     dragRef.current = null;
-    const canvas = canvasRef.current;
-    if (!start || !onPickPoint || !canvas) return;
+    if (!start || !onPickPoint) return;
     // A drag pans the preview; only a still click picks a point.
     if (
       Math.hypot(event.clientX - start.x, event.clientY - start.y) >
       CLICK_TOLERANCE_PX
     )
       return;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width) return;
-    const pxPerScreenPx = frame.width / rect.width;
-    const pixel = {
-      x: (event.clientX - rect.left) * pxPerScreenPx,
-      y: (event.clientY - rect.top) * pxPerScreenPx,
-    };
-    if (
-      pixel.x < 0 ||
-      pixel.y < 0 ||
-      pixel.x > frame.width ||
-      pixel.y > frame.height
-    )
-      return;
-    onPickPoint(
-      snapToVertex(pixel, drawing, frame, hiddenLayers, pxPerScreenPx)
-    );
+    const pick = getPick(event);
+    if (pick) onPickPoint(pick.point);
   }
 
   // render
@@ -166,6 +191,7 @@ export default function VectorDrawingPreview({
         onPointerCancel={() => {
           dragRef.current = null;
         }}
+        onPointerLeave={() => setHover(null)}
         sx={{
           height: 430,
           overflow: "auto",
@@ -176,19 +202,60 @@ export default function VectorDrawingPreview({
           touchAction: "none",
         }}
       >
-        <Box
-          component="canvas"
-          ref={canvasRef}
-          aria-label={ariaLabel}
-          role="img"
-          sx={{
-            display: "block",
-            width: `${zoom}%`,
-            maxWidth: "none",
-            height: "auto",
-            bgcolor: "white",
-          }}
-        />
+        <Box sx={{ position: "relative", width: `${zoom}%` }}>
+          <Box
+            component="canvas"
+            ref={canvasRef}
+            aria-label={ariaLabel}
+            role="img"
+            sx={{
+              display: "block",
+              width: "100%",
+              maxWidth: "none",
+              height: "auto",
+              bgcolor: "white",
+            }}
+          />
+          {hoverPixel && (
+            <Box
+              component="svg"
+              viewBox={`0 0 ${frame.width} ${frame.height}`}
+              preserveAspectRatio="none"
+              sx={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                pointerEvents: "none",
+              }}
+            >
+              {anchorPixel && (
+                <line
+                  x1={anchorPixel.x}
+                  y1={anchorPixel.y}
+                  x2={hoverPixel.x}
+                  y2={hoverPixel.y}
+                  stroke="#e53935"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              {hover.snapped && (
+                <rect
+                  x={hoverPixel.x - 6 * hover.unit}
+                  y={hoverPixel.y - 6 * hover.unit}
+                  width={12 * hover.unit}
+                  height={12 * hover.unit}
+                  fill="rgba(229, 57, 53, 0.15)"
+                  stroke="#e53935"
+                  strokeWidth={2}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+            </Box>
+          )}
+        </Box>
       </Box>
       <Typography variant="caption" color="text.secondary">
         {helperS}
