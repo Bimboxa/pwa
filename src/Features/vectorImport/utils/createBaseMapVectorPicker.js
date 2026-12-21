@@ -3,6 +3,7 @@ import { getPackObject } from "./vectorPack.js";
 import {
   getNearestPackSegments,
   getPackSegmentsInRect,
+  getPackVerticesNearLine,
   pickPackEnclosingShape,
   pickPackPolygon,
   pickPackVertex,
@@ -16,6 +17,8 @@ import { getBaseMapVectorId } from "./vectorImportSource.js";
 //     annotations;
 //   - pickVertex: the vertex of a vector near the cursor — what a drawing
 //     snaps onto;
+//   - getVerticesNearLine: the vertices along a line — what a drawing aligns
+//     onto (axis snap of the crosshair);
 //   - getDetectionAnnotations: the segments around the cursor, as thin
 //     two-point lines — what the hover detection (S) closes zones with;
 //   - getSegments: the segments of a zone, or all of them — what « Ligne
@@ -104,6 +107,21 @@ export default function createBaseMapVectorPicker({
           distance: vertex.distance / scaleX,
         }
       );
+    },
+
+    // [{ x, y }] of the vertices within `halfWidth` of the segment a → b.
+    getVerticesNearLine(a, b, halfWidth) {
+      const coords = getPackVerticesNearLine(
+        getIndex(),
+        toPack(a),
+        toPack(b),
+        halfWidth * Math.max(scaleX, scaleY),
+        hiddenLayers
+      );
+      const vertices = [];
+      for (let i = 0; i < coords.length; i += 2)
+        vertices.push({ x: coords[i] / scaleX, y: coords[i + 1] / scaleY });
+      return vertices;
     },
 
     // The `count` segments nearest to `point` (roughly: nearest cells

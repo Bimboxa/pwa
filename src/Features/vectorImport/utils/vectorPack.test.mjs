@@ -10,6 +10,7 @@ import {
 import {
   buildVectorPackIndex,
   getNearestPackSegments,
+  getPackVerticesNearLine,
   pickPackEnclosingShape,
   pickPackPolygon,
   pickPackSegment,
@@ -169,6 +170,46 @@ test("the index picks segments, surfaces and nearest segments", () => {
     new Set([1])
   );
   assert.equal(walls.length / 4, 5);
+});
+
+test("the index lists the vertices along a line, each one once", () => {
+  const pack = build();
+  const index = buildVectorPackIndex(pack);
+  const sorted = (flat) => {
+    const points = [];
+    for (let i = 0; i < flat.length; i += 2)
+      points.push(`${flat[i]},${flat[i + 1]}`);
+    return points.sort();
+  };
+
+  // vertical line x = 20.5: the left side of the small square only
+  assert.deepEqual(
+    sorted(getPackVerticesNearLine(index, { x: 20.5, y: 0 }, { x: 20.5, y: 100 }, 1)),
+    ["20,20", "20,40"]
+  );
+  // horizontal line y = 10: both ends of the open line
+  assert.deepEqual(
+    sorted(getPackVerticesNearLine(index, { x: 0, y: 10 }, { x: 100, y: 10 }, 1)),
+    ["10,10", "90,10"]
+  );
+  // diagonal x = y: the corners of the squares lying on it
+  assert.deepEqual(
+    sorted(getPackVerticesNearLine(index, { x: 0, y: 0 }, { x: 100, y: 100 }, 0.5)),
+    ["10,10", "20,20", "40,40", "50,50", "60,60", "70,70", "90,90"]
+  );
+  // hidden layer skipped
+  assert.deepEqual(
+    sorted(
+      getPackVerticesNearLine(
+        index,
+        { x: 0, y: 0 },
+        { x: 100, y: 100 },
+        0.5,
+        getHiddenLayerIndexes(pack, ["rooms"])
+      )
+    ),
+    ["10,10", "20,20", "40,40"]
+  );
 });
 
 test("svg buckets batch by layer and style", () => {
