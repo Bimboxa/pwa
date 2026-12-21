@@ -124,6 +124,7 @@ import commitDrawnCutLineService from "Features/threedCutLines/services/commitDr
 import { isRulerDraftFor3d } from "../utils/templateRulerDrawSelectors";
 import expandConstraintLengths3d from "../utils/expandConstraintLengths3d";
 import projectAxisDirInPlane from "../utils/projectAxisDirInPlane";
+import commitDrawnPointService from "../services/commitDrawnPointService";
 import commitDrawnDiscService, {
   DISC_COMMIT_NOT_PARALLEL,
   DISC_COMMIT_NO_SCALE,
@@ -141,6 +142,7 @@ import getCirclePointsFromCenterRadius3d from "../utils/getCirclePointsFromCente
 import resolveBaseMapForPoint from "../utils/resolveBaseMapForPoint";
 import {
   isCircleRadiusDraftFor3d,
+  isPointDraftFor3d,
   isRevolutionAxisDraftFor3d,
   isTemplatelessDraft,
   isPolylineClickDraftFor3d,
@@ -390,6 +392,11 @@ export default function useDrawingPointerHandlers() {
           isLineDraftType(na?.type) ||
           na?.type === "DISC")
       );
+    }
+
+    // POINT template (ONE_CLICK tool): one click = one annotation.
+    function isPointDraw() {
+      return isPointDraftFor3d(newAnnotationRef.current, enabledDrawingMode);
     }
 
     // DISC draft with the centre / radius tool: its own 2-click flow.
@@ -834,6 +841,32 @@ export default function useDrawingPointerHandlers() {
       } catch (err) {
         console.error("[threedDrawing] ruler commit failed", err);
         return false;
+      }
+    }
+
+    // POINT: the clicked point (stamped with its plan, like a rectangle
+    // anchor) is the annotation — the tool stays armed for the next one.
+    async function onPointClick(snap) {
+      const { x, y, z, baseMapId } = toRectangleAnchor(snap);
+      try {
+        const { annotation: created } = await commitDrawnPointService({
+          position: { x, y, z, ...(baseMapId ? { baseMapId } : {}) },
+          baseMaps: getHostBaseMaps(),
+          projectId,
+          listingId,
+          templateProps: newAnnotationRef.current,
+          layerId: activeLayerIdRef.current ?? null,
+          createAnnotationFn: createAnnotation,
+          preferredBaseMapId,
+        });
+        if (!created) return;
+        console.log(
+          `[threedDrawing] point annotation created: ${created.id} on baseMap ${created.baseMapId} (listing ${created.listingId})`
+        );
+        warnIfOffMainBaseMap(created);
+        finishCommit();
+      } catch (err) {
+        console.error("[threedDrawing] point commit failed", err);
       }
     }
 
@@ -2251,6 +2284,10 @@ export default function useDrawingPointerHandlers() {
         return;
       }
 
+      if (isPointDraw()) {
+        await enqueue(() => onPointClick(snap));
+        return;
+      }
       if (isCutAngleDraw()) {
         await enqueue(() => onCutAngleClick(snap));
         return;
