@@ -36,7 +36,7 @@ export function canDuplicateBaseMap(baseMap) {
 
 // The copy is born as a fresh record of the current user: the "creating"
 // audit hook re-stamps the fields removed here.
-function prepareCopy(record) {
+export function prepareCopy(record) {
   const copy = { ...record };
   delete copy.createdAt;
   delete copy.updatedAt;
@@ -48,7 +48,7 @@ function prepareCopy(record) {
   return copy;
 }
 
-function buildIdMap(records) {
+export function buildIdMap(records) {
   const map = {};
   records.forEach((r) => (map[r.id] = nanoid()));
   return map;
@@ -123,9 +123,12 @@ async function getAnnotationsToCopy(baseMapId, scopeId) {
 
 const remapId = (map, id) => (id && map[id]) || id;
 
-function copyAnnotation(
+// `templateIdMap`: only when the templates are copied along (base map
+// favorites, Features/baseMapFavorites) — it covers the component refs; the
+// caller retargets listing / template / scope ids itself.
+export function copyAnnotation(
   a,
-  { newBaseMapId, annotationIdMap, pointIdMap, layerIdMap }
+  { newBaseMapId, annotationIdMap, pointIdMap, layerIdMap, templateIdMap = {} }
 ) {
   const copy = {
     ...prepareCopy(a),
@@ -138,7 +141,7 @@ function copyAnnotation(
 
   Object.assign(
     copy,
-    remapComponentAnnotationRefs(a, { templateIdMap: {}, annotationIdMap })
+    remapComponentAnnotationRefs(a, { templateIdMap, annotationIdMap })
   );
   remapPointIds(copy, pointIdMap);
   remapAnnotationIds(copy, annotationIdMap);
