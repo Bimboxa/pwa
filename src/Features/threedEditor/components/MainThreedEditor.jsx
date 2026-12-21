@@ -32,6 +32,7 @@ import useEditorGrid from "Features/editorGrid/hooks/useEditorGrid";
 import useScaleFigure from "Features/scaleFigure/hooks/useScaleFigure";
 import PopperScaleFigure from "Features/scaleFigure/components/PopperScaleFigure";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
+import PopperEditBaseMap from "Features/baseMaps/components/PopperEditBaseMap";
 import ReferencePointPlacementOverlayThreed from "Features/referencePoints/components/ReferencePointPlacementOverlayThreed";
 import BaseMapPointHeightOverlayThreed from "Features/baseMapPointHeight/components/BaseMapPointHeightOverlayThreed";
 import useSyncReferencePointsThreed from "Features/referencePoints/hooks/useSyncReferencePointsThreed";
@@ -4298,6 +4299,7 @@ export default function MainThreedEditor() {
           <PopperEditAnnotation viewerKey="THREED" />
           <PopperScaleFigure />
           <PopperReferencePoint viewerKey="THREED" />
+          <PopperEditBaseMap viewerKey="THREED" />
           <ThreedPopperEditAnnotations />
           <PopperEditMesh3d viewerKey="THREED" />
           <PopperEditMeshes3d viewerKey="THREED" />

@@ -124,6 +124,7 @@ import LayerReferencePoints2d from "Features/referencePoints/components/LayerRef
 import LayerAnnotationLocalFrames2d from "Features/plugins/components/LayerAnnotationLocalFrames2d";
 import LayerValueMaps2d from "Features/valueMaps/components/LayerValueMaps2d";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
+import PopperEditBaseMap from "Features/baseMaps/components/PopperEditBaseMap";
 import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
 import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
 import { REFERENCE_POINT_DRAWING_MODE } from "Features/referencePoints/constants/referencePoints";
@@ -3987,6 +3988,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
           <PortalEditorFloatingPanels>
             <PopperEditAnnotation viewerKey={forViewerKey} />
             <PopperReferencePoint viewerKey={forViewerKey} />
+            <PopperEditBaseMap viewerKey={forViewerKey} />
             <PopperBaseMapTraceSegment
               traces={baseMapTraces}
               viewerKey={forViewerKey}
