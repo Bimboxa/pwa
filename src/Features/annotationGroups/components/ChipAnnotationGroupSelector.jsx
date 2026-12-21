@@ -10,7 +10,8 @@ import {
 } from "@mui/material";
 import Add from "@mui/icons-material/Add";
 import Check from "@mui/icons-material/Check";
-import FolderOutlined from "@mui/icons-material/FolderOutlined";
+
+import IconAnnotationGroup from "Features/icons/IconAnnotationGroup";
 
 import useAnnotationGroups from "../hooks/useAnnotationGroups";
 import useSetAnnotationsGroup from "../hooks/useSetAnnotationsGroup";
@@ -99,7 +100,7 @@ export default function ChipAnnotationGroupSelector({ annotations }) {
       <Chip
         size="small"
         variant="outlined"
-        icon={<FolderOutlined sx={{ fontSize: "14px !important" }} />}
+        icon={<IconAnnotationGroup sx={{ fontSize: "14px !important" }} />}
         label={chipLabel}
         title={tooltipS}
         onClick={handleOpen}

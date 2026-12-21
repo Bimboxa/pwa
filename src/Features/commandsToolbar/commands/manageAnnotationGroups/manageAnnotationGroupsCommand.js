@@ -1,4 +1,4 @@
-import FolderCopyOutlined from "@mui/icons-material/FolderCopyOutlined";
+import IconAnnotationGroup from "Features/icons/IconAnnotationGroup";
 
 import { setAnnotationGroupsDialog } from "../../commandsToolbarSlice";
 
@@ -10,7 +10,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Gérer les groupes",
-  Icon: FolderCopyOutlined,
+  Icon: IconAnnotationGroup,
   getState() {
     return { enabled: true };
   },
