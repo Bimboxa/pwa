@@ -52,7 +52,7 @@ export default function PanelPropertiesDrawing() {
       <BoxFlexVStretch sx={{ overflow: "auto", gap: 1, p: 1 }}>
         <SectionModuleDescription moduleKey="MAP" />
 
-        <SectionBaseMapOverview returnFromViewer="MAP" />
+        <SectionBaseMapOverview />
 
         <SectionDrawingListings />
 

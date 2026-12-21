@@ -286,13 +286,19 @@ export default function PanelSelectionProperties() {
     // fallbacks, which would map it to the base map panel.
     type = "BASE_MAP_VERSION";
   } else if (
-    (isMapViewer || isThreedViewer || isBaseMapsViewer || isScopeViewer) &&
+    (isMapViewer ||
+      isThreedViewer ||
+      isBaseMapsViewer ||
+      isScopeViewer ||
+      getModuleRootPanelType(selectedViewerKey) === "MODULE_DEFAULT") &&
     selectedItem?.type === "BASE_MAP"
   ) {
     // 3D viewer: clicking a baseMap plane selects it as a BASE_MAP item
     // (MainThreedEditor.handleClick) — show the same panel as the 2D editor.
-    // BASE_MAPS module: a base map picked in the left tree, or through the
-    // "Voir le détail" of a module panel.
+    // BASE_MAPS module: a base map picked in the left tree. Every module
+    // with a "Fond de plan" card (Dessin, scope, generic module panel): its
+    // "Voir le détail" selects the base map in place, without leaving the
+    // module.
     type = "BASE_MAP";
   } else if (isBaseMapsViewer && selectedItem?.type === "LISTING") {
     // A baseMap group is selected in the left tree. Without this branch, the
