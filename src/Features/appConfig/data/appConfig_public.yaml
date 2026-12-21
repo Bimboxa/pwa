@@ -69,14 +69,20 @@ strings:
     typeLabels:
       PROJECT: "Projet"
     # Dashboard: warning shown at the top of the "create project" dialog
-    # (e.g. « prefer creating from an existing chantier / opportunité »);
+    # (e.g. « prefer creating from an existing référentiel entity »);
     # absent = no warning section.
     # createWarning: ""
     # Dashboard: warning band of an installed project not linked to the
     # référentiel (orgs with features.masterProjects only); absent =
     # component defaults.
-    # linkToReferentielHint: "Relier le projet à une opportunité / chantier"
+    # linkToReferentielHint: "Relier le projet au référentiel"
     # linkToReferentielButton: "Relier"
+    # Dashboard: project « … » menu entries and link dialog (title, search
+    # placeholder); absent = component defaults.
+    # linkToReferentielMenu: "Relier au référentiel"
+    # changeReferentielMenu: "Changer de référence"
+    # linkToReferentielTitle: "Relier au référentiel"
+    # linkToReferentielSearch: "Rechercher dans le référentiel"
 
   scope:
     dashboardTitle: "Dossiers"

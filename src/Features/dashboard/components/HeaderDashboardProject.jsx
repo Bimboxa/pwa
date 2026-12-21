@@ -25,6 +25,7 @@ import {
   FolderZip,
 } from "@mui/icons-material";
 
+import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useIsMobile from "Features/layout/hooks/useIsMobile";
 
 import ChipProjectType from "./ChipProjectType";
@@ -42,6 +43,7 @@ export default function HeaderDashboardProject({
 }) {
   // data
 
+  const appConfig = useAppConfig();
   const isMobile = useIsMobile();
 
   // state
@@ -50,8 +52,12 @@ export default function HeaderDashboardProject({
 
   // strings
 
-  const linkS = "Relier à un chantier / opportunité";
-  const changeS = "Changer de chantier / opportunité";
+  // org wording of the référentiel entities lives in the app config
+  const projectStrings = appConfig?.strings?.project;
+  const linkS =
+    projectStrings?.linkToReferentielMenu ?? "Relier au référentiel";
+  const changeS =
+    projectStrings?.changeReferentielMenu ?? "Changer de référence";
   const detachS = "Détacher du référentiel";
   const renameS = "Renommer / changer le numéro";
   const downloadProjectDataS = "Télécharger les données du projet";

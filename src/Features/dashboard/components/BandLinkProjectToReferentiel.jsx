@@ -5,8 +5,9 @@ import { alpha } from "@mui/material/styles";
 import { WarningAmberRounded, AddLink } from "@mui/icons-material";
 
 // Thin warning band under the header of an installed project that is not
-// linked to the référentiel (chantier / opportunité): nudges the user to link
-// it, the button opening the same dialog as the « … » menu entry.
+// linked to the référentiel: nudges the user to link it, the button opening
+// the same dialog as the « … » menu entry. Org wording (e.g. the référentiel
+// entity names) comes from appConfig.strings.project.
 export default function BandLinkProjectToReferentiel({ onLink }) {
   // data
 
@@ -16,7 +17,7 @@ export default function BandLinkProjectToReferentiel({ onLink }) {
 
   const hintS =
     appConfig?.strings?.project?.linkToReferentielHint ??
-    "Relier le projet à une opportunité / chantier";
+    "Relier le projet au référentiel";
   const linkS =
     appConfig?.strings?.project?.linkToReferentielButton ?? "Relier";
 

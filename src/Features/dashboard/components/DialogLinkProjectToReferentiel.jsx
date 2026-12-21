@@ -24,8 +24,7 @@ import ChipProjectType from "./ChipProjectType";
 
 import { PILL_SEARCH_SX, SEGMENT_TOGGLE_SX } from "../utils/dashboardStyles";
 
-// Dialog to link a local project to a référentiel entity (chantier /
-// opportunité), single view: search by num / name, click the reference
+// Dialog to link a local project to a référentiel entity, single view: search by num / name, click the reference
 // to select it (highlighted), then confirm with the "Relier" button —
 // which spins while the backend processes the link.
 
@@ -44,7 +43,7 @@ export default function DialogLinkProjectToReferentiel({
   // state
 
   const [searchText, setSearchText] = useState("");
-  const [typeFilter, setTypeFilter] = useState(null); // CHANTIER | OPPORTUNITE | null
+  const [typeFilter, setTypeFilter] = useState(null); // project type key | null
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState(null);
@@ -56,8 +55,12 @@ export default function DialogLinkProjectToReferentiel({
 
   // strings
 
-  const titleS = "Relier à un chantier / opportunité";
-  const searchS = "Rechercher un chantier / opportunité";
+  // org wording of the référentiel entities lives in the app config
+  const projectStrings = appConfig?.strings?.project;
+  const titleS =
+    projectStrings?.linkToReferentielTitle ?? "Relier au référentiel";
+  const searchS =
+    projectStrings?.linkToReferentielSearch ?? "Rechercher dans le référentiel";
   const scopesS = appConfig?.strings?.scope?.namePlural ?? "plans de repérage";
   const confirmS = "Relier";
 

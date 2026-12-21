@@ -123,7 +123,7 @@ export default function PanelDashboardProjectDetail({ item }) {
   const count = rows.length;
 
   // nudge band: installed project with no référentiel entity — same rules as
-  // the « Relier à un chantier / opportunité » entry of the header menu
+  // the « link to référentiel » entry of the header menu
   const showLinkBand = Boolean(
     hasReferentiel && item?.isLocal && item?.projectId && !item?.idMaster
   );
