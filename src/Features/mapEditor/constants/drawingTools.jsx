@@ -66,6 +66,7 @@ import IconOpeningStripSegment from "Features/icons/IconOpeningStripSegment";
 
 import {
   getTemplatelessToolsForShape,
+  getTemplatelessToolsOrder,
   getToolsForShape,
 } from "Features/annotations/constants/drawingShapeConfig";
 import {
@@ -849,11 +850,15 @@ export function getDrawingToolsByShape(
   const keys = templateless
     ? getTemplatelessToolsForShape(drawingShape)
     : getToolsForShape(drawingShape);
+  // A shape declaring its templateless tools also orders them (the first
+  // one is the default tool of the « Dessin » draft).
+  const order = templateless ? getTemplatelessToolsOrder(drawingShape) : null;
+  const shapeTools = DRAWING_TOOLS.filter((tool) => keys.includes(tool.key));
+  if (order) {
+    shapeTools.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  }
   return filterShapeToolsForEditor(
-    filterDrawingToolsForEditor(
-      DRAWING_TOOLS.filter((tool) => keys.includes(tool.key)),
-      { editor, templateless }
-    ),
+    filterDrawingToolsForEditor(shapeTools, { editor, templateless }),
     drawingShape,
     editor
   );

@@ -355,6 +355,12 @@ const mapEditorInitialState = {
   rectYBuffer: "",
   rectCurrentAxis: null, // 'x' | 'y' | null
   rectHasFirstPoint: false,
+  // RECTANGLE annotation placed with the 1-click tool: the point of the
+  // rectangle held by the cursor (key of RECTANGLE_PLACEMENT_ANCHORS, cycled
+  // with A — kept between placements) and its quarter turn (Lx / Ly swapped
+  // in the placement frame, R — reset when the armed template changes).
+  rectPlacementAnchor: "CENTER",
+  rectPlacementQuarterTurned: false,
   // Letters shown for the two sides (X buffer side, Y buffer side): in 3D the
   // user axis (gizmo frame) each side runs along, so the user types a
   // dimension with X / Y / Z. The 2D rectangle keeps X / Y.
@@ -1012,6 +1018,12 @@ export const mapEditorSlice = createSlice({
     cycleRectNormalAxis: (state) => {
       state.rectNormalAxis = nextNormalAxis(state.rectNormalAxis);
     },
+    setRectPlacementAnchor: (state, action) => {
+      state.rectPlacementAnchor = action.payload || "CENTER";
+    },
+    setRectPlacementQuarterTurned: (state, action) => {
+      state.rectPlacementQuarterTurned = Boolean(action.payload);
+    },
     clearRectDims: (state) => {
       state.rectXBuffer = "";
       state.rectYBuffer = "";
@@ -1473,6 +1485,8 @@ export const {
   setRectNormalAxis,
   cycleRectNormalAxis,
   clearRectDims,
+  setRectPlacementAnchor,
+  setRectPlacementQuarterTurned,
 
   // typed thickness / height entry (E / H)
   setMetricInputField,

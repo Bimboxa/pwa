@@ -5,7 +5,7 @@ import {
   useMemo,
   useCallback,
 } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector, useDispatch, useStore } from "react-redux";
 
 import { nanoid } from "@reduxjs/toolkit";
 
@@ -16,6 +16,10 @@ import {
   setImageScaleDraft,
 } from "../mapEditorSlice";
 import { setEnabledDrawingMode, setChatRepairZone } from "../mapEditorSlice";
+import {
+  clearRectDims,
+  setRectPlacementQuarterTurned,
+} from "../mapEditorSlice";
 import {
   setTempAnnotations,
   triggerAnnotationsUpdate,
@@ -267,7 +271,10 @@ import {
   getRectangleFromTwoPoints,
   getRectanglePlacementRotation,
   getRectangleRawPoints,
+  getRectangleOneClickSizePx,
+  getRectangleFromOneClick,
 } from "Features/rectangles/utils/rectanglePlacement";
+import parseRectBuffer from "Features/mapEditor/utils/parseRectBuffer";
 import useCommitBlockInstance from "Features/blocks/hooks/useCommitBlockInstance";
 import BlockDefinitionsDefs from "Features/blocks/components/BlockDefinitionsDefs";
 import getObject3DAnnotationRectanglePointsFromOnePoint from "Features/object3D/utils/getObject3DAnnotationRectanglePointsFromOnePoint";
@@ -337,6 +344,7 @@ const EMPTY_ANNOTATIONS = [];
 
 export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const dispatch = useDispatch();
+  const store = useStore();
   const track = (label, value) => _track(`${forViewerKey}:${label}`, value);
 
   // hotkeys — switch drawing tool via keyboard (Tab / R / L / C / G)
@@ -715,7 +723,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     type === "RECTANGLE" ? newAnnotation?.annotationTemplateId : null;
   useEffect(() => {
     rectanglePlacementRotationRef.current = 0;
-  }, [rectangleTemplateId]);
+    // 1-click tool: typed X / Y and quarter turn belong to the template too
+    // (the anchor held by the cursor is kept).
+    dispatch(setRectPlacementQuarterTurned(false));
+    dispatch(clearRectDims());
+  }, [rectangleTemplateId, dispatch]);
 
   // annotations
 
@@ -1517,13 +1529,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       commitBlockInstance({ newAnnotation, baseMap, pointPx: rawPoints[0] });
       return;
     }
-    // RECTANGLE in one click: the template dimensions centred on the click,
-    // at the placement rotation.
+    // RECTANGLE in one click: the typed / template dimensions, held by the
+    // placement anchor under the click, at the placement rotation.
     if (rawPoints.length === 1 && type === "RECTANGLE") {
-      const sizePx = getRectangleSizeInPx({
-        size: newAnnotation.size,
-        sizeUnit: newAnnotation.sizeUnit,
+      // same inputs as the DrawingLayer ghost: typed X / Y, anchor held by
+      // the cursor, quarter turn
+      const mapEditorState = store.getState().mapEditor;
+      const sizePx = getRectangleOneClickSizePx({
+        newAnnotation,
         meterByPx: baseMap?.getMeterByPx?.(),
+        metrics: {
+          rectX: parseRectBuffer(mapEditorState.rectXBuffer),
+          rectY: parseRectBuffer(mapEditorState.rectYBuffer),
+        },
       });
       if (sizePx.width === null || sizePx.height === null) {
         dispatch(
@@ -1535,19 +1553,23 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         );
         return;
       }
-      rawPoints = getRectangleRawPoints({
-        center: rawPoints[0],
-        width: sizePx.width,
-        height: sizePx.height,
+      const rectangle = getRectangleFromOneClick({
+        cursor: rawPoints[0],
+        widthPx: sizePx.width,
+        heightPx: sizePx.height,
+        frameRotation: getRectanglePlacementRotation(
+          orthoSnapAngleOffset,
+          rectanglePlacementRotationRef.current
+        ),
+        anchorKey: mapEditorState.rectPlacementAnchor,
+        quarterTurned: mapEditorState.rectPlacementQuarterTurned,
       });
+      rawPoints = getRectangleRawPoints(rectangle);
 
       options = {
         ...(options ?? {}),
         drawRectangle: true,
-        rotation: getRectanglePlacementRotation(
-          orthoSnapAngleOffset,
-          rectanglePlacementRotationRef.current
-        ),
+        rotation: rectangle.rotation,
       };
     }
 
