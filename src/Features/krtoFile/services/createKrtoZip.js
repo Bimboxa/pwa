@@ -82,6 +82,9 @@ export default async function createKrtoZip(scopeId, options) {
         // Reference points (Features/referencePoints): the scope's named
         // landmarks, in absolute world coordinates.
         "referencePoints",
+        // Annotation groups (Features/annotationGroups): the scope's groups
+        // (annotation.annotationGroupId points at them).
+        "annotationGroups",
     ]);
 
     // Tables avec listingId (sans projectId)

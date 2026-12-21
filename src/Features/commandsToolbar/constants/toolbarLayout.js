@@ -287,6 +287,13 @@ const DEFAULT_SECTIONS = [
       "ASSIGN_BUSINESS_OBJECT",
     ],
   },
+  // annotation groups of the scope (Features/annotationGroups): create a
+  // group (the selected annotations can join it), manage the sorted list
+  {
+    key: "GROUPS",
+    label: "Groupes",
+    entries: ["ADD_ANNOTATION_GROUP", "MANAGE_ANNOTATION_GROUPS"],
+  },
   // move / rotate one annotation + view toggles of the 2D editor
   {
     key: "MOVE_VIEW",

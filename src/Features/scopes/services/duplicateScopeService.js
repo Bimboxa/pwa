@@ -131,6 +131,10 @@ export default async function duplicateScopeService({
     await db.referencePoints.where("scopeId").equals(scope.id).toArray()
   ).filter(notDeleted);
 
+  const sourceAnnotationGroups = (
+    await db.annotationGroups.where("scopeId").equals(scope.id).toArray()
+  ).filter(notDeleted);
+
   const [
     sourceTemplates,
     sourceAnnotationsAll,
@@ -421,6 +425,14 @@ export default async function duplicateScopeService({
     id: referencePointIdMap[p.id],
     scopeId: newScopeId,
   }));
+  // Annotation groups (Features/annotationGroups): the copies keep their
+  // order (orderIndex) and their annotations follow them.
+  const annotationGroupIdMap = buildIdMap(sourceAnnotationGroups);
+  const newAnnotationGroups = sourceAnnotationGroups.map((g) => ({
+    ...prepareCopy(g, createdBy),
+    id: annotationGroupIdMap[g.id],
+    scopeId: newScopeId,
+  }));
   // BLOCK templates follow the copy of their block.
   newTemplates.forEach((t) => {
     if (t.blockId) t.blockId = blockIdMap[t.blockId] ?? t.blockId;
@@ -442,6 +454,9 @@ export default async function duplicateScopeService({
       // dangling / unchecked layer falls back to "Calque 0"
       layerId: a.layerId ? (layerIdMap[a.layerId] ?? null) : null,
     };
+    if (a.annotationGroupId)
+      newAnn.annotationGroupId =
+        annotationGroupIdMap[a.annotationGroupId] ?? null;
     if (a.blockId) newAnn.blockId = blockIdMap[a.blockId] ?? null;
     if (a.instanceOfBlockId)
       newAnn.instanceOfBlockId =
@@ -598,6 +613,7 @@ export default async function duplicateScopeService({
           db.meshPaints,
           db.blocks,
           db.referencePoints,
+          db.annotationGroups,
           db.baseMapViews,
           db.dimensions3d,
           db.scopeConfigs,
@@ -639,6 +655,8 @@ export default async function duplicateScopeService({
           if (newBlocks.length > 0) await db.blocks.bulkAdd(newBlocks);
           if (newReferencePoints.length > 0)
             await db.referencePoints.bulkAdd(newReferencePoints);
+          if (newAnnotationGroups.length > 0)
+            await db.annotationGroups.bulkAdd(newAnnotationGroups);
           if (newBaseMapViews.length > 0)
             await db.baseMapViews.bulkAdd(newBaseMapViews);
           if (newDimensions3d.length > 0)

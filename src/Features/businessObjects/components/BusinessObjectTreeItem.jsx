@@ -47,6 +47,7 @@ import ChipBusinessObjectState from "./ChipBusinessObjectState";
 import selectSelectedBusinessObjectId from "../utils/selectSelectedBusinessObjectId";
 import getBusinessObjectQtyLabel from "../utils/getBusinessObjectQtyLabel";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
+import getBusinessObjectGroupQtyRows from "../utils/getBusinessObjectGroupQtyRows";
 import getBusinessObjectQtyGap from "../utils/getBusinessObjectQtyGap";
 import { getBusinessObjectUnitText } from "../utils/getBusinessObjectQtyKind";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
@@ -116,6 +117,11 @@ export default function BusinessObjectTreeItem({
   card,
   displayMeta,
   qties,
+  // "Décomposer par groupe" (businessObject.splitByGroup): the object's
+  // quantities per annotation group ({[groupKey]: qties}) and the scope's
+  // groups, sorted — one greyed italic row per group under the object's row
+  groupQties,
+  annotationGroups,
   linkedAnnotations,
   paintedParts,
   soloAnnotations,
@@ -260,6 +266,16 @@ export default function BusinessObjectTreeItem({
           qties
         )
       : null;
+  const groupRows =
+    hasQuantities && groupQties && !isTitle
+      ? getBusinessObjectGroupQtyRows({
+          unit: hasHoursBudget
+            ? getHoursRatioUnit(businessObject)
+            : businessObject.unit,
+          qtiesByGroupKey: groupQties,
+          annotationGroups,
+        })
+      : [];
   const ratioLabel = hasHoursBudget ? formatHoursRatio(businessObject) : null;
   const hoursLabel =
     hasHoursBudget && hoursBudget > 0
@@ -864,6 +880,43 @@ export default function BusinessObjectTreeItem({
         {!actionsOverQty && actions}
         {drill}
       </ListItemButton>
+      {/* "Décomposer par groupe": the quantity of each annotation group,
+          italic light grey rows aligned on the label / quantity columns */}
+      {groupRows.map((row) => (
+        <Box
+          key={row.key || "none"}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            pl: showCodes ? 1.5 : indent ? 2 + depth * 2 : 2,
+            pr: 1.5,
+            minHeight: 22,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            bgcolor: OBJECT_BGCOLOR,
+            fontStyle: "italic",
+            color: "text.disabled",
+          }}
+        >
+          <Box sx={{ width: slotWidth, mr: 1, flexShrink: 0 }} />
+          <Typography
+            variant="caption"
+            color="inherit"
+            noWrap
+            sx={{ flex: 1, minWidth: 0 }}
+          >
+            {row.name}
+          </Typography>
+          <Typography
+            variant="caption"
+            color="inherit"
+            noWrap
+            sx={{ ml: 1, flexShrink: 0, fontFamily: "monospace" }}
+          >
+            {row.label}
+          </Typography>
+        </Box>
+      ))}
       {showRowMenu && (
         <MenuActionsBusinessObject
           anchorEl={menuAnchor}

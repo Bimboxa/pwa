@@ -47,6 +47,10 @@ const initialState = {
   // « Nouvel objet » (CREATE_BUSINESS_OBJECT, business-objects modules):
   // creation dialog open (DialogCreateBusinessObjectFromCommand).
   createBusinessObjectDialogOpen: false,
+  // « Ajouter un groupe » / « Gérer les groupes » (ADD_ANNOTATION_GROUP,
+  // MANAGE_ANNOTATION_GROUPS): the dialog open, "CREATE" | "MANAGE" | null
+  // (DialogsAnnotationGroupsFromCommand, mounted by the toolbar).
+  annotationGroupsDialog: null,
 };
 
 function uniqueKeys(keys) {
@@ -118,6 +122,11 @@ const commandsToolbarSlice = createSlice({
     setCreateBusinessObjectDialogOpen: (state, action) => {
       state.createBusinessObjectDialogOpen = Boolean(action.payload);
     },
+    setAnnotationGroupsDialog: (state, action) => {
+      const dialog = action.payload;
+      state.annotationGroupsDialog =
+        dialog === "CREATE" || dialog === "MANAGE" ? dialog : null;
+    },
   },
 });
 
@@ -132,6 +141,7 @@ export const {
   setCommandsDialogOpen,
   setCreateAnnotationTemplateDialogOpen,
   setCreateBusinessObjectDialogOpen,
+  setAnnotationGroupsDialog,
 } = commandsToolbarSlice.actions;
 
 export const selectCommandsToolbarDock = (s) => s.commandsToolbar.dock;
@@ -153,5 +163,7 @@ export const selectCreateAnnotationTemplateDialogSource = (s) =>
   s.commandsToolbar.createAnnotationTemplateDialogSource;
 export const selectCreateBusinessObjectDialogOpen = (s) =>
   s.commandsToolbar.createBusinessObjectDialogOpen;
+export const selectAnnotationGroupsDialog = (s) =>
+  s.commandsToolbar.annotationGroupsDialog;
 
 export default commandsToolbarSlice.reducer;

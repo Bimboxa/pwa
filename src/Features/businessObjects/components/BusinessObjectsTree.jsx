@@ -42,6 +42,7 @@ import useBusinessObjects from "../hooks/useBusinessObjects";
 import useMoveBusinessObject from "../hooks/useMoveBusinessObject";
 import useReorderBusinessObjects from "../hooks/useReorderBusinessObjects";
 import useBusinessObjectQties from "../hooks/useBusinessObjectQties";
+import useAnnotationGroups from "Features/annotationGroups/hooks/useAnnotationGroups";
 import useBusinessObjectsListCard from "../hooks/useBusinessObjectsListCard";
 import useRelsBusinessObjectResource from "../hooks/useRelsBusinessObjectResource";
 import sortDocumentRels from "../utils/sortDocumentRels";
@@ -170,6 +171,10 @@ export default function BusinessObjectsTree({
     [stateModels]
   );
 
+  // annotation groups of the scope: breakdown rows of the objects flagged
+  // splitByGroup ("Décomposer par groupe")
+  const annotationGroups = useAnnotationGroups();
+
   const {
     qtiesByObjectId,
     annotationsByObjectId,
@@ -177,6 +182,7 @@ export default function BusinessObjectsTree({
     mainAnnotationsByObjectId,
     partHostsByObjectId,
     paintedPartsByObjectId,
+    qtiesByGroupKeyByObjectId,
   } = useBusinessObjectQties({
     listingId: listing.id,
     filterByDisplayedBaseMaps,
@@ -749,6 +755,12 @@ export default function BusinessObjectsTree({
                   }
                   displayMeta={displayMetaById[businessObject.id]}
                   qties={qtiesByObjectId[businessObject.id]}
+                  groupQties={
+                    businessObject.splitByGroup
+                      ? qtiesByGroupKeyByObjectId?.[businessObject.id]
+                      : null
+                  }
+                  annotationGroups={annotationGroups}
                   linkedAnnotations={annotationsByObjectId[businessObject.id]}
                   paintedParts={paintedPartsByObjectId?.[businessObject.id]}
                   soloAnnotations={soloAnnotationsByObjectId[businessObject.id]}

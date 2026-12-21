@@ -7,6 +7,7 @@ import useRelsBusinessObjectAnnotation from "./useRelsBusinessObjectAnnotation";
 import useBusinessObjects from "./useBusinessObjects";
 import useBusinessObjectPartLinks from "./useBusinessObjectPartLinks";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
+import useAnnotationGroups from "Features/annotationGroups/hooks/useAnnotationGroups";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
@@ -21,7 +22,9 @@ import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 // The objects are loaded for their custom quantity formulas per annotation
 // template (businessObject.qtyFormulas).
 // Returns {qtiesByObjectId: {count, length, surface}, annotationsByObjectId,
-// mainRelsByObjectId, mainAnnotationsByObjectId, paintedPartsByObjectId} —
+// mainRelsByObjectId, mainAnnotationsByObjectId, paintedPartsByObjectId,
+// qtiesByGroupKeyByObjectId (objects flagged splitByGroup: their quantities
+// per annotation group — Features/annotationGroups)} —
 // mainRels / mainAnnotations hold the object's MAIN annotations (rels flagged
 // isMain, one per base map), paintedPartsByObjectId the parts painted with
 // the templates linked to the object as a whole.
@@ -77,6 +80,10 @@ export default function useBusinessObjectQties({
     filterBySelectedScope: true,
   });
 
+  // groups of the scope ("Décomposer par groupe" breakdown of the objects
+  // flagged splitByGroup — qtiesByGroupKeyByObjectId)
+  const annotationGroups = useAnnotationGroups({ enabled });
+
   // main
 
   return useMemo(() => {
@@ -86,6 +93,7 @@ export default function useBusinessObjectQties({
       businessObjects,
       partLinks,
       paintedParts,
+      annotationGroups,
     });
     if (!filterByDisplayedBaseMaps && !filterByBaseMapIds) return scopeQties;
     const baseMapIdSet = new Set(filterByBaseMapIds ?? displayedBaseMapIds);
@@ -100,6 +108,7 @@ export default function useBusinessObjectQties({
       paintedParts: paintedParts.filter(
         (part) => part.baseMapId && baseMapIdSet.has(part.baseMapId)
       ),
+      annotationGroups,
     });
     return {
       ...baseMapQties,
@@ -112,6 +121,7 @@ export default function useBusinessObjectQties({
     businessObjects,
     partLinks,
     paintedParts,
+    annotationGroups,
     filterByDisplayedBaseMaps,
     filterByBaseMapIds,
     displayedBaseMapIds,

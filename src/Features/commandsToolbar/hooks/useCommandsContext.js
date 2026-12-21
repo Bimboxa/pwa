@@ -52,7 +52,7 @@ export const SELECTION_LOADING_REASON = "Chargement des annotations…";
 
 // Selected annotation ids, in selection order (labels resolve to their
 // annotation, like useSelectedAnnotation).
-function getSelectedAnnotationIds(selectedItems) {
+export function getSelectedAnnotationIds(selectedItems) {
   const ids = [];
   selectedItems.forEach((item) => {
     let id = null;

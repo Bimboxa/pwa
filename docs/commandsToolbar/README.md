@@ -661,6 +661,41 @@ boolean of « Soustraire définitivement », no cutter annotation, no relation,
 one undo step — and the tool stays armed. Details:
 `src/Features/threedRectOpening/README.md`.
 
+### « Ajouter un groupe » / « Gérer les groupes » (`ADD_ANNOTATION_GROUP`, `MANAGE_ANNOTATION_GROUPS`)
+
+Section « Groupes » of the default layout (`Features/annotationGroups`). A
+group is a named row of the **scope** (`db.annotationGroups`:
+`{id, projectId, scopeId, name, orderIndex}`, Dexie v51), sorted by a
+fractional index (`orderIndex`, `sortAnnotationGroups` — char-code compare,
+never `localeCompare`). An annotation belongs to at most one group
+(`annotation.annotationGroupId`, not indexed); an id pointing at a deleted
+group reads as « no group » (`getAnnotationGroupKey`), so deleting a group
+rewrites no annotation. The rows ship in the Krto zip, the project export
+and the scope duplication.
+
+- « Ajouter un groupe » (`usesSelection: true`) opens
+  `DialogCreateAnnotationGroup`: a name, and — with annotations selected — a
+  ticked checkbox moving them into the new group (one transaction).
+- « Gérer les groupes » opens `DialogManageAnnotationGroups`: drag to reorder
+  (only the moved row is written, `useReorderAnnotationGroups`), rename in
+  place, delete in two clicks, add at the end. Read only in a read-only scope.
+- Both dialogs are mounted once by the toolbar
+  (`DialogsAnnotationGroupsFromCommand`) and opened through the slice
+  (`commandsToolbar.annotationGroupsDialog`: `"CREATE" | "MANAGE" | null`).
+- `ToolbarEditAnnotation(s)` carry `ChipAnnotationGroupSelector` next to the
+  layer chip: the group of the selection, a menu to move it into another
+  group / out of any group / into a group created on the spot.
+
+Business objects: `businessObject.splitByGroup` (« Décomposer par groupe »
+switch of the « Quantités » tab) makes `computeBusinessObjectQties` (given
+`annotationGroups`) also return `qtiesByGroupKeyByObjectId` — the same rollup
+per group of the feeding annotations, parts and painted parts going to the
+group of their host. `getBusinessObjectGroupQtyRows` turns it into rows (the
+groups' order, then « Sans groupe »), shown in italic light grey under the
+object's row in the tree (`BusinessObjectTreeItem`) and under the switch. A
+constant formula (hand-entered quantity of a template) counts once in each
+group holding annotations of that template.
+
 ## Command contract
 
 `commands/<name>/<name>Command.js` — pure metadata, no hook:

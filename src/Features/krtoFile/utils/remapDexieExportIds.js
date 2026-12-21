@@ -55,6 +55,8 @@ export default function remapDexieExportIds(jsonData, opts) {
     listingId: "listings",
     annotationTemplateId: "annotationTemplates",
     layerId: "layers",
+    // Annotation -> its group (Features/annotationGroups).
+    annotationGroupId: "annotationGroups",
     mapId: "maps",
     portfolioPageId: "portfolioPages",
     zoningId: "listings", // zonings is keyed by listingId

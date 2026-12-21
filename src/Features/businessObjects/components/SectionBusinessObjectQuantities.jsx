@@ -7,7 +7,7 @@ import {
 } from "../businessObjectsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 
-import { Box, InputBase, Typography } from "@mui/material";
+import { Box, InputBase, Switch, Typography } from "@mui/material";
 
 import db from "App/db/db";
 
@@ -16,6 +16,7 @@ import useLinkAnnotationsToBusinessObject from "../hooks/useLinkAnnotationsToBus
 import useLinkTemplatesToBusinessObject from "../hooks/useLinkTemplatesToBusinessObject";
 import useBusinessObjectPartLinks from "../hooks/useBusinessObjectPartLinks";
 import usePaintedPartsQties from "Features/meshPaint/hooks/usePaintedPartsQties";
+import useAnnotationGroups from "Features/annotationGroups/hooks/useAnnotationGroups";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import CardBusinessObjectTemplateQty from "./CardBusinessObjectTemplateQty";
@@ -26,6 +27,7 @@ import SectionBusinessObjectPartLinks from "./SectionBusinessObjectPartLinks";
 import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 import getBusinessObjectQtiesByTemplate from "../utils/getBusinessObjectQtiesByTemplate";
 import getBusinessObjectQtyValue from "../utils/getBusinessObjectQtyValue";
+import getBusinessObjectGroupQtyRows from "../utils/getBusinessObjectGroupQtyRows";
 import getBusinessObjectQtyGap from "../utils/getBusinessObjectQtyGap";
 import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
@@ -63,6 +65,10 @@ function getRefQtyText(refQty) {
 // A template linked as a whole also brings the faces / edges painted with it
 // (usePaintedPartsQties, businessObjectTemplatePaintedParts): counted in its
 // card and in the computed quantity.
+// "Décomposer par groupe" (switch under the summary,
+// businessObject.splitByGroup): the computed quantity is broken down per
+// annotation group (Features/annotationGroups) — rows listed under the
+// switch, and under the object's row in the tree.
 // The cards cover every annotation feeding the object, the MAIN ones
 // ("Localisation") included — the rollup counts both. The "Configuration par
 // tag" card lives in the "Infos" tab.
@@ -96,6 +102,8 @@ export default function SectionBusinessObjectQuantities({
   const noFaceS = "Aucune face liée";
   const edgesS = "Arêtes liées";
   const noEdgeS = "Aucune arête liée";
+  const splitByGroupS = "Décomposer par groupe";
+  const noGroupRowS = "Aucune annotation liée à répartir";
 
   // data
 
@@ -115,6 +123,10 @@ export default function SectionBusinessObjectQuantities({
     keepHiddenTemplates: true,
     filterBySelectedScope: true,
   });
+
+  // annotation groups of the scope ("Décomposer par groupe")
+  const splitByGroup = Boolean(businessObject?.splitByGroup);
+  const annotationGroups = useAnnotationGroups({ enabled: splitByGroup });
 
   // state — reference quantity text ("" = none), committed on blur
 
@@ -213,17 +225,32 @@ export default function SectionBusinessObjectQuantities({
 
   // same rollup as the objects tree (useBusinessObjectQties): annotations
   // feeding the object + part links, precedence rule and formulas applied
-  const objectQties = useMemo(
-    () =>
+  const { objectQties, qtiesByGroupKey } = useMemo(() => {
+    const { qtiesByObjectId, qtiesByGroupKeyByObjectId } =
       computeBusinessObjectQties({
         rels: (linkedRows ?? []).map(({ rel }) => rel).filter(Boolean),
         annotations,
         businessObjects: [businessObject],
         partLinks,
         paintedParts,
-      }).qtiesByObjectId[businessObject.id] ?? null,
-    [linkedRows, annotations, businessObject, partLinks, paintedParts]
-  );
+        annotationGroups,
+      });
+    return {
+      objectQties: qtiesByObjectId[businessObject.id] ?? null,
+      qtiesByGroupKey: qtiesByGroupKeyByObjectId[businessObject.id] ?? null,
+    };
+  }, [
+    linkedRows,
+    annotations,
+    businessObject,
+    partLinks,
+    paintedParts,
+    annotationGroups,
+  ]);
+  // "Décomposer par groupe": one row per group feeding the object
+  const groupRows = splitByGroup
+    ? getBusinessObjectGroupQtyRows({ unit, qtiesByGroupKey, annotationGroups })
+    : [];
   const total = getBusinessObjectQtyValue(unit, objectQties ?? {});
 
   const refQty = businessObject.refQty;
@@ -410,6 +437,68 @@ export default function SectionBusinessObjectQuantities({
                 {value}
               </Typography>
             )}
+          </Box>
+        ))}
+        {/* "Décomposer par groupe": switch + the quantity of each group */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 1,
+            py: 0.25,
+          }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            {splitByGroupS}
+          </Typography>
+          <Switch
+            size="small"
+            checked={splitByGroup}
+            onChange={(e) =>
+              updateBusinessObject(businessObject.id, {
+                splitByGroup: e.target.checked,
+              })
+            }
+            inputProps={{ "aria-label": splitByGroupS }}
+          />
+        </Box>
+        {splitByGroup && groupRows.length === 0 && (
+          <Typography
+            variant="caption"
+            sx={{
+              display: "block",
+              fontStyle: "italic",
+              color: "text.disabled",
+            }}
+          >
+            {noGroupRowS}
+          </Typography>
+        )}
+        {groupRows.map((row) => (
+          <Box
+            key={row.key || "none"}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 1,
+              pl: 1.5,
+              py: 0.25,
+              fontStyle: "italic",
+              color: "text.disabled",
+            }}
+          >
+            <Typography variant="body2" color="inherit" noWrap>
+              {row.name}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="inherit"
+              sx={{ whiteSpace: "nowrap" }}
+            >
+              {row.label}
+            </Typography>
           </Box>
         ))}
       </WhiteSectionGeneric>

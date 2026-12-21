@@ -46,6 +46,8 @@ export default async function clearScopeDataService(scopeId) {
         await db.comments.where("scopeId").equals(scopeId).delete();
         // Reference points of this scope (Features/referencePoints).
         await db.referencePoints.where("scopeId").equals(scopeId).delete();
+        // Annotation groups of this scope (Features/annotationGroups).
+        await db.annotationGroups.where("scopeId").equals(scopeId).delete();
 
         // SCOPE-scoped resources (dropped in the panel with "Cette scope"):
         // their main file goes too unless another live resource shares it
