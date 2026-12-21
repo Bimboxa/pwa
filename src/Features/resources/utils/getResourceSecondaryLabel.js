@@ -5,6 +5,8 @@
 export default function getResourceSecondaryLabel(resource) {
   if (resource?.kind === "LOCAL_SCAN_3D")
     return "Scan 3D · fichier local au projet";
+  // photo kept as the source of a base map (« Photo » creation source)
+  if (resource?.kind === "PHOTO_SOURCE") return "Source de fond de plan";
   if (resource?.kind === "PDF_SOURCE") {
     const { pageCount } = resource.source ?? {};
     return pageCount

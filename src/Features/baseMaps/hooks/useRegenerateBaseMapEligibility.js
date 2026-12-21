@@ -14,7 +14,11 @@ export default function useRegenerateBaseMapEligibility(baseMap) {
   const { isReadOnly } = useReadOnlyScope();
   const baseMapId = baseMap?.id;
   const resourceId = baseMap?.createdFrom?.resourceId;
-  const show = Boolean(resourceId) && !baseMap?.isDetail;
+  // a photo kept as source (createdFrom.type "PHOTO") is not a PDF page
+  const show =
+    Boolean(resourceId) &&
+    !baseMap?.isDetail &&
+    baseMap?.createdFrom?.type !== "PHOTO";
 
   const state = useLiveQuery(async () => {
     if (!show || !baseMapId) return null;
@@ -31,7 +35,8 @@ export default function useRegenerateBaseMapEligibility(baseMap) {
     });
     if (!resource) {
       return {
-        reason: "PDF source absent : rechargez-le depuis le panneau Ressources.",
+        reason:
+          "PDF source absent : rechargez-le depuis le panneau Ressources.",
         resource: null,
       };
     }
@@ -40,7 +45,7 @@ export default function useRegenerateBaseMapEligibility(baseMap) {
 
   const reason = isReadOnly
     ? "Scope en lecture seule."
-    : state?.reason ?? (state ? null : "Vérification…");
+    : (state?.reason ?? (state ? null : "Vérification…"));
 
   return {
     show,

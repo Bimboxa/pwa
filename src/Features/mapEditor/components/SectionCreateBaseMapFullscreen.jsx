@@ -17,6 +17,7 @@ import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMap
 import useDefaultBaseMapsListingProps from "Features/baseMaps/hooks/useDefaultBaseMapsListingProps";
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
 import useOpenBaseMapCreatorFromResource from "Features/baseMapCreator/hooks/useOpenBaseMapCreatorFromResource";
+import useCreateResourcesFromFiles from "Features/resources/hooks/useCreateResourcesFromFiles";
 import useIsMobile from "Features/layout/hooks/useIsMobile";
 
 import {
@@ -45,6 +46,7 @@ import {
   IllustrationImage,
   IllustrationBlankPage,
   IllustrationCamera,
+  IllustrationPhoto,
   IllustrationImportFile,
   IllustrationOrthophoto,
   IllustrationReconstruction3d,
@@ -116,6 +118,11 @@ export default function SectionCreateBaseMapFullscreen({
   const photoTitleS = "Prendre une photo";
   const photoSubtitleS = "Plan papier, croquis ou vue du chantier";
   const photoActionS = "Appareil photo";
+  const photoGalleryS = "Photothèque";
+  const photoSourceTitleS = "Photo";
+  const photoSourceSubtitleS = "Redressement et mise à l'échelle";
+  const photoSourceErrorS =
+    "La photo d'origine n'a pas pu être ajoutée aux ressources.";
   const importTitleS = "Importer un fichier";
   const importActionS = "Parcourir";
   const filesS = "Fichiers";
@@ -158,6 +165,7 @@ export default function SectionCreateBaseMapFullscreen({
 
   const pdfInputRef = useRef();
   const imageInputRef = useRef();
+  const photoInputRef = useRef();
   const cameraInputRef = useRef();
   const importInputRef = useRef();
   const dxfInputRef = useRef();
@@ -170,6 +178,9 @@ export default function SectionCreateBaseMapFullscreen({
   // state
 
   const [imageFile, setImageFile] = useState(null);
+  // « Photo » source: rectification + scale chained in the dialog, the photo
+  // as shot kept in the resources
+  const [imageIsPhoto, setImageIsPhoto] = useState(false);
   const [dxfFile, setDxfFile] = useState(null);
   const [svgFile, setSvgFile] = useState(null);
   const [openBlank, setOpenBlank] = useState(false);
@@ -191,6 +202,7 @@ export default function SectionCreateBaseMapFullscreen({
     useDefaultBaseMapsListingProps().name ?? "Fonds de plan";
   const createBaseMapFromImage = useCreateBaseMapFromImage();
   const openBaseMapCreatorFromResource = useOpenBaseMapCreatorFromResource();
+  const createResourcesFromFiles = useCreateResourcesFromFiles();
   // « Ressources » of the Scène 3D card: only with a scan 3D resource
   const hasScanResources = useResources().some(isLocalScanResource);
 
@@ -282,7 +294,8 @@ export default function SectionCreateBaseMapFullscreen({
     return ok;
   }
 
-  function handleImageFile(file) {
+  function handleImageFile(file, { isPhoto = false } = {}) {
+    setImageIsPhoto(isPhoto);
     setImageFile(file);
   }
 
@@ -324,6 +337,43 @@ export default function SectionCreateBaseMapFullscreen({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (file) handleImageFile(file);
+  }
+
+  function handlePhotoInputChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) handleImageFile(file, { isPhoto: true });
+  }
+
+  // « Photo » source: the photo as shot becomes a project resource (like
+  // the PDF of a PDF base map), referenced by the base map's createdFrom.
+  // A failure (file too large…) must not block the base map creation.
+  async function createPhotoSource({ quad }) {
+    try {
+      const [resource] = await createResourcesFromFiles([imageFile], {
+        visibility: "PROJECT",
+        props: { kind: "PHOTO_SOURCE" },
+      });
+      if (!resource) return null;
+      return {
+        type: "PHOTO",
+        resourceId: resource.id,
+        photoFileName: resource.name,
+        quad,
+      };
+    } catch (error) {
+      console.error("[SectionCreateBaseMapFullscreen] photo source", error);
+      dispatch(
+        setToaster({
+          message:
+            error?.code === "FILE_TOO_LARGE"
+              ? error.message
+              : photoSourceErrorS,
+          severity: "warning",
+        })
+      );
+      return null;
+    }
   }
 
   function handleImportInputChange(e) {
@@ -422,13 +472,23 @@ export default function SectionCreateBaseMapFullscreen({
 
   // image flow: name, orientation and optional scale come from the dialog
   // (file: the rectified photo, when the dialog's « Redresser » was used)
-  async function handleCreateFromImage({ name, orientation, meterByPx, file }) {
+  async function handleCreateFromImage({
+    name,
+    orientation,
+    meterByPx,
+    file,
+    quad,
+  }) {
+    const createdFrom = imageIsPhoto ? await createPhotoSource({ quad }) : null;
+
     const _entity = await createBaseMapFromImage({
       file: file ?? imageFile,
       name,
       listing,
       meterByPx,
       orientation,
+      ...(imageIsPhoto && { source: "photo" }),
+      ...(createdFrom && { createdFrom }),
     });
 
     // clean
@@ -665,14 +725,24 @@ export default function SectionCreateBaseMapFullscreen({
                   subtitle={photoSubtitleS}
                   illustration={<IllustrationCamera />}
                   actions={
-                    <Button
-                      variant="contained"
-                      color="secondary"
-                      size="small"
-                      onClick={() => cameraInputRef.current?.click()}
-                    >
-                      {photoActionS}
-                    </Button>
+                    <>
+                      <Button
+                        variant="contained"
+                        color="secondary"
+                        size="small"
+                        onClick={() => cameraInputRef.current?.click()}
+                      >
+                        {photoActionS}
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        size="small"
+                        onClick={() => photoInputRef.current?.click()}
+                      >
+                        {photoGalleryS}
+                      </Button>
+                    </>
                   }
                 />
               )}
@@ -736,6 +806,24 @@ export default function SectionCreateBaseMapFullscreen({
                   </Button>
                 }
               />
+              {/* Desktop: photo from a file (the phone has its camera card) */}
+              {!isMobile && (
+                <CardCreateBaseMapOption
+                  title={photoSourceTitleS}
+                  subtitle={photoSourceSubtitleS}
+                  illustration={<IllustrationPhoto />}
+                  actions={
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => photoInputRef.current?.click()}
+                    >
+                      {deviceS}
+                    </Button>
+                  }
+                />
+              )}
               <CardCreateBaseMapOption
                 fullWidth={isMobile}
                 title={blankTitleS}
@@ -962,14 +1050,22 @@ export default function SectionCreateBaseMapFullscreen({
           style={{ display: "none" }}
           onChange={handleImageInputChange}
         />
-        {/* phone: rear camera shot, then the image flow */}
+        {/* « Photo » source: a photo file, then the photo flow */}
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept=".png,.jpg,.jpeg"
+          style={{ display: "none" }}
+          onChange={handlePhotoInputChange}
+        />
+        {/* phone: rear camera shot, then the photo flow */}
         <input
           ref={cameraInputRef}
           type="file"
           accept="image/*"
           capture="environment"
           style={{ display: "none" }}
-          onChange={handleImageInputChange}
+          onChange={handlePhotoInputChange}
         />
         {/* phone: any supported file, format recognised like a drop */}
         <input
@@ -1019,6 +1115,7 @@ export default function SectionCreateBaseMapFullscreen({
         <DialogCreateBaseMapFromImage
           file={imageFile}
           listing={listing}
+          isPhoto={imageIsPhoto}
           onClose={() => setImageFile(null)}
           onCreate={handleCreateFromImage}
         />
