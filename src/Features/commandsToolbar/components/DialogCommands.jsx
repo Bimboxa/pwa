@@ -3,9 +3,11 @@ import { useDispatch, useSelector } from "react-redux";
 
 import {
   selectCommandsDialogOpen,
+  selectCommandsToolbarButtonSize,
   selectHideDisabledCommands,
   selectShortcutCommandKeys,
   setCommandsDialogOpen,
+  setCommandsToolbarButtonSize,
   setHideDisabledCommands,
   setShortcutCommandKeys,
   toggleShortcutCommand,
@@ -18,6 +20,8 @@ import {
   Dialog,
   FormControlLabel,
   List,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import RestartAlt from "@mui/icons-material/RestartAlt";
@@ -39,6 +43,7 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import { getToolbarSections } from "../constants/toolbarLayout";
 import isCommandsToolbarModuleKey from "../utils/isCommandsToolbarModuleKey";
 import { DEFAULT_SHORTCUT_COMMAND_KEYS } from "../constants/defaultShortcuts";
+import { COMMAND_BUTTON_SIZES } from "../constants/commandButtonSizes";
 import useCommandHelpers from "../hooks/useCommandHelpers";
 import matchesCommandSearch, {
   getSearchWords,
@@ -59,7 +64,8 @@ import matchesCommandSearch, {
 // (commandsToolbar.shortcutCommandKeys, localStorage). Next to the chips, the
 // « Masquer les commandes désactivées » option (hideDisabledCommands, on by
 // default): the toolbar only shows the commands available in the current
-// context. Closes on Q
+// context — and the size of the toolbar buttons (buttonSize: Petit / Moyen /
+// Grand, Petit by default). Closes on Q
 // (useDialogQuitHotkey) like the Configuration dialog — the letter yields
 // while typing in the search field; the focus stays trapped in the dialog,
 // so the editor hotkeys are off while it is open.
@@ -78,12 +84,14 @@ export default function DialogCommands() {
   const emptyS = "Aucun raccourci : cochez des commandes à gauche.";
   const resetS = "Réinitialiser";
   const hideDisabledS = "Masquer les commandes désactivées";
+  const buttonSizeS = "Taille des boutons";
 
   // data
 
   const open = useSelector(selectCommandsDialogOpen);
   const shortcutKeys = useSelector(selectShortcutCommandKeys);
   const hideDisabledCommands = useSelector(selectHideDisabledCommands);
+  const buttonSize = useSelector(selectCommandsToolbarButtonSize);
   const appConfig = useAppConfig();
   const { orgaCode, basePath, byKey: helpersByKey } = useCommandHelpers();
   const currentModuleKey = useSelector((s) => s.viewers.selectedViewerKey);
@@ -187,6 +195,11 @@ export default function DialogCommands() {
 
   function handleHideDisabledChange(event) {
     dispatch(setHideDisabledCommands(event.target.checked));
+  }
+
+  // Exclusive group: clicking the current size sends null — ignored.
+  function handleButtonSizeChange(event, size) {
+    if (size) dispatch(setCommandsToolbarButtonSize(size));
   }
 
   function handleInfo(key) {
@@ -295,6 +308,26 @@ export default function DialogCommands() {
                 value={selectedModuleKey}
                 onChange={setPickedModuleKey}
               />
+            </Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography variant="body2">{buttonSizeS}</Typography>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                color="secondary"
+                value={buttonSize}
+                onChange={handleButtonSizeChange}
+              >
+                {COMMAND_BUTTON_SIZES.map((option) => (
+                  <ToggleButton
+                    key={option.key}
+                    value={option.key}
+                    sx={{ py: 0.25, px: 1, textTransform: "none" }}
+                  >
+                    {option.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
             </Box>
             <FormControlLabel
               sx={{ m: 0 }}

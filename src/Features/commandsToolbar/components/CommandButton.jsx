@@ -10,13 +10,21 @@ import {
 } from "@mui/material";
 
 import { useCommandMenu } from "./CommandMenuContext";
+import {
+  COMMAND_BUTTON_HOTKEY_FONT_SIZE,
+  COMMAND_BUTTON_HOTKEY_SIZE,
+  COMMAND_BUTTON_ICON_SIZE,
+  COMMAND_BUTTON_PADDING,
+} from "../constants/commandButtonSizes";
 
 // Shared button of every command of the unified toolbar (the former
 // ToolbarToolButton of the annotation tools, generalised):
 // - toolbar row (no CommandMenuContext): Tooltip + IconButton. The tooltip
 //   says the label, or the disabled reason; a disabled button is wrapped in a
 //   span so the tooltip still shows. `hotkeyLabel` hangs a small boxed letter
-//   on the bottom-right corner.
+//   on the bottom-right corner. Icon, padding and hotkey letter follow the
+//   size chosen for the toolbar (CSS variables of its root,
+//   constants/commandButtonSizes.js — small outside the toolbar).
 // - inside a group menu (CommandMenuContext variant "menu"): MenuItem with
 //   icon + label, `selected` when active; `menu.accentIcons` colors the icon
 //   of every enabled item like the toolbar row (right-click shortcuts menu).
@@ -144,7 +152,14 @@ function CommandButton({
         // inverted (secondary background, white icon), not relevant = grey.
         color: active ? "secondary.contrastText" : accentColor,
         bgcolor: active ? accentColor : "transparent",
-        "& .MuiSvgIcon-root": { fontSize: 18 },
+        p: COMMAND_BUTTON_PADDING,
+        "& .MuiSvgIcon-root": { fontSize: COMMAND_BUTTON_ICON_SIZE },
+        // Spinner standing in for the icon while a command runs (its size
+        // is an inline style).
+        "& .MuiCircularProgress-root": {
+          width: `${COMMAND_BUTTON_ICON_SIZE} !important`,
+          height: `${COMMAND_BUTTON_ICON_SIZE} !important`,
+        },
         "&:hover": {
           color: active ? "secondary.contrastText" : "secondary.dark",
           bgcolor: active ? "secondary.dark" : "action.hover",
@@ -162,8 +177,8 @@ function CommandButton({
             right: -2,
             bottom: -2,
             px: "2px",
-            minWidth: 12,
-            height: 12,
+            minWidth: COMMAND_BUTTON_HOTKEY_SIZE,
+            height: COMMAND_BUTTON_HOTKEY_SIZE,
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
@@ -171,7 +186,7 @@ function CommandButton({
             borderColor: "divider",
             borderRadius: "3px",
             bgcolor: "background.paper",
-            fontSize: 8,
+            fontSize: COMMAND_BUTTON_HOTKEY_FONT_SIZE,
             fontWeight: 700,
             lineHeight: 1,
             color: "text.secondary",

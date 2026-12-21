@@ -5,6 +5,10 @@ import {
   saveCommandsToolbarLayout,
 } from "./services/commandsToolbarLocalStorage";
 import { DEFAULT_SHORTCUT_COMMAND_KEYS } from "./constants/defaultShortcuts";
+import {
+  DEFAULT_COMMAND_BUTTON_SIZE,
+  isCommandButtonSize,
+} from "./constants/commandButtonSizes";
 
 // Layout state of the unified commands toolbar (CommandsToolbar), hydrated
 // from localStorage and written back on every change:
@@ -22,6 +26,9 @@ import { DEFAULT_SHORTCUT_COMMAND_KEYS } from "./constants/defaultShortcuts";
 // - hideDisabledCommands: the toolbar only shows the commands available in
 //   the current context (selection, 2D vs 3D editor) instead of greying the
 //   others. Default true; option of the « Commandes » dialog.
+// - buttonSize: "SMALL" | "MEDIUM" | "LARGE" — size of the toolbar buttons
+//   (constants/commandButtonSizes.js). Default SMALL; option of the
+//   « Commandes » dialog.
 const persisted = loadCommandsToolbarLayout();
 
 const initialState = {
@@ -31,6 +38,7 @@ const initialState = {
   shortcutCommandKeys:
     persisted.shortcutCommandKeys ?? DEFAULT_SHORTCUT_COMMAND_KEYS,
   hideDisabledCommands: persisted.hideDisabledCommands ?? true,
+  buttonSize: persisted.buttonSize ?? DEFAULT_COMMAND_BUTTON_SIZE,
   commandsDialogOpen: false,
   // « Nouveau gabarit » (CREATE_ANNOTATION_TEMPLATE): its dialog is open
   // (DialogCreateAnnotationTemplateFromCommand, mounted by the toolbar).
@@ -89,6 +97,11 @@ const commandsToolbarSlice = createSlice({
         hideDisabledCommands: state.hideDisabledCommands,
       });
     },
+    setCommandsToolbarButtonSize: (state, action) => {
+      if (!isCommandButtonSize(action.payload)) return;
+      state.buttonSize = action.payload;
+      saveCommandsToolbarLayout({ buttonSize: state.buttonSize });
+    },
     setCommandsDialogOpen: (state, action) => {
       state.commandsDialogOpen = Boolean(action.payload);
     },
@@ -115,6 +128,7 @@ export const {
   setShortcutCommandKeys,
   toggleShortcutCommand,
   setHideDisabledCommands,
+  setCommandsToolbarButtonSize,
   setCommandsDialogOpen,
   setCreateAnnotationTemplateDialogOpen,
   setCreateBusinessObjectDialogOpen,
@@ -128,6 +142,8 @@ export const selectShortcutCommandKeys = (s) =>
   s.commandsToolbar.shortcutCommandKeys;
 export const selectHideDisabledCommands = (s) =>
   s.commandsToolbar.hideDisabledCommands;
+export const selectCommandsToolbarButtonSize = (s) =>
+  s.commandsToolbar.buttonSize;
 export const selectCommandsDialogOpen = (s) =>
   s.commandsToolbar.commandsDialogOpen;
 

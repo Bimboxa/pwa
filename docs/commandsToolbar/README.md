@@ -33,6 +33,18 @@ localStorage (`services/commandsToolbarLocalStorage.js`, hydrated in the
 slice). Default dock: LEFT (vertical strip). A floating toolbar paints over
 the edit poppers (`PanelShowable` is a stacking context).
 
+Button size: three sizes — `SMALL` (default, the historical look), `MEDIUM`,
+`LARGE` — picked in the « Commandes » dialog (« Taille des boutons »: Petit /
+Moyen / Grand) and persisted with the rest (`commandsToolbar.buttonSize`).
+The metrics live in `constants/commandButtonSizes.js`: the toolbar root
+publishes them as CSS custom properties (`getCommandButtonSizeVars`) and the
+buttons read them with a SMALL fallback (`COMMAND_BUTTON_ICON_SIZE`,
+`COMMAND_BUTTON_PADDING`, `COMMAND_ARROW_BUTTON_SX` for the arrow of a split
+button…). A button rendered outside the toolbar row (group menus, right-click
+menu, phone sheet) therefore stays small. A command `Button` that adds its own
+arrow next to `CommandButton` must spread `COMMAND_ARROW_BUTTON_SX` instead of
+hard-coding a size.
+
 Visibility (`hooks/useShowCommandsToolbar.js`): the editing modules MAP /
 ZONES / business objects / BASE_MAPS / MESHES displaying a 2D map editor or
 the 3D editor; never in the read-only Viewer module; hidden under capture
@@ -271,7 +283,7 @@ reference points, the user frame, the base map commands (move / rotate /
 point height / blank page / section base map) and the Infos commands.
 
 Rule (`utils/getCommandState.js`): while the scope has no base map
-(`ctx.hasNoBaseMap` — same test as `ThreedNoBaseMapHint`: no base map visible
+(`ctx.hasNoBaseMap` — same test as `NoBaseMapHint`: no base map visible
 in the scope, false while the query loads) a tagged command resolves to
 `NO_BASE_MAP_STATE` (`enabled: false`, `hidden: true`): out of the toolbar,
 of the group / right-click menus, and its hotkey does not fire, whatever

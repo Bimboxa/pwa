@@ -23,6 +23,7 @@ import PopoverHiddenAnnotations from "./PopoverHiddenAnnotations";
 import { hasCarvedSolid } from "Features/threedEditor/js/utilsAnnotationsManager/getSolidMeshFromObject3D";
 import { HIDE_ANNOTATION_MODE } from "./hideAnnotationMode";
 import resolveHideSelection from "./resolveHideSelection";
+import { COMMAND_ARROW_BUTTON_SX } from "../../constants/commandButtonSizes";
 
 // Button of « Masquer l'annotation » (commandsToolbar):
 // - a selection exists: the click hides it right away (the selected faces of
@@ -116,13 +117,9 @@ export default function ButtonHideAnnotation({
           size="small"
           onClick={() => setOpen(true)}
           sx={{
-            p: 0,
-            width: 14,
-            height: 30,
-            borderRadius: "4px",
+            ...COMMAND_ARROW_BUTTON_SX,
             // tinted while something is hidden: the scene is not complete
             color: open || hiddenCount > 0 ? "secondary.main" : "text.disabled",
-            "& .MuiSvgIcon-root": { fontSize: 16 },
           }}
         >
           <ArrowDropDownIcon />

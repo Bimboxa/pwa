@@ -5,6 +5,7 @@ import { Box, Divider, Paper } from "@mui/material";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 
 import {
+  selectCommandsToolbarButtonSize,
   selectCommandsToolbarLastUsedByGroup,
   selectCommandsToolbarPosition,
   selectHideDisabledCommands,
@@ -20,6 +21,7 @@ import DialogCreateAnnotationTemplateFromCommand from "../commands/createAnnotat
 import DialogCreateBusinessObjectFromCommand from "../commands/createBusinessObject/DialogCreateBusinessObjectFromCommand";
 import MenuCommandShortcuts from "./MenuCommandShortcuts";
 import { COMMANDS_BY_KEY } from "../commands";
+import { getCommandButtonSizeVars } from "../constants/commandButtonSizes";
 import getToolbarLayout, {
   CREATE_ANNOTATION_TEMPLATE_KEY,
   CREATE_BUSINESS_OBJECT_KEY,
@@ -53,7 +55,9 @@ const FLOATING_MAX_WIDTH = 640;
 // - FLOATING: absolute layer inside the editors area, dragged by its grip,
 //   wrapping on several lines; released near an edge it docks there.
 // Groups of constants/toolbarLayout.js and commands with variants render as
-// split buttons (CommandGroupButton). The first button toggles the templates
+// split buttons (CommandGroupButton). The buttons come in three sizes
+// (`buttonSize`, constants/commandButtonSizes.js), chosen in the « Commandes »
+// dialog. The first button toggles the templates
 // popper (ButtonToggleTemplatesPopper), « Nouveau gabarit » right next to it.
 // The last button opens the « Commandes »
 // dialog; the toolbar also renders the right-click shortcuts menu of the
@@ -76,6 +80,7 @@ export default function CommandsToolbar({
   const position = useSelector(selectCommandsToolbarPosition);
   const lastUsedByGroup = useSelector(selectCommandsToolbarLastUsedByGroup);
   const hideDisabledCommands = useSelector(selectHideDisabledCommands);
+  const buttonSize = useSelector(selectCommandsToolbarButtonSize);
   const { ctx, ctxRef } = useCommandsContext({ enabled: true });
 
   // state
@@ -310,6 +315,9 @@ export default function CommandsToolbar({
           boxSizing: "border-box",
           bgcolor: "background.paper",
           userSelect: "none",
+          // Size of the buttons (« Commandes » dialog): CSS variables read by
+          // every button of the row.
+          ...getCommandButtonSizeVars(buttonSize),
           ...(isFloating ? floatingSx : dockedSx),
         }}
       >

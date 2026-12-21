@@ -30,6 +30,7 @@ import useScaleFigures, {
 } from "Features/scaleFigure/hooks/useScaleFigures";
 
 import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
+import { COMMAND_ARROW_BUTTON_SX } from "../../constants/commandButtonSizes";
 
 // Button of « Personnage »: the toggle itself, plus — in the toolbar row — a
 // small arrow opening the outfits of the character (one name for all, set in
@@ -128,12 +129,8 @@ export default function ButtonToggleScaleFigure({
             onClick={() => setOpen(true)}
             disabled={!state.enabled}
             sx={{
-              p: 0,
-              width: 14,
-              height: 30,
-              borderRadius: "4px",
+              ...COMMAND_ARROW_BUTTON_SX,
               color: open ? "secondary.main" : "text.disabled",
-              "& .MuiSvgIcon-root": { fontSize: 16 },
             }}
           >
             <ArrowDropDownIcon />
