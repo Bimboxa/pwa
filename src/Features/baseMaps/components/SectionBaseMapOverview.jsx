@@ -1,10 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 import { setSelectedItem } from "Features/selection/selectionSlice";
 import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
-import {
-  setSelectedViewerKey,
-  setViewerReturnContext,
-} from "Features/viewers/viewersSlice";
 
 import { Box, Typography, Button } from "@mui/material";
 import { ChevronRight } from "@mui/icons-material";
@@ -21,12 +17,11 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 // ---------------------------------------------------------------------------
 // SectionBaseMapOverview — "Fond de plan" card of the module default panels
 // (scope panel, Dessin panel): preview of the MAIN base map, version caption,
-// opacity slider and a "Voir le détail" button opening the base map in the
-// BASE_MAPS module. `returnFromViewer` is the module the detail comes back to
-// ("BASE_MAPS" = already there: the base map is only selected, in place).
+// opacity slider and a "Voir le détail" button selecting the base map: its
+// properties panel opens in place, the current module is kept.
 // ---------------------------------------------------------------------------
 
-export default function SectionBaseMapOverview({ returnFromViewer = "MAP" }) {
+export default function SectionBaseMapOverview() {
   // strings
 
   const titleS = "Fond de plan";
@@ -72,9 +67,6 @@ export default function SectionBaseMapOverview({ returnFromViewer = "MAP" }) {
       })
     );
     dispatch(setSelectedMenuItemKey("SELECTION_PROPERTIES"));
-    if (returnFromViewer === "BASE_MAPS") return;
-    dispatch(setSelectedViewerKey("BASE_MAPS"));
-    dispatch(setViewerReturnContext({ fromViewer: returnFromViewer }));
   }
 
   // render

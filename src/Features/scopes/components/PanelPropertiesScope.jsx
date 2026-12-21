@@ -19,7 +19,6 @@ import { canEditRecord } from "App/db/ownership";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import useLayers from "Features/layers/hooks/useLayers";
-import { selectSelectedModuleKey } from "Features/viewers/utils/effectiveViewerKey";
 
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 import DatagridAnnotations from "Features/annotations/components/DatagridAnnotations";
@@ -35,9 +34,6 @@ export default function PanelPropertiesScope() {
   const { value: selectedScope } = useSelectedScope();
 
   const baseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
-
-  // "Voir le détail" of the base map card comes back to the current module.
-  const selectedModuleKey = useSelector(selectSelectedModuleKey);
 
   // Scope RECORD rights stay creator-only: pure ownership check — the shared
   // useCanEditRecord hook now includes the editors-trigram bypass, which is
@@ -172,7 +168,7 @@ export default function PanelPropertiesScope() {
         )}
 
         {/* Card 1: BaseMap preview + opacity */}
-        <SectionBaseMapOverview returnFromViewer={selectedModuleKey} />
+        <SectionBaseMapOverview />
 
         {/* Card 2: Annotations summary */}
         <WhiteSectionGeneric>

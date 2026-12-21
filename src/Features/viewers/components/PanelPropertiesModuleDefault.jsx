@@ -29,7 +29,7 @@ export default function PanelPropertiesModuleDefault({ moduleKey }) {
       <BoxFlexVStretch sx={{ overflow: "auto", gap: 1, p: 1 }}>
         <SectionModuleDescription moduleKey={moduleKey} />
 
-        <SectionBaseMapOverview returnFromViewer={moduleKey} />
+        <SectionBaseMapOverview />
       </BoxFlexVStretch>
     </BoxFlexVStretch>
   );
