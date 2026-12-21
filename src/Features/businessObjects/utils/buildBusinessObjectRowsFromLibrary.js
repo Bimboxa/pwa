@@ -9,8 +9,9 @@ import { getTagLinks } from "./tagLinks.js";
  * Same rows as buildPromptIaBusinessObjectRows (fresh ids, parent links
  * through the refs, siblings in items order), plus what a library carries:
  * the tag links (« Configuration par tag », turned into template links by
- * syncBusinessObjectsTagLinksService once the rows are written) and the row
- * color. Template links are never part of a library: template ids belong to
+ * syncBusinessObjectsTagLinksService once the rows are written), the row
+ * color and « Décomposer par groupe » (`splitByGroup: true` — the row's
+ * quantities broken down per annotation group, Features/annotationGroups). Template links are never part of a library: template ids belong to
  * one project.
  *
  * Pure module (node --test friendly): keep the imports relative with .js.
@@ -44,6 +45,7 @@ export default function buildBusinessObjectRowsFromLibrary({
     if (typeof item.color === "string" && item.color) row.color = item.color;
     const tagLinks = row.isTitle ? [] : getTagLinks(item);
     if (tagLinks.length > 0) row.tagLinks = tagLinks;
+    if (item.splitByGroup === true && !row.isTitle) row.splitByGroup = true;
   });
 
   return rows;

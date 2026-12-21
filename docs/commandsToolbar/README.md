@@ -696,6 +696,20 @@ object's row in the tree (`BusinessObjectTreeItem`) and under the switch. A
 constant formula (hand-entered quantity of a template) counts once in each
 group holding annotations of that template.
 
+Two other writers feed the groups:
+
+- a business objects library row may carry `splitByGroup: true`
+  (`Data/<org>/businessObjects/*.js`, kept by « Ajouter aux favoris »):
+  the row is created with the switch on;
+- an auto-annotation procedure may return
+  `annotationGroups: [{ name, annotationIds }]` (`useAnnotationsAutoRun`):
+  the scope's groups are looked up by name, the missing ones created
+  (`ensureAnnotationGroupsByNameService`), and the listed annotations —
+  created by the run or already existing — join them. « Cuvelage auto »
+  names one group per pit size this way (`getPitGroupName`: « Fosse 1m x 1m
+  x ht. 2m », the two plan sides sorted, a complex pit named after its
+  surface) holding the pit floor, its wall and its vertical angles.
+
 ## Command contract
 
 `commands/<name>/<name>Command.js` — pure metadata, no hook:
