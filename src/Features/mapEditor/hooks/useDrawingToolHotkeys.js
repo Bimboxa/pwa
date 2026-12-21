@@ -29,6 +29,7 @@ import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
 import { selectDrawingToolsEditor } from "Features/meshPaint/utils/meshBrushSelectors";
 
 import { isSurfaceLayoutDrawingMode } from "Features/surfaceLayout/constants/surfaceLayoutConstants";
+import { isRectangleOneClickPlacement } from "Features/rectangles/utils/rectanglePlacement";
 import {
   getDrawingToolsByShape,
   getDrawingToolsByType,
@@ -318,6 +319,15 @@ export default function useDrawingToolHotkeys() {
       // its own keys (useSurfaceLayoutPointerHandlers), not tool switches.
       if (
         isSurfaceLayoutDrawingMode(mode) &&
+        (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "r")
+      ) {
+        return;
+      }
+
+      // RECTANGLE annotation placed in one click: A (anchor held by the
+      // cursor) and R (quarter turn) are its own keys (InteractionLayer).
+      if (
+        isRectangleOneClickPlacement(mode, s.annotations.newAnnotation) &&
         (e.key.toLowerCase() === "a" || e.key.toLowerCase() === "r")
       ) {
         return;

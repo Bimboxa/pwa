@@ -262,8 +262,9 @@ const DRAWING_SHAPE_CONFIG = {
   // dimension in `overrideFields` ("sizeWidth" / "sizeHeight", see
   // getRectangleSizeLocks): a locked dimension is driven by the template at
   // read time, an unlocked one is only the default at placement. Drawn in
-  // one click (ghost centred on the cursor, ← → rotate it) or with the
-  // 2-click rectangle tool.
+  // one click (ghost held by its anchor under the cursor — A cycles it —,
+  // X / Y type the unlocked dimensions, R swaps them, ← → rotate it) or with
+  // the 2-click rectangle tool.
   RECTANGLE: {
     label: "Rectangle",
     annotationType: "RECTANGLE",
@@ -275,10 +276,11 @@ const DRAWING_SHAPE_CONFIG = {
       "RECTANGLE_FILL_ZONE",
       SURFACE_LAYOUT_TOOL_KEY,
     ],
-    // « Dessin » tool (no template, hence no dimensions): only the 2-click
-    // rectangle — the one-click and fill-zone tools place rectangles at the
-    // TEMPLATE dimensions.
-    templatelessTools: ["RECTANGLE"],
+    // « Dessin » tool (no template): the 2-click rectangle first (default
+    // tool), then the one-click tool — it places a default side, typed over
+    // with X / Y (getRectangleOneClickSizePx). No fill-zone: it lays out
+    // rectangles at the TEMPLATE dimensions.
+    templatelessTools: ["RECTANGLE", "ONE_CLICK"],
     configurableProps: [
       "fillColor",
       "fillOpacity",
@@ -783,6 +785,12 @@ export function getToolsForShape(drawingShape) {
 export function getTemplatelessToolsForShape(drawingShape) {
   const config = DRAWING_SHAPE_CONFIG[drawingShape];
   return config?.templatelessTools ?? config?.tools ?? [];
+}
+
+// Order of the templateless tools when the shape declares its own list (its
+// first tool is the default one), else null (DRAWING_TOOLS order).
+export function getTemplatelessToolsOrder(drawingShape) {
+  return DRAWING_SHAPE_CONFIG[drawingShape]?.templatelessTools ?? null;
 }
 
 export function getAnnotationType(drawingShape) {

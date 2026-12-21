@@ -8,13 +8,17 @@ import SectionRectangleDimsConstraint from "Features/annotations/components/Sect
 import SectionSegmentLengthConstraint from "Features/annotations/components/SectionSegmentLengthConstraint";
 import SectionCircleRadiusConstraint from "Features/annotations/components/SectionCircleRadiusConstraint";
 import SectionFaceCutAxisConstraint from "Features/threedFaceCut/components/SectionFaceCutAxisConstraint";
+import SectionRectangleOneClickConstraint from "Features/rectangles/components/SectionRectangleOneClickConstraint";
+
+import { isRectangleOneClickPlacement } from "Features/rectangles/utils/rectanglePlacement";
 
 // ---------------------------------------------------------------------------
 // SectionDrawingConstraints — « Contraintes » card of the drawing helper
 // (SectionDrawingHelperContent): the typed length / dimension constraints of
 // the armed drawing mode — the rectangle sides (X / Y), the segment being
 // drawn, the circle radius (disc and revolution axis, in 2D and 3D), the
-// "Coupe face" axis cut distance. Each body reads the keyboard buffers the editors
+// "Coupe face" axis cut distance, the RECTANGLE annotation placed in one click
+// (X / Y, anchor held by the cursor, quarter turn). Each body reads the keyboard buffers the editors
 // feed (mapEditor.rectXBuffer / rectYBuffer / constraintBuffer, …): nothing
 // is typed here. Null when the armed mode has no constraint UI.
 // ---------------------------------------------------------------------------
@@ -54,8 +58,16 @@ export default function SectionDrawingConstraints() {
   // data
 
   const enabledDrawingMode = useSelector((s) => s.mapEditor.enabledDrawingMode);
+  const newAnnotationType = useSelector(
+    (s) => s.annotations.newAnnotation?.type
+  );
 
   // helpers
+
+  const showRectangleOneClick = isRectangleOneClickPlacement(
+    enabledDrawingMode,
+    { type: newAnnotationType }
+  );
 
   const showRectangleDims =
     RECTANGLE_DRAWING_MODES.includes(enabledDrawingMode);
@@ -69,7 +81,9 @@ export default function SectionDrawingConstraints() {
   const rectangleUnit =
     enabledDrawingMode === "FACE_CUT_RECTANGLE" ? "m" : null;
 
-  const body = showRectangleDims ? (
+  const body = showRectangleOneClick ? (
+    <SectionRectangleOneClickConstraint />
+  ) : showRectangleDims ? (
     <SectionRectangleDimsConstraint unit={rectangleUnit} />
   ) : showFaceCutAxis ? (
     <SectionFaceCutAxisConstraint />

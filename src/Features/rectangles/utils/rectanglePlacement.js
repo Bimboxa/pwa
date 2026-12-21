@@ -125,6 +125,128 @@ export function getDrawnRectangleFromTwoPoints({
   });
 }
 
+// --- 1-click tool: anchor held by the cursor, typed X / Y, quarter turn ---
+
+// Point of the rectangle held by the cursor (cycled with A). `ax` / `ay`:
+// position of the anchor from the centre, in half sides of the placement
+// frame (screen convention: x to the right, y down — "BOTTOM" is +1).
+export const RECTANGLE_PLACEMENT_ANCHORS = [
+  { key: "CENTER", label: "Centre", ax: 0, ay: 0 },
+  { key: "BOTTOM_LEFT", label: "Bas gauche", ax: -1, ay: 1 },
+  { key: "BOTTOM_RIGHT", label: "Bas droit", ax: 1, ay: 1 },
+  { key: "TOP_RIGHT", label: "Haut droit", ax: 1, ay: -1 },
+  { key: "TOP_LEFT", label: "Haut gauche", ax: -1, ay: -1 },
+];
+export const DEFAULT_RECTANGLE_PLACEMENT_ANCHOR =
+  RECTANGLE_PLACEMENT_ANCHORS[0].key;
+
+export function getRectanglePlacementAnchor(anchorKey) {
+  return (
+    RECTANGLE_PLACEMENT_ANCHORS.find((a) => a.key === anchorKey) ??
+    RECTANGLE_PLACEMENT_ANCHORS[0]
+  );
+}
+
+export function getNextRectanglePlacementAnchorKey(anchorKey) {
+  const index = RECTANGLE_PLACEMENT_ANCHORS.findIndex(
+    (a) => a.key === anchorKey
+  );
+  return RECTANGLE_PLACEMENT_ANCHORS[
+    (index + 1) % RECTANGLE_PLACEMENT_ANCHORS.length
+  ].key;
+}
+
+// Is the draft a RECTANGLE annotation placed with the 1-click tool?
+export function isRectangleOneClickPlacement(
+  enabledDrawingMode,
+  newAnnotation
+) {
+  return (
+    enabledDrawingMode === "ONE_CLICK" && newAnnotation?.type === "RECTANGLE"
+  );
+}
+
+// 1-click tool, template without a dimension (unlocked and left empty): the
+// side placed by default — shown in the « Contraintes » card, typed over
+// with X / Y.
+export const RECTANGLE_ONE_CLICK_DEFAULT_SIDE_M = 1;
+export const RECTANGLE_ONE_CLICK_DEFAULT_SIDE_PX = 100; // base map without scale
+
+/**
+ * Side lengths (pixels) of the rectangle placed by the 1-click tool: a
+ * dimension locked by the template wins, else the value typed with X / Y
+ * (`metrics.rectX / rectY`, metres), else the template dimension, else the
+ * default side above — so the tool places a rectangle whatever the template
+ * carries.
+ */
+export function getRectangleOneClickSizePx({
+  newAnnotation,
+  meterByPx,
+  metrics,
+}) {
+  const constraints = getRectangleDraftConstraints({
+    newAnnotation,
+    meterByPx,
+    metrics,
+  });
+  const templatePx = getRectangleSizeInPx({
+    size: newAnnotation?.size,
+    sizeUnit: newAnnotation?.sizeUnit,
+    meterByPx,
+  });
+  const defaultPx =
+    Number.isFinite(meterByPx) && meterByPx > 0
+      ? RECTANGLE_ONE_CLICK_DEFAULT_SIDE_M / meterByPx
+      : RECTANGLE_ONE_CLICK_DEFAULT_SIDE_PX;
+  const pick = (value, fallback) =>
+    value > 0 ? value : fallback > 0 ? fallback : defaultPx;
+  return {
+    width: pick(constraints.widthPx, templatePx.width),
+    height: pick(constraints.heightPx, templatePx.height),
+  };
+}
+
+/**
+ * Rectangle of the 1-click tool: the cursor holds `anchorKey`.
+ *
+ * `frameRotation` is the placement frame (drawing frame + arrow keys, see
+ * getRectanglePlacementRotation): the anchor is read in that frame.
+ * `quarterTurned` (R) turns the rectangle by 90° INSIDE the frame — its X
+ * side runs along the frame's y axis —, the anchor keeps its corner.
+ *
+ * Returns the centre, the rectangle's own side lengths and its rotation.
+ */
+export function getRectangleFromOneClick({
+  cursor,
+  widthPx,
+  heightPx,
+  frameRotation = 0,
+  anchorKey,
+  quarterTurned = false,
+}) {
+  const { ax, ay } = getRectanglePlacementAnchor(anchorKey);
+  // extents along the frame axes
+  const frameW = quarterTurned ? heightPx : widthPx;
+  const frameH = quarterTurned ? widthPx : heightPx;
+  const theta = (frameRotation * Math.PI) / 180;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  // anchor from the centre, in the frame, then in the base map
+  const ox = (ax * frameW) / 2;
+  const oy = (ay * frameH) / 2;
+  const rotation =
+    frameRotation + (quarterTurned ? RECTANGLE_QUARTER_TURN_DEG : 0);
+  return {
+    center: {
+      x: cursor.x - (ox * cos - oy * sin),
+      y: cursor.y - (ox * sin + oy * cos),
+    },
+    width: widthPx,
+    height: heightPx,
+    rotation: ((rotation % 360) + 360) % 360,
+  };
+}
+
 // « Texturer une zone rectangulaire » drawing mode (2 clicks: the zone, then
 // one RECTANGLE annotation per cell of the layout below).
 export const RECTANGLE_FILL_ZONE_MODE = "RECTANGLE_FILL_ZONE";

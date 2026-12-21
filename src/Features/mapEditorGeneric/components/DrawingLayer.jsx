@@ -50,6 +50,8 @@ import {
   getRectangleFromTwoPoints,
   getDrawnRectangleFromTwoPoints,
   getRectanglePlacementRotation,
+  getRectangleOneClickSizePx,
+  getRectangleFromOneClick,
 } from "Features/rectangles/utils/rectanglePlacement";
 import getRectangleCorners from "Features/rectangles/utils/getRectangleCorners";
 
@@ -146,6 +148,10 @@ const DrawingLayer = forwardRef(
       // (degrees, clockwise), added to the drawing frame
       // (rectanglePlacement.js).
       rectanglePlacementRotationRef = null,
+      // RECTANGLE placed in one click: key of the anchor held by the cursor
+      // (RECTANGLE_PLACEMENT_ANCHORS) and quarter turn inside the frame.
+      rectanglePlacementAnchor = null,
+      rectanglePlacementQuarterTurned = false,
     },
     ref
   ) => {
@@ -255,6 +261,14 @@ const DrawingLayer = forwardRef(
     // map editor is wrapped in <DrawingMetricsProvider> (V3 pipeline).
     const drawingMetrics = useDrawingMetrics();
     const rectMetricsRef = drawingMetrics?.rectMetricsRef;
+
+    // RECTANGLE placed in one click: anchor held by the cursor (A) and
+    // quarter turn (R) — mirrored in a ref for the imperative preview.
+    const rectanglePlacementRef = useRef({});
+    rectanglePlacementRef.current = {
+      anchorKey: rectanglePlacementAnchor,
+      quarterTurned: rectanglePlacementQuarterTurned,
+    };
 
     const {
       strokeColor: rawStrokeColor,
@@ -482,24 +496,31 @@ const DrawingLayer = forwardRef(
           return;
         }
 
-        // RECTANGLE: the rectangle centred on the cursor, at the template
-        // dimensions and the placement rotation.
+        // RECTANGLE: the rectangle held by its anchor under the cursor, at
+        // the typed / template dimensions and the placement rotation.
         if (drawRectangleGhost && previewRectangleGhostRef.current) {
-          const na = newAnnotationRef.current || {};
-          const sizePx = getRectangleSizeInPx({
-            size: na.size,
-            sizeUnit: na.sizeUnit,
+          const sizePx = getRectangleOneClickSizePx({
+            newAnnotation: newAnnotationRef.current,
             meterByPx: meterByPxRef.current,
+            metrics: rectMetricsRef?.current,
           });
           const ghost = previewRectangleGhostRef.current;
           if (sizePx.width !== null && sizePx.height !== null) {
-            ghost.setAttribute("x", cursorPos.x - sizePx.width / 2);
-            ghost.setAttribute("y", cursorPos.y - sizePx.height / 2);
-            ghost.setAttribute("width", sizePx.width);
-            ghost.setAttribute("height", sizePx.height);
+            const rectangle = getRectangleFromOneClick({
+              cursor: cursorPos,
+              widthPx: sizePx.width,
+              heightPx: sizePx.height,
+              frameRotation: getRectangleRotation(),
+              ...rectanglePlacementRef.current,
+            });
+            const { center } = rectangle;
+            ghost.setAttribute("x", center.x - rectangle.width / 2);
+            ghost.setAttribute("y", center.y - rectangle.height / 2);
+            ghost.setAttribute("width", rectangle.width);
+            ghost.setAttribute("height", rectangle.height);
             ghost.setAttribute(
               "transform",
-              `rotate(${getRectangleRotation()}, ${cursorPos.x}, ${cursorPos.y})`
+              `rotate(${rectangle.rotation}, ${center.x}, ${center.y})`
             );
             ghost.style.display = "block";
           } else {
@@ -719,7 +740,9 @@ const DrawingLayer = forwardRef(
                     rotation,
                   });
                   return (
-                    "M " + corners.map((p) => `${p.x} ${p.y}`).join(" L ") + " Z"
+                    "M " +
+                    corners.map((p) => `${p.x} ${p.y}`).join(" L ") +
+                    " Z"
                   );
                 })
                 .join(" ");

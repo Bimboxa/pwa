@@ -17,6 +17,7 @@ import { setSelectedMenuItemKey } from 'Features/rightPanel/rightPanelSlice';
 import { setAnnotationToolbarPosition, setAnnotationsToolbarPosition } from 'Features/mapEditor/mapEditorSlice';
 import { setImageModeLegendSelected } from 'Features/mapEditor/mapEditorSlice';
 import { setHollowOutDialogAnnotationId } from 'Features/mapEditor/mapEditorSlice';
+import { setRectPlacementAnchor, setRectPlacementQuarterTurned } from 'Features/mapEditor/mapEditorSlice';
 import { selectCaptureFramingActive, selectEffectiveViewerKey } from 'Features/viewers/utils/effectiveViewerKey';
 import { isThreedFamilyViewerKey } from 'Features/viewers/utils/threedViewerKeys';
 import { selectPdfEditorOpen } from 'Features/pdfEditor/pdfEditorSlice';
@@ -236,6 +237,8 @@ import {
   getRectangleFromTwoPoints,
   getDrawnRectangleFromTwoPoints,
   getRectanglePlacementRotation,
+  getNextRectanglePlacementAnchorKey,
+  isRectangleOneClickPlacement,
 } from "Features/rectangles/utils/rectanglePlacement";
 import {
   computeSegmentDragMoves,
@@ -864,14 +867,19 @@ const InteractionLayer = forwardRef(({
     clearMetricInput();
   }, [enabledDrawingMode, clearMetricInput]);
 
+  // RECTANGLE placed in one click: anchor held by the cursor (A) and quarter
+  // turn (R) — read by the DrawingLayer ghost.
+  const rectPlacementAnchor = useSelector((s) => s.mapEditor.rectPlacementAnchor);
+  const rectPlacementQuarterTurned = useSelector((s) => s.mapEditor.rectPlacementQuarterTurned);
+
   // Re-trigger preview when typed X/Y dimensions (or the axis being typed)
   // change so the rectangle and its side badges adopt the typed value
-  // without requiring a mouse move.
+  // without requiring a mouse move. Same for the 1-click anchor / quarter turn.
   useEffect(() => {
     if (lastPreviewPosRef.current && drawingLayerRef.current) {
       drawingLayerRef.current.updatePreview(lastPreviewPosRef.current);
     }
-  }, [rectX, rectY, rectXBuffer, rectYBuffer, rectCurrentAxis]);
+  }, [rectX, rectY, rectXBuffer, rectYBuffer, rectCurrentAxis, rectPlacementAnchor, rectPlacementQuarterTurned]);
 
   // Re-computes smartDetectionPresent from the three detection refs and
   // dispatches only when the aggregate boolean changes (dedup).
@@ -6033,7 +6041,32 @@ const InteractionLayer = forwardRef(({
         ["RECTANGLE", "POLYLINE_RECTANGLE", "POLYGON_RECTANGLE", "CUT_RECTANGLE", RECTANGLE_FILL_ZONE_MODE, "REVOLUTION_AXIS_SECTION"].includes(enabledDrawingMode) &&
         drawingPointsRef.current?.length === 1;
 
-      if (isRectangleSecondPhase && e.key !== "Escape") {
+      // --- RECTANGLE annotation placed in one click: the same X / Y typed
+      // dimensions, available at once (nothing is placed before the click),
+      // plus A = next anchor held by the cursor, R = quarter turn (Lx / Ly
+      // swapped inside the placement frame).
+      const isRectangleOneClickPhase =
+        isActiveViewerRef.current &&
+        isRectangleOneClickPlacement(enabledDrawingMode, newAnnotationRef.current);
+
+      if (isRectangleOneClickPhase && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === "a" || e.key === "A") {
+          e.preventDefault();
+          dispatch(setRectPlacementAnchor(
+            getNextRectanglePlacementAnchorKey(store.getState().mapEditor.rectPlacementAnchor)
+          ));
+          return;
+        }
+        if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          dispatch(setRectPlacementQuarterTurned(
+            !store.getState().mapEditor.rectPlacementQuarterTurned
+          ));
+          return;
+        }
+      }
+
+      if ((isRectangleSecondPhase || isRectangleOneClickPhase) && e.key !== "Escape") {
         // RECTANGLE annotation: a dimension locked by the template cannot be
         // typed.
         // (not the zone of « Texturer une zone »: its sides are free)
@@ -6079,8 +6112,16 @@ const InteractionLayer = forwardRef(({
             return;
           }
         }
+        // 1-click tool: Enter only ends the entry (the click places).
+        if (isRectangleOneClickPhase) {
+          if (e.key === "Enter" && rectCurrentAxisRef.current) {
+            e.preventDefault();
+            setRectAxis(null);
+            return;
+          }
+        }
         // Enter → commit with typed dims (missing axis falls back to mouse)
-        if (e.key === "Enter") {
+        else if (e.key === "Enter") {
           const metrics = rectMetricsRef.current || {};
           if (metrics.rectX != null || metrics.rectY != null) {
             e.preventDefault();
@@ -8198,6 +8239,15 @@ const InteractionLayer = forwardRef(({
           fixedLengthMeters: fixedLengthRef.current,
           meterPerPixel: hasScale ? mbp : 1,
         });
+      }
+
+      // RECTANGLE placed in one click: the click ends the X / Y entry (the
+      // typed dimensions stay for the next placements).
+      if (
+        isRectangleOneClickPlacement(enabledDrawingMode, newAnnotationRef.current) &&
+        rectCurrentAxisRef.current
+      ) {
+        setRectAxis(null);
       }
 
       // 1. Ajouter le point (Déclenche un re-render de DrawingLayer pour la partie statique)
@@ -12117,6 +12167,8 @@ const InteractionLayer = forwardRef(({
               onRectanglePreview={handleRectanglePreview}
               revolutionPlacementGhostSource={revolutionPlacementGhostSource}
               rectanglePlacementRotationRef={rectanglePlacementRotationRef}
+              rectanglePlacementAnchor={rectPlacementAnchor}
+              rectanglePlacementQuarterTurned={rectPlacementQuarterTurned}
             />
           </g>
 
