@@ -15,6 +15,7 @@ import getProcedureOptions from "../utils/getProcedureOptions";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
+import useDeleteAnnotations from "Features/annotations/hooks/useDeleteAnnotations";
 
 async function loadBaseMapImageData(imageUrl, imageSize) {
   if (!imageUrl || !imageSize?.width || !imageSize?.height) return null;
@@ -65,6 +66,7 @@ export default function useAnnotationsAutoRun() {
   );
   const hiddenListingsIds = useSelector((s) => s.listings.hiddenListingsIds);
   const baseMap = useMainBaseMap();
+  const deleteAnnotations = useDeleteAnnotations();
 
   // visible annotations for source-less procedures (same as MAP viewer)
   const visibleAnnotations = useAnnotationsV2({
@@ -551,6 +553,14 @@ export default function useAnnotationsAutoRun() {
         }
       }
     );
+
+    // Existing annotations the procedure asks to remove (optional
+    // `deletedAnnotationIds` on its result — e.g. duplicate reentrant
+    // angles): deleted through the shared hook, cascades and listing order
+    // included, never by the procedure itself.
+    if (result.deletedAnnotationIds?.length > 0) {
+      await deleteAnnotations(result.deletedAnnotationIds);
+    }
 
     // A procedure that materialized a REVOLUTION_AXIS_PLACEMENT (drawing base
     // on a vertical map) must also pose that base map — same post-create step
