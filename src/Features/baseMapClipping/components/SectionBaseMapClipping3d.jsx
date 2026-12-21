@@ -26,7 +26,8 @@ import { getActiveThreedEditor } from "Features/threedEditor/services/threedEdit
 import getBaseMapClipping3d from "../utils/getBaseMapClipping3d";
 import getVisibleClipLayerRange from "../utils/getVisibleClipLayerRange";
 import rasterizeBaseMapSectionService from "../services/rasterizeBaseMapSectionService";
-import vectorizeBaseMapSectionService from "../services/vectorizeBaseMapSectionService";
+
+import DialogVectorizeBaseMapSection from "./DialogVectorizeBaseMapSection";
 
 // "12.5" / "12,5" → 12.5; "" → null (no limit); anything else → undefined.
 function parseDepth(text) {
@@ -45,10 +46,14 @@ function parseDepth(text) {
 //     turns the cut itself on / off (session state).
 //   - « Afficher la boîte de coupe » draws the two faces of the box in 3D,
 //     with their drag handles (ThreedBaseMapClipBoxes).
-//   - « Vectoriser » / « Rasteriser » work on what is seen on screen: the
-//     layer of the box on the camera side of the base map (front layer when
-//     its front face is looked at, back layer otherwise) is drawn on the
-//     base map as polylines, or printed as a new version of its image.
+//   - « Vectoriser » opens DialogVectorizeBaseMapSection: preview of the
+//     vectors at the plane (section of the 3D objects by the base map
+//     plane + lines of the point clouds), then drawn on the base map as
+//     templateless polylines.
+//   - « Rasteriser » prints the point clouds as a new version of the image.
+//   - The point clouds are read in what is seen on screen: the layer of the
+//     box on the camera side of the base map (front layer when its front
+//     face is looked at, back layer otherwise).
 export default function SectionBaseMapClipping3d({ baseMap }) {
   const dispatch = useDispatch();
 
@@ -63,7 +68,7 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
   const vectorizeS = "Vectoriser";
   const rasterizeS = "Rasteriser";
   const actionsCaptionS =
-    "À partir de la couche visible à l'écran (devant ou derrière le fond de plan, selon le côté regardé) : « Vectoriser » trace les lignes du nuage de points (annotations sans gabarit), « Rasteriser » l'imprime dans une nouvelle version de l'image.";
+    "« Vectoriser » affiche les lignes au niveau du plan de coupe (section des objets 3D, lignes du nuage de points) avant de les tracer en annotations sans gabarit. « Rasteriser » imprime le nuage de points de la couche visible à l'écran (devant ou derrière le fond de plan, selon le côté regardé) dans une nouvelle version de l'image.";
   const noScopeS = "Sélectionnez un Krto pour vectoriser la coupe.";
   const versionLabelS = "Coupe rasterisée";
   const rasterizedS = "Nuage de points imprimé dans une nouvelle version.";
@@ -72,7 +77,6 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
     NO_CLOUD: "Aucun nuage de points disponible dans ce projet.",
     NO_POINT:
       "Aucun point du nuage dans la couche visible : augmentez la profondeur de la boîte de coupe.",
-    NO_LINE: "Aucune ligne détectée dans la coupe.",
   };
   const errorS = "L'opération a échoué.";
 
@@ -84,8 +88,10 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
 
   // state
 
-  // null | "VECTORIZE" | "RASTERIZE"
+  // null | "RASTERIZE"
   const [running, setRunning] = useState(null);
+  // visible layer read when « Vectoriser » is clicked; null = dialog closed
+  const [vectorizeRange, setVectorizeRange] = useState(null);
 
   // helpers
 
@@ -145,7 +151,7 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
     updateClipping3d({ [key]: value });
   }
 
-  // Runs one of the two actions on the visible layer, with its toasts.
+  // Runs an action on the visible layer, with its toasts.
   async function run(kind, action, getSuccessMessage) {
     if (running || !baseMap?.id) return;
     setRunning(kind);
@@ -171,13 +177,8 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
   }
 
   function handleVectorize() {
-    run(
-      "VECTORIZE",
-      (range) =>
-        vectorizeBaseMapSectionService({ baseMap, range, scopeId, dispatch }),
-      ({ annotationCount: n }) =>
-        `${n} ligne${n > 1 ? "s" : ""} tracée${n > 1 ? "s" : ""} sur le fond de plan.`
-    );
+    if (running || !baseMap?.id) return;
+    setVectorizeRange(getVisibleRange());
   }
 
   function handleRasterize() {
@@ -264,7 +265,6 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
                 color="secondary"
                 fullWidth
                 disabled={Boolean(running) || !scopeId}
-                startIcon={running === "VECTORIZE" ? spinner : null}
                 onClick={handleVectorize}
               />
               <ButtonGeneric
@@ -284,6 +284,13 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
           </Box>
         </Box>
       )}
+      <DialogVectorizeBaseMapSection
+        open={Boolean(vectorizeRange)}
+        onClose={() => setVectorizeRange(null)}
+        baseMap={baseMap}
+        range={vectorizeRange}
+        scopeId={scopeId}
+      />
     </WhiteSectionGeneric>
   );
 }
