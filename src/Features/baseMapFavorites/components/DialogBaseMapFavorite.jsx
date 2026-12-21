@@ -35,9 +35,9 @@ export default function DialogBaseMapFavorite({
   const updateTitleS = "Mettre à jour le favori";
   const nameLabelS = "Nom du fond de plan favori";
   const addCaptionS =
-    "Le fond de plan, ses annotations affichées et leurs modèles sont enregistrés sur cet appareil.";
+    "Le fond de plan, ses annotations affichées et leurs gabarits sont enregistrés sur cet appareil.";
   const updateCaptionS =
-    "Le favori est remplacé par l'état actuel du fond de plan : annotations affichées et modèles.";
+    "Le favori est remplacé par l'état actuel du fond de plan : annotations affichées et gabarits.";
   const addS = "Ajouter aux favoris";
   const updateS = "Mettre à jour";
   const removeS = "Retirer des favoris";
