@@ -2872,15 +2872,54 @@ const InteractionLayer = forwardRef(({
     if (isTransformToolMode(enabledDrawingModeRef.current)) {
       pushCandidate(getTransformSession().anchor, true);
     }
+    const angleDeg = axisFrame ? axisFrame.angleDeg : orthoSnapAngleOffsetRef.current || 0;
+    const branches = axisFrame?.crossBranch || "BOTH";
+    const bounds = vp.getViewportSize?.();
+
+    // Vertices of the imported vectors of the base map (walls, outlines of a
+    // DXF / SVG / PDF): only those lying along the crosshair branches are
+    // read from the spatial index of the pack — a pack holds far too many
+    // vertices to scan them all on every move.
+    const vectorPicker = baseMapVectorPickerRef.current;
+    if (vectorPicker) {
+      const cam = vp.getCameraMatrix?.() || { x: 0, y: 0, k: 1 };
+      const screenToLocal = (s) =>
+        toLocalCoords({ x: (s.x - cam.x) / cam.k, y: (s.y - cam.y) / cam.k });
+      const reach = Math.hypot(bounds?.width || 0, bounds?.height || 0);
+      const a = (angleDeg * Math.PI) / 180;
+      // same branch frame as getAxisSnap: u = horizontal branch, v = vertical
+      const branchDirs = [];
+      if (branches !== "H") branchDirs.push({ x: Math.sin(a), y: Math.cos(a) });
+      if (branches !== "V") branchDirs.push({ x: Math.cos(a), y: -Math.sin(a) });
+      for (const dir of reach > 0 ? branchDirs : []) {
+        const start = screenToLocal({
+          x: cursorScreen.x - dir.x * reach,
+          y: cursorScreen.y - dir.y * reach,
+        });
+        const end = screenToLocal({
+          x: cursorScreen.x + dir.x * reach,
+          y: cursorScreen.y + dir.y * reach,
+        });
+        if (!start || !end) continue;
+        // screen px → local px along the branch
+        const localByScreen = Math.hypot(end.x - start.x, end.y - start.y) / (2 * reach);
+        const vertices = vectorPicker.getVerticesNearLine(
+          start,
+          end,
+          AXIS_SNAP_APPROACH_PX * localByScreen
+        );
+        for (const p of vertices) candidates.push(p);
+      }
+    }
     if (!candidates.length) return null;
 
     const result = getAxisSnap({
       candidates,
       cursorScreen,
       project: (p) => vp.worldToViewport(p.x * pose.k + pose.x, p.y * pose.k + pose.y),
-      bounds: vp.getViewportSize?.(),
-      angleDeg: axisFrame ? axisFrame.angleDeg : orthoSnapAngleOffsetRef.current || 0,
-      branches: axisFrame?.crossBranch || "BOTH",
+      bounds,
+      angleDeg,
+      branches,
       snapPx: AXIS_SNAP_PX,
       approachPx: AXIS_SNAP_APPROACH_PX,
     });

@@ -7,7 +7,9 @@ import { FLAG_CLOSED, FLAG_POLYGON } from "./vectorPack.js";
 //   - pickPackPolygon: the filled surface under the cursor (brush on a face);
 //   - getNearestPackSegments: the segments around the cursor (closed zones
 //     of the hover detection);
-//   - getPackSegmentsInRect: the segments of a zone (« Ligne auto »).
+//   - getPackSegmentsInRect: the segments of a zone (« Ligne auto »);
+//   - getPackVerticesNearLine: the vertices along a line (axis alignment of
+//     a drawing).
 //
 // A segment is named by the index of its first point: it runs to the next
 // point of the ring, or back to the first one for the closing segment.
@@ -428,4 +430,78 @@ export function getPackSegmentsInRect(index, rect = null, hiddenLayers = null) {
       }
     }
   return segments;
+}
+
+// The vertices within `halfWidth` of the segment a → b (pixels of the pack
+// frame), as a flat array [x, y, …] — what a drawing aligns onto along a
+// branch of its crosshair. Only the cells along the line are read: it walks
+// the columns (or the rows, for a steep line) and reads the cells the band
+// crosses in each one.
+export function getPackVerticesNearLine(
+  index,
+  a,
+  b,
+  halfWidth,
+  hiddenLayers = null
+) {
+  const { pack, cols, rows, cellSize, cellStart, cellSegments } = index;
+  const { coords } = pack;
+  const vertices = [];
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  if (!(length > 0) || !(halfWidth >= 0)) return vertices;
+
+  const stamp = nextStamp(index);
+  const visitPoint = (p) => {
+    const x = coords[2 * p],
+      y = coords[2 * p + 1];
+    const along = ((x - a.x) * dx + (y - a.y) * dy) / length;
+    if (along < -halfWidth || along > length + halfWidth) return;
+    const across = Math.abs((x - a.x) * dy - (y - a.y) * dx) / length;
+    if (across <= halfWidth) vertices.push(x, y);
+  };
+  const visitCell = (cell) => {
+    for (let k = cellStart[cell]; k < cellStart[cell + 1]; k++) {
+      const i = cellSegments[k];
+      if (index.stamps[i] === stamp) continue;
+      index.stamps[i] = stamp;
+      if (isHidden(index, index.ringObject[index.pointRing[i]], hiddenLayers))
+        continue;
+      // A point starting a segment is read with that segment: the end is
+      // only read here when it starts none (last point of an open ring).
+      visitPoint(i);
+      const j = index.segmentEnd[i];
+      if (index.segmentEnd[j] === NO_SEGMENT) visitPoint(j);
+    }
+  };
+
+  // Main axis m (the one the line runs along), cross axis n. The slope is
+  // at most 1 on the main axis, so a band of `halfWidth` spans at most
+  // halfWidth * √2 on the cross axis.
+  const steep = Math.abs(dy) > Math.abs(dx);
+  const [am, an, bm, bn] = steep ? [a.y, a.x, b.y, b.x] : [a.x, a.y, b.x, b.y];
+  const mCells = steep ? rows : cols;
+  const nCells = steep ? cols : rows;
+  const margin = halfWidth * Math.SQRT2;
+  const m0 = Math.min(am, bm) - halfWidth,
+    m1 = Math.max(am, bm) + halfWidth;
+  const slope = (bn - an) / (bm - am);
+  const first = Math.max(0, Math.floor(m0 / cellSize));
+  const last = Math.min(mCells - 1, Math.floor(m1 / cellSize));
+  for (let m = first; m <= last; m++) {
+    const n0 = an + (Math.max(m0, m * cellSize) - am) * slope;
+    const n1 = an + (Math.min(m1, (m + 1) * cellSize) - am) * slope;
+    const nFirst = Math.max(
+      0,
+      Math.floor((Math.min(n0, n1) - margin) / cellSize)
+    );
+    const nLast = Math.min(
+      nCells - 1,
+      Math.floor((Math.max(n0, n1) + margin) / cellSize)
+    );
+    for (let n = nFirst; n <= nLast; n++)
+      visitCell(steep ? n * cols + m : m * cols + n);
+  }
+  return vertices;
 }
