@@ -429,7 +429,7 @@ import {
   selectShowOffsetZones,
   selectShowSectionMarks,
 } from "Features/popperMapListings/popperMapListingsSlice";
-import useWorkPackageSoloAnnotationIdSet from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
+import { useWorkPackageSoloAnnotations } from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
 import useWorkPackagePlayStatus from "Features/planning/hooks/useWorkPackagePlayStatus";
 import { PLAY_STATUS } from "Features/planning/utils/getWorkPackagePlayStatusById";
 
@@ -948,20 +948,26 @@ export default function useAnnotationsV2(options) {
     // annotations whose (object, template) link has a non-default
     // "Affichage 3D" carry `_view3d` (edges / outline instead of, or over,
     // the surface — read by createAnnotationObject3D only).
-    const soloBusinessObjectId = useSelector(
+    // The filter keys on the object the sets are RESOLVED for (read from
+    // the db after the redux id): no blank frame while they load.
+    const requestedSoloBusinessObjectId = useSelector(
       (s) => s.businessObjects?.soloBusinessObjectId ?? null
     );
     const {
       idSet: businessObjectSoloAnnotationIdSet,
       view3dByAnnotationId: businessObjectSoloView3dById,
-    } = useBusinessObjectSoloAnnotations(soloBusinessObjectId);
+      resolvedBusinessObjectId: soloBusinessObjectId,
+    } = useBusinessObjectSoloAnnotations(requestedSoloBusinessObjectId);
 
     // work-package SOLO (PLANNING module): only the annotations linked to
     // the soloed package show (null outside the business-objects modules).
     // Same ignoreSolo / keepSoloDimmed semantics as the zone solo.
-    const soloWorkPackageId = useSelector(selectSoloWorkPackageId);
-    const workPackageSoloAnnotationIdSet =
-      useWorkPackageSoloAnnotationIdSet(soloWorkPackageId);
+    // Like the business-object solo, the filter keys on the RESOLVED id.
+    const requestedSoloWorkPackageId = useSelector(selectSoloWorkPackageId);
+    const {
+      idSet: workPackageSoloAnnotationIdSet,
+      resolvedWorkPackageId: soloWorkPackageId,
+    } = useWorkPackageSoloAnnotations(requestedSoloWorkPackageId);
     // Planning "Play" mode: status of every work package at the play step +
     // the package of every linked annotation (stable EMPTY maps while off).
     // Display-only: skipped by ignoreSolo callers.

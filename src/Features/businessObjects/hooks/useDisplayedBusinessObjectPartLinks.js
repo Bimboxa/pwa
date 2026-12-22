@@ -45,11 +45,16 @@ export default function useDisplayedBusinessObjectPartLinks({
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects.businessObjectsUpdatedAt
   );
-  const soloBusinessObjectId = useSelector(
+  // the filter keys on the object the set is RESOLVED for (no blank frame
+  // while it loads — useBusinessObjectSoloAnnotations)
+  const requestedSoloBusinessObjectId = useSelector(
     (s) => s.businessObjects.soloBusinessObjectId ?? null
   );
-  const { objectIdSet: soloObjectIdSet } = useBusinessObjectSoloAnnotations(
-    enabled ? soloBusinessObjectId : null
+  const {
+    objectIdSet: soloObjectIdSet,
+    resolvedBusinessObjectId: soloBusinessObjectId,
+  } = useBusinessObjectSoloAnnotations(
+    enabled ? requestedSoloBusinessObjectId : null
   );
   const isOn = enabled && Boolean(legendListingId || linkingBusinessObjectId);
 
