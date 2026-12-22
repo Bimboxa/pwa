@@ -1,19 +1,12 @@
-import { useDispatch } from "react-redux";
-
-import { nanoid } from "nanoid";
+import { useDispatch, useSelector } from "react-redux";
 
 import { triggerBusinessObjectsUpdate } from "../businessObjectsSlice";
+import { triggerAnnotationTemplatesUpdate } from "Features/annotations/annotationsSlice";
 
-import useCreateBusinessObjectListing from "./useCreateBusinessObjectListing";
+import useAppConfig from "Features/appConfig/hooks/useAppConfig";
+
 import useScopeAnnotationTags from "./useScopeAnnotationTags";
-import createBusinessObjectsFromPromptIaService from "../services/createBusinessObjectsFromPromptIaService";
-import syncBusinessObjectsTagLinksService from "../services/syncBusinessObjectsTagLinksService";
-import buildBusinessObjectRowsFromLibrary from "../utils/buildBusinessObjectRowsFromLibrary";
-import { normalizeRankStyles } from "../utils/businessObjectRankStyles";
-import {
-  DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
-  getBusinessObjectType,
-} from "../data/businessObjectTypesCatalog";
+import createBusinessObjectListingFromLibraryService from "../services/createBusinessObjectListingFromLibraryService";
 
 // Creates a business-object listing from a library — an org library
 // (appConfig.businessObjectsLibraries) or a favorite
@@ -23,44 +16,33 @@ import {
 // jour les liens ») against the annotation templates of the selected scope,
 // so the quantities are fed right away by the templates carrying the tags.
 // Templates added to the Krto later are picked up by « Mettre à jour les
-// liens ».
+// liens ». The work is done by createBusinessObjectListingFromLibraryService
+// (shared with the Krto creation flow).
 // create({library, name, canLocateBusinessObjects})
 // => {listing, count, linkedCount} — rows created, template links added.
 export default function useCreateBusinessObjectListingFromLibrary() {
   const dispatch = useDispatch();
-  const createBusinessObjectListing = useCreateBusinessObjectListing();
+  const appConfig = useAppConfig();
+  const projectId = useSelector((s) => s.projects.selectedProjectId);
+  const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   const { annotationTemplates } = useScopeAnnotationTags();
 
   const create = async ({ library, name, canLocateBusinessObjects }) => {
-    const typeKey = library?.typeKey ?? DEFAULT_BUSINESS_OBJECT_TYPE_KEY;
-    const listing = await createBusinessObjectListing({
-      name: name || library?.name,
-      typeKey,
+    const result = await createBusinessObjectListingFromLibraryService({
+      projectId,
+      scopeId,
+      library,
+      name,
       canLocateBusinessObjects,
-      // « Style par rang » of the library, written with the listing
-      rankStyles: normalizeRankStyles(library?.rankStyles),
-    });
-    if (!listing) return null;
-
-    const rows = buildBusinessObjectRowsFromLibrary({
-      listing,
-      items: library?.items,
-      newId: nanoid,
-    });
-    const count = await createBusinessObjectsFromPromptIaService({ rows });
-
-    const { linkedCount } = await syncBusinessObjectsTagLinksService({
-      businessObjectIds: rows
-        .filter((row) => row.tagLinks)
-        .map((row) => row.id),
       annotationTemplates,
-      hasHoursBudget: Boolean(
-        getBusinessObjectType(typeKey)?.features?.hoursBudget
-      ),
+      appConfig,
     });
+    if (!result) return null;
 
+    // the listing service may seed a default location template
+    dispatch(triggerAnnotationTemplatesUpdate());
     dispatch(triggerBusinessObjectsUpdate());
-    return { listing, count, linkedCount };
+    return result;
   };
 
   return create;

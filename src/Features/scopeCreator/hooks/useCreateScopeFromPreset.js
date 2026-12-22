@@ -15,6 +15,7 @@ import {
 } from "Features/listings/listingsSlice";
 import { triggerLayersUpdate } from "Features/layers/layersSlice";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
+import { triggerBusinessObjectsUpdate } from "Features/businessObjects/businessObjectsSlice";
 import {
   setSelectedBaseMapsListingId,
   setSelectedMainBaseMapId,
@@ -53,6 +54,7 @@ import createScopeConfig from "Features/scopeConfig/services/createScopeConfig";
 import { DEFAULT_DISABLED_TOOL_KEYS } from "Features/scopeConfig/utils/scopeConfigSelectors";
 import resolveConfigurationScopeConfig from "../utils/resolveConfigurationScopeConfig";
 import createBusinessObjectListingService from "Features/businessObjects/services/createBusinessObjectListingService";
+import createBusinessObjectListingFromLibraryService from "Features/businessObjects/services/createBusinessObjectListingFromLibraryService";
 import createCommentListingService from "Features/comments/services/createCommentListingService";
 import seedConfigurationCommentsService from "Features/comments/services/seedConfigurationCommentsService";
 import { COMMENTS_MODULE_KEY } from "Features/comments/constants/commentEntityModel";
@@ -677,11 +679,54 @@ export default function useCreateScopeFromPreset({ projectId }) {
       }
     }
 
+    // Business objects libraries of the configuration
+    // (`configuration.businessObjects.libraryKeys`, keys of
+    // appConfig.businessObjectsLibraries): one listing per library, created
+    // only when the option of the library's type is checked (QUANTITY =>
+    // Quantités, PHASING => Phases, STANDARD => DPGF). The tag links of the
+    // rows are bound to the templates just created; the templates of a
+    // « Krto source » (applied below) are picked up by « Mettre à jour les
+    // liens ». A seeded type skips its empty default listing below.
+    const optionByLibraryTypeKey = {
+      [DEFAULT_BUSINESS_OBJECT_TYPE_KEY]: dpgf,
+      QUANTITY: quantities,
+      PHASING: phases,
+    };
+    const seededLibraryTypeKeys = new Set();
+    for (const libraryKey of configuration?.businessObjects?.libraryKeys ??
+      []) {
+      const library = (appConfig?.businessObjectsLibraries ?? []).find(
+        (l) => l.key === libraryKey
+      );
+      const typeKey = library?.typeKey ?? DEFAULT_BUSINESS_OBJECT_TYPE_KEY;
+      if (!library || !optionByLibraryTypeKey[typeKey]) continue;
+      try {
+        await createBusinessObjectListingFromLibraryService({
+          projectId,
+          scopeId: scope.id,
+          library,
+          appConfig,
+        });
+        seededLibraryTypeKeys.add(typeKey);
+      } catch (error) {
+        console.error(
+          `[createScopeFromPreset] business objects library "${libraryKey}" not seeded`,
+          error
+        );
+      }
+    }
+    if (seededLibraryTypeKeys.size > 0)
+      dispatch(triggerBusinessObjectsUpdate());
+
     // DPGF option: seed the scope's first business-objects listing (the
     // Ouvrages panel auto-selects the first listing on open).
 
     // (the Prompt IA DPGF, when the AI returned one, is the scope's first)
-    if (dpgf && !(promptIaScope?.businessObjectListings?.length > 0)) {
+    if (
+      dpgf &&
+      !seededLibraryTypeKeys.has(DEFAULT_BUSINESS_OBJECT_TYPE_KEY) &&
+      !(promptIaScope?.businessObjectListings?.length > 0)
+    ) {
       await createBusinessObjectListingService({
         projectId,
         scopeId: scope.id,
@@ -693,13 +738,18 @@ export default function useCreateScopeFromPreset({ projectId }) {
 
     // Phases option: seed the first listing of the type (its module is
     // already enabled by the scopeConfig row above) — unless the Prompt IA
-    // already brought one of that type. The Quantités option only enables
-    // its module: no listing is seeded.
+    // already brought one of that type, or a library of the configuration
+    // seeded one. The Quantités option alone only enables its module: its
+    // listings come from the libraries of the configuration (above).
     const hasPromptIaListingOfType = (typeKey) =>
       (promptIaScope?.businessObjectListings ?? []).some(
         (listing) => listing.type === typeKey && listing.items?.length > 0
       );
-    if (phases && !hasPromptIaListingOfType("PHASING")) {
+    if (
+      phases &&
+      !seededLibraryTypeKeys.has("PHASING") &&
+      !hasPromptIaListingOfType("PHASING")
+    ) {
       await createBusinessObjectListingService({
         projectId,
         scopeId: scope.id,

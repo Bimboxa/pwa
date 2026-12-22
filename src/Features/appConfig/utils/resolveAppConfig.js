@@ -334,6 +334,12 @@ export default async function resolveAppConfig(appConfig) {
   //     annotations: {
   //       libraryKeys,              // annotationTemplatesLibraries keys
   //     },
+  //     businessObjects: {
+  //       libraryKeys,              // businessObjectsLibraries keys: one
+  //                                 // listing per library at creation, when
+  //                                 // the option of its type is checked
+  //                                 // (QUANTITY => "QUANTITY" option…)
+  //     },
   //     scopeConfig: {             // absent => org default modules/tools
   //       enabledModuleKeys,        // non-core modules to enable (keys of
   //                                 // useViewers.jsx; Fonds de plan + Dessin
