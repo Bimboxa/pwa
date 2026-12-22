@@ -33,6 +33,7 @@ import mergePolygonAnnotationsService from "Features/annotations/services/mergeP
 import avoidVisibleAnnotationsService from "Features/annotations/services/avoidVisibleAnnotationsService";
 import applyOpeningOnPolygon from "Features/annotations/utils/applyOpeningOnPolygon";
 import getHostCutsWithMergedCut from "Features/annotations/utils/getHostCutsWithMergedCut";
+import { copyMeshPaintsForSplit } from "Features/meshPaint/services/copyMeshPaintsService";
 import {
     clipInnerLinesAfterCutChangeService,
     snapshotInnerLinesService,
@@ -471,11 +472,32 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                         baseMapId,
                         projectId,
                         listingId,
+                        // an opening running across the host cuts it in
+                        // several annotations
+                        allowSplit: true,
                     });
                     if (!contourResult?.handled) return;
                     notched = true;
                     if (contourResult.updatedAnnotation) {
                         await updateAnnotation(contourResult.updatedAnnotation);
+                        // Pieces separated from the host: one annotation
+                        // each, in the undo step of the opening.
+                        const pieceIds = [];
+                        for (const piece of contourResult.extraAnnotations ?? []) {
+                            const created = await createAnnotation(piece);
+                            if (created) pieceIds.push(created.id);
+                        }
+                        // Painted parts (« Pinceau ») follow their piece.
+                        if (pieceIds.length > 0) {
+                            try {
+                                await copyMeshPaintsForSplit({
+                                    sourceHostId: hostId,
+                                    newHostIds: pieceIds,
+                                });
+                            } catch (error) {
+                                console.warn("[CUT] mesh paints not distributed", error);
+                            }
+                        }
                         if (innerLinesBefore) {
                             await clipInnerLinesAfterCutChangeService({
                                 annotationId: hostId,

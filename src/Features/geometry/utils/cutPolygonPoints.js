@@ -105,6 +105,24 @@ export default function cutPolygonPoints(polygon, cutPoints, options = {}) {
             return { points: mainPoints, cuts: existingCuts ?? [], aborted: true };
         }
 
+        // splitMode === "all": every piece, largest first — `points` / `cuts`
+        // are those of the largest one, like "keepLargest".
+        if (result.length > 1 && splitMode === "all") {
+            const pieces = result
+                .map((polygonDef) => ({
+                    area: Math.abs(ringSignedArea(polygonDef[0])),
+                    points: fromRing(polygonDef[0]),
+                    cuts: polygonDef.slice(1).map((ring, index) => ({
+                        id: nanoid(),
+                        label: `Cut ${index + 1}`,
+                        points: fromRing(ring),
+                    })),
+                }))
+                .sort((a, b) => b.area - a.area)
+                .map(({ points, cuts }) => ({ points, cuts }));
+            return { points: pieces[0].points, cuts: pieces[0].cuts, pieces };
+        }
+
         // splitMode === "keepLargest": pick the polygon with the largest exterior ring area.
         let chosenIdx = 0;
         if (result.length > 1) {

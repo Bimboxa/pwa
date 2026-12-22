@@ -20,6 +20,27 @@ import {
     segmentIdxToPointIds,
 } from "Features/annotations/utils/segmentFlags";
 
+// Host fields a separated piece does not copy: identity, audit stamps, and
+// everything holding point ids of the host (they stay on the main piece).
+const PIECE_DROPPED_FIELDS = [
+    "id",
+    "entityId",
+    "createdAt",
+    "updatedAt",
+    "deletedAt",
+    "createdByUserIdMaster",
+    "updatedByUserIdMaster",
+    "innerPoints",
+    "innerLines",
+    "innerLineFaces",
+    "guideLines",
+    "isoHeightLines",
+    "profileLines",
+    "layoutLines",
+    "heightCuts",
+    "heightCutFaces",
+];
+
 const BOUNDARY_EPSILON = 1.5; // pixels — distance under which a point is "on the boundary"
 const ARC_SAMPLES = 12; // chords per arc half when polygonizing before the cut
 
@@ -48,7 +69,16 @@ const ARC_SAMPLES = 12; // chords per arc half when polygonizing before the cut
  *                                          of the host before computing the
  *                                          difference. Used when reflowing a cut
  *                                          whose vertices were just dragged.
- * @returns {Promise<{handled:boolean, updatedAnnotation?:object}>}
+ * @param {boolean} [args.allowSplit]     When the opening separates the host
+ *                                          into several pieces: true → the
+ *                                          largest piece stays the host and
+ *                                          the others come back as
+ *                                          `extraAnnotations` (full rows with
+ *                                          a new id, for the caller to
+ *                                          create); false → nothing is applied.
+ *                                          A host of glued openings or of
+ *                                          subtractions is never split.
+ * @returns {Promise<{handled:boolean, updatedAnnotation?:object, extraAnnotations?:object[]}>}
  */
 export default async function applyOpeningOnPolygon({
     host,
@@ -58,6 +88,7 @@ export default async function applyOpeningOnPolygon({
     projectId,
     listingId,
     excludeCutId,
+    allowSplit = false,
 }) {
     const { width, height } = imageSize ?? {};
     if (!host?.points || host.points.length < 3) return { handled: false };
@@ -150,7 +181,12 @@ export default async function applyOpeningOnPolygon({
     const result = cutPolygonPoints(
         { points: outerRingForCut, cuts: subjectCutsForCut },
         openingForCut,
-        { splitMode: "abort" }
+        {
+            splitMode:
+                allowSplit && !(await isOpeningOrSubtractionHost(host.id))
+                    ? "all"
+                    : "abort",
+        }
     );
 
     if (result.error) {
@@ -186,7 +222,19 @@ export default async function applyOpeningOnPolygon({
         }
         return next;
     });
-    const reconciledCuts = reconcileCuts(subjectCutsPxNorm, result.cuts ?? []);
+    // One reconcile over the cuts of every piece: an old cut is matched once.
+    const pieces = result.pieces ?? [{ points: result.points, cuts: result.cuts ?? [] }];
+    const reconciledAll = reconcileCuts(
+        subjectCutsPxNorm,
+        pieces.flatMap((piece) => piece.cuts ?? [])
+    );
+    let cutCursor = 0;
+    const reconciledCutsByPiece = pieces.map((piece) => {
+        const count = piece.cuts?.length ?? 0;
+        const slice = reconciledAll.slice(cutCursor, cutCursor + count);
+        cutCursor += count;
+        return slice;
+    });
 
     // Recover S-C-S arcs from the dense straight rings the boolean op produced,
     // then build the new db.points entries (normalized). Each ring is a closed
@@ -224,8 +272,7 @@ export default async function applyOpeningOnPolygon({
         });
         return arcUnitsToTypedPoints(units).map(pushRef);
     };
-    const newOuterPointRefs = buildRingRefs(result.points);
-    const newCutEntries = reconciledCuts.map((c) => {
+    const buildCutEntries = (reconciledCuts) => reconciledCuts.map((c) => {
         const entry = { id: c.id, points: buildRingRefs(c.points) };
         if (c.label != null) entry.label = c.label;
         if (c.type != null) entry.type = c.type;
@@ -239,6 +286,31 @@ export default async function applyOpeningOnPolygon({
         }
         return entry;
     });
+    const newOuterPointRefs = buildRingRefs(pieces[0].points);
+    const newCutEntries = buildCutEntries(reconciledCutsByPiece[0]);
+
+    // The outer ring is fully re-minted (fresh point ids): the host's
+    // segment flags cannot follow it — reset both representations.
+    const resetSegmentFlags = Object.fromEntries(
+        SEGMENT_FLAG_FIELDS.flatMap(({ idxField, idField }) => [
+            [idxField, undefined],
+            [idField, undefined],
+        ])
+    );
+
+    // Pieces the opening separated from the host: one annotation each, with
+    // the host's fields but its identity and what is tied to its point ids.
+    const extraAnnotations = pieces.slice(1).map((piece, i) => {
+        const props = { ...host };
+        for (const key of PIECE_DROPPED_FIELDS) delete props[key];
+        return {
+            ...props,
+            ...resetSegmentFlags,
+            id: nanoid(),
+            points: buildRingRefs(piece.points),
+            cuts: buildCutEntries(reconciledCutsByPiece[i + 1]),
+        };
+    });
 
     if (newDbPoints.length > 0) {
         await db.points.bulkAdd(newDbPoints);
@@ -251,14 +323,30 @@ export default async function applyOpeningOnPolygon({
             ...host,
             points: newOuterPointRefs,
             cuts: newCutEntries,
-            // The outer ring is fully re-minted (fresh point ids): the host's
-            // segment flags cannot follow it — reset both representations.
-            ...Object.fromEntries(
-                SEGMENT_FLAG_FIELDS.flatMap(({ idxField, idField }) => [
-                    [idxField, undefined],
-                    [idField, undefined],
-                ])
-            ),
+            ...resetSegmentFlags,
         },
+        ...(extraAnnotations.length > 0 ? { extraAnnotations } : {}),
     };
+}
+
+// A split would leave the openings glued on the host and the subtractions
+// it takes part in pointing at one piece only (same rule as « Couper une
+// surface »).
+async function isOpeningOrSubtractionHost(annotationId) {
+    if (!annotationId) return false;
+    const [openings, asSource, asTarget] = await Promise.all([
+        db.relAnnotationOpenings
+            .where("hostAnnotationId")
+            .equals(annotationId)
+            .toArray(),
+        db.relAnnotationSubtractions
+            .where("sourceAnnotationId")
+            .equals(annotationId)
+            .toArray(),
+        db.relAnnotationSubtractions
+            .where("targetAnnotationId")
+            .equals(annotationId)
+            .toArray(),
+    ]);
+    return [...openings, ...asSource, ...asTarget].some((rel) => !rel.deletedAt);
 }
