@@ -16,7 +16,8 @@ const AnimatedPath = styled.path`
 
 /**
  * Renders multiple flashing green strip polygons.
- * Each strip is an object { polygon: [{x,y},...] }.
+ * Each strip is an object { polygon: [{x,y},...], holes?: [[{x,y},...]] }
+ * (`holes`: rings left empty — the inside of a closed band).
  *
  * STRIP variant: when `strip.mainLine` is set (control-edge points of a
  * STRIP candidate), the closed outline is replaced by that single edge
@@ -46,7 +47,10 @@ const TransientDetectedStripsLayer = forwardRef((_, ref) => {
     <g>
       {strips.map((strip, i) => {
         if (!strip.polygon || strip.polygon.length < 3) return null;
-        const d = ringToPathD(strip.polygon);
+        const d = [strip.polygon, ...(strip.holes || [])]
+          .filter((ring) => ring?.length >= 3)
+          .map(ringToPathD)
+          .join(" ");
         const hasMainLine = strip.mainLine?.length >= 2;
         return (
           <g key={i}>

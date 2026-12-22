@@ -8,9 +8,10 @@ import { AUTO_OUTLINE_MODE } from "Features/commandsToolbar/commands/autoOutline
 
 import editor from "App/editor";
 
-import detectAutoOutline from "../utils/detectAutoOutline";
-import { prepareAutoLines } from "../utils/detectAutoLines";
-import getAutoLinePolygon from "../utils/getAutoLinePolygon";
+import detectAutoOutline, {
+  prepareAutoOutline,
+} from "../utils/detectAutoOutline";
+import { getAutoLineShape } from "../utils/getAutoLinePolygon";
 
 const NO_RESULT_MESSAGES = {
   NO_SCALE: "Le plan n'a pas d'échelle : impossible de mesurer les murs",
@@ -98,7 +99,7 @@ export default function useAutoOutlineDetection({
         cached.minCm === minCm &&
         cached.maxCm === maxCm
           ? cached.prepared
-          : prepareAutoLines({
+          : prepareAutoOutline({
               segments: current.vectorPicker.getSegments(null),
               meterByPx,
               minThicknessCm: minCm,
@@ -124,9 +125,12 @@ export default function useAutoOutlineDetection({
       const strips = lines
         .map((line) => ({
           centerline: line.points,
-          polygon: getAutoLinePolygon(line, meterByPx),
+          // A closed contour: the band only, its inside stays empty.
+          ...getAutoLineShape(line, meterByPx),
           stripOrientation: line.stripOrientation,
-          mainLine: line.points,
+          mainLine: line.closeLine
+            ? [...line.points, line.points[0]]
+            : line.points,
           autoLine: line,
         }))
         .filter((strip) => strip.polygon.length >= 3);

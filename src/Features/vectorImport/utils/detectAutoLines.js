@@ -201,12 +201,25 @@ function addMaskAnnotations(coverage, annotations, meterByPx) {
     if (!(w > 0)) continue;
     let lo = -w / 2;
     let hi = w / 2;
+    const closed = Boolean(a.closeLine) && points.length >= 3;
     if (a.type === "STRIP") {
-      const d = w * ((a.stripOrientation ?? 1) < 0 ? -1 : 1);
+      let d = w * ((a.stripOrientation ?? 1) < 0 ? -1 : 1);
+      // The band of a CLOSED strip is read from its ring: a positive
+      // orientation goes out of the ring, whatever the way it is drawn
+      // (geometry/utils/offsetPolygon). The left normal points out of a ring
+      // of positive area.
+      if (closed) {
+        let area = 0;
+        for (let k = 0; k < points.length; k++) {
+          const p = points[k];
+          const q = points[(k + 1) % points.length];
+          area += (q.x - p.x) * (q.y + p.y);
+        }
+        if (area < 0) d = -d;
+      }
       lo = Math.min(0, d);
       hi = Math.max(0, d);
     }
-    const closed = Boolean(a.closeLine) && points.length >= 3;
     const count = closed ? points.length : points.length - 1;
     for (let k = 0; k < count; k++) {
       const p = points[k];
@@ -278,8 +291,16 @@ const offsetAt = (proj, t) =>
     : proj.o0 + ((t - proj.t0) / (proj.t1 - proj.t0)) * (proj.o1 - proj.o0);
 
 // `onReject` (diagnostic, explainAutoLinesAt): called with each facing pair
-// that gives no piece, and why.
-function findPieces(segments, minPx, maxPx, tolPx, onReject = null) {
+// that gives no piece, and why. `minLengthRatio`: a piece is at least this
+// share of its thickness long.
+function findPieces(
+  segments,
+  minPx,
+  maxPx,
+  tolPx,
+  onReject = null,
+  minLengthRatio = 1
+) {
   const cellSize = Math.max(maxPx + tolPx, 4);
   const grid = createStampGrid(cellSize);
   const forEachCell = (s, visit) => {
@@ -361,7 +382,7 @@ function findPieces(segments, minPx, maxPx, tolPx, onReject = null) {
 
       let pushed = false;
       for (const [from, to] of intervals) {
-        if (to - from < Math.max(thickness, minPx)) continue;
+        if (to - from < Math.max(thickness * minLengthRatio, minPx)) continue;
         pieces.push({ i, j, ref, proj, side, thickness, t0: from, t1: to });
         pushed = true;
       }
@@ -579,8 +600,8 @@ function getPieceFootprint(piece, t0, t1) {
 }
 
 // The pieces, longest first, cut by what already covers the plan. Returns
-// the kept parts: { piece, t0, t1 }.
-function clipPieces(pieces, coverage, minPx) {
+// the kept parts: { piece, t0, t1 }. `minLengthRatio`: as in findPieces.
+function clipPieces(pieces, coverage, minPx, minLengthRatio = 1) {
   const parts = [];
   const sorted = pieces
     .map((piece, order) => ({ piece, order, length: getPieceLength(piece) }))
@@ -591,7 +612,7 @@ function clipPieces(pieces, coverage, minPx) {
       Math.ceil(length / Math.max(1, piece.thickness / 4))
     );
     const step = (piece.t1 - piece.t0) / count;
-    const minLength = Math.max(piece.thickness, minPx);
+    const minLength = Math.max(piece.thickness * minLengthRatio, minPx);
     const kept = [];
     let runStart = -1;
     for (let k = 0; k <= count; k++) {
@@ -722,11 +743,15 @@ function flipStrip(wall, meterByPx) {
 // `bridge` ({ reach, accept? }, « Contour auto »): collinear pieces are also
 // merged across a gap of `reach` pixels at most, when `accept(endA, endB)`
 // says so (always, without `accept`) — openings of a facade.
+// `farCorner` ({ reach, accept }, « Contour auto »): two ends also meet at a
+// corner lying up to `reach` pixels AHEAD of both of them, when
+// `accept(endA, endB, corner)` says so — a corner eaten by a wall butting
+// against it.
 function joinWalls(
   walls,
   meterByPx,
   maxPx,
-  { collinearOnly = false, bridge = null } = {}
+  { collinearOnly = false, bridge = null, farCorner = null } = {}
 ) {
   const overlapPx = JOIN_OVERLAP_M / meterByPx;
   const collinearTolPx = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1);
@@ -882,12 +907,18 @@ function joinWalls(
       den;
     const corner = { x: a.point.x + a.dir.x * t, y: a.point.y + a.dir.y * t };
     const reach = 1.5 * Math.max(bandOf(a), bandOf(b)) + 1;
-    return dist(corner, a.point) <= reach && dist(corner, b.point) <= reach
-      ? corner
-      : null;
+    const da = dist(corner, a.point);
+    const db = dist(corner, b.point);
+    if (da <= reach && db <= reach) return corner;
+    if (!farCorner || da > farCorner.reach || db > farCorner.reach) return null;
+    // Ahead of both ends: a far corner never shortens a wall.
+    const u =
+      (corner.x - b.point.x) * b.dir.x + (corner.y - b.point.y) * b.dir.y;
+    if (t < -1 || u < -1) return null;
+    return farCorner.accept(a, b, corner) ? corner : null;
   };
   runRounds(
-    2.2 * maxPx + 2,
+    Math.max(2.2 * maxPx + 2, 2 * (farCorner?.reach ?? 0)),
     (a, b) =>
       !done.has(a.pointId) && !done.has(b.pointId) && Boolean(getCorner(a, b)),
     (a, b) => {
@@ -1014,6 +1045,8 @@ function wallsToLines(walls, type, meterByPx, arcTol) {
       ...(type === "STRIP" && {
         stripOrientation: (wall.stripOrientation ?? 1) < 0 ? -1 : 1,
       }),
+      // « Contour auto »: a contour closing on itself is a closed band.
+      ...(wall.closeLine && { closeLine: true }),
     });
   }
   return lines;
@@ -1047,6 +1080,7 @@ export function prepareAutoLines({
   minThicknessCm = AUTO_LINE_DEFAULT_MIN_CM,
   maxThicknessCm = AUTO_LINE_DEFAULT_MAX_CM,
   rect = null,
+  minLengthRatio = 1,
 }) {
   if (!(meterByPx > 0)) return { pieces: [], reason: "NO_SCALE" };
   const minCm = Math.min(minThicknessCm, maxThicknessCm);
@@ -1066,12 +1100,15 @@ export function prepareAutoLines({
   const found = findVectorArcs(segments, { tol: arcTol, rect });
   const segs = readSegments(found.segments, minPx - tolPx);
   const pieces = [
-    ...dropPatternPieces(findPieces(segs, minPx, maxPx, tolPx), segs),
+    ...dropPatternPieces(
+      findPieces(segs, minPx, maxPx, tolPx, null, minLengthRatio),
+      segs
+    ),
     ...findArcPieces(found.arcs, minPx, maxPx, tolPx),
   ];
   if (pieces.length === 0) return { pieces, reason: "NO_WALL" };
   snapThicknesses(pieces, meterByPx);
-  return { pieces, meterByPx, minPx, maxPx, arcTol };
+  return { pieces, meterByPx, minPx, maxPx, arcTol, minLengthRatio };
 }
 
 // Diagnostic: why a wall is, or is not, read at `point` (pixels). Replays the
