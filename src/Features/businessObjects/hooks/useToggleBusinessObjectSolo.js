@@ -4,10 +4,10 @@ import {
   setSoloBusinessObjectGroup,
   setSoloBusinessObjectId,
 } from "../businessObjectsSlice";
-import {
-  setSelectedMainBaseMapId,
-  setZoomTo,
-} from "Features/mapEditor/mapEditorSlice";
+import { setZoomTo } from "Features/mapEditor/mapEditorSlice";
+import { setHideMainBaseMapAnnotationsIn3d } from "Features/threedEditor/threedEditorSlice";
+
+import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseMap";
 
 // The row's filter icon toggles the object's SOLO display: the editors show
 // only the annotations linked to it or to its descendants (useAnnotationsV2
@@ -16,6 +16,10 @@ import {
 // else to the first linked annotation. Re-clicking the icon restores the full
 // display. Display only: the row CLICK owns the selection (zonings.soloZone
 // pattern), so the solo survives every selection change.
+// The solo never touches the base map IMAGES: the switch goes through
+// useSelectMainBaseMap (image eyes carried across the main swap, no-op on
+// the active base map) — a hidden image stays hidden. Only the annotations
+// of the new main are forced on, the solo would show nothing otherwise.
 // `groupKey` (rows of « Décomposer par groupe »): the solo is narrowed to the
 // object's annotations of that annotation group ("" = without group);
 // `soloAnnotations` are then the ones of the group.
@@ -29,6 +33,7 @@ export default function useToggleBusinessObjectSolo() {
     (s) => s.businessObjects.soloAnnotationGroupKey ?? null
   );
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
+  const selectMainBaseMap = useSelectMainBaseMap();
 
   return (
     businessObject,
@@ -58,7 +63,10 @@ export default function useToggleBusinessObjectSolo() {
       mains.find((a) => a.baseMapId === selectedBaseMapId) ??
       mains[0] ??
       soloAnnotations?.[0];
-    if (target?.baseMapId) dispatch(setSelectedMainBaseMapId(target.baseMapId));
+    if (target?.baseMapId && target.baseMapId !== selectedBaseMapId) {
+      selectMainBaseMap(target.baseMapId);
+      dispatch(setHideMainBaseMapAnnotationsIn3d(false));
+    }
     if (target?.points?.length > 0) {
       dispatch(setZoomTo(target.points[0]));
     } else if (target?.x != null) {
