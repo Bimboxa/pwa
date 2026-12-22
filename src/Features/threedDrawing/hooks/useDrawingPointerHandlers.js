@@ -93,6 +93,8 @@ import {
 import { getTemplatelessDraft } from "Features/mapEditor/utils/startTemplatelessDraw";
 import { getTemplatelessDraftKey } from "Features/annotations/utils/templatelessAnnotations";
 import { isPencilDraft } from "Features/pencil/constants/pencilTools";
+import { isLevelPlaneDraft } from "Features/levelPlanes/utils/levelPlanePredicates";
+import getNextLevelPlaneLabelService from "Features/levelPlanes/services/getNextLevelPlaneLabelService";
 
 import createFlatMesh3dAnnotationService from "Features/annotationMesh3d/services/createFlatMesh3dAnnotationService";
 import cutFaceAlongPathService from "Features/threedFaceCut/services/cutFaceAlongPathService";
@@ -236,6 +238,10 @@ const DOUBLE_CLICK_MS = 500;
 // Template-less, face-cut and cote clicks and keys run one at a time, in
 // order (a commit awaits the db): each step reads the live drawing state
 // from the store.
+// Refusal of a level plane whose drawn face has no POLYGON encoding on a
+// base map (vertical face).
+const LEVEL_PLANE_NOT_ON_PLAN = "LEVEL_PLANE_NOT_ON_PLAN";
+
 export default function useDrawingPointerHandlers() {
   const dispatch = useDispatch();
   const store = useStore();
@@ -256,6 +262,8 @@ export default function useDrawingPointerHandlers() {
       "Aucune face coupée : le fond de plan de l'annotation n'est pas affiché.",
   };
   const faceCutFailedS = "La coupe de la face n'a pas pu être enregistrée.";
+  const levelPlaneNotOnPlanS =
+    "Un plan de niveau doit reposer sur un fond de plan (pas de face verticale).";
   const pencilBakedS =
     "Arête ajoutée : la soustraction a été figée dans le maillage.";
   const axisNoScopeS = "Sélectionnez un scope avant de dessiner un axe";
@@ -1220,12 +1228,37 @@ export default function useDrawingPointerHandlers() {
       try {
         if (draft?.type === "POLYGON") {
           if (points.length < 3) return false;
+          // Level plane (Features/levelPlanes): a sheet lying on a plan —
+          // parallel to its base map or tilted — named "PN-01"…; never a
+          // vertical band nor a mesh sheet.
+          const isPlane = isLevelPlaneDraft(draft);
           const { annotation, reason } = await commitDrawnFace({
             ...common,
             cornersInOrder: points,
             preferSelectedBaseMap: true,
+            ...(isPlane
+              ? {
+                  ignoreTemplateHeight: true,
+                  extraFields: {
+                    label: await getNextLevelPlaneLabelService({
+                      projectId,
+                      scopeId,
+                    }),
+                  },
+                  checkBeforeCommit: ({ annotationFields }) =>
+                    annotationFields?.type === "POLYGON"
+                      ? null
+                      : LEVEL_PLANE_NOT_ON_PLAN,
+                }
+              : {}),
           });
           created = annotation;
+          if (!created && isPlane) {
+            dispatch(
+              setToaster({ message: levelPlaneNotOnPlanS, severity: "error" })
+            );
+            return false;
+          }
           if (!created && reason === FACE_COMMIT_NO_2D_ENCODING) {
             created = await createFlatMesh3dAnnotationService({
               editor,

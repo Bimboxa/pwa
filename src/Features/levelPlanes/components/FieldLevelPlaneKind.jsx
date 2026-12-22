@@ -27,7 +27,7 @@ export default function FieldLevelPlaneKind({
       onChange={(e, next) => next && onChange?.(next)}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      {LEVEL_PLANE_KINDS.map(({ key, label, color }) => (
+      {LEVEL_PLANE_KINDS.map(({ key, label }) => (
         <ToggleButton
           key={key}
           value={key}
@@ -38,7 +38,7 @@ export default function FieldLevelPlaneKind({
             fontSize: (theme) => theme.typography.caption.fontSize,
             "&.Mui-selected, &.Mui-selected:hover": {
               color: "common.white",
-              bgcolor: color,
+              bgcolor: "secondary.main",
             },
           }}
         >

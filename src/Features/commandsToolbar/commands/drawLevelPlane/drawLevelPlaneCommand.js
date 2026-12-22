@@ -1,25 +1,29 @@
 import IconLevelPlane from "Features/levelPlanes/components/IconLevelPlane";
 import startLevelPlaneDraw from "Features/levelPlanes/utils/startLevelPlaneDraw";
 
-import { EDITOR_2D } from "../../constants/commandEditors";
+import { ALL_EDITORS } from "../../constants/commandEditors";
 import {
   DRAW_IN_PROGRESS_REASON,
+  TOOL_IN_PROGRESS_REASON,
   getDrawToolsGate,
 } from "../../utils/drawToolCommandState";
 
-// « Dessiner un plan de niveau » (Dessin module, 2D — Features/levelPlanes):
-// arms the regular surface tools, exactly as « Dessiner — Surface »; the
-// committed POLYGON is a level plane (`isLevelPlane`): a height reference,
-// surface or sous-face, possibly sloped (« Ajouter une pente »), the walls
-// are fitted to (« Caler les murs » — edit toolbar, properties, manager).
-// Its height is the offset typed in the drawing toolbar.
+// « Dessiner un plan de niveau » (Dessin module, 2D and 3D editors —
+// Features/levelPlanes): arms the regular surface tools, exactly as
+// « Dessiner — Surface »; the committed POLYGON is a level plane
+// (`isLevelPlane`): a height reference, surface or sous-face (toggle of the
+// drawing toolbar), possibly sloped, the walls are fitted to (« Caler les
+// murs » — edit toolbar, properties, manager). In 2D its height is the offset
+// typed in the drawing toolbar and its slope a guide line (« Ajouter une
+// pente »); in 3D both come from the drawn face (parallel to a base map, or
+// tilted).
 export default {
   key: "DRAW_LEVEL_PLANE",
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Dessiner un plan de niveau",
   Icon: IconLevelPlane,
-  editors: [EDITOR_2D],
+  editors: ALL_EDITORS,
   getState(ctx) {
     if (ctx.viewerKey !== "MAP") {
       return { enabled: false, reason: "Réservé au module Dessin" };
@@ -38,9 +42,14 @@ export default {
         ? { enabled: true, active: true }
         : { enabled: false, reason: DRAW_IN_PROGRESS_REASON };
     }
+    if (ctx.activeThreedTool) {
+      return { enabled: false, reason: TOOL_IN_PROGRESS_REASON };
+    }
     return { enabled: true };
   },
   run(ctx, { dispatch, store }) {
-    startLevelPlaneDraw(dispatch, store.getState());
+    startLevelPlaneDraw(dispatch, store.getState(), {
+      threed: ctx.isThreedEditor,
+    });
   },
 };

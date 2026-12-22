@@ -36,13 +36,16 @@ export default function useLevelPlaneActions() {
     await update(plane.id, { label: next });
   }
 
-  // The kind drives the color of the plane: both are written together.
+  // The kind drives the fill of the plane (filled / hatched): both are
+  // written together.
   async function commitKind(plane, nextKind) {
     if (!plane?.id) return;
     const kind = getLevelPlaneKindConfig(nextKind).key;
     if (kind === getLevelPlaneKind(plane)) return;
-    const { fillColor, strokeColor } = getLevelPlaneStyle(kind);
-    await update(plane.id, { levelPlaneKind: kind, fillColor, strokeColor });
+    await update(plane.id, {
+      levelPlaneKind: kind,
+      ...getLevelPlaneStyle(kind),
+    });
   }
 
   async function commitHeight(plane, nextHeight) {

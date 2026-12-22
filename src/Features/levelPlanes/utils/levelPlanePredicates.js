@@ -1,3 +1,7 @@
+import theme from "Styles/theme";
+
+import getPolygonSlope from "Features/annotations/utils/getPolygonSlope";
+
 // Level planes ("plans de niveau").
 //
 // A level plane is a templateless POLYGON row of db.annotations flagged
@@ -12,15 +16,22 @@
 // « Caler les murs » (computeWallsLevelFit) sets the foot of the walls on the
 // SURFACE planes and their head on the UNDERSIDE planes.
 //
+// It is drawn in the 2D editor or in the 3D one (a face parallel to a base
+// map, or tilted: per-vertex heights instead of guide lines).
+//
 // Kept a POLYGON (not a type of its own) so the drawing tools, the vertex
 // editing, the guide lines and the 3D rendering work unchanged.
 
 export const LEVEL_PLANE_KIND_SURFACE = "SURFACE";
 export const LEVEL_PLANE_KIND_UNDERSIDE = "UNDERSIDE";
 
+// Both kinds are drawn in the secondary color: a SURFACE filled, an
+// UNDERSIDE hatched.
+export const LEVEL_PLANE_COLOR = theme.palette.secondary.main;
+
 export const LEVEL_PLANE_KINDS = [
-  { key: LEVEL_PLANE_KIND_SURFACE, label: "Surface", color: "#2e7d32" },
-  { key: LEVEL_PLANE_KIND_UNDERSIDE, label: "Sous-face", color: "#6a1b9a" },
+  { key: LEVEL_PLANE_KIND_SURFACE, label: "Surface", fillType: "SOLID" },
+  { key: LEVEL_PLANE_KIND_UNDERSIDE, label: "Sous-face", fillType: "HATCHING" },
 ];
 
 export const LEVEL_PLANE_LABEL = "Plan de niveau";
@@ -52,10 +63,16 @@ export function getLevelPlaneKindConfig(kind) {
   return LEVEL_PLANE_KINDS.find((k) => k.key === kind) ?? LEVEL_PLANE_KINDS[0];
 }
 
-// Style of a level plane of that kind: a see-through sheet in its kind color.
+// Style of a level plane of that kind (the plan must stay readable under a
+// filled surface: see-through).
 export function getLevelPlaneStyle(kind) {
-  const { color } = getLevelPlaneKindConfig(kind);
-  return { fillColor: color, strokeColor: color, fillOpacity: 0.25 };
+  const { fillType } = getLevelPlaneKindConfig(kind);
+  return {
+    fillColor: LEVEL_PLANE_COLOR,
+    strokeColor: LEVEL_PLANE_COLOR,
+    fillType,
+    fillOpacity: 0.4,
+  };
 }
 
 /** Height of a level plane above the base map plane, in meters. */
@@ -64,10 +81,21 @@ export function getLevelPlaneHeight(annotation) {
   return Number.isFinite(value) ? value : 0;
 }
 
-// Slope (%) of a level plane: its first sloped guide line, else 0.
-export function getLevelPlaneSlopePct(annotation) {
+// Slope (%) of a RESOLVED level plane (points in px): its first sloped guide
+// line, else the slope of its per-vertex heights (a plane drawn tilted in the
+// 3D editor carries them in `offsetBottom`), else 0.
+export function getLevelPlaneSlopePct(annotation, meterByPx) {
   const guideLine = (annotation?.guideLines ?? []).find(
     (g) => g?.points?.length >= 2 && g?.slopePct && !g?.isStairs
   );
-  return guideLine ? Number(guideLine.slopePct) || 0 : 0;
+  if (guideLine) return Math.abs(Number(guideLine.slopePct)) || 0;
+  const slope = getPolygonSlope({
+    points: (annotation?.points ?? []).map((p) => ({
+      x: p?.x,
+      y: p?.y,
+      offsetTop: (Number(p?.offsetTop) || 0) + (Number(p?.offsetBottom) || 0),
+    })),
+    meterByPx,
+  });
+  return slope?.slopePct ?? 0;
 }

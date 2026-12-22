@@ -4,9 +4,11 @@ import VerticalAlignCenter from "@mui/icons-material/VerticalAlignCenter";
 import useFitWallsToLevelPlanes from "../hooks/useFitWallsToLevelPlanes";
 
 // « Caler les murs »: fits the visible walls of the base map to its level
-// planes — to `planeIds` only when given.
+// planes — to `planeIds` only when given. `baseMapId`: the base map of those
+// planes (the main one by default).
 export default function ButtonFitWallsToLevelPlanes({
   planeIds,
+  baseMapId,
   label = "Caler les murs",
   variant = "outlined",
   disabled = false,
@@ -14,7 +16,7 @@ export default function ButtonFitWallsToLevelPlanes({
 }) {
   // data
 
-  const fit = useFitWallsToLevelPlanes();
+  const fit = useFitWallsToLevelPlanes(baseMapId);
 
   // render
 

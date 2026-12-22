@@ -18,9 +18,14 @@ import {
 // exactly as when drawing a surface. Twin of startPencilDraw, with its own
 // session key: the « Surface » last-used tool / props and the remembered
 // « Dessin » shape are left untouched.
-export default function startLevelPlaneDraw(dispatch, state) {
+// options.threed: started from the 3D editor (its surface tools only).
+export default function startLevelPlaneDraw(
+  dispatch,
+  state,
+  { threed = false } = {}
+) {
   const tools = getDrawingToolsByShape(LEVEL_PLANE_DRAWING_SHAPE, {
-    editor: "2D",
+    editor: threed ? "3D" : "2D",
     templateless: true,
   });
   const activeTool = pickDrawingTool(tools, [

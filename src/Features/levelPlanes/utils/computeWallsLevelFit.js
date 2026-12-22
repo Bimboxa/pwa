@@ -18,10 +18,18 @@
 // Only the per-vertex offsets are returned: `offsetZ` / `height` may be forced
 // by the template of the wall.
 //
+// Slopes: the planes are sampled at each vertex, so a wall follows a sloped
+// plane exactly as long as the plane is flat between two of its vertices. A
+// wall is reported in `approxWallIds` when it is not: a segment running over
+// a change of slope / of plane, or a wall with vertices outside every plane
+// (it needs a vertex at the crossing).
+//
 // Everything works in the pixel space of the base map (resolved annotations).
 // Import-free (the plane sampler is injected) so it runs under node.
 
 const EPS_M = 1e-6;
+// Gap between a wall and its plane, mid-segment, reported as approximate.
+const APPROX_TOLERANCE_M = 0.01;
 
 const num = (value) => {
   const n = Number(value);
@@ -93,7 +101,8 @@ export function isPointInLevelPlane(point, plane, tolerancePx = 0) {
  *   plane under a point (px)
  * @param {number} [args.tolerancePx] - outline tolerance
  * @returns {{updates: Array<{wallId: string, offsetsByPointId: Object}>,
- *   fittedWallCount: number, fittedVertexCount: number}}
+ *   fittedWallCount: number, fittedVertexCount: number,
+ *   approxWallIds: string[]}}
  */
 export default function computeWallsLevelFit({
   walls,
@@ -110,7 +119,29 @@ export default function computeWallsLevelFit({
       .map((plane) => getPlaneZAt(plane, point))
       .filter((z) => Number.isFinite(z));
 
+  const nearest = (zs, target) =>
+    zs.reduce((best, z) =>
+      Math.abs(z - target) < Math.abs(best - target) ? z : best
+    );
+
+  // Does the wall leave its planes between two fitted vertices? Checked at
+  // the middle of the segment, against the plane nearest to the wall there.
+  const isSegmentOffPlanes = (a, b) => {
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const check = (candidates, za, zb) => {
+      const zs = heightsAt(candidates, mid);
+      if (zs.length === 0) return false;
+      const expected = (za + zb) / 2;
+      return Math.abs(nearest(zs, expected) - expected) > APPROX_TOLERANCE_M;
+    };
+    return (
+      (a.onSurface && b.onSurface && check(surfaces, a.bottom, b.bottom)) ||
+      (a.onUnderside && b.onUnderside && check(undersides, a.top, b.top))
+    );
+  };
+
   const updates = [];
+  const approxWallIds = [];
   let fittedVertexCount = 0;
 
   for (const wall of walls ?? []) {
@@ -119,18 +150,20 @@ export default function computeWallsLevelFit({
     const offsetsByPointId = {};
     let changed = false;
     let touched = 0;
+    let approx = false;
+    let previous = null;
+    let vertexCount = 0;
 
     for (const point of wall?.points ?? []) {
       if (!point?.id || !isXY(point)) continue;
+      vertexCount += 1;
       const bottom = offsetZ + num(point.offsetBottom);
       const top = offsetZ + height + num(point.offsetTop);
 
       const surfaceZs = heightsAt(surfaces, point);
       let nextBottom = bottom;
       if (surfaceZs.length > 0) {
-        nextBottom = surfaceZs.reduce((best, z) =>
-          Math.abs(z - bottom) < Math.abs(best - bottom) ? z : best
-        );
+        nextBottom = nearest(surfaceZs, bottom);
       }
 
       const undersideZs = heightsAt(undersides, point).filter(
@@ -144,8 +177,21 @@ export default function computeWallsLevelFit({
         nextTop = top + (nextBottom - bottom);
       }
 
-      if (surfaceZs.length === 0 && undersideZs.length === 0) continue;
+      if (surfaceZs.length === 0 && undersideZs.length === 0) {
+        previous = null;
+        continue;
+      }
       touched += 1;
+      const fitted = {
+        x: point.x,
+        y: point.y,
+        bottom: nextBottom,
+        top: nextTop,
+        onSurface: surfaceZs.length > 0,
+        onUnderside: undersideZs.length > 0,
+      };
+      if (previous && isSegmentOffPlanes(previous, fitted)) approx = true;
+      previous = fitted;
 
       const offsetBottom = round(nextBottom - offsetZ);
       const offsetTop = round(nextTop - offsetZ - height);
@@ -162,7 +208,15 @@ export default function computeWallsLevelFit({
       updates.push({ wallId: wall.id, offsetsByPointId });
       fittedVertexCount += touched;
     }
+    if (touched > 0 && (approx || touched < vertexCount)) {
+      approxWallIds.push(wall.id);
+    }
   }
 
-  return { updates, fittedWallCount: updates.length, fittedVertexCount };
+  return {
+    updates,
+    fittedWallCount: updates.length,
+    fittedVertexCount,
+    approxWallIds,
+  };
 }

@@ -2,6 +2,7 @@ import { Box, Typography } from "@mui/material";
 
 import FieldAnnotationLabel from "Features/annotations/components/FieldAnnotationLabel";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
+import useBaseMap from "Features/baseMaps/hooks/useBaseMap";
 
 import ButtonFitWallsToLevelPlanes from "./ButtonFitWallsToLevelPlanes";
 import FieldLevelPlaneHeight from "./FieldLevelPlaneHeight";
@@ -26,21 +27,22 @@ export default function SectionLevelPlaneProperties({ annotation }) {
   const undersideHelperS =
     "Sous-face : dessous d'une dalle. La tête des murs situés dans le plan est calée dessous.";
   const heightHelperS =
-    "Hauteur du plan au-dessus du fond de plan (au point bas de sa ligne de pente s'il est en pente).";
+    "Hauteur du plan au-dessus du fond de plan (celle de son point le plus bas s'il est en pente).";
   const flatS = "Plan horizontal.";
   const slopeHelperS =
-    "Pour mettre le plan en pente : commande « Ajouter une pente », puis réglez la ligne guide.";
+    "Pour mettre le plan en pente : commande « Ajouter une pente », puis réglez la ligne guide — ou dessinez-le incliné dans l'éditeur 3D.";
   const fitHelperS =
     "Cale les murs visibles du fond de plan dont les sommets sont dans ce plan. Les murs ne restent pas liés au plan : relancez le calage après une modification.";
 
   // data
 
   const actions = useLevelPlaneActions();
+  const baseMap = useBaseMap({ id: annotation?.baseMapId });
 
   // helpers
 
   const kind = getLevelPlaneKind(annotation);
-  const slopePct = getLevelPlaneSlopePct(annotation);
+  const slopePct = getLevelPlaneSlopePct(annotation, baseMap?.getMeterByPx?.());
   const slopeS = `Pente : ${Math.round(slopePct * 100) / 100} %`;
   const captionSx = { display: "block", mt: 0.5 };
 
@@ -87,7 +89,10 @@ export default function SectionLevelPlaneProperties({ annotation }) {
       </WhiteSectionGeneric>
 
       <WhiteSectionGeneric>
-        <ButtonFitWallsToLevelPlanes planeIds={[annotation.id]} />
+        <ButtonFitWallsToLevelPlanes
+          planeIds={[annotation.id]}
+          baseMapId={annotation.baseMapId}
+        />
         <Typography variant="caption" color="text.secondary" sx={captionSx}>
           {fitHelperS}
         </Typography>

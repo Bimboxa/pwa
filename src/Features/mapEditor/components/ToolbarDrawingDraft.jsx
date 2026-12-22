@@ -66,8 +66,11 @@ import getAnnotationColor from "Features/annotations/utils/getAnnotationColor";
 import buildToolDraft from "Features/mapEditor/utils/buildToolDraft";
 import { isOffsetZoneDraft } from "Features/offsetZones/utils/offsetZonePredicates";
 import IconLevelPlane from "Features/levelPlanes/components/IconLevelPlane";
+import FieldLevelPlaneKind from "Features/levelPlanes/components/FieldLevelPlaneKind";
 import {
   LEVEL_PLANE_LABEL,
+  LEVEL_PLANE_SESSION_KEY,
+  getLevelPlaneStyle,
   isLevelPlaneDraft,
 } from "Features/levelPlanes/utils/levelPlanePredicates";
 import { getOffsetZoneDrawingTools } from "Features/offsetZones/utils/startOffsetZoneTools";
@@ -431,6 +434,24 @@ export default function ToolbarDrawingDraft() {
     }
   }
 
+  // Level plane draft (Features/levelPlanes): surface / sous-face — the kind
+  // comes with its fill, and is remembered for the next plane.
+  function handleLevelPlaneKindChange(kind) {
+    dispatch(
+      setNewAnnotation({
+        ...newAnnotation,
+        levelPlaneKind: kind,
+        ...getLevelPlaneStyle(kind),
+      })
+    );
+    dispatch(
+      setDraftPropsForTemplate({
+        templateId: LEVEL_PLANE_SESSION_KEY,
+        props: { levelPlaneKind: kind },
+      })
+    );
+  }
+
   function handleRampWidthChange(next) {
     dispatch(setRampWidthM(next.rampWidthM));
   }
@@ -592,6 +613,14 @@ export default function ToolbarDrawingDraft() {
               </MenuItem>
             ))}
           </Menu>
+          {isLevelPlaneDraft(newAnnotation) && (
+            <Box sx={{ flexShrink: 0, mr: 0.5 }}>
+              <FieldLevelPlaneKind
+                plane={newAnnotation}
+                onChange={handleLevelPlaneKindChange}
+              />
+            </Box>
+          )}
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
         </>
       )}

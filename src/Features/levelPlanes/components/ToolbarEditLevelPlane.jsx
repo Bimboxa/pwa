@@ -21,10 +21,9 @@ import FieldLevelPlaneKind from "./FieldLevelPlaneKind";
 import IconLevelPlane from "./IconLevelPlane";
 import useLevelPlaneActions from "../hooks/useLevelPlaneActions";
 import {
+  LEVEL_PLANE_COLOR,
   LEVEL_PLANE_LABEL,
   getLevelPlaneHeight,
-  getLevelPlaneKind,
-  getLevelPlaneKindConfig,
 } from "../utils/levelPlanePredicates";
 
 // Compact edit toolbar of a level plane ("plan de niveau"): a templateless
@@ -52,7 +51,7 @@ export default function ToolbarEditLevelPlane({ onDragStart }) {
 
   if (!plane) return null;
 
-  const { color } = getLevelPlaneKindConfig(getLevelPlaneKind(plane));
+  const color = LEVEL_PLANE_COLOR;
   const rowSx = {
     px: 1.25,
     py: 0.75,
@@ -158,7 +157,11 @@ export default function ToolbarEditLevelPlane({ onDragStart }) {
         <Box
           sx={{ ...rowSx, display: "flex", flexDirection: "column", gap: 0.5 }}
         >
-          <ButtonFitWallsToLevelPlanes planeIds={[plane.id]} fullWidth />
+          <ButtonFitWallsToLevelPlanes
+            planeIds={[plane.id]}
+            baseMapId={plane.baseMapId}
+            fullWidth
+          />
           <Typography variant="caption" color="text.secondary">
             {helperS}
           </Typography>

@@ -76,7 +76,7 @@ import {
 import buildOffsetZoneRings from "Features/offsetZones/utils/buildOffsetZoneRings";
 import getNextOffsetZoneLabel from "Features/offsetZones/utils/getNextOffsetZoneLabel";
 import { isLevelPlane, isLevelPlaneDraft } from "Features/levelPlanes/utils/levelPlanePredicates";
-import getNextLevelPlaneLabel from "Features/levelPlanes/utils/getNextLevelPlaneLabel";
+import getNextLevelPlaneLabelService from "Features/levelPlanes/services/getNextLevelPlaneLabelService";
 import resolveOffsetZoneId from "Features/offsetZones/utils/resolveOffsetZoneId";
 import { computeKeepScaleClonePoints } from "Features/baseMaps/js/computeBaseMapLinkCloneGeometry";
 import {
@@ -1268,19 +1268,10 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
             if (isLevelPlane(_newAnnotation)) {
                 delete _newAnnotation.height;
                 delete _newAnnotation.shape3D;
-                const planeRows = (
-                    await db.annotations
-                        .where("baseMapId")
-                        .equals(baseMapId)
-                        .toArray()
-                ).filter((a) =>
-                    !a.deletedAt
-                    && isLevelPlane(a)
-                    && (a.scopeId ?? null) === (selectedScopeId ?? null)
-                );
-                _newAnnotation.label = getNextLevelPlaneLabel(
-                    planeRows.map((a) => a.label)
-                );
+                _newAnnotation.label = await getNextLevelPlaneLabelService({
+                    projectId,
+                    scopeId: selectedScopeId,
+                });
             }
 
             // « Révolution » switch of the drawing helper (on by default on a

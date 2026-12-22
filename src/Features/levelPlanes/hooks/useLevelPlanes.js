@@ -1,36 +1,36 @@
 import { useMemo } from "react";
+import { useSelector } from "react-redux";
 
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
-import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import useBaseMap from "Features/baseMaps/hooks/useBaseMap";
+
+import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation";
 
 import { isLevelPlane } from "../utils/levelPlanePredicates";
 
-// Walls a level plane can carry: the extruded lines.
+// Walls fitted to the level planes: every line (POLYLINE, whatever its
+// thickness unit — px or cm), the openings left out.
 function isWall(annotation) {
-  return (
-    annotation?.type === "POLYLINE" &&
-    Number(annotation.height) > 0 &&
-    !annotation.isLevelPlane
-  );
+  return annotation?.type === "POLYLINE" && !isOpeningAnnotation(annotation);
 }
 
-// Resolved (px) level planes and VISIBLE walls of the main base map, in the
-// selected scope.
-export default function useLevelPlanes() {
+// Resolved (px) level planes and VISIBLE walls (lines) of a base map, in the
+// selected scope. `baseMapId`: the base map of a given plane (a plane
+// selected in the 3D editor may sit on another base map than the main one);
+// the main base map by default.
+export default function useLevelPlanes(baseMapId) {
   // data
 
-  const baseMap = useMainBaseMap();
-  const annotations = useAnnotationsV2({
-    filterByMainBaseMap: true,
-    caller: "useLevelPlanes",
-  });
+  const mainBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
+  const baseMap = useBaseMap({ id: baseMapId ?? mainBaseMapId });
+  const annotations = useAnnotationsV2({ caller: "useLevelPlanes" });
 
   // helpers
 
   return useMemo(() => {
-    const rows = (annotations ?? []).filter(
-      (a) => a?.baseMapId === baseMap?.id
-    );
+    const rows = baseMap?.id
+      ? (annotations ?? []).filter((a) => a?.baseMapId === baseMap.id)
+      : [];
     return {
       baseMap,
       levelPlanes: rows.filter(isLevelPlane).sort((a, b) =>

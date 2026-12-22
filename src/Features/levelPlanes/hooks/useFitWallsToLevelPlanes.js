@@ -16,17 +16,17 @@ const OUTLINE_TOLERANCE_M = 0.02;
 const ringOf = (points) =>
   (points ?? []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
 
-// « Caler les murs »: sets the foot of the visible walls of the main base map
-// on its SURFACE level planes and their head under its UNDERSIDE ones (see
+// « Caler les murs »: sets the foot of the visible walls (lines) of a base map
+// (`baseMapId`, the main one by default) on its SURFACE level planes and their head under its UNDERSIDE ones (see
 // computeWallsLevelFit). One-shot write, undoable: the walls keep no link to
 // the planes.
 // Returns fit(planeIds?) — `planeIds` restricts the planes used.
-export default function useFitWallsToLevelPlanes() {
+export default function useFitWallsToLevelPlanes(baseMapId) {
   const dispatch = useDispatch();
 
   // data
 
-  const { baseMap, levelPlanes, walls } = useLevelPlanes();
+  const { baseMap, levelPlanes, walls } = useLevelPlanes(baseMapId);
 
   // handlers
 
@@ -54,7 +54,7 @@ export default function useFitWallsToLevelPlanes() {
       return;
     }
 
-    const { updates, fittedWallCount } = computeWallsLevelFit({
+    const { updates, fittedWallCount, approxWallIds } = computeWallsLevelFit({
       walls,
       planes,
       tolerancePx: OUTLINE_TOLERANCE_M / meterByPx,
@@ -68,15 +68,22 @@ export default function useFitWallsToLevelPlanes() {
       },
     });
 
+    // Walls that cannot follow their planes exactly (see
+    // computeWallsLevelFit): said, the fix is the user's.
+    const approxS =
+      approxWallIds.length > 0
+        ? ` — ${approxWallIds.length} à vérifier : à cheval sur un plan ou sur un changement de pente (ajoutez-y un sommet)`
+        : "";
+
     if (fittedWallCount === 0) {
       toast(
-        "Aucun mur à caler : les murs visibles sont déjà calés ou hors des plans de niveau"
+        `Aucun mur à caler : les murs visibles sont déjà calés ou hors des plans de niveau${approxS}`
       );
       return;
     }
 
     const count = await applyWallsLevelFitService(updates);
     dispatch(triggerAnnotationsUpdate());
-    toast(count === 1 ? "1 mur calé" : `${count} murs calés`);
+    toast(`${count === 1 ? "1 mur calé" : `${count} murs calés`}${approxS}`);
   };
 }

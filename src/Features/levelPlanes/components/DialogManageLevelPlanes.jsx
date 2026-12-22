@@ -34,9 +34,10 @@ import FieldLevelPlaneKind from "./FieldLevelPlaneKind";
 import useLevelPlaneActions from "../hooks/useLevelPlaneActions";
 import useLevelPlanes from "../hooks/useLevelPlanes";
 import {
+  LEVEL_PLANE_COLOR,
+  LEVEL_PLANE_KIND_UNDERSIDE,
   getLevelPlaneHeight,
   getLevelPlaneKind,
-  getLevelPlaneKindConfig,
   getLevelPlaneSlopePct,
 } from "../utils/levelPlanePredicates";
 
@@ -45,9 +46,16 @@ import { LEVEL_PLANES_TEMPLATE_ID } from "Features/annotations/utils/templateles
 // the editors' hotkeys must not fire while typing in the dialog
 const stopKeys = (e) => e.stopPropagation();
 
-// One row of the manager: color · name (edited in place) · kind · height ·
+// One row of the manager: fill · name (edited in place) · kind · height ·
 // slope · show on the plan · delete in two clicks.
-function RowLevelPlane({ plane, readOnly, isSelected, onSelect, actions }) {
+function RowLevelPlane({
+  plane,
+  meterByPx,
+  readOnly,
+  isSelected,
+  onSelect,
+  actions,
+}) {
   // strings
 
   const selectS = "Sélectionner sur le plan";
@@ -65,8 +73,8 @@ function RowLevelPlane({ plane, readOnly, isSelected, onSelect, actions }) {
 
   // helpers
 
-  const { color } = getLevelPlaneKindConfig(getLevelPlaneKind(plane));
-  const slopePct = getLevelPlaneSlopePct(plane);
+  const isUnderside = getLevelPlaneKind(plane) === LEVEL_PLANE_KIND_UNDERSIDE;
+  const slopePct = getLevelPlaneSlopePct(plane, meterByPx);
   const slopeS = slopePct ? `${Math.round(slopePct * 100) / 100} %` : "—";
 
   // handlers
@@ -110,11 +118,16 @@ function RowLevelPlane({ plane, readOnly, isSelected, onSelect, actions }) {
     >
       <Box
         sx={{
-          width: 10,
-          height: 10,
+          width: 12,
+          height: 12,
           flexShrink: 0,
           borderRadius: "2px",
-          bgcolor: color,
+          border: "1px solid",
+          borderColor: LEVEL_PLANE_COLOR,
+          // filled for a surface, hatched for a sous-face
+          background: isUnderside
+            ? `repeating-linear-gradient(45deg, ${LEVEL_PLANE_COLOR} 0 1px, transparent 1px 3px)`
+            : LEVEL_PLANE_COLOR,
         }}
       />
       <InputBase
@@ -199,7 +212,8 @@ export default function DialogManageLevelPlanes({ open, readOnly, onClose }) {
 
   // data
 
-  const { levelPlanes } = useLevelPlanes();
+  const { baseMap, levelPlanes } = useLevelPlanes();
+  const meterByPx = baseMap?.getMeterByPx?.();
   const actions = useLevelPlaneActions();
   const selectAnnotation = useSelectAnnotationFromPanel();
   const selectedItems = useSelector(selectSelectedItems);
@@ -266,6 +280,7 @@ export default function DialogManageLevelPlanes({ open, readOnly, onClose }) {
                 <RowLevelPlane
                   key={plane.id}
                   plane={plane}
+                  meterByPx={meterByPx}
                   readOnly={readOnly}
                   isSelected={selectedIds.has(plane.id)}
                   onSelect={handleSelect}

@@ -103,6 +103,44 @@ const wall = (id, points, props = {}) => ({
   });
 }
 
+// a segment over a change of slope (flat plane then sloped plane, no vertex
+// at the joint) and a wall half outside are reported as approximate
+{
+  const result = computeWallsLevelFit({
+    walls: [
+      wall("over", [
+        [50, 10],
+        [150, 10],
+      ]),
+      wall("half", [
+        [10, 10],
+        [300, 10],
+      ]),
+      wall("exact", [
+        [110, 10],
+        [190, 10],
+      ]),
+    ],
+    planes: [
+      { id: "flat", kind: "UNDERSIDE", outer: square(0, 0, 100), z: 3 },
+      {
+        id: "sloped",
+        kind: "UNDERSIDE",
+        outer: [
+          { x: 100, y: 0 },
+          { x: 200, y: 0 },
+          { x: 200, y: 100 },
+          { x: 100, y: 100 },
+        ],
+        z: 2,
+        slope: 1,
+      },
+    ],
+    getPlaneZAt,
+  });
+  assert.deepEqual(result.approxWallIds, ["over", "half"]);
+}
+
 // stacked levels: nearest surface for the foot, lowest underside above it
 {
   const { updates } = computeWallsLevelFit({
