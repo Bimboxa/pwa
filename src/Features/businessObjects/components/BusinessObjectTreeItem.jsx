@@ -295,9 +295,6 @@ export default function BusinessObjectTreeItem({
   const moreS = "Plus d'actions";
   const renameS = "Renommer";
   const hasActions = showDocuments || showLinking || showRowMenu;
-  const soloS = isSolo
-    ? "Tout afficher"
-    : `Afficher uniquement « ${rowLabel} »`;
   const documentsS = !showDocuments
     ? ""
     : documentRels.every(isWholeResourceRel)
@@ -631,7 +628,8 @@ export default function BusinessObjectTreeItem({
     isSolo,
     isRowHovered: isHovered,
     onToggle: handleSoloClick,
-    title: soloS,
+    // No tooltip on the solo toggle of the business object rows.
+    title: "",
     size: FIRST_LINE_HEIGHT,
     className: "business-object-row-solo",
   };

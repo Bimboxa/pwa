@@ -43,10 +43,6 @@ export default function BusinessObjectAnnotationListingHeaderItem({
   isSolo = false,
   onToggleSolo,
 }) {
-  // strings
-
-  const soloS = isSolo ? "Tout afficher" : `Afficher uniquement « ${label} »`;
-
   // state
 
   const [isHovered, setIsHovered] = useState(false);
@@ -64,7 +60,8 @@ export default function BusinessObjectAnnotationListingHeaderItem({
     isSolo,
     isRowHovered: isHovered,
     onToggle: onToggleSolo,
-    title: soloS,
+    // No tooltip on the solo toggle of the business object rows.
+    title: "",
     size: FIRST_LINE_HEIGHT,
   };
 
