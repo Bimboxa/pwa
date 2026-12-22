@@ -24,6 +24,8 @@ import { getBusinessObjectUnitText } from "./getBusinessObjectQtyKind.js";
 // hasAutoNumbering: the number is the tree numbering, else the stored code;
 // getUnit (optional): unit an object's quantity is read in (tasks read it
 // in their ratio unit) — default: businessObject.unit;
+// visibleObjectIds (optional Set): only the rows of these objects are kept
+// (« Qté » toggle of the tree) — the numbering stays the full tree's;
 // headers: [number, label, quantity, unit] column titles.
 
 const QTY_DECIMALS = 2;
@@ -49,6 +51,7 @@ export default function buildBusinessObjectsClipboardTable({
   annotationGroups,
   hasAutoNumbering = false,
   getUnit,
+  visibleObjectIds = null,
   headers,
 }) {
   const unitOf = getUnit ?? ((businessObject) => businessObject.unit);
@@ -58,7 +61,7 @@ export default function buildBusinessObjectsClipboardTable({
   );
   const metas = getBusinessObjectsTreeDisplayMeta(tree);
 
-  const rows = tree.map((entry, index) => {
+  const allRows = tree.map((entry, index) => {
     const { businessObject, group } = entry;
     const unit = unitOf(businessObject);
     // a group header has no quantity of its own; a group item has the
@@ -84,6 +87,11 @@ export default function buildBusinessObjectsClipboardTable({
       unit: toCellText(getBusinessObjectUnitText(unit)),
     };
   });
+  const rows = visibleObjectIds
+    ? allRows.filter((_row, index) =>
+        visibleObjectIds.has(tree[index].businessObject.id)
+      )
+    : allRows;
 
   const headerCells = (headers ?? []).map(toCellText);
   const text = [

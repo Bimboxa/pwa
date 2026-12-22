@@ -1,4 +1,4 @@
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 import { setToaster } from "Features/layout/layoutSlice";
 
@@ -9,6 +9,7 @@ import useBusinessObjectQties from "../hooks/useBusinessObjectQties";
 import useAnnotationGroups from "Features/annotationGroups/hooks/useAnnotationGroups";
 
 import buildBusinessObjectsClipboardTable from "../utils/buildBusinessObjectsClipboardTable";
+import getBusinessObjectIdsWithQty from "../utils/getBusinessObjectIdsWithQty";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 
@@ -18,7 +19,8 @@ import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 // quantity, unit) go to the clipboard as a table, to paste in a spreadsheet.
 // The quantities are the ones the tree beside the editors shows (base maps
 // whose annotations are displayed — useBusinessObjectQties
-// `filterByDisplayedBaseMaps`). Mounted with the open menu only: the
+// `filterByDisplayedBaseMaps`), and with the « Qté » toggle of the tree on,
+// only the rows it shows are copied (rows with a quantity + parents). Mounted with the open menu only: the
 // quantities are not computed while it is closed.
 // ---------------------------------------------------------------------------
 
@@ -50,6 +52,8 @@ export default function MenuItemCopyBusinessObjectsData({
     }
   );
   const annotationGroups = useAnnotationGroups({ enabled: Boolean(listing) });
+  // « Qté » toggle of the tree: copy what it shows
+  const treeQtyOnly = useSelector((s) => s.businessObjects.treeQtyOnly);
 
   // helpers
 
@@ -59,13 +63,22 @@ export default function MenuItemCopyBusinessObjectsData({
 
   const handleCopy = async () => {
     onClose();
+    const getUnit = type.features?.hoursBudget ? getHoursRatioUnit : undefined;
+    const qtyOnly = treeQtyOnly && Boolean(type.features?.quantities);
     const { text, html } = buildBusinessObjectsClipboardTable({
       businessObjects,
       qtiesByObjectId,
       qtiesByGroupKeyByObjectId,
       annotationGroups,
       hasAutoNumbering: Boolean(type.features?.autoNumbering),
-      getUnit: type.features?.hoursBudget ? getHoursRatioUnit : undefined,
+      getUnit,
+      visibleObjectIds: qtyOnly
+        ? getBusinessObjectIdsWithQty({
+            businessObjects,
+            qtiesByObjectId,
+            getUnit,
+          })
+        : null,
       headers,
     });
     try {
