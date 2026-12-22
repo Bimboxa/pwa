@@ -5,7 +5,13 @@ import { useDispatch, useSelector } from "react-redux";
 import { setImageModeLegendOverlay } from "../mapEditorSlice";
 
 import { Box, IconButton, Typography } from "@mui/material";
-import { Numbers, Visibility, VisibilityOff } from "@mui/icons-material";
+import {
+  Numbers,
+  PlaylistAddCheck,
+  PlaylistRemove,
+  Visibility,
+  VisibilityOff,
+} from "@mui/icons-material";
 
 import DialogGeneric from "Features/layout/components/DialogGeneric";
 import FieldTextV2 from "Features/form/components/FieldTextV2";
@@ -38,6 +44,7 @@ const ICON_BUTTON_WIDTH = 26;
 // displayed base map(s) — the templates hidden in the legend included, greyed
 // — grouped by listing in the legend order:
 //   icon | legend label (template.labelLegend, committed on blur)
+//        | legend button (imageModeLegendOverlay.rowHiddenById)
 //        | manual qty (imageModeLegendOverlay.hardCodedQtiesById) | unit
 //        | qty button (imageModeLegendOverlay.qtyHiddenById)
 //        | eye (template.hiddenInLegend)
@@ -53,11 +60,13 @@ const ICON_BUTTON_WIDTH = 26;
 // toggles the quantities column of the legend (imageModeLegendOverlay.showQty,
 // shared with the condensed toolbar and the "Export rapide" panel). The qty
 // button of a row hides the quantity of that row only (its cell is drawn
-// empty in the legend). The manual qty cells are blanked — kept in the
+// empty in the legend). The legend button of a row removes the row from the
+// legend of the capture only (the annotations stay drawn, the template is
+// not written — unlike the eye). The manual qty cells are blanked — kept in the
 // layout, so the columns stay aligned — while their quantity is hidden.
 // While a business objects listing is the legend of the editors (rows
 // flagged `isBusinessObject`), the section lists its OBJECTS instead:
-//   swatch (colour + texture) | name of the object (read only)
+//   swatch (colour + texture) | name of the object (read only) | legend button
 //        | manual qty | unit | qty button | eye (businessObject.hiddenInLegend)
 // under the titles of their parents (row.groupName); the listing eye flags
 // every listed object at once.
@@ -102,6 +111,7 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
 
   const hardCodedQtiesById = overlay?.hardCodedQtiesById ?? {};
   const qtyHiddenById = overlay?.qtyHiddenById ?? {};
+  const rowHiddenById = overlay?.rowHiddenById ?? {};
   const showQty = overlay?.showQty ?? true;
 
   // rows grouped by listing section (legend order)
@@ -230,6 +240,13 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
     dispatch(setImageModeLegendOverlay({ ...overlay, qtyHiddenById: next }));
   }
 
+  function handleToggleRowHidden(rowId) {
+    const next = { ...rowHiddenById };
+    if (next[rowId]) delete next[rowId];
+    else next[rowId] = true;
+    dispatch(setImageModeLegendOverlay({ ...overlay, rowHiddenById: next }));
+  }
+
   function handleHardCodedQtyChange(templateId, value) {
     const next = { ...hardCodedQtiesById };
     if (value == null) delete next[templateId];
@@ -353,6 +370,8 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
                       manualQty={hardCodedQtiesById[row.id]}
                       isQtyHidden={Boolean(qtyHiddenById[row.id])}
                       onToggleQtyHidden={() => handleToggleQtyHidden(row.id)}
+                      isRowHidden={Boolean(rowHiddenById[row.id])}
+                      onToggleRowHidden={() => handleToggleRowHidden(row.id)}
                       onToggleHiddenInLegend={() =>
                         updateBusinessObject(row.id, {
                           hiddenInLegend: !row.hiddenInLegend,
@@ -407,6 +426,10 @@ export default function DialogEditCaptureLegend({ open, onClose }) {
                           isQtyHidden={Boolean(qtyHiddenById[row.id])}
                           onToggleQtyHidden={() =>
                             handleToggleQtyHidden(row.id)
+                          }
+                          isRowHidden={Boolean(rowHiddenById[row.id])}
+                          onToggleRowHidden={() =>
+                            handleToggleRowHidden(row.id)
                           }
                           labelPlaceholder={template.label || labelPlaceholderS}
                           onLabelLegendChange={(v) =>
@@ -495,6 +518,8 @@ function RowLegendTemplate({
   manualQty,
   isQtyHidden,
   onToggleQtyHidden,
+  isRowHidden,
+  onToggleRowHidden,
   labelPlaceholder,
   onLabelLegendChange,
   onToggleHiddenInLegend,
@@ -510,6 +535,8 @@ function RowLegendTemplate({
       manualQty={manualQty}
       isQtyHidden={isQtyHidden}
       onToggleQtyHidden={onToggleQtyHidden}
+      isRowHidden={isRowHidden}
+      onToggleRowHidden={onToggleRowHidden}
       onToggleHiddenInLegend={onToggleHiddenInLegend}
       onManualQtyChange={onManualQtyChange}
       icon={
@@ -543,6 +570,8 @@ function RowLegendBusinessObject({
   manualQty,
   isQtyHidden,
   onToggleQtyHidden,
+  isRowHidden,
+  onToggleRowHidden,
   onToggleHiddenInLegend,
   onManualQtyChange,
 }) {
@@ -556,6 +585,8 @@ function RowLegendBusinessObject({
       manualQty={manualQty}
       isQtyHidden={isQtyHidden}
       onToggleQtyHidden={onToggleQtyHidden}
+      isRowHidden={isRowHidden}
+      onToggleRowHidden={onToggleRowHidden}
       onToggleHiddenInLegend={onToggleHiddenInLegend}
       onManualQtyChange={onManualQtyChange}
       icon={
@@ -578,8 +609,8 @@ function RowLegendBusinessObject({
   );
 }
 
-// Shared row: icon | children (label cell) | manual qty + unit | qty button
-// | eye.
+// Shared row: icon | children (label cell) | legend button | manual qty + unit
+// | qty button | eye.
 function RowLegendItem({
   row,
   icon,
@@ -588,6 +619,8 @@ function RowLegendItem({
   manualQty,
   isQtyHidden,
   onToggleQtyHidden,
+  isRowHidden,
+  onToggleRowHidden,
   onToggleHiddenInLegend,
   onManualQtyChange,
   children,
@@ -595,6 +628,9 @@ function RowLegendItem({
   // helpers
 
   const qtyIsShown = showQty && !isQtyHidden;
+
+  // out of the legend: by the template / object flag or for this capture
+  const isOut = isHidden || isRowHidden;
 
   const deviationLabel = getManualQtyDeviationLabel(
     manualQty,
@@ -610,7 +646,7 @@ function RowLegendItem({
         alignItems: "flex-start",
         gap: 1,
         py: 0.25,
-        opacity: isHidden ? 0.5 : 1,
+        opacity: isOut ? 0.5 : 1,
       }}
     >
       <Box
@@ -621,13 +657,39 @@ function RowLegendItem({
           width: 24,
           height: FIELD_HEIGHT,
           flexShrink: 0,
-          filter: isHidden ? "grayscale(100%)" : "none",
+          filter: isOut ? "grayscale(100%)" : "none",
         }}
       >
         {icon}
       </Box>
 
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
+
+      {/* legend button — removes the row from the legend of the capture */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          height: FIELD_HEIGHT,
+          flexShrink: 0,
+        }}
+      >
+        <IconButton
+          size="small"
+          onClick={onToggleRowHidden}
+          title={
+            isRowHidden
+              ? "Remettre la ligne dans la légende"
+              : "Retirer la ligne de la légende"
+          }
+        >
+          {isRowHidden ? (
+            <PlaylistRemove sx={{ fontSize: 18, color: "text.disabled" }} />
+          ) : (
+            <PlaylistAddCheck sx={{ fontSize: 18 }} />
+          )}
+        </IconButton>
+      </Box>
 
       {/* manual qty (placeholder = computed value) + deviation vs the
           computed value underneath once a manual value is set — blanked

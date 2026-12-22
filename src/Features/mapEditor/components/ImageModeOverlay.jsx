@@ -48,6 +48,7 @@ import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
 import applyHardCodedQties from "Features/legend/utils/applyHardCodedQties";
 import applyHiddenQties from "Features/legend/utils/applyHiddenQties";
+import applyHiddenRows from "Features/legend/utils/applyHiddenRows";
 import filterHiddenLegendItems from "Features/legend/utils/filterHiddenLegendItems";
 import parseMainQtyLabel from "Features/legend/utils/parseMainQtyLabel";
 import getCaptureRectBounds from "../utils/getCaptureRectBounds";
@@ -178,9 +179,13 @@ export default function ImageModeOverlay({
   // The items may carry the templates hidden in the legend
   // (includeHiddenInLegend on the legend hooks): they feed the legend editor
   // dialog through the Redux mirror below, never the rendered legend.
+  // So do the rows removed from this legend only (overlay.rowHiddenById).
   const displayedLegendItems = useMemo(
-    () => filterHiddenLegendItems(legendItems),
-    [legendItems]
+    () =>
+      filterHiddenLegendItems(
+        applyHiddenRows(legendItems, overlay.rowHiddenById)
+      ),
+    [legendItems, overlay.rowHiddenById]
   );
 
   // Mirror the current legend rows (id / label / computed qty) to Redux so

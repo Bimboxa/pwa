@@ -34,9 +34,13 @@ export default function SectionCaptureLegend() {
   const allQtyRows = useSelector((s) => s.mapEditor.imageModeLegendQtyRows);
   // The mirror also carries the templates hidden in the legend (for the
   // capture legend editor): this section only edits the visible rows.
+  const rowHiddenById = overlay?.rowHiddenById;
   const qtyRows = useMemo(
-    () => (allQtyRows ?? []).filter((row) => !row.hiddenInLegend),
-    [allQtyRows]
+    () =>
+      (allQtyRows ?? []).filter(
+        (row) => !row.hiddenInLegend && !rowHiddenById?.[row.id]
+      ),
+    [allQtyRows, rowHiddenById]
   );
 
   // helpers
