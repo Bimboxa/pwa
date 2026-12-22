@@ -1063,3 +1063,121 @@ test("thin lines are not merged on creation (computeMergesForAnnotation)", () =>
   });
   assert.equal(merges.length, 0);
 });
+
+// Mutual extension + arcs: the end of a curved band faces the OUTSIDE of the
+// corner of another band; its line only meets the wall on its prolongation.
+const USER_MBP = 0.014767441860465117;
+const cornerBand = {
+  id: "A",
+  type: "STRIP",
+  strokeWidth: 20,
+  strokeWidthUnit: "CM",
+  stripOrientation: -1,
+  points: [
+    { id: "a0", x: 1018.095, y: 1424.823 },
+    { id: "a1", x: 1694.426, y: 1497.334 },
+    { id: "a2", x: 1658.851, y: 1833.953 },
+    { id: "a3", x: 1257.488, y: 1791.321 },
+  ],
+};
+const curvedBand = {
+  id: "B",
+  type: "STRIP",
+  strokeWidth: 20,
+  strokeWidthUnit: "CM",
+  stripOrientation: 1,
+  points: [
+    { id: "b0", x: 1727.045, y: 1487.21, type: "square" },
+    { id: "b1", x: 1835.646, y: 1513.428, type: "circle" },
+    { id: "b2", x: 1976.652, y: 1578.215, type: "square" },
+  ],
+};
+const circleOf = ([p0, p1, p2]) => {
+  const d =
+    2 * (p0.x * (p1.y - p2.y) + p1.x * (p2.y - p0.y) + p2.x * (p0.y - p1.y));
+  const s = [p0, p1, p2].map((p) => p.x * p.x + p.y * p.y);
+  const c = {
+    x: (s[0] * (p1.y - p2.y) + s[1] * (p2.y - p0.y) + s[2] * (p0.y - p1.y)) / d,
+    y: (s[0] * (p2.x - p1.x) + s[1] * (p0.x - p2.x) + s[2] * (p1.x - p0.x)) / d,
+  };
+  return { c, r: Math.hypot(p0.x - c.x, p0.y - c.y) };
+};
+
+test("mutual extension: an arc end is prolonged into the corner of a band", () => {
+  // The second rectangle does not even contain the corner vertex of A (the
+  // path of a STRIP runs on the inner face of its wall).
+  for (const rect of [
+    { x: 1670, y: 1460, width: 80, height: 70 },
+    { x: 1700, y: 1470, width: 40, height: 40 },
+  ]) {
+    const { moves, merges } = computeJoinAnnotationEnds({
+      annotations: [cornerBand, curvedBand],
+      rect,
+      meterByPx: USER_MBP,
+      mergeIfPossible: true,
+    });
+    assert.equal(merges.length, 0);
+    assert.equal(moves.length, 1);
+    const [move] = moves;
+    assert.equal(move.pointId, "b0");
+    // The end stays on the circle of its arc…
+    const { c, r } = circleOf(curvedBand.points);
+    assert.ok(Math.abs(Math.hypot(move.x - c.x, move.y - c.y) - r) < 1e-3);
+    // …and enters the band of the vertical wall of A (20 cm on the right of
+    // a1 → a2) by 1 cm.
+    const [, a1, a2] = cornerBand.points;
+    const len = Math.hypot(a2.x - a1.x, a2.y - a1.y);
+    const normal = { x: -(a2.y - a1.y) / len, y: (a2.x - a1.x) / len };
+    const lateralCm =
+      ((move.x - a1.x) * normal.x + (move.y - a1.y) * normal.y) *
+      USER_MBP *
+      100;
+    assert.ok(Math.abs(lateralCm + 19) < 0.05, `lateral ${lateralCm} cm`);
+  }
+});
+
+test("mutual extension: a corner far from the rectangle is not prolonged", () => {
+  const far = {
+    ...curvedBand,
+    points: curvedBand.points.map((p) => ({ ...p, x: p.x + 100 })),
+  };
+  assert.equal(
+    computeJoinAnnotationEnds({
+      annotations: [cornerBand, far],
+      rect: { x: 1800, y: 1460, width: 60, height: 60 },
+      meterByPx: USER_MBP,
+    }).moves.length,
+    0
+  );
+});
+
+test("arc end: a T junction keeps the end on its circle", () => {
+  // Quarter-ish arc of radius 100 around (0, 0), ending at (100, 0) and
+  // heading down towards a horizontal wall at y = -60.
+  const a = Math.PI / 4;
+  const arcWall = {
+    id: "C",
+    type: "POLYLINE",
+    strokeWidth: 20,
+    strokeWidthUnit: "CM",
+    points: [
+      { id: "c0", x: 0, y: 100, type: "square" },
+      { id: "c1", x: 100 * Math.cos(a), y: 100 * Math.sin(a), type: "circle" },
+      { id: "c2", x: 100, y: 0, type: "square" },
+    ],
+  };
+  const host = wall("H", [
+    [0, -60],
+    [200, -60],
+  ]);
+  const { moves } = computeJoinAnnotationEnds({
+    annotations: [arcWall, host],
+    rect: rectAround(100, -20, 50),
+    meterByPx: MBP,
+  });
+  assert.equal(moves.length, 1);
+  const [move] = moves;
+  assert.equal(move.pointId, "c2");
+  assert.ok(Math.abs(Math.hypot(move.x, move.y) - 100) < 1e-3);
+  assert.ok(move.y < -30 && move.y > -60, `y = ${move.y}`);
+});

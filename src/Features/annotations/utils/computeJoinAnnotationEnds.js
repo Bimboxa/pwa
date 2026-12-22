@@ -15,6 +15,15 @@
 //     band by 1 cm the same way; the host is untouched.
 //   - Near-parallel ends: both ends are pulled to the midpoint between them
 //     (projected on their own line).
+//   - Mutual extension (one end left, no wall on its way): the end and the
+//     segments of the other walls that stop inside the rectangle are BOTH
+//     prolonged; where the two lines meet, the end enters the prolonged band
+//     by 1 cm like a T. The other wall is untouched (its band already covers
+//     the outside of a corner).
+//
+// Arcs: an end whose end segment is an arc (square → circle → square points)
+// leaves along the TANGENT of the arc and its new position stays on the
+// circle — the arc is prolonged, never bent.
 //
 // With `mergeIfPossible`, a pair of ends whose walls share the same template
 // (hence the same type) and the same width is MERGED instead: the two walls
@@ -79,6 +88,90 @@ const lineIntersection = (p, d, q, e) => {
   if (Math.abs(den) < EPS) return null;
   const t = cross({ x: q.x - p.x, y: q.y - p.y }, e) / den;
   return add(p, d, t);
+};
+
+// Circle through three points, or null when they are aligned.
+const circleThrough = (p0, p1, p2) => {
+  const d =
+    2 * (p0.x * (p1.y - p2.y) + p1.x * (p2.y - p0.y) + p2.x * (p0.y - p1.y));
+  if (Math.abs(d) < EPS) return null;
+  const s0 = p0.x * p0.x + p0.y * p0.y;
+  const s1 = p1.x * p1.x + p1.y * p1.y;
+  const s2 = p2.x * p2.x + p2.y * p2.y;
+  const center = {
+    x: (s0 * (p1.y - p2.y) + s1 * (p2.y - p0.y) + s2 * (p0.y - p1.y)) / d,
+    y: (s0 * (p2.x - p1.x) + s1 * (p0.x - p2.x) + s2 * (p1.x - p0.x)) / d,
+  };
+  const r = dist(center, p0);
+  return Number.isFinite(r) && r > EPS ? { center, r } : null;
+};
+
+// Arc carried by the end segment of a wall: `end` and `far` are the square
+// points of a square → circle → square run, `mid` its circle point. `sense`
+// orients the tangent so that it leaves the arc at `end`.
+const getEndArc = (end, mid, far) => {
+  if (mid?.type !== "circle" || !far || far.type === "circle") return null;
+  const circle = circleThrough(end, mid, far);
+  if (!circle) return null;
+  const radial = unit(circle.center, end);
+  if (!radial) return null;
+  const outwards = { x: end.x - mid.x, y: end.y - mid.y };
+  const sense = dot(leftNormal(radial), outwards) >= 0 ? 1 : -1;
+  return { ...circle, sense };
+};
+
+// Outward tangent of `arc` at the point of its circle facing `p`.
+const getArcTangent = (arc, p) => {
+  const radial = unit(arc.center, p);
+  if (!radial) return null;
+  const n = leftNormal(radial);
+  return { x: n.x * arc.sense, y: n.y * arc.sense };
+};
+
+// The end once slid along its arc next to `pos` (radial projection), with
+// the tangent there as its direction.
+const slideOnArc = (end, pos) => {
+  const radial = unit(end.arc.center, pos);
+  if (!radial) return end;
+  const point = add(end.arc.center, radial, end.arc.r);
+  const dir = getArcTangent(end.arc, point);
+  if (!dir) return end;
+  return {
+    ...end,
+    point,
+    dir,
+    segmentLength: end.neighbor ? dist(end.neighbor, point) : end.segmentLength,
+  };
+};
+
+const ARC_MAX_ITERATIONS = 8;
+const ARC_TOLERANCE_PX = 1e-3;
+
+// Runs `compute(ends) → [{ end, pos }]` (a rule written for straight ends) so
+// that the arc ends follow their circle: the rule is solved on the tangent,
+// the end is slid onto the circle next to the result, and so on until the
+// result lies on the circle.
+const followArcs = (ends, compute) => {
+  if (!ends.some((end) => end.arc)) return compute(ends);
+  let current = ends;
+  let placements = [];
+  for (let k = 0; k < ARC_MAX_ITERATIONS; k++) {
+    placements = compute(current);
+    let gap = 0;
+    current = current.map((end) => {
+      if (!end.arc) return end;
+      const placement = placements.find((p) => p.end.pointId === end.pointId);
+      if (!placement || !isFinitePoint(placement.pos)) return end;
+      const slid = slideOnArc(end, placement.pos);
+      gap = Math.max(gap, dist(slid.point, placement.pos));
+      return slid;
+    });
+    if (gap < ARC_TOLERANCE_PX) break;
+  }
+  return placements.map(({ end, pos }) => {
+    const k = current.findIndex((e) => e.pointId === end.pointId);
+    return { end: ends[k], pos: end.arc ? current[k].point : pos };
+  });
 };
 
 // Same as isOpeningAnnotation (Features/annotations/utils) — inlined so this
@@ -197,7 +290,7 @@ const foldsBack = (end, pos) =>
   dot({ x: pos.x - end.point.x, y: pos.y - end.point.y }, end.dir) <=
   -end.segmentLength + EPS;
 
-const joinCorner = (e1, e2, overlapPx) => {
+const joinStraightCorner = (e1, e2, overlapPx) => {
   const sinT = Math.abs(cross(e1.dir, e2.dir));
   const I =
     sinT >= PARALLEL_SIN_EPS
@@ -238,6 +331,9 @@ const joinCorner = (e1, e2, overlapPx) => {
     { end: y, pos: enterBand(y, x, I, overlapPx, xPos) },
   ];
 };
+
+const joinCorner = (e1, e2, overlapPx) =>
+  followArcs([e1, e2], ([a, b]) => joinStraightCorner(a, b, overlapPx));
 
 // Merge rule ("Fusionner si possible"): when both ends belong to distinct
 // walls of the same template and width, return the merge record describing
@@ -327,13 +423,21 @@ const getMergeJunction = (e1, e2, collinearTolPx) => {
 
 // T junction: `end` enters the host segment's band by overlapPx. Returns the
 // new end position or null when the lines are parallel.
-const joinT = (end, host, overlapPx) => {
+const joinStraightT = (end, host, overlapPx) => {
   const sinT = Math.abs(cross(end.dir, host.dir));
   if (sinT < PARALLEL_SIN_EPS) return null;
   const I = lineIntersection(end.point, end.dir, host.a, host.dir);
   if (!I) return null;
   if (end.thin || host.thin) return foldsBack(end, I) ? null : I;
   return enterBand(end, host, I, overlapPx);
+};
+
+const joinT = (end, host, overlapPx) => {
+  const [placement] = followArcs([end], ([e]) => {
+    const pos = joinStraightT(e, host, overlapPx);
+    return pos ? [{ end: e, pos }] : [];
+  });
+  return placement ? placement.pos : null;
 };
 
 // Open POLYLINE / STRIP walls with a physical (CM) width — plus, with
@@ -373,7 +477,8 @@ const getWallEnds = (wall) => {
   const last = points[n - 1];
   const ends = [];
   if (first.id) {
-    const dir = unit(points[1], first);
+    const arc = getEndArc(first, points[1], points[2]);
+    const dir = (arc && getArcTangent(arc, first)) || unit(points[1], first);
     if (dir)
       ends.push({
         wallId: wall.id,
@@ -381,6 +486,8 @@ const getWallEnds = (wall) => {
         thin: Boolean(wall.thin),
         pointId: first.id,
         point: first,
+        neighbor: points[1],
+        arc,
         dir,
         band: mirrorBand(wall.band),
         segmentKey: `${wall.id}::0`,
@@ -390,7 +497,8 @@ const getWallEnds = (wall) => {
       });
   }
   if (last.id) {
-    const dir = unit(points[n - 2], last);
+    const arc = getEndArc(last, points[n - 2], points[n - 3]);
+    const dir = (arc && getArcTangent(arc, last)) || unit(points[n - 2], last);
     if (dir)
       ends.push({
         wallId: wall.id,
@@ -398,6 +506,8 @@ const getWallEnds = (wall) => {
         thin: Boolean(wall.thin),
         pointId: last.id,
         point: last,
+        neighbor: points[n - 2],
+        arc,
         dir,
         band: wall.band,
         segmentKey: `${wall.id}::${n - 2}`,
@@ -502,16 +612,31 @@ export default function computeJoinAnnotationEnds({
   }
 
   // 4. Leftover ends → T junction against a crossing segment of another wall.
+  // When the end meets no segment, the segments stopping inside the
+  // rectangle (or within one band width of it: the path of a STRIP runs on
+  // one face of its wall) are prolonged too (mutual extension): the end is
+  // only ever extended, and neither line runs further than the diagonal of
+  // the rectangle.
+  const maxExtensionPx = Math.hypot(rect.width, rect.height);
   const leftovers = ends.filter((_, k) => !used.has(k));
   for (const end of leftovers) {
     let best = null;
+    let bestExtended = null;
     for (const wall of walls) {
       if (wall.id === end.wallId) continue;
       const { points } = wall;
+      const margin = bandWidth(wall.band);
+      const stopsInRect = makeInRect({
+        x: rect.x - margin,
+        y: rect.y - margin,
+        width: rect.width + 2 * margin,
+        height: rect.height + 2 * margin,
+      });
       for (let k = 0; k < points.length - 1; k++) {
         const a = points[k];
         const b = points[k + 1];
-        if (!segmentCrossesRect(a, b)) continue;
+        const crossesRect = segmentCrossesRect(a, b);
+        if (!crossesRect && !stopsInRect(a) && !stopsInRect(b)) continue;
         const dir = unit(a, b);
         if (!dir) continue;
         const host = { a, b, dir, band: wall.band, thin: wall.thin };
@@ -520,13 +645,29 @@ export default function computeJoinAnnotationEnds({
         // The intersection must fall on the host segment (band tolerance).
         const tol = Math.max(bandWidth(wall.band), overlapPx);
         const u = dot({ x: I.x - a.x, y: I.y - a.y }, dir);
-        if (u < -tol || u > dist(a, b) + tol) continue;
-        const along = Math.abs(
-          dot({ x: I.x - end.point.x, y: I.y - end.point.y }, end.dir)
+        const len = dist(a, b);
+        const signedAlong = dot(
+          { x: I.x - end.point.x, y: I.y - end.point.y },
+          end.dir
         );
+        if (u < -tol || u > len + tol) {
+          // The lines meet on the prolongation of the host segment.
+          const hostExtension = u < 0 ? -u : u - len;
+          if (!stopsInRect(u < 0 ? a : b)) continue;
+          if (Math.abs(cross(end.dir, dir)) < PARALLEL_SIN_EPS) continue;
+          if (signedAlong < -tol || signedAlong > maxExtensionPx) continue;
+          if (hostExtension > maxExtensionPx) continue;
+          const cost = Math.abs(signedAlong) + hostExtension;
+          if (!bestExtended || cost < bestExtended.cost)
+            bestExtended = { host, cost };
+          continue;
+        }
+        if (!crossesRect) continue;
+        const along = Math.abs(signedAlong);
         if (!best || along < best.along) best = { host, along };
       }
     }
+    if (!best) best = bestExtended;
     if (!best) continue;
     const pos = joinT(end, best.host, overlapPx);
     if (pos) placements.push({ end, pos });
