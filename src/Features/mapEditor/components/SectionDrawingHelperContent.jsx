@@ -1309,8 +1309,13 @@ export default function SectionDrawingHelperContent() {
       {/* `*N` repetition of the pattern just drawn (click-drawn paths,
           2D and 3D) — null otherwise. */}
       <SectionDrawingPatternRepeat />
-      {/* 2D image detection: meaningless in the 3D editor */}
-      {showSmartDetectCard && !isThreedToggledEditor && <CardSmartDetect />}
+      {/* Image detections are 2D only; the hover detection of a closed zone
+          (surface drawn by clicks) reads the annotations, so it also runs in
+          the 3D editor (useSurfaceHoverDetectThreed). */}
+      {showSmartDetectCard &&
+        (!isThreedToggledEditor || enabledDrawingMode === "POLYGON_CLICK") && (
+          <CardSmartDetect />
+        )}
       {/* « Détection au survol » switch (S): the wall drawn by the vectors of the
           base map under the cursor — null without vectors or for the tools
           that do not draw a line. */}

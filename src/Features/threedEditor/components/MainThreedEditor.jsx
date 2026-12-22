@@ -199,6 +199,7 @@ import selectActiveThreedTool from "Features/threedDrawing/utils/selectActiveThr
 import DrawingOverlayThreed from "Features/threedDrawing/components/DrawingOverlayThreed";
 import FaceCutAxisOverlayThreed from "Features/threedFaceCut/components/FaceCutAxisOverlayThreed";
 import useDrawingPointerHandlers from "Features/threedDrawing/hooks/useDrawingPointerHandlers";
+import useSurfaceHoverDetectThreed from "Features/threedDrawing/hooks/useSurfaceHoverDetectThreed";
 import useTemplateFaceDrawBridge from "Features/threedDrawing/hooks/useTemplateFaceDrawBridge";
 import { selectIsTemplateCoteDrawActive } from "Features/threedDrawing/utils/templateCoteDrawSelectors";
 import { selectIsTemplateRulerDrawActive } from "Features/threedDrawing/utils/templateRulerDrawSelectors";
@@ -962,6 +963,8 @@ export default function MainThreedEditor() {
   });
 
   useDrawingPointerHandlers();
+  // Surface drawn by clicks: hover detection of a closed zone (S, Space).
+  useSurfaceHoverDetectThreed();
   useMeshingPointerHandlers({ tooltipApiRef, rendererIsReady });
   // Maillage module: Ctrl/Cmd+A selects everything displayed.
   useSelectAllVisibleHotkey({ enabled: isMeshesViewer });
