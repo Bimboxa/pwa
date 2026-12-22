@@ -17,6 +17,7 @@ import {
 } from "../utils/templateView3d";
 import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
 import { getAnnotationListingKey } from "../utils/annotationListingKeys";
+import { getSoloBusinessObjectListingId } from "../utils/businessObjectListingSoloId";
 
 const EMPTY_SET = new Set();
 const EMPTY_MAP = new Map();
@@ -100,7 +101,26 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
 
   const result = useLiveQuery(async () => {
     if (!businessObjectId) return null;
-    const object = await db.businessObjects.get(businessObjectId);
+    // solo of a whole listing (header rows of « Ventiler par liste
+    // d'annotations », businessObjectListingSoloId.js): every object of it
+    const soloListingId = getSoloBusinessObjectListingId(businessObjectId);
+    const soloListingObjects = soloListingId
+      ? (
+          await db.businessObjects
+            .where("listingId")
+            .equals(soloListingId)
+            .toArray()
+        ).filter((o) => !o.deletedAt)
+      : null;
+    const object = soloListingId
+      ? soloListingObjects[0]
+        ? {
+            listingId: soloListingId,
+            projectId: soloListingObjects[0].projectId,
+            scopeId: soloListingObjects[0].scopeId,
+          }
+        : null
+      : await db.businessObjects.get(businessObjectId);
     // deleted object: a resolved, empty solo
     if (!object || object.deletedAt)
       return {
@@ -110,16 +130,20 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
         templateIds: [],
         objectIds: [],
       };
-    const listingObjects = (
-      await db.businessObjects
-        .where("listingId")
-        .equals(object.listingId)
-        .toArray()
-    ).filter((o) => !o.deletedAt);
-    const objects = [
-      object,
-      ...getBusinessObjectDescendants(listingObjects, businessObjectId),
-    ];
+    const objects =
+      soloListingObjects ??
+      (await (async () => {
+        const listingObjects = (
+          await db.businessObjects
+            .where("listingId")
+            .equals(object.listingId)
+            .toArray()
+        ).filter((o) => !o.deletedAt);
+        return [
+          object,
+          ...getBusinessObjectDescendants(listingObjects, businessObjectId),
+        ];
+      })());
     const ids = objects.map((o) => o.id);
     const objectById = Object.fromEntries(objects.map((o) => [o.id, o]));
     const entries = [];

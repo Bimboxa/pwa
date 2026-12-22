@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
+  setSoloBusinessObjectGroup,
+  setSoloBusinessObjectId,
   setTreeMode,
   setTreeQtyOnly,
   setTreeScopeId,
@@ -53,6 +55,7 @@ import expandBusinessObjectsTreeByGroup from "../utils/expandBusinessObjectsTree
 import expandBusinessObjectsTreeByAnnotationListing from "../utils/expandBusinessObjectsTreeByAnnotationListing";
 import getBusinessObjectAnnotationListingSections from "../utils/getBusinessObjectAnnotationListingSections";
 import { getAnnotationListingKey } from "../utils/annotationListingKeys";
+import { getBusinessObjectListingSoloId } from "../utils/businessObjectListingSoloId";
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 import getBusinessObjectIdsWithQty from "../utils/getBusinessObjectIdsWithQty";
 import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
@@ -164,6 +167,16 @@ export default function BusinessObjectsTree({
     Boolean(type.features?.quantities) &&
     Boolean(listing.splitByAnnotationListing);
   const listingsById = useSelector((s) => s.listings.listingsById);
+  // …its header rows solo the listing's annotations of ONE annotation listing
+  const soloBusinessObjectId = useSelector(
+    (s) => s.businessObjects.soloBusinessObjectId
+  );
+  const soloAnnotationListingKey = useSelector(
+    (s) => s.businessObjects.soloAnnotationListingKey ?? null
+  );
+  const listingSoloId = getBusinessObjectListingSoloId(listing.id);
+  const hasLegendStyle =
+    Boolean(type.features?.color) && Boolean(type.features?.legendStyle);
   // PLANNING listings: per-task planned / done share over the work packages
   const hasWorkPackages = Boolean(type.features?.workPackages);
   const planningProgress = useTaskPlanningProgress({
@@ -681,6 +694,21 @@ export default function BusinessObjectsTree({
     dispatch(setTreeQtyOnly(value));
   }
 
+  // header of an annotation listing: only its annotations feeding the
+  // objects of this listing are shown; a second click restores the display
+  function handleToggleAnnotationListingSolo(annotationListingKey) {
+    if (
+      soloBusinessObjectId === listingSoloId &&
+      soloAnnotationListingKey === annotationListingKey
+    ) {
+      dispatch(setSoloBusinessObjectId(null));
+      return;
+    }
+    dispatch(
+      setSoloBusinessObjectGroup({ id: listingSoloId, annotationListingKey })
+    );
+  }
+
   function handleDrill(businessObject) {
     dispatch(setTreeScopeId(businessObject.id));
   }
@@ -916,7 +944,21 @@ export default function BusinessObjectsTree({
                   <BusinessObjectAnnotationListingHeaderItem
                     key={row.rowKey}
                     label={row.label}
+                    annotationListing={
+                      listingsById?.[row.annotationListing.key] ?? null
+                    }
+                    readOnly={readOnly}
                     showCodes={showCodes}
+                    hasCodeSwatchColumn={showCodes && hasLegendStyle}
+                    isSolo={
+                      soloBusinessObjectId === listingSoloId &&
+                      soloAnnotationListingKey === row.annotationListing.key
+                    }
+                    onToggleSolo={() =>
+                      handleToggleAnnotationListingSolo(
+                        row.annotationListing.key
+                      )
+                    }
                     hasAutoNumbering={hasAutoNumbering}
                     numberChars={numberChars}
                     displayMeta={displayMetaByRowKey[row.rowKey]}
@@ -1000,7 +1042,7 @@ export default function BusinessObjectsTree({
                       ? listCard.getCard(businessObject)
                       : null
                   }
-                  displayMeta={displayMetaByRowKey[businessObject.id]}
+                  displayMeta={displayMetaByRowKey[row.rowKey]}
                   qties={
                     annotationListingKey == null
                       ? qtiesByObjectId[businessObject.id]
