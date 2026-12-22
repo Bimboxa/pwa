@@ -73,6 +73,9 @@ export const MOVE_TOOL_SHORTCUTS = [
 
 export const MULTI_COPY_UNSUPPORTED_MESSAGE =
   "La copie multiple ne s'applique pas à un axe de révolution";
+// « Déplacer » restricted to the selected points / segments / opening.
+export const MULTI_COPY_POINTS_UNSUPPORTED_MESSAGE =
+  "La copie multiple ne s'applique pas à une sélection de points";
 
 // The typed angle / copies keys live in the « Angle - Copies multiples »
 // card (SectionTypedConstraint).

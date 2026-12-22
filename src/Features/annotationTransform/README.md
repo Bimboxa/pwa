@@ -130,6 +130,20 @@ Réutilisées depuis `threedAnnotationMove/utils/` :
   point de référence (ancre ou pivot), même s'il appartient aussi à une autre
   annotation (sommet partagé : en 3D l'aimantation remonte le mesh de cette
   autre annotation). Sans sélection emportable, l'annotation du point cliqué.
+- **Sous-sélection = déplacement partiel** (« Déplacer », 2D) : si
+  l'annotation sélectionnée (seule) porte une sous-sélection — sommets,
+  segments (leurs deux extrémités), ouverture entière ou ses points /
+  segments — seuls ces points suivent la souris, le reste de l'annotation
+  reste en place (`utils/getSubSelectionPointIds.js`, pur ; stocké dans
+  `session.carriedPointIds`). Une sous-sélection qui couvre tout le tracé
+  (double-clic = tous les segments) déplace l'annotation entière, comme une
+  annotation `isMesh3d` ou à `surfaceCuts`. L'aperçu redessine l'annotation
+  avec ces seuls points déplacés (`utils/applyPointUpdatesToAnnotation.js`) ;
+  l'écriture filtre les `pointUpdates` et suit les règles d'une édition de
+  sommet (`clearRotation`, `refitLayoutLinesService`, reflow des ouvertures
+  collées sur les points déplacés). Jamais de copie multiple
+  (`copiesRefused`). « Tourner » ne change pas : il tourne l'annotation
+  entière.
 - **Droits** : `canEditAnnotation` sur chaque annotation emportée (créateur,
   liste liée en lecture seule, scope requis).
 

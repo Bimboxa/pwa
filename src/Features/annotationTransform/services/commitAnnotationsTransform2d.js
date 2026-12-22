@@ -4,6 +4,7 @@ import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice"
 
 import commitWrapperTransform from "Features/mapEditor/services/commitWrapperTransform";
 import reflowOpeningsForHost from "Features/mapEditor/services/reflowOpeningsForHostService";
+import refitLayoutLinesService from "Features/annotations/services/refitLayoutLinesService";
 import { resyncBaseMapLinksForAnnotationIds } from "Features/baseMapLinks/services/resyncBaseMapLinkPlacementsService";
 
 import db from "App/db/db";
@@ -54,8 +55,15 @@ import {
 // the elevation view — PopperBaseMapTracePreview): the point holders climb
 // by it (offsetZ, isMesh3d snapshot, painted parts), same undo group — same
 // writes as a snapped 3D drop (commitAnnotationsTransformFrom3d).
+//
+// pointIds (MOVE of a sub-selection — selected vertices / segments / opening
+// of the single carried annotation): only those points are written, the
+// rest of the annotation stays in place. The annotation is deformed, so the
+// write follows the vertex-edit rules (rotation metadata baked and reset,
+// layout lines refitted, openings glued on the moved points reflowed).
 export default async function commitAnnotationsTransform2d({
   annotationIds,
+  pointIds,
   allAnnotations,
   transform,
   imageSize,
@@ -99,9 +107,16 @@ export default async function commitAnnotationsTransform2d({
 
   const pointHolders = carried.filter((a) => isPointHolderType(a.type));
   const pointHolderIds = pointHolders.map((a) => a.id);
+  const restrictedPointIds =
+    transform.kind === "MOVE" && pointIds?.length ? new Set(pointIds) : null;
   const pointUpdates = collectUpdates(pointHolders, (annotations, t) =>
     getTransformPointUpdates({ annotations, transform: t })
   );
+  if (restrictedPointIds) {
+    for (const id of [...pointUpdates.keys()]) {
+      if (!restrictedPointIds.has(id)) pointUpdates.delete(id);
+    }
+  }
   const freeTextUpdates =
     transform.kind === "MOVE"
       ? collectUpdates(
@@ -151,15 +166,23 @@ export default async function commitAnnotationsTransform2d({
         imageSize,
         rotationDelta: null,
         wrapperBbox: null,
+        // (a restricted move deforms the annotation: its rotation centre
+        // does not follow)
         moveDelta:
-          transform.kind === "MOVE" ? (transform.deltaPx ?? null) : null,
+          transform.kind === "MOVE" && !restrictedPointIds
+            ? (transform.deltaPx ?? null)
+            : null,
         moveDeltaByAnnotationId: deltaPxById ?? null,
         // An arbitrary user-picked pivot breaks the single-center model of
         // rotation / rotationCenter — bake the rotation into the points and
         // reset the metadata (same rule as the 3D tool and vertex edits).
-        clearRotation: transform.kind === "ROTATE",
+        clearRotation:
+          transform.kind === "ROTATE" || Boolean(restrictedPointIds),
         paintDeltaZ: deltaZ,
       });
+      if (restrictedPointIds) {
+        await refitLayoutLinesService({ annotationIds: pointHolderIds });
+      }
 
       if (deltaZ) {
         await Promise.all(
@@ -238,7 +261,7 @@ export default async function commitAnnotationsTransform2d({
       try {
         await reflowOpeningsForHost({
           hostIds: pointHolderIds,
-          movedPointIds: [],
+          movedPointIds: restrictedPointIds ? [...restrictedPointIds] : [],
           projectId,
           imageSize,
           meterByPx,

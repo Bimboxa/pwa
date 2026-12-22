@@ -8,7 +8,10 @@ import {
   getTransformRotateStepDeg,
   useTransformSession,
 } from "../services/transformSessionStore";
-import { getPivotBbox } from "../utils/getTransformPointUpdates";
+import getTransformPointUpdates, {
+  getPivotBbox,
+} from "../utils/getTransformPointUpdates";
+import applyPointUpdatesToAnnotation from "../utils/applyPointUpdatesToAnnotation";
 
 const GUIDE_COLOR = "#e65100";
 const REFERENCE_COLOR = "#757575";
@@ -26,6 +29,8 @@ const REFERENCE_COLOR = "#757575";
 // vector (MOVE, a tick on each landing point) or i × the angle (ROTATE, a
 // thin guide per copy) — the originals stay visible in place. The value
 // label (distance / angle, ×N) is TransformToolBadge, in the HTML overlay.
+// MOVE restricted to a sub-selection (session.carriedPointIds): the
+// annotation is redrawn with those points only at the cursor.
 // ---------------------------------------------------------------------------
 
 export default function TransformToolPreviewLayer({
@@ -82,6 +87,23 @@ export default function TransformToolPreviewLayer({
       : [{ index: 0, deltaPos }];
   const lastPose = poses[poses.length - 1];
 
+  // MOVE of a sub-selection: the annotation with only its carried points
+  // moved (never copied: one pose).
+  const restrictedPointIds =
+    !isRotate && session.carriedPointIds?.length
+      ? new Set(session.carriedPointIds)
+      : null;
+  const getPartlyMoved = (annotation) => {
+    const updates = getTransformPointUpdates({
+      annotations: [annotation],
+      transform: { kind: "MOVE", deltaPx: deltaPos },
+    });
+    for (const id of [...updates.keys()]) {
+      if (!restrictedPointIds.has(id)) updates.delete(id);
+    }
+    return applyPointUpdatesToAnnotation(annotation, updates);
+  };
+
   // Screen-constant sizes in the scaled group.
   const k = basePose.k || 1;
   const px = (n) => n / k;
@@ -117,6 +139,22 @@ export default function TransformToolPreviewLayer({
       style={{ pointerEvents: "none" }}
     >
       {showCarried &&
+        restrictedPointIds &&
+        carried.map((annotation) => (
+          <TransientAnnotationLayer
+            key={annotation.id}
+            annotation={getPartlyMoved(annotation)}
+            // A fresh (null) delta each render: the layer memoizes on it,
+            // the moved points are already in the annotation.
+            deltaPos={{ x: 0, y: 0 }}
+            partType={null}
+            basePose={basePose}
+            baseMapMeterByPx={baseMapMeterByPx}
+          />
+        ))}
+
+      {showCarried &&
+        !restrictedPointIds &&
         poses.map((pose) =>
           carried.map((annotation) => (
             <TransientAnnotationLayer
