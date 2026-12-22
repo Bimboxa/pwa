@@ -636,6 +636,16 @@ thickness range, visible zone); the straight and curved walls read from the
 vectors flash in green, Space creates them in one batch. Full description:
 [`docs/baseMaps/AUTO_LINE.md`](../baseMaps/AUTO_LINE.md).
 
+### « Contour auto » (`AUTO_OUTLINE`)
+
+2D only, sibling of « Ligne auto » (same condition, same helper without the
+line / band choice, same Space / Escape). Arms the `AUTO_OUTLINE` drawing
+mode: the outer walls of the main building read from the vectors flash in
+green as bands, as continuous as possible, main line on the inner face of
+the wall. `isAutoWallMode` (`commands/autoOutline/autoOutlineMode.js`) tests
+both modes in the editors. Full description:
+[`docs/baseMaps/AUTO_OUTLINE.md`](../baseMaps/AUTO_OUTLINE.md).
+
 ### « Fusionner les annotations » (`MERGE`)
 
 `commands/merge/` (2D + 3D, SELECTION group, no hotkey): merges the selected

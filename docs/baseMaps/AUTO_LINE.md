@@ -145,6 +145,14 @@ applies the moves / merges in ONE transaction — one undo step, one refresh.
 | Join pass            | `vectorImport/utils/computeAutoLineJoin.js`                   |
 | Mouse move, S hotkey | `mapEditor/components/InteractionLayer.jsx`                   |
 
+## « Contour auto »
+
+The sibling command `AUTO_OUTLINE` keeps only the outer walls of the main
+building, as bands whose main line runs on the inner face: see
+[`AUTO_OUTLINE.md`](AUTO_OUTLINE.md). It reuses the stages of this detection
+(`prepareAutoLines`, mask, joining) through the named exports of
+`detectAutoLines.js`.
+
 ## Known limits
 
 - Windows drawn as several parallel lines inside a wall, or furniture made of

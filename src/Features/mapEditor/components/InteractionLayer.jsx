@@ -259,6 +259,7 @@ import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotatio
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
 import { AUTO_LINE_MODE } from 'Features/commandsToolbar/commands/autoLine/autoLineMode';
+import { AUTO_OUTLINE_MODE, isAutoWallMode } from 'Features/commandsToolbar/commands/autoOutline/autoOutlineMode';
 import { selectAutoLineHoverOffered } from 'Features/vectorImport/utils/autoLineHover';
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { fireOffsetClick } from "Features/offset/services/offsetSessionStore";
@@ -2965,8 +2966,8 @@ const InteractionLayer = forwardRef(({
   // the template.
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
-  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, POLYLINE_FREEHAND_MODE, POLYGON_FREEHAND_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, ...TRANSFORM_TOOL_MODES];
+  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, POLYLINE_FREEHAND_MODE, POLYGON_FREEHAND_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -6374,7 +6375,7 @@ const InteractionLayer = forwardRef(({
 
           // AUTO_LINE (« Ligne auto »): Escape first drops the flashing
           // candidates, then leaves the mode.
-          if (enabledDrawingMode === AUTO_LINE_MODE) {
+          if (isAutoWallMode(enabledDrawingMode)) {
             if (detectedSimilarStripsRef.current) {
               detectedSimilarStripsRef.current = null;
               transientDetectedStripsRef.current?.clear();
@@ -7795,7 +7796,7 @@ const InteractionLayer = forwardRef(({
     // pending-click path hides them (clickOnly in this mode).
     // --- AUTO_LINE (« Ligne auto »): the detection is launched from the
     // drawing helper, a click on the plan does nothing.
-    if (enabledDrawingMode === AUTO_LINE_MODE) return;
+    if (isAutoWallMode(enabledDrawingMode)) return;
     if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
@@ -10803,7 +10804,7 @@ const InteractionLayer = forwardRef(({
       }
 
       // « Ligne auto » armed: a click on an annotation does nothing.
-      if (enabledDrawingMode === AUTO_LINE_MODE) {
+      if (isAutoWallMode(enabledDrawingMode)) {
         if (tooltipData) setTooltipData(null);
         handleAnnotationDragEnd();
         return;
@@ -11108,7 +11109,7 @@ const InteractionLayer = forwardRef(({
       enabledDrawingModeRef.current === "CHANGE_STYLE" ||
       enabledDrawingModeRef.current === OFFSET_MODE ||
       enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
-      enabledDrawingModeRef.current === AUTO_LINE_MODE ||
+      isAutoWallMode(enabledDrawingModeRef.current) ||
       enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE
     ) {
       resizeHandle = null;
@@ -11419,7 +11420,7 @@ const InteractionLayer = forwardRef(({
         // « Masquer l'annotation »: the click hides, never moves
         enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
         // « Ligne auto »: nothing moves while the detection is armed
-        enabledDrawingModeRef.current === AUTO_LINE_MODE ||
+        isAutoWallMode(enabledDrawingModeRef.current) ||
         // « Copier le style »: the click applies the style, never moves
         enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE;
 

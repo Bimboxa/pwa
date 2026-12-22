@@ -193,6 +193,7 @@ import useBaseMapVectorBrushClick from "Features/vectorImport/hooks/useBaseMapVe
 import useBaseMapVectorPicker from "Features/vectorImport/hooks/useBaseMapVectorPicker";
 import useAutoLineDetection from "Features/vectorImport/hooks/useAutoLineDetection";
 import useAutoLineHover from "Features/vectorImport/hooks/useAutoLineHover";
+import useAutoOutlineDetection from "Features/vectorImport/hooks/useAutoOutlineDetection";
 import { getBaseMapVectorPackFileName } from "Features/vectorImport/utils/vectorImportSource";
 import isHostPartAnnotation from "Features/hostParts/utils/isHostPartAnnotation";
 import useCreateAnnotationFromSurfaceDrop from "Features/smartDetect/hooks/useCreateAnnotationFromSurfaceDrop";
@@ -1485,6 +1486,14 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const baseMapVectorPicker = useBaseMapVectorPicker(baseMap);
   // « Ligne auto »: walls read from those vectors (AUTO_LINE command).
   const { commitAutoLines } = useAutoLineDetection({
+    baseMap,
+    annotations,
+    vectorPicker: baseMapVectorPicker,
+    enabled: isActiveViewer,
+  });
+  // « Contour auto »: outer walls of the main building (AUTO_OUTLINE
+  // command). Its candidates are created by commitAutoLines.
+  useAutoOutlineDetection({
     baseMap,
     annotations,
     vectorPicker: baseMapVectorPicker,
