@@ -37,6 +37,10 @@ import {
   translateSegmentsIdxToExpandedPath,
 } from "Features/geometry/utils/arcSampling";
 import { scaleArcSamples } from "Features/geometry/utils/circleSegmentation";
+import {
+  buildView3dRunEdges,
+  getWallEdgeLevels,
+} from "./buildView3dEdgeLines.js";
 import stripSlidingFromAnnotation from "Features/annotations/utils/stripSlidingFromAnnotation";
 import { getRevolutionAxisContourArcs } from "Features/annotations/utils/revolutionAxisGlyph";
 import getRevolutionAxisRimAnchors from "Features/revolutionAxes/utils/getRevolutionAxisRimAnchors";
@@ -538,6 +542,47 @@ function dropCoincidentPoints(points) {
   });
 }
 
+// "Affichage 3D" main line of a STRIP linked to a SOLO business object
+// (annotation._view3d.bottomEdge, see businessObjects/utils/templateView3d):
+// fat lines along the DRAWN line of the band — the line its length quantity
+// is measured on —, split at the hidden segments like the band itself. z =
+// the base of an extruded band, the station altitude of a flat / sloped one
+// (lifted a hair above the ribbon it lies on).
+function buildStripMainLines(
+  annotation,
+  baseMap,
+  height,
+  material,
+  verticalLift,
+  options
+) {
+  const { effectiveCloseLine, effectivePoints, chunks } =
+    getStripChunks(annotation);
+  const paths =
+    effectiveCloseLine && effectivePoints.length >= 3
+      ? [{ points: effectivePoints, closed: true }]
+      : chunks.map((points) => ({ points, closed: false }));
+  const runs = paths.map(({ points, closed }) => ({
+    points: pointsToLocal(
+      expandRingWithOffsetsAndHiddenMap(points, ARC_SAMPLES, [], closed).points,
+      baseMap
+    ),
+    closed,
+  }));
+  const isExtruded = height > 0;
+  return buildView3dRunEdges(runs, {
+    levels: ["bottom"],
+    zOf: {
+      bottom: (p) =>
+        isExtruded
+          ? verticalLift + (p.offsetBottom ?? 0)
+          : verticalLift + getStripStationZ(p) + STRIP_FOLD_LINE_LIFT,
+    },
+    color: material.color.getHex(),
+    resolution: options?.resolution,
+  });
+}
+
 // Extrude a CM-width STRIP as a wall: convert the stored band edge to its
 // centerline (same offset geometry as the "Basculer ligne ↔ bande" tool:
 // centerline = offset(edge, orientation * W/2)) and reuse extrudeWallPolygon,
@@ -562,8 +607,9 @@ function extrudeStripAsWall(
     const arcPts = expandArcsInPath(effectivePoints, ARC_SAMPLES, true);
     const centerline = offsetPolygon(arcPts, distance / 2);
     if (!centerline || centerline.length < 3) return null;
+    // _view3d: the main line of a strip is drawn by the STRIP case itself
     return extrudeWallPolygon(
-      { ...annotation, points: centerline, closeLine: true },
+      { ...annotation, points: centerline, closeLine: true, _view3d: null },
       baseMap,
       height,
       material,
@@ -598,7 +644,7 @@ function extrudeStripAsWall(
           }))
         : offsetPts;
     const wall = extrudeWallPolygon(
-      { ...annotation, points: centerline, closeLine: false },
+      { ...annotation, points: centerline, closeLine: false, _view3d: null },
       baseMap,
       height,
       material,
@@ -790,6 +836,34 @@ function extrudeWallPolygon(
   // Same idea vertically: lower the top face by a few mm (bottom unchanged).
   const effHeight = getShrunkHeight(height, options, annotation);
 
+  // "Affichage 3D" of a SOLO business object link (annotation._view3d, see
+  // businessObjects/utils/templateView3d): the top / bottom edges of a thick
+  // wall are drawn along its AXIS (the drawn line, the one its length
+  // quantity is measured on), not around its footprint — the solid builder
+  // only gets the `surface` flag.
+  const view3d = annotation._view3d ?? null;
+  const axisLevels = getWallEdgeLevels(view3d);
+  const solidView3d = view3d ? { surface: view3d.surface !== false } : null;
+  const withAxisLines = (axisPoints, closed, solid) => {
+    if (axisLevels.length === 0) return solid;
+    const lines = buildView3dRunEdges(
+      [{ points: pointsToLocal(axisPoints, baseMap), closed }],
+      {
+        levels: axisLevels,
+        zOf: {
+          top: (p) => verticalLift + effHeight + (p.offsetTop ?? 0),
+          bottom: (p) => verticalLift + (p.offsetBottom ?? 0),
+        },
+        color: material.color.getHex(),
+        resolution: options?.resolution,
+      }
+    );
+    if (lines.length === 0) return solid;
+    const object = solid ?? new Group();
+    object.add(...lines);
+    return object;
+  };
+
   // Closed centerline → hollow ring (outer contour + inner contour as a hole),
   // so the wall renders as a closed loop instead of a U. Per-vertex offsets are
   // not propagated here: the inset/outset rings have a different vertex count
@@ -799,19 +873,24 @@ function extrudeWallPolygon(
     if (!rings) return null;
     const outerLocal = pointsToLocal(rings.outer, baseMap);
     const innerLocal = pointsToLocal(rings.inner, baseMap);
-    return extrudeClosedShape(
-      outerLocal,
-      effHeight,
-      material,
-      [innerLocal],
-      verticalLift,
-      [],
-      {
-        wallEdges: true,
-        openBottom: invertedU,
-        view3d: annotation._view3d,
-        resolution: options?.resolution,
-      }
+    // the closed solid carries no per-vertex offsets: neither does its axis
+    return withAxisLines(
+      filtered.map((p) => ({ x: p.x, y: p.y })),
+      true,
+      extrudeClosedShape(
+        outerLocal,
+        effHeight,
+        material,
+        [innerLocal],
+        verticalLift,
+        [],
+        {
+          wallEdges: true,
+          openBottom: invertedU,
+          view3d: solidView3d,
+          resolution: options?.resolution,
+        }
+      )
     );
   }
 
@@ -859,26 +938,30 @@ function extrudeWallPolygon(
           2 * n - 1 - i,
         ])
       : null;
-  return extrudeClosedShape(
-    local,
-    effHeight,
-    material,
-    undefined,
-    verticalLift,
-    [],
-    {
-      wallEdges: true,
-      capQuads,
-      // Break points: edge + face split on both facings.
-      prismSides: true,
-      // « U inversé »: the two end faces of the footprint (ring segments
-      // left[n-1] → right[n-1] and right[0] → left[0]) are not built.
-      ...(invertedU
-        ? { openBottom: true, hiddenSegmentsIdx: [n - 1, 2 * n - 1] }
-        : {}),
-      view3d: annotation._view3d,
-      resolution: options?.resolution,
-    }
+  return withAxisLines(
+    filtered,
+    false,
+    extrudeClosedShape(
+      local,
+      effHeight,
+      material,
+      undefined,
+      verticalLift,
+      [],
+      {
+        wallEdges: true,
+        capQuads,
+        // Break points: edge + face split on both facings.
+        prismSides: true,
+        // « U inversé »: the two end faces of the footprint (ring segments
+        // left[n-1] → right[n-1] and right[0] → left[0]) are not built.
+        ...(invertedU
+          ? { openBottom: true, hiddenSegmentsIdx: [n - 1, 2 * n - 1] }
+          : {}),
+        view3d: solidView3d,
+        resolution: options?.resolution,
+      }
+    )
   );
 }
 
@@ -1324,6 +1407,23 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
       break;
     }
     case "STRIP": {
+      const view3d = annotation._view3d;
+      const mainLines = view3d?.bottomEdge
+        ? buildStripMainLines(
+            annotation,
+            baseMap,
+            height,
+            material,
+            verticalLift,
+            options
+          )
+        : [];
+      // main line only: the band is not built
+      if (mainLines.length > 0 && view3d.surface === false) {
+        object = new Group();
+        object.add(...mainLines);
+        break;
+      }
       object = extrudeStripPolygons(
         annotation,
         baseMap,
@@ -1332,6 +1432,7 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
         verticalLift,
         options
       );
+      if (object && mainLines.length > 0) object.add(...mainLines);
       break;
     }
     case "POINT": {

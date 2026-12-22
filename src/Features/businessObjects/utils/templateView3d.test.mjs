@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 
 import {
   DEFAULT_TEMPLATE_VIEW3D,
+  getBusinessObjectTemplateFormula,
+  getDefaultTemplateView3d,
   getTemplateView3d,
   getTemplateViews3dByTemplateId,
+  isLinearQtyFormula,
+  resolveAnnotationView3d,
   isDefaultTemplateView3d,
   normalizeTemplateView3d,
   removeTemplateView3d,
@@ -33,14 +37,21 @@ test("isDefaultTemplateView3d", () => {
   assert.equal(isDefaultTemplateView3d({ outline: true }), false);
 });
 
-test("getTemplateViews3dByTemplateId keeps the non-default views only", () => {
+test("getTemplateViews3dByTemplateId keeps every stored view", () => {
   assert.equal(getTemplateViews3dByTemplateId(null), null);
   assert.equal(getTemplateViews3dByTemplateId({ templateViews3d: [] }), null);
   assert.equal(
     getTemplateViews3dByTemplateId({
-      templateViews3d: [{ annotationTemplateId: "t1", surface: true }],
+      templateViews3d: [{ annotationTemplateId: "t1" }],
     }),
     null
+  );
+  // a stored surface view is an explicit choice (it overrides a linear default)
+  assert.deepEqual(
+    getTemplateViews3dByTemplateId({
+      templateViews3d: [{ annotationTemplateId: "t1", surface: true }],
+    }),
+    { t1: DEFAULT_TEMPLATE_VIEW3D }
   );
   assert.deepEqual(
     getTemplateViews3dByTemplateId({
@@ -109,4 +120,99 @@ test("setTemplateView3dForTemplate replaces, and drops a default view", () => {
   );
   assert.deepEqual(removeTemplateView3d(initial, "t1"), []);
   assert.deepEqual(removeTemplateView3d(initial, "t9"), initial);
+});
+
+const LINE_VIEW = {
+  surface: false,
+  topEdge: false,
+  bottomEdge: true,
+  outline: false,
+};
+const OUTLINE_VIEW = {
+  surface: false,
+  topEdge: false,
+  bottomEdge: false,
+  outline: true,
+};
+
+test("isLinearQtyFormula: L without any surface variable", () => {
+  assert.equal(isLinearQtyFormula("L"), true);
+  assert.equal(isLinearQtyFormula("l * 1,1 + U"), true);
+  assert.equal(isLinearQtyFormula("S"), false);
+  assert.equal(isLinearQtyFormula("L * H"), false);
+  assert.equal(isLinearQtyFormula("L + S_VPP"), false);
+  assert.equal(isLinearQtyFormula("U"), false);
+  assert.equal(isLinearQtyFormula("100"), false);
+  assert.equal(isLinearQtyFormula(null), false);
+});
+
+test("getDefaultTemplateView3d follows the quantity", () => {
+  assert.deepEqual(
+    getDefaultTemplateView3d({ formula: "L", annotationType: "POLYLINE" }),
+    LINE_VIEW
+  );
+  assert.deepEqual(
+    getDefaultTemplateView3d({ formula: "L", annotationType: "STRIP" }),
+    LINE_VIEW
+  );
+  assert.deepEqual(
+    getDefaultTemplateView3d({ formula: "L", annotationType: "POLYGON" }),
+    OUTLINE_VIEW
+  );
+  assert.deepEqual(
+    getDefaultTemplateView3d({ formula: "S", annotationType: "POLYLINE" }),
+    DEFAULT_TEMPLATE_VIEW3D
+  );
+  assert.deepEqual(
+    getDefaultTemplateView3d({ formula: "L", annotationType: "POINT" }),
+    DEFAULT_TEMPLATE_VIEW3D
+  );
+});
+
+test("resolveAnnotationView3d: stored view, else the formula default", () => {
+  const wall = { id: "a1", type: "POLYLINE", annotationTemplateId: "t1" };
+  // unit-deduced formula
+  assert.equal(getBusinessObjectTemplateFormula({ unit: "ml" }, "t1"), "L");
+  assert.deepEqual(resolveAnnotationView3d({ unit: "ml" }, wall), LINE_VIEW);
+  assert.deepEqual(
+    resolveAnnotationView3d({ unit: "m²" }, wall),
+    DEFAULT_TEMPLATE_VIEW3D
+  );
+  // custom formula of the template
+  const object = {
+    unit: "m²",
+    qtyFormulas: [{ annotationTemplateId: "t1", formula: "L * 2" }],
+  };
+  assert.deepEqual(resolveAnnotationView3d(object, wall), LINE_VIEW);
+  assert.deepEqual(
+    resolveAnnotationView3d(object, { ...wall, annotationTemplateId: "t2" }),
+    DEFAULT_TEMPLATE_VIEW3D
+  );
+  // a stored view wins, the plain surface included
+  assert.deepEqual(
+    resolveAnnotationView3d(
+      {
+        ...object,
+        templateViews3d: [{ annotationTemplateId: "t1", surface: true }],
+      },
+      wall
+    ),
+    DEFAULT_TEMPLATE_VIEW3D
+  );
+});
+
+test("setTemplateView3dForTemplate compares with the given default", () => {
+  assert.deepEqual(
+    setTemplateView3dForTemplate([], "t1", { surface: true }, LINE_VIEW),
+    [{ annotationTemplateId: "t1", ...DEFAULT_TEMPLATE_VIEW3D }]
+  );
+  assert.deepEqual(
+    setTemplateView3dForTemplate(
+      [{ annotationTemplateId: "t1", surface: true }],
+      "t1",
+      { bottomEdge: true },
+      LINE_VIEW
+    ),
+    []
+  );
 });

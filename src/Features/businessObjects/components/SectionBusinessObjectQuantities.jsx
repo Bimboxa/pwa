@@ -33,7 +33,7 @@ import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
 import formatBusinessObjectNumber from "../utils/formatBusinessObjectNumber";
 import setQtyFormulaForTemplate from "../utils/setQtyFormulaForTemplate";
 import {
-  getTemplateView3d,
+  getTemplateViews3dByTemplateId,
   setTemplateView3dForTemplate,
 } from "../utils/templateView3d";
 import { getDefaultQtyFormula, getQtyFormulaKey } from "../utils/qtyFormula";
@@ -309,12 +309,13 @@ export default function SectionBusinessObjectQuantities({
     });
   }
 
-  function handleView3dChange(annotationTemplateId, view) {
+  function handleView3dChange(annotationTemplateId, view, defaultView) {
     updateBusinessObject(businessObject.id, {
       templateViews3d: setTemplateView3dForTemplate(
         businessObject.templateViews3d,
         annotationTemplateId,
-        view
+        view,
+        defaultView
       ),
     });
   }
@@ -547,10 +548,11 @@ export default function SectionBusinessObjectQuantities({
                   ?.length ?? 0
               }
               spriteImage={spriteImage}
-              view3d={getTemplateView3d(
-                businessObject,
-                row.annotationTemplateId
-              )}
+              view3d={
+                getTemplateViews3dByTemplateId(businessObject)?.[
+                  getQtyFormulaKey(row.annotationTemplateId)
+                ] ?? null
+              }
               onFormulaChange={handleFormulaChange}
               onView3dChange={handleView3dChange}
               onLinkAll={handleLinkAll}
