@@ -622,6 +622,7 @@ export default function BusinessObjectTreeItem({
     onToggle: handleSoloClick,
     title: soloS,
     size: FIRST_LINE_HEIGHT,
+    className: "business-object-row-solo",
   };
   const slot = hasCodeSwatchColumn ? (
     <Box
@@ -698,7 +699,8 @@ export default function BusinessObjectTreeItem({
   // quantity / tool of a template row in the Dessin popper): the quantity
   // sits flush right and the actions are laid over its slot. They stay shown
   // while the link tool is on (armed, or its menu open) or the row menu is
-  // open. Without quantity the actions are always shown.
+  // open. Not while the pointer is on the SOLO toggle: the quantity stays
+  // readable there. Without quantity the actions are always shown.
   const actionsOverQty = hasActions && Boolean(rightLabel);
   const actions = hasActions ? (
     <Box
@@ -963,7 +965,7 @@ export default function BusinessObjectTreeItem({
                   (showDocuments ? 26 : 0) +
                   (showLinking ? 44 : 0) +
                   (showRowMenu ? 26 : 0),
-                [`.MuiListItemButton-root:hover &, &:has(.business-object-link-tool.is-on)${
+                [`.MuiListItemButton-root:hover:not(:has(.business-object-row-solo:hover)) &, &:has(.business-object-link-tool.is-on)${
                   menuAnchor ? ", &" : ""
                 }`]: {
                   "& .business-object-row-qty": { visibility: "hidden" },
