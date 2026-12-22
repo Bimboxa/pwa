@@ -7,12 +7,14 @@ import db from "App/db/db";
 import { getBusinessObjectDescendants } from "../utils/buildBusinessObjectsTree";
 import { getLinkedTemplateIds } from "../utils/linkedTemplateIds";
 import { isAnnotationExcluded } from "../utils/excludedAnnotationIds";
-import { getQtyFormulaKey } from "../utils/qtyFormula";
 import {
   PART_LINK_MODE,
   getPartLinkMode,
 } from "../utils/businessObjectPartLinks";
-import { getTemplateViews3dByTemplateId } from "../utils/templateView3d";
+import {
+  isDefaultTemplateView3d,
+  resolveAnnotationView3d,
+} from "../utils/templateView3d";
 import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
 
 const EMPTY_SET = new Set();
@@ -48,10 +50,12 @@ const EMPTY_RESULT = {
 //                          descendants (the part links drawn while it is
 //                          solo, useDisplayedBusinessObjectPartLinks).
 //   view3dByAnnotationId — Map<annotationId, view> for the annotations whose
-//                          (object, template) pair has a NON-default
-//                          "Affichage 3D" (utils/templateView3d); the 3D
-//                          viewer renders them as edges / outline while the
-//                          object is solo. Only the views of the object
+//                          "Affichage 3D" (utils/templateView3d) is not the
+//                          plain surface: the view stored on the (object,
+//                          template) pair, else the default of the quantity
+//                          (a linear formula shows the measured line only);
+//                          the 3D viewer renders them as edges / outline
+//                          while the object is solo. Only the views of the object
 //                          holding the link apply (rel: rel.businessObjectId,
 //                          template link: an object linked to the template
 //                          and not excluding the annotation); an annotation
@@ -91,18 +95,14 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
     ];
     const ids = objects.map((o) => o.id);
     const objectById = Object.fromEntries(objects.map((o) => [o.id, o]));
-    const viewsByObjectId = {};
-    objects.forEach((o) => {
-      const views = getTemplateViews3dByTemplateId(o);
-      if (views) viewsByObjectId[o.id] = views;
-    });
-    const anyView = Object.keys(viewsByObjectId).length > 0;
     const entries = [];
     const seen = new Set();
-    const pushView = (annotationId, view) => {
-      if (!view || seen.has(annotationId)) return;
-      seen.add(annotationId);
-      entries.push([annotationId, view]);
+    // first object met wins; a plain surface view needs no entry
+    const pushView = (businessObject, annotation) => {
+      if (!businessObject || seen.has(annotation.id)) return;
+      seen.add(annotation.id);
+      const view = resolveAnnotationView3d(businessObject, annotation);
+      if (!isDefaultTemplateView3d(view)) entries.push([annotation.id, view]);
     };
 
     const rels = (
@@ -112,15 +112,14 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
         .toArray()
     ).filter((r) => !r.deletedAt);
     const result = rels.map((r) => r.annotationId);
-    if (anyView && rels.length > 0) {
+    if (rels.length > 0) {
       const relAnnotations = await db.annotations.bulkGet(
         rels.map((r) => r.annotationId)
       );
       rels.forEach((r, i) => {
         const a = relAnnotations[i];
         if (!a || a.deletedAt) return;
-        const views = viewsByObjectId[r.businessObjectId];
-        pushView(a.id, views?.[getQtyFormulaKey(a.annotationTemplateId)]);
+        pushView(objectById[r.businessObjectId], a);
       });
     }
 
@@ -141,12 +140,11 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
         if (a.deletedAt || a.isMeshCell) return;
         if (object.projectId && a.projectId && a.projectId !== object.projectId)
           return;
-        const key = getQtyFormulaKey(a.annotationTemplateId);
         let feeds = false;
         objectIdsByTemplateId[a.annotationTemplateId].forEach((objectId) => {
           if (isAnnotationExcluded(objectById[objectId], a.id)) return;
           feeds = true;
-          if (anyView) pushView(a.id, viewsByObjectId[objectId]?.[key]);
+          pushView(objectById[objectId], a);
         });
         if (feeds) result.push(a.id);
       });

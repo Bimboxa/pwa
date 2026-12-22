@@ -19,7 +19,7 @@ import { getBusinessObjectUnitLabel } from "../utils/getBusinessObjectQtyLabel";
 import { getDefaultQtyFormula } from "../utils/qtyFormula";
 import { getTemplateRowCountLabel } from "../utils/businessObjectTemplatePaintedParts";
 import {
-  DEFAULT_TEMPLATE_VIEW3D,
+  getDefaultTemplateView3d,
   normalizeTemplateView3d,
 } from "../utils/templateView3d";
 
@@ -55,6 +55,14 @@ const VIEW3D_OPTIONS_BY_TYPE = {
   ],
 };
 VIEW3D_OPTIONS_BY_TYPE.RECTANGLE = VIEW3D_OPTIONS_BY_TYPE.POLYGON;
+VIEW3D_OPTIONS_BY_TYPE.STRIP = [
+  { key: "surface", label: "Surface", title: "Surface complète de la bande" },
+  {
+    key: "bottomEdge",
+    label: "Ligne principale",
+    title: "Ligne principale de la bande (longueur mesurée)",
+  },
+];
 
 // Card of one annotation template feeding a business object ("Quantités"
 // tab): template + bulk actions (link / unlink every annotation of the
@@ -74,7 +82,9 @@ VIEW3D_OPTIONS_BY_TYPE.RECTANGLE = VIEW3D_OPTIONS_BY_TYPE.POLYGON;
 // else deletes the rels (two steps when both link kinds coexist).
 // view3d / onView3dChange: "Affichage 3D" of the template's annotations while
 // the object is SOLO (utils/templateView3d) — POLYLINE: surface / top edge /
-// bottom edge, POLYGON: surface / outline; a multi-choice, at least one on.
+// bottom edge, POLYGON: surface / outline, STRIP: surface / main line; a
+// multi-choice, at least one on. Without a stored view the default follows
+// the formula: a linear one (L) shows the measured line only.
 export default function CardBusinessObjectTemplateQty({
   row,
   template,
@@ -118,7 +128,11 @@ export default function CardBusinessObjectTemplateQty({
 
   const defaultFormula = getDefaultQtyFormula(unit);
   const view3dOptions = template ? VIEW3D_OPTIONS_BY_TYPE[template.type] : null;
-  const view = normalizeTemplateView3d(view3d ?? DEFAULT_TEMPLATE_VIEW3D);
+  const defaultView3d = getDefaultTemplateView3d({
+    formula: row.formula ?? defaultFormula,
+    annotationType: template?.type,
+  });
+  const view = normalizeTemplateView3d(view3d ?? defaultView3d, defaultView3d);
   const view3dValue = view3dOptions
     ? view3dOptions.filter((o) => view[o.key]).map((o) => o.key)
     : [];
@@ -139,7 +153,11 @@ export default function CardBusinessObjectTemplateQty({
     view3dOptions.forEach((o) => {
       next[o.key] = keys.includes(o.key);
     });
-    onView3dChange(row.annotationTemplateId, normalizeTemplateView3d(next));
+    onView3dChange(
+      row.annotationTemplateId,
+      normalizeTemplateView3d(next, defaultView3d),
+      defaultView3d
+    );
   }
 
   // render
@@ -237,7 +255,9 @@ export default function CardBusinessObjectTemplateQty({
       <FieldQtyFormula
         value={row.formula}
         defaultFormula={defaultFormula}
-        onChange={(formula) => onFormulaChange(row.annotationTemplateId, formula)}
+        onChange={(formula) =>
+          onFormulaChange(row.annotationTemplateId, formula)
+        }
         sx={{ mt: 1.5 }}
       />
 

@@ -353,7 +353,15 @@ export default class AnnotationsManager {
       this._carveTokens.delete(annotation.id);
       // No solid to carve when the solo "Affichage 3D" hides the surface
       // (edges only): the edge lines are not interrupted by the openings.
-      const hasSolidToCarve = annotation._view3d?.surface !== false;
+      // A builder that does not handle the view (mesh 3D, revolution…) kept
+      // its solid — it carries no view edge — and is carved as usual.
+      let hasView3dEdges = false;
+      if (annotation._view3d?.surface === false) {
+        object.traverse((child) => {
+          if (child.userData?.isView3dEdge) hasView3dEdges = true;
+        });
+      }
+      const hasSolidToCarve = !hasView3dEdges;
       if (subtractionTargets.length > 0 && hasSolidToCarve) {
         const carveToken = {};
         this._carveTokens.set(annotation.id, carveToken);
