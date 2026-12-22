@@ -1,6 +1,9 @@
 import { useDispatch, useSelector } from "react-redux";
 
-import { setSoloBusinessObjectId } from "../businessObjectsSlice";
+import {
+  setSoloBusinessObjectGroup,
+  setSoloBusinessObjectId,
+} from "../businessObjectsSlice";
 import {
   setSelectedMainBaseMapId,
   setZoomTo,
@@ -13,24 +16,40 @@ import {
 // else to the first linked annotation. Re-clicking the icon restores the full
 // display. Display only: the row CLICK owns the selection (zonings.soloZone
 // pattern), so the solo survives every selection change.
+// `groupKey` (rows of « Décomposer par groupe »): the solo is narrowed to the
+// object's annotations of that annotation group ("" = without group);
+// `soloAnnotations` are then the ones of the group.
 export default function useToggleBusinessObjectSolo() {
   const dispatch = useDispatch();
 
   const soloBusinessObjectId = useSelector(
     (s) => s.businessObjects.soloBusinessObjectId
   );
+  const soloAnnotationGroupKey = useSelector(
+    (s) => s.businessObjects.soloAnnotationGroupKey ?? null
+  );
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
 
-  return (businessObject, soloAnnotations, mainAnnotations) => {
+  return (
+    businessObject,
+    soloAnnotations,
+    mainAnnotations,
+    { groupKey = null } = {}
+  ) => {
     if (!businessObject) return;
 
-    // toggle off: re-click on the soloed object restores the full display
-    if (businessObject.id === soloBusinessObjectId) {
+    // toggle off: re-click on the soloed row restores the full display
+    if (
+      businessObject.id === soloBusinessObjectId &&
+      groupKey === soloAnnotationGroupKey
+    ) {
       dispatch(setSoloBusinessObjectId(null));
       return;
     }
 
-    dispatch(setSoloBusinessObjectId(businessObject.id));
+    if (groupKey == null) dispatch(setSoloBusinessObjectId(businessObject.id));
+    else
+      dispatch(setSoloBusinessObjectGroup({ id: businessObject.id, groupKey }));
 
     // Camera target: main annotation on the active base map → first main
     // annotation → first linked annotation (own + descendants', tree order).

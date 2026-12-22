@@ -48,6 +48,11 @@ const businessObjectsInitialState = {
   // included) or work package. Toggled by the row's filter icon, never by the
   // row click itself.
   soloBusinessObjectId: null,
+  // Annotation group the object solo is narrowed to (rows of « Décomposer
+  // par groupe »): only the soloed object's annotations of that group show.
+  // null = no narrowing; "" (NO_ANNOTATION_GROUP_KEY) = the annotations
+  // without group. Always null without a soloed object.
+  soloAnnotationGroupKey: null,
   soloWorkPackageId: null,
   // Tree navigation (Krnet TreeList pattern, shared by the left panel, the
   // popper and the Viewer panel):
@@ -110,6 +115,7 @@ function resetObjectFocus(state) {
   state.activeBusinessObjectId = null;
   state.activeWorkPackageId = null;
   state.soloBusinessObjectId = null;
+  state.soloAnnotationGroupKey = null;
   state.soloWorkPackageId = null;
   state.linkingBusinessObjectId = null;
   state.linkingMode = "LINK";
@@ -159,13 +165,26 @@ export const businessObjectsSlice = createSlice({
         state.linkingMode = "LINK";
       }
     },
+    // the whole object (any narrowing to an annotation group is dropped)
     setSoloBusinessObjectId: (state, action) => {
       state.soloBusinessObjectId = action.payload;
+      state.soloAnnotationGroupKey = null;
       if (action.payload) state.soloWorkPackageId = null;
+    },
+    // payload: {id, groupKey} — the object's annotations of ONE annotation
+    // group (groupKey "" = the annotations without group)
+    setSoloBusinessObjectGroup: (state, action) => {
+      const { id, groupKey } = action.payload ?? {};
+      state.soloBusinessObjectId = id ?? null;
+      state.soloAnnotationGroupKey = id ? (groupKey ?? null) : null;
+      if (id) state.soloWorkPackageId = null;
     },
     setSoloWorkPackageId: (state, action) => {
       state.soloWorkPackageId = action.payload;
-      if (action.payload) state.soloBusinessObjectId = null;
+      if (action.payload) {
+        state.soloBusinessObjectId = null;
+        state.soloAnnotationGroupKey = null;
+      }
     },
     setLinkingWorkPackageId: (state, action) => {
       state.linkingWorkPackageId = action.payload;
@@ -281,6 +300,7 @@ export const {
   setActiveBusinessObjectId,
   setActiveWorkPackageId,
   setSoloBusinessObjectId,
+  setSoloBusinessObjectGroup,
   setSoloWorkPackageId,
   setLinkingWorkPackageId,
   setPanelTabKey,

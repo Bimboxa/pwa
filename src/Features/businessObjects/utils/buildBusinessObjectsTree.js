@@ -69,7 +69,8 @@ export default function buildBusinessObjectsTree(
 export function getBusinessObjectsTreeDisplayMeta(flatTree) {
   const path = []; // numbering counters per depth
   const stack = []; // per depth: {titleCount, objectCount} INCLUDING the node
-  return flatTree.map(({ businessObject, depth }) => {
+  return flatTree.map((entry) => {
+    const { businessObject, depth } = entry;
     // numbering
     if (path.length >= depth + 1) {
       path.length = depth + 1;
@@ -80,7 +81,9 @@ export function getBusinessObjectsTreeDisplayMeta(flatTree) {
     // ancestors
     stack.length = depth;
     const parent = stack[depth - 1] ?? { titleCount: 0, objectCount: 0 };
-    const isTitle = Boolean(businessObject.isTitle);
+    // a row added by expandBusinessObjectsTreeByGroup says itself whether it
+    // is a title (group header) or not
+    const isTitle = Boolean(entry.isTitle ?? businessObject.isTitle);
     stack[depth] = {
       titleCount: parent.titleCount + (isTitle ? 1 : 0),
       objectCount: parent.objectCount + (isTitle ? 0 : 1),

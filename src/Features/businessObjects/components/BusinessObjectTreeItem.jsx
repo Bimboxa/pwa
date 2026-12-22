@@ -90,6 +90,17 @@ const labelSx = {
 
 export default function BusinessObjectTreeItem({
   businessObject,
+  // Row of an annotation group ("Décomposer par groupe" shown as tree rows,
+  // expandBusinessObjectsTreeByGroup): `group` = {key, name, isNoGroup}, the
+  // row displays `businessObject` narrowed to that group — `label` is its
+  // text, `qties` its quantities in the group, `soloAnnotations` its
+  // annotations of the group, `asTitle` its title look (group header under a
+  // title), `rowKey` its unique key. Same number / color / click / solo as
+  // an object row; no dnd, no linking, no status.
+  group = null,
+  label = null,
+  asTitle = null,
+  rowKey = null,
   // depth relative to the displayed level; indents the row only with
   // `indent` (DESCENDANTS mode of the tree, no codes layout)
   depth = 0,
@@ -155,6 +166,9 @@ export default function BusinessObjectTreeItem({
   const soloBusinessObjectId = useSelector(
     (s) => s.businessObjects.soloBusinessObjectId
   );
+  const soloAnnotationGroupKey = useSelector(
+    (s) => s.businessObjects.soloAnnotationGroupKey ?? null
+  );
   const isPhaseSelected = useSelector((s) =>
     s.phasing.selectedPhaseIds.includes(businessObject.id)
   );
@@ -179,9 +193,9 @@ export default function BusinessObjectTreeItem({
   // with a grab handle revealed on hover, like the zones drawer rows.
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({
-      id: businessObject.id,
+      id: rowKey ?? businessObject.id,
       data: { type: "businessObject", listingId: businessObject.listingId },
-      disabled: readOnly || dndDisabled,
+      disabled: readOnly || dndDisabled || Boolean(group),
     });
 
   const sortableStyle = {
@@ -193,8 +207,14 @@ export default function BusinessObjectTreeItem({
 
   const isSelected = selectedBusinessObjectId === businessObject.id;
   const isActive = activeBusinessObjectId === businessObject.id;
-  const isSolo = soloBusinessObjectId === businessObject.id;
-  const isTitle = Boolean(businessObject.isTitle);
+  const isGroupRow = Boolean(group);
+  const groupKey = group ? group.key : null;
+  // an object row and its group rows are soloed apart
+  const isSolo =
+    soloBusinessObjectId === businessObject.id &&
+    soloAnnotationGroupKey === groupKey;
+  const isTitle = Boolean(asTitle ?? businessObject.isTitle);
+  const rowLabel = label ?? businessObject.label;
 
   const linkedCount = linkedAnnotations?.length ?? 0;
   // an object fed by part links only (faces / edges of annotations linked to
@@ -223,7 +243,7 @@ export default function BusinessObjectTreeItem({
   // column 1 shows displayMeta.number instead of the stored code
   const hasAutoNumbering = Boolean(type.features?.autoNumbering);
   // open / closed points (type feature status): checkbox + struck label
-  const hasStatus = Boolean(type.features?.status);
+  const hasStatus = !isGroupRow && Boolean(type.features?.status);
   // phases (type feature phaseSelection): the row click selects the phase
   const hasPhaseSelection = Boolean(type.features?.phaseSelection);
   const isClosed = hasStatus && isBusinessObjectClosed(businessObject);
@@ -239,22 +259,23 @@ export default function BusinessObjectTreeItem({
   // to a resource.
   const canSolo =
     isSolo || soloAnnotations?.length > 0 || mainAnnotations?.length > 0;
-  const showDocuments = documentRels?.length > 0;
+  const showDocuments = !isGroupRow && documentRels?.length > 0;
   // « Désactiver le bouton relier » (properties panel): the row hides its
   // « annotation + » — the picking mode stays reachable from the panel.
   const showLinking =
+    !isGroupRow &&
     !readOnly &&
     !businessObject.linkingDisabled &&
     type.features?.annotationLinks !== false;
   // Phases: "..." menu on the row (Renommer / Supprimer) — the phase is not
   // the module's active object, so its properties panel is not at hand.
-  const showRowMenu = hasPhaseSelection && !readOnly;
+  const showRowMenu = hasPhaseSelection && !readOnly && !isGroupRow;
   const moreS = "Plus d'actions";
   const renameS = "Renommer";
   const hasActions = showDocuments || showLinking || showRowMenu;
   const soloS = isSolo
     ? "Tout afficher"
-    : `Afficher uniquement « ${businessObject.label} »`;
+    : `Afficher uniquement « ${rowLabel} »`;
   const documentsS = !showDocuments
     ? ""
     : documentRels.every(isWholeResourceRel)
@@ -328,11 +349,12 @@ export default function BusinessObjectTreeItem({
       ? getBusinessObjectQtyValue(businessObject.unit, qties)
       : null;
   const qtyGap = getBusinessObjectQtyGap(computedQty, businessObject.refQty);
-  const showQtyGap = Boolean(qtyGap?.isOver);
+  // the reference quantity is the object's, not a group's
+  const showQtyGap = !isGroupRow && Boolean(qtyGap?.isOver);
   // card rows: the configured texts; the tasks caption follows the
   // secondary text on the same line. Searching / filtering: the path of the
   // row comes first (Krnet _parentPath).
-  const primaryLabel = card?.primary || businessObject.label;
+  const primaryLabel = card?.primary || rowLabel;
   const secondaryLine = [pathLabel, card?.secondary, captionLabel]
     .filter(Boolean)
     .join(" · ");
@@ -441,7 +463,9 @@ export default function BusinessObjectTreeItem({
 
   // SoloIconToggle stops the propagation itself (no event forwarded)
   function handleSoloClick() {
-    toggleBusinessObjectSolo(businessObject, soloAnnotations, mainAnnotations);
+    toggleBusinessObjectSolo(businessObject, soloAnnotations, mainAnnotations, {
+      groupKey,
+    });
   }
 
   function handleDrillClick(e) {
@@ -534,7 +558,11 @@ export default function BusinessObjectTreeItem({
         whiteSpace: "nowrap",
       }}
     >
-      {hasAutoNumbering ? displayMeta?.number : businessObject.code}
+      {hasAutoNumbering
+        ? displayMeta?.number
+        : isGroupRow
+          ? ""
+          : businessObject.code}
     </Typography>
   ) : null;
   const slotContent = showCodes ? (
@@ -679,7 +707,7 @@ export default function BusinessObjectTreeItem({
         {...attributes}
         {...listeners}
         component="div"
-        data-business-object-id={businessObject.id}
+        data-business-object-id={isGroupRow ? undefined : businessObject.id}
         divider
         selected={
           hasPhaseSelection && !readOnly
@@ -729,6 +757,9 @@ export default function BusinessObjectTreeItem({
               color: "text.disabled",
               cursor: "grab",
               opacity: 0,
+              // group row: not draggable, the handle only keeps the columns
+              // aligned
+              ...(isGroupRow && { visibility: "hidden" }),
               transition: "0.2s",
               ml: -1.5,
               mr: 0.5,
