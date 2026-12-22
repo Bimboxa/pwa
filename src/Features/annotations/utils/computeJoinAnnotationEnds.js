@@ -170,7 +170,10 @@ const enterBand = (y, x, I, overlapPx, xEnd = null) => {
     const base = dot({ x: I.x - xEnd.x, y: I.y - xEnd.y }, x.dir);
     const g = dot(y.dir, x.dir);
     const h = dot(nY, x.dir);
-    if (Math.abs(g) >= EPS) {
+    // y (almost) perpendicular to x: sliding along y does not move its
+    // corners along x, the cap cannot be honoured (dividing by a tiny g
+    // would send the end far away).
+    if (Math.abs(g) >= PARALLEL_SIN_EPS) {
       for (const o of y.band) {
         const rhs = -overlapPx - base - o * h;
         if (g > 0) addUpper(rhs / g);

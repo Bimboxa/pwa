@@ -6,7 +6,9 @@
 //
 //   1. Walls — the wall pieces of « Ligne auto » (prepareAutoLines: two
 //      parallel lines, the thickness of a piece is the distance to the
-//      neighbouring parallel line).
+//      neighbouring parallel line). A piece may be as short as half its
+//      thickness: the contour runs through short wall stubs (a facade
+//      stopping against a wall that turns right after).
 //   2. Outside — every piece is painted on a grid as a solid band (collinear
 //      pieces of the same thickness are bridged across the openings first).
 //      What a flood started outside reaches is the exterior; the largest
@@ -17,8 +19,15 @@
 //   4. Mask, then joining, with the code of « Ligne auto ». Collinear bands
 //      are also merged across the openings of the facade (doors, windows):
 //      a gap is bridged when the exterior runs along it on the band side.
+//      Two ends also meet at a corner lying further than the usual corner
+//      reach (an inner wall butting against the corner eats the inner
+//      faces), as long as the stretched main lines stay inside.
 //   5. Last check — a joined band whose main line ended on the exterior face
 //      is moved onto its other face, and the joining runs once more.
+//   6. Closing — a band whose two ends meet at a corner becomes a CLOSED
+//      band (`closeLine`): one vertex at the corner, no overlapping ends.
+//      An open band looping onto itself would be filled as a whole by the
+//      band renderer (geometry/utils/getStripePolygons).
 //
 // Everything is in pixels of the 2D editor; `segments` is a flat array
 // [ax, ay, bx, by, …] of ALL the vectors (the exterior is read on the whole
@@ -44,6 +53,12 @@ import {
   AUTO_LINE_DEFAULT_MIN_CM,
 } from "./detectAutoLines.js";
 
+// A wall piece is at least this share of its thickness long (1 for « Ligne
+// auto »).
+export const AUTO_OUTLINE_MIN_LENGTH_RATIO = 0.5;
+// Two ends meet at a corner lying this many maximal thicknesses ahead of
+// them at most.
+const FAR_CORNER_REACH_RATIO = 3;
 // Collinear pieces of the same thickness are bridged across an opening of
 // this width at most.
 const BRIDGE_GAP_M = 4;
@@ -148,7 +163,15 @@ function getSidePoints(piece, t, gap) {
 // 3. The parts of the pieces lying on the contour of `main`: exterior on one
 // face, main building on the other. Returns pieces cut to those parts, with
 // `flipFace` true when the exterior is on the reference line.
-function getOuterPieces(pieces, reading, main, cellSize, minPx, maxPx) {
+function getOuterPieces(
+  pieces,
+  reading,
+  main,
+  cellSize,
+  minPx,
+  maxPx,
+  minLengthRatio
+) {
   const near = NEAR_CELLS * cellSize;
   const far = FAR_CELLS * cellSize;
   const isExterior = (piece, t, face) =>
@@ -199,7 +222,7 @@ function getOuterPieces(pieces, reading, main, cellSize, minPx, maxPx) {
         signs.fill(signs[end], k, end);
       k = end;
     }
-    const minLength = Math.max(piece.thickness, minPx);
+    const minLength = Math.max(piece.thickness * minLengthRatio, minPx);
     for (let k = 0; k < count; ) {
       const sign = signs[k];
       let end = k;
@@ -244,6 +267,58 @@ function readSegmentSides(reading, p, q, normal, width, cellSize) {
   return { count, band, path };
 }
 
+// Stage 1, for the callers keeping it between two runs (`prepared`).
+export const prepareAutoOutline = (args) =>
+  prepareAutoLines({ ...args, minLengthRatio: AUTO_OUTLINE_MIN_LENGTH_RATIO });
+
+// 6. A band whose two ends meet (corner join of its own ends, or ends facing
+// each other on one line) as a closed band. The band of a closed STRIP is
+// read from the ring, not from the path direction: orientation 1 = out of
+// the ring (geometry/utils/offsetPolygon).
+function closeLoop(wall, meterByPx) {
+  const { points } = wall;
+  const n = points.length;
+  if (wall.type !== "STRIP" || n < 4) return wall;
+  const a = points[0];
+  const b = points[n - 1];
+  const reach = 1.5 * widthPx(wall, meterByPx) + 2;
+  const da = { x: a.x - points[1].x, y: a.y - points[1].y };
+  const db = { x: b.x - points[n - 2].x, y: b.y - points[n - 2].y };
+  const la = Math.hypot(da.x, da.y);
+  const lb = Math.hypot(db.x, db.y);
+  if (la < 1e-9 || lb < 1e-9) return wall;
+  const den = (da.x * db.y - da.y * db.x) / (la * lb);
+  let ring;
+  if (Math.abs(den) < 0.05) {
+    // Ends facing each other on one line: the vertex between them goes.
+    const off = Math.abs((b.x - a.x) * da.y - (b.y - a.y) * da.x) / la;
+    if (dist(a, b) > reach || off > 1 || da.x * db.x + da.y * db.y > 0)
+      return wall;
+    ring = points.slice(1, n - 1);
+  } else {
+    const t =
+      ((b.x - a.x) * db.y - (b.y - a.y) * db.x) / (da.x * db.y - da.y * db.x);
+    const corner = { x: a.x + da.x * t, y: a.y + da.y * t };
+    if (dist(corner, a) > reach || dist(corner, b) > reach) return wall;
+    ring = [{ ...a, ...corner }, ...points.slice(1, n - 1)];
+  }
+  if (ring.length < 3) return wall;
+  // Same sign as offsetPolygon: positive = the left normal points out.
+  let area = 0;
+  for (let k = 0; k < ring.length; k++) {
+    const p = ring[k];
+    const q = ring[(k + 1) % ring.length];
+    area += (q.x - p.x) * (q.y + p.y);
+  }
+  const so = (wall.stripOrientation ?? 1) < 0 ? -1 : 1;
+  return {
+    ...wall,
+    points: ring,
+    closeLine: true,
+    stripOrientation: area > 0 ? so : -so,
+  };
+}
+
 // main
 
 export default function detectAutoOutline({
@@ -258,9 +333,9 @@ export default function detectAutoOutline({
   // 1. walls of the whole plan
   const stage =
     prepared ??
-    prepareAutoLines({ segments, meterByPx, minThicknessCm, maxThicknessCm });
+    prepareAutoOutline({ segments, meterByPx, minThicknessCm, maxThicknessCm });
   if (stage.reason) return { lines: [], reason: stage.reason };
-  const { pieces, minPx, maxPx, arcTol } = stage;
+  const { pieces, minPx, maxPx, arcTol, minLengthRatio } = stage;
   meterByPx = stage.meterByPx;
   const coverageCell = Math.max(4 * maxPx, 16);
   const bridgePx = BRIDGE_GAP_M / meterByPx;
@@ -268,7 +343,7 @@ export default function detectAutoOutline({
   // 2. outside
   const solidWalls = joinWalls(
     createWalls(
-      clipPieces(pieces, createCoverage(coverageCell), minPx),
+      clipPieces(pieces, createCoverage(coverageCell), minPx, minLengthRatio),
       "POLYLINE"
     ),
     meterByPx,
@@ -336,14 +411,15 @@ export default function detectAutoOutline({
     main,
     cellSize,
     minPx,
-    maxPx
+    maxPx,
+    minLengthRatio
   );
   if (outer.length === 0) return { lines: [], reason: "NO_OUTLINE" };
 
   // 4. mask and joining
   const coverage = createCoverage(coverageCell);
   addMaskAnnotations(coverage, maskAnnotations, meterByPx);
-  const parts = clipPieces(outer, coverage, minPx);
+  const parts = clipPieces(outer, coverage, minPx, minLengthRatio);
   if (parts.length === 0) return { lines: [], reason: "MASKED" };
 
   const bridge = {
@@ -363,9 +439,33 @@ export default function detectAutoOutline({
       );
     },
   };
-  let walls = joinWalls(createWalls(parts, "STRIP"), meterByPx, maxPx, {
+  // The main line of each end, stretched to the corner, stays inside.
+  const staysInside = (end, corner) => {
+    if (dist(end.point, corner) < 2 * cellSize) return true;
+    const sides = readSegmentSides(
+      reading,
+      end.point,
+      corner,
+      getBandNormal(end),
+      widthPx(end.ann, meterByPx),
+      cellSize
+    );
+    return sides.path <= (1 - BRIDGE_EXTERIOR_RATIO) * sides.count;
+  };
+  const joinOptions = {
     bridge,
-  });
+    farCorner: {
+      reach: FAR_CORNER_REACH_RATIO * maxPx,
+      accept: (a, b, corner) =>
+        staysInside(a, corner) && staysInside(b, corner),
+    },
+  };
+  let walls = joinWalls(
+    createWalls(parts, "STRIP"),
+    meterByPx,
+    maxPx,
+    joinOptions
+  );
 
   // 5. main line on the inner face
   let flipped = false;
@@ -393,7 +493,10 @@ export default function detectAutoOutline({
     flipped = true;
     return moved;
   });
-  if (flipped) walls = joinWalls(walls, meterByPx, maxPx, { bridge });
+  if (flipped) walls = joinWalls(walls, meterByPx, maxPx, joinOptions);
+
+  // 6. closing
+  walls = walls.map((wall) => closeLoop(wall, meterByPx));
 
   const lines = wallsToLines(walls, "STRIP", meterByPx, arcTol);
   return { lines, reason: lines.length ? undefined : "NO_OUTLINE" };

@@ -94,7 +94,8 @@ export async function buildAutoLineRecords({
       baseMapId,
       type,
       points: refs,
-      closeLine: false,
+      // « Contour auto »: a contour closing on itself is a closed band.
+      closeLine: type === "STRIP" && Boolean(line.closeLine),
       strokeWidth: line.strokeWidthCm,
       strokeWidthUnit: "CM",
       createdFromAutoLine: true,

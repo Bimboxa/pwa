@@ -57,10 +57,32 @@ several plans).
    is moved onto its other face (`flipStrip`), and the joining runs once
    more.
 
+6. **Closing** — a band whose two ends meet (corner join of its own ends)
+   becomes a **closed band** (`closeLine: true`): one vertex at the corner,
+   no overlapping ends. An open band looping onto itself is filled as a whole
+   by the band renderer (`geometry/utils/getStripePolygons` resolves the
+   self-crossing of its offset into its outer boundary), and its two ends
+   cross at the corner. The band of a closed `STRIP` is read from its ring
+   (orientation 1 = out of the ring, `geometry/utils/offsetPolygon`), so the
+   orientation is rewritten at that step; the mask of the detection reads
+   closed bands the same way. The flashing preview draws the band with its
+   hole (`getAutoLineShape`, `holes` of `TransientDetectedStripsLayer`).
+
 The result is a list of `STRIP` lines in the format of `detectAutoLines`:
 they are published and created through the path of « Ligne auto »
 (`detectedSimilarStrips` event flagged `isAutoLine`, `commitAutoLines`,
 `createAutoLineAnnotationsService`).
+
+Two rules are looser than in « Ligne auto », so that the contour closes:
+
+- a wall piece may be as short as **half its thickness** (`minLengthRatio`
+  of `prepareAutoLines`, `prepareAutoOutline`): a facade stopping against a
+  wall that turns right after leaves a stub shorter than it is thick;
+- two ends also meet at a corner lying up to 3 maximal thicknesses **ahead**
+  of both of them (`joinWalls`, `farCorner` option), when the main lines
+  stretched to that corner stay inside: an inner wall butting against a
+  corner eats the inner faces, and the two ends stop too far from the corner
+  for the usual reach (1.5 thickness).
 
 ## Wiring
 
