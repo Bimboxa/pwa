@@ -36,6 +36,10 @@ function resetDrawingSessionState(state) {
   state.stripDetectionMultiple = false;
   // « Copier le style » brush: the copied values only live while it is armed.
   state.copiedAnnotationStyle = null;
+  // « Gabarit » of the first click: the source and the draft to restore only
+  // live during a draw (the G switch itself is a kept preference).
+  state.templatePickSource = null;
+  state.templatePickBase = null;
 }
 
 const mapEditorInitialState = {
@@ -474,6 +478,18 @@ const mapEditorInitialState = {
   // vectors): the wall under the cursor flashes, Space creates it.
   autoLineHoverEnabled: false, // switch of the drawing helper (S)
   autoLineHoverJoin: true, // true → the created line is joined with the existing annotations
+
+  // « Gabarit » section of the drawing helper (templateless line / surface /
+  // pencil draws, hooks/useDrawTemplatePick): with the switch on (G), the
+  // draft takes the template and the type of the annotation under the FIRST
+  // click.
+  templatePickEnabled: false, // switch of the drawing helper (G)
+  // Annotation under the first click of the draw in progress:
+  // { annotationId, annotationTemplateId, listingId, type, label, color }.
+  templatePickSource: null,
+  // Set while the source is applied — what G off / the end of the draw
+  // restores: { draft, drawingMode, selectedListingId, appliedKey }.
+  templatePickBase: null,
 
   // strip detection multi-band (used by STRIP + smart, POLYLINE_CLICK + smart)
   stripDetectionMultiple: false, // false → only the band closest to the loupe center; true → all parallel bands
@@ -1269,6 +1285,15 @@ export const mapEditorSlice = createSlice({
         state.loupeAspect = "SQUARE";
       }
     },
+    setTemplatePickEnabled: (state, action) => {
+      state.templatePickEnabled = Boolean(action.payload);
+    },
+    setTemplatePickSource: (state, action) => {
+      state.templatePickSource = action.payload ?? null;
+    },
+    setTemplatePickBase: (state, action) => {
+      state.templatePickBase = action.payload ?? null;
+    },
     setAutoLineHoverJoin: (state, action) => {
       state.autoLineHoverJoin = Boolean(action.payload);
     },
@@ -1568,6 +1593,9 @@ export const {
   setGlobalDetectionRunning,
   setAutoLineOptions,
   setAutoLineHoverEnabled,
+  setTemplatePickEnabled,
+  setTemplatePickSource,
+  setTemplatePickBase,
   setAutoLineHoverJoin,
 
   // loupe aspect

@@ -83,6 +83,7 @@ import {
 import SectionDrawingPatternRepeat from "./SectionDrawingPatternRepeat";
 import SectionFreehandOptions from "./SectionFreehandOptions";
 import SectionDrawingSteps from "./SectionDrawingSteps";
+import SectionDrawingTemplatePick from "./SectionDrawingTemplatePick";
 import { BOUNDARY_DETECT_MODE } from "Features/mapEditor/constants/boundaryDetectMode";
 import { COLOR_DETECT_MODE } from "Features/mapEditor/constants/colorDetectMode";
 import { HIGHLIGHT_VECTORIZE_MODE } from "Features/mapEditor/constants/highlightVectorizeMode";
@@ -1309,6 +1310,10 @@ export default function SectionDrawingHelperContent() {
       {/* Rectangle drawn in 3D (template / "Dessin"): the axis its plane is
           normal to (N). Not "Coupe face": that rectangle lives on its face. */}
       {showRectangleNormalAxis && <SectionRectangleNormalAxis />}
+      {/* « Gabarit » switch (G): a templateless line / surface draw takes the
+          template of the annotation under its first click — 2D only, null
+          otherwise. */}
+      {!isThreedToggledEditor && <SectionDrawingTemplatePick />}
       {/* « Marches »: N steps placed by the next click (click-drawn paths,
           2D and 3D) — null otherwise. */}
       <SectionDrawingSteps />
