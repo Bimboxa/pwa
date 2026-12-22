@@ -23,6 +23,8 @@ import useSelectMainBaseMap from "Features/threedEditor/hooks/useSelectMainBaseM
 // `groupKey` (rows of « Décomposer par groupe »): the solo is narrowed to the
 // object's annotations of that annotation group ("" = without group);
 // `soloAnnotations` are then the ones of the group.
+// `annotationListingKey` (rows of « Ventiler par liste d'annotations »):
+// same narrowing on one annotation listing ("" = without listing).
 export default function useToggleBusinessObjectSolo() {
   const dispatch = useDispatch();
 
@@ -32,6 +34,9 @@ export default function useToggleBusinessObjectSolo() {
   const soloAnnotationGroupKey = useSelector(
     (s) => s.businessObjects.soloAnnotationGroupKey ?? null
   );
+  const soloAnnotationListingKey = useSelector(
+    (s) => s.businessObjects.soloAnnotationListingKey ?? null
+  );
   const selectedBaseMapId = useSelector((s) => s.mapEditor.selectedBaseMapId);
   const selectMainBaseMap = useSelectMainBaseMap();
 
@@ -39,22 +44,30 @@ export default function useToggleBusinessObjectSolo() {
     businessObject,
     soloAnnotations,
     mainAnnotations,
-    { groupKey = null } = {}
+    { groupKey = null, annotationListingKey = null } = {}
   ) => {
     if (!businessObject) return;
 
     // toggle off: re-click on the soloed row restores the full display
     if (
       businessObject.id === soloBusinessObjectId &&
-      groupKey === soloAnnotationGroupKey
+      groupKey === soloAnnotationGroupKey &&
+      annotationListingKey === soloAnnotationListingKey
     ) {
       dispatch(setSoloBusinessObjectId(null));
       return;
     }
 
-    if (groupKey == null) dispatch(setSoloBusinessObjectId(businessObject.id));
+    if (groupKey == null && annotationListingKey == null)
+      dispatch(setSoloBusinessObjectId(businessObject.id));
     else
-      dispatch(setSoloBusinessObjectGroup({ id: businessObject.id, groupKey }));
+      dispatch(
+        setSoloBusinessObjectGroup({
+          id: businessObject.id,
+          groupKey,
+          annotationListingKey,
+        })
+      );
 
     // Camera target: main annotation on the active base map → first main
     // annotation → first linked annotation (own + descendants', tree order).

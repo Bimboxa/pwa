@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { setToaster } from "Features/layout/layoutSlice";
@@ -10,6 +11,7 @@ import useAnnotationGroups from "Features/annotationGroups/hooks/useAnnotationGr
 
 import buildBusinessObjectsClipboardTable from "../utils/buildBusinessObjectsClipboardTable";
 import getBusinessObjectIdsWithQty from "../utils/getBusinessObjectIdsWithQty";
+import getBusinessObjectAnnotationListingSections from "../utils/getBusinessObjectAnnotationListingSections";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 
@@ -20,7 +22,9 @@ import getHoursRatioUnit from "../utils/getHoursRatioUnit";
 // The quantities are the ones the tree beside the editors shows (base maps
 // whose annotations are displayed — useBusinessObjectQties
 // `filterByDisplayedBaseMaps`), and with the « Qté » toggle of the tree on,
-// only the rows it shows are copied (rows with a quantity + parents). Mounted with the open menu only: the
+// only the rows it shows are copied (rows with a quantity + parents). A
+// listing flagged « Ventiler par liste d'annotations » is copied like its
+// list display: the rows repeated under each annotation listing. Mounted with the open menu only: the
 // quantities are not computed while it is closed.
 // ---------------------------------------------------------------------------
 
@@ -44,20 +48,34 @@ export default function MenuItemCopyBusinessObjectsData({
   const { value: businessObjects } = useBusinessObjects({
     listingId: listing?.id,
   });
-  const { qtiesByObjectId, qtiesByGroupKeyByObjectId } = useBusinessObjectQties(
-    {
-      listingId: listing?.id,
-      filterByDisplayedBaseMaps: true,
-      enabled: Boolean(listing),
-    }
+  const type = getBusinessObjectTypeOfListing(listing);
+  const splitByAnnotationListing =
+    Boolean(type.features?.quantities) &&
+    Boolean(listing?.splitByAnnotationListing);
+  const {
+    qtiesByObjectId,
+    qtiesByGroupKeyByObjectId,
+    qtiesByAnnotationListingKey,
+  } = useBusinessObjectQties({
+    listingId: listing?.id,
+    filterByDisplayedBaseMaps: true,
+    splitByAnnotationListing,
+    enabled: Boolean(listing),
+  });
+  const listingsById = useSelector((s) => s.listings.listingsById);
+  const annotationListingSections = useMemo(
+    () =>
+      splitByAnnotationListing
+        ? getBusinessObjectAnnotationListingSections({
+            qtiesByAnnotationListingKey,
+            listingsById,
+          })
+        : null,
+    [splitByAnnotationListing, qtiesByAnnotationListingKey, listingsById]
   );
   const annotationGroups = useAnnotationGroups({ enabled: Boolean(listing) });
   // « Qté » toggle of the tree: copy what it shows
   const treeQtyOnly = useSelector((s) => s.businessObjects.treeQtyOnly);
-
-  // helpers
-
-  const type = getBusinessObjectTypeOfListing(listing);
 
   // handlers
 
@@ -79,6 +97,8 @@ export default function MenuItemCopyBusinessObjectsData({
             getUnit,
           })
         : null,
+      annotationListingSections,
+      qtyOnly,
       headers,
     });
     try {

@@ -14,6 +14,7 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 
 import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
+import computeBusinessObjectQtiesByAnnotationListing from "../utils/computeBusinessObjectQtiesByAnnotationListing";
 
 // Rolled-up quantities of every business object of a listing, from its linked
 // annotations, over the whole scope. The rollup rule itself lives in
@@ -39,12 +40,17 @@ import computeBusinessObjectQties from "../utils/computeBusinessObjectQties";
 // `filterByBaseMapIds` (array): same narrowing on the base maps the host
 // resolved itself (the popper's quantities base maps, whose rule also knows
 // the SCOPE grid) — wins over `filterByDisplayedBaseMaps`.
+// `splitByAnnotationListing` (« Ventiler par liste d'annotations » of the
+// listing): also returns qtiesByAnnotationListingKey, the same quantities
+// computed per annotation listing feeding the objects
+// (computeBusinessObjectQtiesByAnnotationListing), over the same base maps.
 // `enabled: false` skips the annotations and part links queries (hosts
 // mounted without a listing).
 export default function useBusinessObjectQties({
   listingId,
   filterByDisplayedBaseMaps = false,
   filterByBaseMapIds = null,
+  splitByAnnotationListing = false,
   enabled = true,
 } = {}) {
   // data
@@ -87,31 +93,39 @@ export default function useBusinessObjectQties({
   // main
 
   return useMemo(() => {
-    const scopeQties = computeBusinessObjectQties({
+    const scopeInput = {
       rels,
       annotations,
       businessObjects,
       partLinks,
       paintedParts,
       annotationGroups,
-    });
-    if (!filterByDisplayedBaseMaps && !filterByBaseMapIds) return scopeQties;
+    };
+    const withAnnotationListings = (input) =>
+      splitByAnnotationListing
+        ? {
+            qtiesByAnnotationListingKey:
+              computeBusinessObjectQtiesByAnnotationListing(input),
+          }
+        : null;
+    const scopeQties = computeBusinessObjectQties(scopeInput);
+    if (!filterByDisplayedBaseMaps && !filterByBaseMapIds)
+      return { ...scopeQties, ...withAnnotationListings(scopeInput) };
     const baseMapIdSet = new Set(filterByBaseMapIds ?? displayedBaseMapIds);
-    const baseMapQties = computeBusinessObjectQties({
-      rels,
+    const baseMapInput = {
+      ...scopeInput,
       annotations: (annotations ?? []).filter(
         (annotation) =>
           annotation.baseMapId && baseMapIdSet.has(annotation.baseMapId)
       ),
-      businessObjects,
-      partLinks,
       paintedParts: paintedParts.filter(
         (part) => part.baseMapId && baseMapIdSet.has(part.baseMapId)
       ),
-      annotationGroups,
-    });
+    };
+    const baseMapQties = computeBusinessObjectQties(baseMapInput);
     return {
       ...baseMapQties,
+      ...withAnnotationListings(baseMapInput),
       mainRelsByObjectId: scopeQties.mainRelsByObjectId,
       mainAnnotationsByObjectId: scopeQties.mainAnnotationsByObjectId,
     };
@@ -125,5 +139,6 @@ export default function useBusinessObjectQties({
     filterByDisplayedBaseMaps,
     filterByBaseMapIds,
     displayedBaseMapIds,
+    splitByAnnotationListing,
   ]);
 }

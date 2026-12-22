@@ -2,6 +2,7 @@ import buildBusinessObjectsTree, {
   getBusinessObjectsTreeDisplayMeta,
 } from "./buildBusinessObjectsTree.js";
 import expandBusinessObjectsTreeByGroup from "./expandBusinessObjectsTreeByGroup.js";
+import expandBusinessObjectsTreeByAnnotationListing from "./expandBusinessObjectsTreeByAnnotationListing.js";
 import getBusinessObjectQtyValue from "./getBusinessObjectQtyValue.js";
 import { getBusinessObjectUnitText } from "./getBusinessObjectQtyKind.js";
 
@@ -26,6 +27,10 @@ import { getBusinessObjectUnitText } from "./getBusinessObjectQtyKind.js";
 // in their ratio unit) — default: businessObject.unit;
 // visibleObjectIds (optional Set): only the rows of these objects are kept
 // (« Qté » toggle of the tree) — the numbering stays the full tree's;
+// annotationListingSections (optional, « Ventiler par liste d'annotations »):
+// getBusinessObjectAnnotationListingSections() — when not empty, the table
+// is the tree repeated under one row per annotation listing, like the tree
+// (`qtyOnly` then narrows each section; visibleObjectIds is ignored);
 // headers: [number, label, quantity, unit] column titles.
 
 const QTY_DECIMALS = 2;
@@ -52,21 +57,52 @@ export default function buildBusinessObjectsClipboardTable({
   hasAutoNumbering = false,
   getUnit,
   visibleObjectIds = null,
+  annotationListingSections = null,
+  qtyOnly = false,
   headers,
 }) {
   const unitOf = getUnit ?? ((businessObject) => businessObject.unit);
-  const tree = expandBusinessObjectsTreeByGroup(
-    buildBusinessObjectsTree(businessObjects),
-    { qtiesByGroupKeyByObjectId, annotationGroups, getUnit: unitOf }
-  );
+  const byAnnotationListing = annotationListingSections?.length > 0;
+  const flatTree = buildBusinessObjectsTree(businessObjects);
+  const expandOptions = { annotationGroups, getUnit: unitOf };
+  const expand = (options) =>
+    byAnnotationListing
+      ? expandBusinessObjectsTreeByAnnotationListing(flatTree, {
+          ...expandOptions,
+          sections: annotationListingSections,
+          ...options,
+        })
+      : expandBusinessObjectsTreeByGroup(flatTree, {
+          ...expandOptions,
+          qtiesByGroupKeyByObjectId,
+        });
+  // numbering: the full tree's
+  const tree = expand();
   const metas = getBusinessObjectsTreeDisplayMeta(tree);
+  const visibleRowKeys =
+    byAnnotationListing && qtyOnly
+      ? new Set(expand({ qtyOnly: true }).map((entry) => entry.rowKey))
+      : null;
 
   const allRows = tree.map((entry, index) => {
     const { businessObject, group } = entry;
+    // header of an annotation listing: its name alone
+    if (!businessObject)
+      return {
+        number: toCellText(hasAutoNumbering ? metas[index].number : ""),
+        label: toCellText(entry.label),
+        qty: null,
+        qtyText: "",
+        unit: "",
+      };
     const unit = unitOf(businessObject);
     // a group header has no quantity of its own; a group item has the
-    // object's quantity in that group
-    const qties = group ? entry.qties : qtiesByObjectId?.[businessObject.id];
+    // object's quantity in that group; a row under an annotation listing
+    // has its quantity in that listing
+    const qties =
+      group || entry.annotationListing
+        ? entry.qties
+        : qtiesByObjectId?.[businessObject.id];
     const rawQty = qties ? getBusinessObjectQtyValue(unit, qties) : null;
     const factor = 10 ** QTY_DECIMALS;
     const qty = Number.isFinite(rawQty)
@@ -87,11 +123,15 @@ export default function buildBusinessObjectsClipboardTable({
       unit: toCellText(getBusinessObjectUnitText(unit)),
     };
   });
-  const rows = visibleObjectIds
-    ? allRows.filter((_row, index) =>
-        visibleObjectIds.has(tree[index].businessObject.id)
-      )
-    : allRows;
+  const rows = byAnnotationListing
+    ? visibleRowKeys
+      ? allRows.filter((_row, index) => visibleRowKeys.has(tree[index].rowKey))
+      : allRows
+    : visibleObjectIds
+      ? allRows.filter((_row, index) =>
+          visibleObjectIds.has(tree[index].businessObject.id)
+        )
+      : allRows;
 
   const headerCells = (headers ?? []).map(toCellText);
   const text = [
