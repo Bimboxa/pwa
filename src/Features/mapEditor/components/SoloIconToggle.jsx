@@ -22,6 +22,9 @@ export default function SoloIconToggle({
   // Slot width override (px or sx value) — a text slot (the business-object
   // row number) is wider than it is tall; defaults to `size`.
   width,
+  // Horizontal alignment of the content in the slot (justify-content) — a
+  // number column is flush right.
+  justify = "center",
   children,
 }) {
   // strings
@@ -48,7 +51,7 @@ export default function SoloIconToggle({
           position: "relative",
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
+          justifyContent: justify,
           width: width ?? size,
           height: size,
           flexShrink: 0,

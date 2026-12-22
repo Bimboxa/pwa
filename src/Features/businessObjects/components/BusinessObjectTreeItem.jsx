@@ -77,6 +77,15 @@ const FIRST_LINE_HEIGHT = 24;
 const LABEL_LINE_HEIGHT = 20;
 // label indentation per depth level (theme spacing), listings with codes
 const LABEL_INDENT = 1.5;
+// Number column (listings with codes): monospace caption, sized on the
+// longest number of the listing so that every row — and every SOLO number
+// button — has the same width.
+const NUMBER_CHAR_WIDTH = 7.25;
+const NUMBER_PADDING = 4;
+const NUMBER_MIN_WIDTH = 44;
+// swatch cell of the legend-style listings with codes: the SOLO toggle
+const SWATCH_SLOT_WIDTH = 24;
+const SWATCH_NUMBER_GAP = 4;
 const firstLineSx = {
   display: "flex",
   alignItems: "center",
@@ -125,6 +134,9 @@ export default function BusinessObjectTreeItem({
   readOnly = false,
   // the listing has codes: flat 3-column rows (code / label / quantity)
   showCodes,
+  // length (characters) of the longest number / code of the listing: the
+  // number column of every row is that wide
+  numberChars = 0,
   // {primary, secondary, initial, color, avatarUrl} | null — Krnet
   // "Aperçu de l'objet" rendering (listing setting listCard), object rows
   // only: avatar + two texts replace the color square + label
@@ -540,17 +552,27 @@ export default function BusinessObjectTreeItem({
   // (colored types, object rows), else a grey annotation glyph. The slot is
   // the SOLO toggle when there is something to isolate. Legend-style types
   // keep their swatch next to the number: two columns shared by every row
-  // of the listing — the swatches flush left (an empty cell on a title row),
-  // the numbers flush right — and only the number is the toggle.
+  // of the listing — the swatches at the left (an empty cell on a title
+  // row), the numbers flush right. A row with a swatch is soloed from its
+  // swatch (template rows pattern); a row without one from its number.
   const hasCodeSwatchColumn = showCodes && hasLegendStyle && !card;
   const showCodeSwatch = hasCodeSwatchColumn && !isTitle;
-  const slotWidth = showCodes ? (hasCodeSwatchColumn ? 64 : 44) : 24;
+  // same width on every row of the listing: the longest number
+  const numberWidth = Math.max(
+    hasCodeSwatchColumn ? 0 : NUMBER_MIN_WIDTH,
+    Math.ceil(numberChars * NUMBER_CHAR_WIDTH) + 2 * NUMBER_PADDING
+  );
+  const slotWidth = showCodes
+    ? hasCodeSwatchColumn
+      ? SWATCH_SLOT_WIDTH + SWATCH_NUMBER_GAP + numberWidth
+      : numberWidth
+    : 24;
   const numberText = showCodes ? (
     <Typography
       variant="caption"
       sx={{
         // room around the number inside its toggle button
-        ...(hasCodeSwatchColumn && { px: 0.5 }),
+        ...(hasCodeSwatchColumn && { px: `${NUMBER_PADDING}px` }),
         fontFamily: "monospace",
         lineHeight: `${FIRST_LINE_HEIGHT}px`,
         color: labelColor ?? (isTitle ? "text.primary" : "text.secondary"),
@@ -564,6 +586,13 @@ export default function BusinessObjectTreeItem({
           ? ""
           : businessObject.code}
     </Typography>
+  ) : null;
+  const codeSwatch = showCodeSwatch ? (
+    <LegendFillSwatch
+      color={businessObject.color}
+      fillType={businessObject.fillType}
+      size={12}
+    />
   ) : null;
   const slotContent = showCodes ? (
     numberText
@@ -587,8 +616,6 @@ export default function BusinessObjectTreeItem({
     <Pentagon sx={{ fontSize: 16, color: "text.disabled" }} />
   );
 
-  // Swatch + number: only the number is the SOLO toggle, hugging its text
-  // and flush right; the swatch stays a plain legend sample.
   const soloProps = {
     isSolo,
     isRowHovered: isHovered,
@@ -601,29 +628,48 @@ export default function BusinessObjectTreeItem({
       sx={{
         display: "flex",
         alignItems: "center",
+        gap: `${SWATCH_NUMBER_GAP}px`,
         width: slotWidth,
         height: FIRST_LINE_HEIGHT,
         flexShrink: 0,
       }}
     >
-      <Box sx={{ display: "flex", width: 12, flexShrink: 0 }}>
-        {showCodeSwatch && (
-          <LegendFillSwatch
-            color={businessObject.color}
-            fillType={businessObject.fillType}
-            size={12}
-          />
-        )}
-      </Box>
-      <Box sx={{ display: "flex", ml: "auto" }}>
-        {canSolo ? (
-          <SoloIconToggle {...soloProps} width="fit-content">
-            {numberText}
-          </SoloIconToggle>
-        ) : (
-          numberText
-        )}
-      </Box>
+      {/* swatch cell: the SOLO toggle of the rows with a color */}
+      {codeSwatch && canSolo ? (
+        <SoloIconToggle {...soloProps} width={SWATCH_SLOT_WIDTH}>
+          {codeSwatch}
+        </SoloIconToggle>
+      ) : (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: SWATCH_SLOT_WIDTH,
+            flexShrink: 0,
+          }}
+        >
+          {codeSwatch}
+        </Box>
+      )}
+      {/* number cell: the SOLO toggle of the rows without color, as wide
+          as the column */}
+      {!codeSwatch && canSolo ? (
+        <SoloIconToggle {...soloProps} width={numberWidth} justify="flex-end">
+          {numberText}
+        </SoloIconToggle>
+      ) : (
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "flex-end",
+            width: numberWidth,
+            flexShrink: 0,
+          }}
+        >
+          {numberText}
+        </Box>
+      )}
     </Box>
   ) : canSolo ? (
     <SoloIconToggle {...soloProps} width={slotWidth}>

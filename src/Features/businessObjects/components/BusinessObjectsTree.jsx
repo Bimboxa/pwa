@@ -367,6 +367,19 @@ export default function BusinessObjectsTree({
     return byKey;
   }, [flatTree, groupExpansion]);
 
+  // Longest number / code of the listing (characters): every row gives its
+  // number column — and its SOLO number button — that same width.
+  const numberChars = useMemo(() => {
+    if (!showCodes) return 0;
+    const texts = hasAutoNumbering
+      ? Object.values(displayMetaByRowKey).map((meta) => meta?.number)
+      : (businessObjects ?? []).map((o) => o.code);
+    return texts.reduce(
+      (max, text) => Math.max(max, String(text ?? "").length),
+      0
+    );
+  }, [showCodes, hasAutoNumbering, displayMetaByRowKey, businessObjects]);
+
   // helpers — states
 
   // state id of every object in the primary state model
@@ -813,6 +826,7 @@ export default function BusinessObjectsTree({
                     listing={listing}
                     readOnly={readOnly}
                     showCodes={showCodes}
+                    numberChars={numberChars}
                     displayMeta={displayMetaByRowKey[row.rowKey]}
                     qties={row.qties}
                     soloAnnotations={soloAnnotations}
@@ -841,6 +855,7 @@ export default function BusinessObjectsTree({
                   listing={listing}
                   readOnly={readOnly}
                   showCodes={showCodes}
+                  numberChars={numberChars}
                   card={
                     listCard && !businessObject.isTitle
                       ? listCard.getCard(businessObject)
