@@ -279,6 +279,7 @@ const mapEditorInitialState = {
     visible: true,
     hardCodedQtiesById: {}, // { [templateId]: number } manual qty overrides (session-only)
     qtyHiddenById: {}, // { [rowId]: true } rows whose quantity is hidden in the legend
+    rowHiddenById: {}, // { [rowId]: true } rows removed from the legend of the capture
   },
   // Photos zone (PopperImages "Ex situ" honoured by the capture): the tiles
   // of the IMAGE annotations float over the plan inside the capture rect,
