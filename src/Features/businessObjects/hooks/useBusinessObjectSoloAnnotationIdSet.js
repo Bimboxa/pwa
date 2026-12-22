@@ -13,6 +13,7 @@ import {
   getPartLinkMode,
 } from "../utils/businessObjectPartLinks";
 import { getTemplateViews3dByTemplateId } from "../utils/templateView3d";
+import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
 
 const EMPTY_SET = new Set();
 const EMPTY_MAP = new Map();
@@ -57,8 +58,15 @@ const EMPTY_RESULT = {
 //                          reached through several objects of the subtree
 //                          keeps the first view met.
 //
+// Solo narrowed to an annotation group (businessObjects.
+// soloAnnotationGroupKey, rows of « Décomposer par groupe »): only the
+// annotations of that group are kept ("" = the ones without group).
+//
 // Queries only when an id is set; returns stable empty values otherwise.
 export function useBusinessObjectSoloAnnotations(businessObjectId) {
+  const groupKey = useSelector(
+    (s) => s.businessObjects?.soloAnnotationGroupKey ?? null
+  );
   const relsUpdatedAt = useSelector((s) => s.businessObjects?.relsUpdatedAt);
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects?.businessObjectsUpdatedAt
@@ -161,9 +169,41 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
           result.push(row.hostAnnotationId);
       });
     }
-    return { ids: result, entries, templateIds, objectIds: ids };
+    if (groupKey == null)
+      return { ids: result, entries, templateIds, objectIds: ids };
+
+    // narrowed to one annotation group — the groups of the object's scope,
+    // like the quantities: a deleted group reads as no group
+    const groupIdSet = object.scopeId
+      ? new Set(
+          (
+            await db.annotationGroups
+              .where("scopeId")
+              .equals(object.scopeId)
+              .toArray()
+          )
+            .filter((group) => !group.deletedAt)
+            .map((group) => group.id)
+        )
+      : null;
+    const uniqueIds = [...new Set(result)];
+    const soloAnnotations = await db.annotations.bulkGet(uniqueIds);
+    const groupIds = uniqueIds.filter((id, i) => {
+      const annotation = soloAnnotations[i];
+      return (
+        annotation && getAnnotationGroupKey(annotation, groupIdSet) === groupKey
+      );
+    });
+    const inGroup = new Set(groupIds);
+    return {
+      ids: groupIds,
+      entries: entries.filter(([annotationId]) => inGroup.has(annotationId)),
+      templateIds,
+      objectIds: ids,
+    };
   }, [
     businessObjectId,
+    groupKey,
     relsUpdatedAt,
     businessObjectsUpdatedAt,
     annotationsUpdatedAt,

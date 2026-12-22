@@ -48,6 +48,9 @@ import useRelsBusinessObjectResource from "../hooks/useRelsBusinessObjectResourc
 import sortDocumentRels from "../utils/sortDocumentRels";
 import useTaskPlanningProgress from "Features/planning/hooks/useTaskPlanningProgress";
 import getBusinessObjectGroupSections from "../utils/getBusinessObjectGroupSections";
+import expandBusinessObjectsTreeByGroup from "../utils/expandBusinessObjectsTreeByGroup";
+import getHoursRatioUnit from "../utils/getHoursRatioUnit";
+import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
 import buildBusinessObjectsTree, {
   buildBusinessObjectsChildrenMap,
   getBusinessObjectAncestors,
@@ -85,7 +88,11 @@ import compareSortIndex from "../utils/compareSortIndex";
 //   text; the dnd is off meanwhile.
 // The level and the filter live in redux (shared by the left panel and the
 // popper, reset on listing switch); the search text is per instance and
-// cleared on level change. Dnd reorder / reparent (drop rule + cycle guard
+// cleared on level change. « Décomposer par groupe » (splitByGroup): in the
+// plain DESCENDANTS display the annotation groups are one more rank of the
+// tree — numbered, clickable, solo-able rows
+// (expandBusinessObjectsTreeByGroup); in CHILDREN mode and while searching /
+// filtering the breakdown stays a greyed recap under the row. Dnd reorder / reparent (drop rule + cycle guard
 // cloned from the zonings tree; in DESCENDANTS mode, dropping onto the middle
 // of a row nests the object under it), per-row quantities from the linked
 // annotations. PLANNING listings (type feature hoursBudget) add the
@@ -291,8 +298,9 @@ export default function BusinessObjectsTree({
     partHostsByObjectId,
   ]);
 
-  // "Décomposer par groupe" on a title row: the breakdown of the rows under
-  // it, one section per annotation group
+  // "Décomposer par groupe" on a title row, recap rendering (CHILDREN mode,
+  // search / filter): the breakdown of the rows under it, one section per
+  // annotation group
   const groupSectionsByObjectId = useMemo(() => {
     const byId = {};
     (businessObjects ?? []).forEach((businessObject) => {
@@ -327,14 +335,37 @@ export default function BusinessObjectsTree({
       hasAutoNumbering || (businessObjects ?? []).some((o) => Boolean(o.code)),
     [businessObjects, hasAutoNumbering]
   );
-  const displayMetaById = useMemo(() => {
-    const metas = getBusinessObjectsTreeDisplayMeta(flatTree);
-    const byId = {};
+  // "Décomposer par groupe": the annotation groups as one more rank of the
+  // tree. Options shared by the full tree (numbering) and the level's rows.
+  const groupExpansion = useMemo(
+    () => ({
+      qtiesByGroupKeyByObjectId,
+      annotationGroups,
+      getUnit: hasHoursBudget
+        ? getHoursRatioUnit
+        : (businessObject) => businessObject.unit,
+    }),
+    [qtiesByGroupKeyByObjectId, annotationGroups, hasHoursBudget]
+  );
+  // Keyed by ROW key (the object id for a plain row). The numbering counts
+  // the group rows; the rows they replace (descendants of a split title)
+  // keep their plain number for the displays without group rows.
+  const displayMetaByRowKey = useMemo(() => {
+    const byKey = {};
+    const plainMetas = getBusinessObjectsTreeDisplayMeta(flatTree);
     flatTree.forEach(({ businessObject }, i) => {
-      byId[businessObject.id] = metas[i];
+      byKey[businessObject.id] = plainMetas[i];
     });
-    return byId;
-  }, [flatTree]);
+    const expandedTree = expandBusinessObjectsTreeByGroup(
+      flatTree,
+      groupExpansion
+    );
+    const metas = getBusinessObjectsTreeDisplayMeta(expandedTree);
+    expandedTree.forEach(({ rowKey }, i) => {
+      byKey[rowKey] = metas[i];
+    });
+    return byKey;
+  }, [flatTree, groupExpansion]);
 
   // helpers — states
 
@@ -398,6 +429,8 @@ export default function BusinessObjectsTree({
   const effectiveMode =
     filtering || !isTree || expanded ? "DESCENDANTS" : treeMode;
   const childrenMode = effectiveMode === "CHILDREN";
+  // annotation groups shown as tree rows (else: recap under the split row)
+  const groupRowsMode = !childrenMode && !filtering;
 
   const rows = useMemo(() => {
     if (childrenMode) {
@@ -405,15 +438,20 @@ export default function BusinessObjectsTree({
         businessObject,
         depth: 0,
         parentPath: "",
+        rowKey: businessObject.id,
       }));
     }
-    if (!filtering) return scopedTree;
-    return scopedTree.filter(
-      ({ businessObject }) =>
-        matchesBusinessObjectSearch(businessObject, query) &&
-        matchesStateFilter(businessObject)
-    );
+    if (!filtering)
+      return expandBusinessObjectsTreeByGroup(scopedTree, groupExpansion);
+    return scopedTree
+      .filter(
+        ({ businessObject }) =>
+          matchesBusinessObjectSearch(businessObject, query) &&
+          matchesStateFilter(businessObject)
+      )
+      .map((row) => ({ ...row, rowKey: row.businessObject.id }));
   }, [
+    groupExpansion,
     childrenMode,
     childrenMap,
     scopeKey,
@@ -423,9 +461,15 @@ export default function BusinessObjectsTree({
     stateFilter,
     stateIdById,
   ]);
+  // the objects' own rows (dnd, scroll): the group rows are not objects
   const rowIds = useMemo(
-    () => rows.map(({ businessObject }) => businessObject.id),
+    () => rows.filter((row) => !row.group).map((row) => row.businessObject.id),
     [rows]
+  );
+  // existing groups: an annotation of a deleted group reads as "no group"
+  const annotationGroupIdSet = useMemo(
+    () => new Set(annotationGroups.map((group) => group.id)),
+    [annotationGroups]
   );
 
   // level band texts
@@ -743,7 +787,38 @@ export default function BusinessObjectsTree({
           strategy={nestDnd ? noShiftStrategy : verticalListSortingStrategy}
         >
           <List dense disablePadding ref={listRef}>
-            {rows.map(({ businessObject, depth, parentPath }) => {
+            {rows.map((row) => {
+              const { businessObject, depth, parentPath } = row;
+              // row of an annotation group ("Décomposer par groupe"): a
+              // display row of the object, narrowed to the group — no dnd,
+              // no linking, solo on the group's annotations only
+              if (row.group) {
+                const soloAnnotations = (
+                  soloAnnotationsByObjectId[businessObject.id] ?? []
+                ).filter(
+                  (annotation) =>
+                    getAnnotationGroupKey(annotation, annotationGroupIdSet) ===
+                    row.group.key
+                );
+                return (
+                  <BusinessObjectTreeItem
+                    key={row.rowKey}
+                    rowKey={row.rowKey}
+                    group={row.group}
+                    label={row.label}
+                    asTitle={row.isTitle}
+                    businessObject={businessObject}
+                    depth={depth}
+                    indent={isTree}
+                    listing={listing}
+                    readOnly={readOnly}
+                    showCodes={showCodes}
+                    displayMeta={displayMetaByRowKey[row.rowKey]}
+                    qties={row.qties}
+                    soloAnnotations={soloAnnotations}
+                  />
+                );
+              }
               const childCount = (childrenMap[businessObject.id] ?? []).length;
               const showDrill = childrenMode && (!readOnly || childCount > 0);
               const stateId = stateIdById[businessObject.id];
@@ -771,15 +846,19 @@ export default function BusinessObjectsTree({
                       ? listCard.getCard(businessObject)
                       : null
                   }
-                  displayMeta={displayMetaById[businessObject.id]}
+                  displayMeta={displayMetaByRowKey[businessObject.id]}
                   qties={qtiesByObjectId[businessObject.id]}
                   groupQties={
-                    businessObject.splitByGroup
+                    !groupRowsMode && businessObject.splitByGroup
                       ? qtiesByGroupKeyByObjectId?.[businessObject.id]
                       : null
                   }
                   annotationGroups={annotationGroups}
-                  groupSections={groupSectionsByObjectId[businessObject.id]}
+                  groupSections={
+                    groupRowsMode
+                      ? null
+                      : groupSectionsByObjectId[businessObject.id]
+                  }
                   linkedAnnotations={annotationsByObjectId[businessObject.id]}
                   paintedParts={paintedPartsByObjectId?.[businessObject.id]}
                   soloAnnotations={soloAnnotationsByObjectId[businessObject.id]}
