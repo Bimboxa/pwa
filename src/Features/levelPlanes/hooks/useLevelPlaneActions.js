@@ -36,7 +36,7 @@ export default function useLevelPlaneActions() {
     await update(plane.id, { label: next });
   }
 
-  // The kind drives the fill of the plane (filled / hatched): both are
+  // The kind drives the fill of the plane (hatching direction): both are
   // written together.
   async function commitKind(plane, nextKind) {
     if (!plane?.id) return;

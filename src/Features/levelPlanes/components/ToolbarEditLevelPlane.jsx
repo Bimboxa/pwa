@@ -1,5 +1,10 @@
 import { useState } from "react";
 
+import { useDispatch } from "react-redux";
+
+import { hideAnnotations } from "Features/hiddenAnnotations/hiddenAnnotationsSlice";
+import { clearSelection } from "Features/selection/selectionSlice";
+
 import {
   Box,
   IconButton,
@@ -11,6 +16,7 @@ import {
 import {
   DragIndicator as GripIcon,
   DeleteOutline as DeleteIcon,
+  Visibility as VisibilityIcon,
 } from "@mui/icons-material";
 
 import useSelectedAnnotation from "Features/annotations/hooks/useSelectedAnnotation";
@@ -28,13 +34,17 @@ import {
 
 // Compact edit toolbar of a level plane ("plan de niveau"): a templateless
 // sheet, so the template-centric ToolbarEditAnnotation does not apply. Rows:
-// identity · name · kind (surface / sous-face) · height · fit the walls.
+// identity (+ eye: session hide of the plane, as « Masquer l'annotation » —
+// shown back from the manager) · name · kind (surface / sous-face) · height · fit the walls.
 export default function ToolbarEditLevelPlane({ onDragStart }) {
+  const dispatch = useDispatch();
+
   // strings
 
   const labelS = "Nom";
   const placeholderS = "PN-01";
   const kindS = "Type";
+  const hideS = "Masquer le plan de niveau";
   const deleteS = "Supprimer le plan de niveau";
   const helperS = "Pente : commande « Ajouter une pente »";
 
@@ -60,6 +70,12 @@ export default function ToolbarEditLevelPlane({ onDragStart }) {
   };
 
   // handlers
+
+  // a hidden plane leaves the selection, as with « Masquer l'annotation »
+  function handleHide() {
+    dispatch(hideAnnotations([plane.id]));
+    dispatch(clearSelection());
+  }
 
   async function handleLabelCommit() {
     if (labelDraft == null) return;
@@ -97,6 +113,15 @@ export default function ToolbarEditLevelPlane({ onDragStart }) {
             {LEVEL_PLANE_LABEL}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
+          <Tooltip title={hideS} arrow>
+            <IconButton
+              size="small"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={handleHide}
+            >
+              <VisibilityIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
           <Tooltip title={deleteS} arrow>
             <IconButton
               size="small"

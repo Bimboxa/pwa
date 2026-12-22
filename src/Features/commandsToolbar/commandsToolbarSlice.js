@@ -51,9 +51,9 @@ const initialState = {
   // MANAGE_ANNOTATION_GROUPS): the dialog open, "CREATE" | "MANAGE" | null
   // (DialogsAnnotationGroupsFromCommand, mounted by the toolbar).
   annotationGroupsDialog: null,
-  // « Gestionnaire des plans de niveau » (MANAGE_LEVEL_PLANES): dialog open
-  // (DialogManageLevelPlanesFromCommand, mounted by the toolbar).
-  levelPlanesDialogOpen: false,
+  // « Gestionnaire des plans de niveau » (MANAGE_LEVEL_PLANES): menu open
+  // (PopoverManageLevelPlanesFromCommand, mounted by the toolbar).
+  levelPlanesMenuOpen: false,
 };
 
 function uniqueKeys(keys) {
@@ -130,8 +130,8 @@ const commandsToolbarSlice = createSlice({
       state.annotationGroupsDialog =
         dialog === "CREATE" || dialog === "MANAGE" ? dialog : null;
     },
-    setLevelPlanesDialogOpen: (state, action) => {
-      state.levelPlanesDialogOpen = Boolean(action.payload);
+    setLevelPlanesMenuOpen: (state, action) => {
+      state.levelPlanesMenuOpen = Boolean(action.payload);
     },
   },
 });
@@ -148,7 +148,7 @@ export const {
   setCreateAnnotationTemplateDialogOpen,
   setCreateBusinessObjectDialogOpen,
   setAnnotationGroupsDialog,
-  setLevelPlanesDialogOpen,
+  setLevelPlanesMenuOpen,
 } = commandsToolbarSlice.actions;
 
 export const selectCommandsToolbarDock = (s) => s.commandsToolbar.dock;
@@ -173,7 +173,7 @@ export const selectCreateBusinessObjectDialogOpen = (s) =>
 export const selectAnnotationGroupsDialog = (s) =>
   s.commandsToolbar.annotationGroupsDialog;
 
-export const selectLevelPlanesDialogOpen = (s) =>
-  s.commandsToolbar.levelPlanesDialogOpen;
+export const selectLevelPlanesMenuOpen = (s) =>
+  s.commandsToolbar.levelPlanesMenuOpen;
 
 export default commandsToolbarSlice.reducer;

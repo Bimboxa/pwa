@@ -15,7 +15,7 @@
 // packed on screen.
 //
 // Sections, from the scene context to the quality tools: frame → base map →
-// draw → line / strip / walls → lines in a surface → cuts → topological cuts → faces → create /
+// level planes → draw → line / strip / walls → lines in a surface → cuts → topological cuts → faces → create /
 // modify from the selection → move / view of one annotation → quality.
 // The registry order (commands/index.js) drives the hotkey resolution and is
 // independent from this display order.
@@ -103,7 +103,7 @@ const OFFSET_ZONES_SECTION = {
 const LEVEL_PLANES_SECTION = {
   key: "LEVEL_PLANES",
   label: "Plans de niveau",
-  entries: ["DRAW_LEVEL_PLANE", "MANAGE_LEVEL_PLANES"],
+  entries: ["DRAW_LEVEL_PLANE", "MANAGE_LEVEL_PLANES", "TOGGLE_LEVEL_PLANES"],
 };
 
 // « Nouveau gabarit » — head of the toolbar, glued to the templates popper
@@ -125,6 +125,8 @@ const DEFAULT_SECTIONS = [
   BASE_MAP_SECTION,
   SECTION_LINES_SECTION,
   OFFSET_ZONES_SECTION,
+  // level planes, right before the draw commands (« Crayon »)
+  LEVEL_PLANES_SECTION,
   // « Dessin » — the templateless annotation types (the point-like types and
   // the measures packed as split buttons, point / cote as default slot),
   // then the revolution axis and its placement on a cut base map
@@ -195,8 +197,6 @@ const DEFAULT_SECTIONS = [
       },
     ],
   },
-  // level planes, right after the walls they are fitted to
-  LEVEL_PLANES_SECTION,
   // lines added inside the selected surface: iso height / inner lines in one
   // group, the guide line with the two slope actions (which write a guide
   // line) in another, the layout line alone

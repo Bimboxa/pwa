@@ -126,14 +126,17 @@ into « Créer le groupe », which adds the empty group to the listing. Not a
 `DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
 
 « Dessiner un plan de niveau » (`DRAW_LEVEL_PLANE`, Dessin module, 2D and 3D
-editors) and « Gestionnaire des plans de niveau » (`MANAGE_LEVEL_PLANES`)
-form the « Plans de niveau » section, right after the walls
-(`Features/levelPlanes`). A level plane is a templateless POLYGON flagged
+editors), « Gestionnaire des plans de niveau » (`MANAGE_LEVEL_PLANES`) and
+« Afficher les plans de niveau » (`TOGGLE_LEVEL_PLANES`, the eye sentinel of
+`scopeVisibility` — global: while off no plane is drawn, whatever the session
+eye of each plane) form the « Plans de niveau » section, right before the
+draw commands (`Features/levelPlanes`). A level plane is a templateless POLYGON flagged
 `isLevelPlane` (scope-level, own eye sentinel `LEVEL_PLANES_TEMPLATE_ID`, out
 of the « Sans gabarit » rows, no quantities, never auto-merged): a height
 reference carrying `levelPlaneKind` (`SURFACE` / `UNDERSIDE` — « sous-face »),
 its height (`offsetZ`, meters) and its slope. Both kinds use the secondary
-color: a surface is filled (`fillType` SOLID), a sous-face hatched (HATCHING)
+color, hatched each its own way: a surface `fillType` HATCHING_LEFT, a
+sous-face HATCHING
 — the kind and its fill are always written together (`getLevelPlaneStyle`).
 The draw command arms the regular surface tools with its own session key
 (`DRAW:LEVEL_PLANE`, twin of the pencil); the drawing toolbar shows the
@@ -144,10 +147,21 @@ come from the drawn face (`commitDrawnFace`: parallel to a base map, or tilted
 — per-vertex `offsetBottom`); a vertical face is refused. A selected plane
 gets its own edit toolbar (`ToolbarEditLevelPlane`) and properties
 (`SectionLevelPlaneProperties`): name, kind, height, « Caler les murs ». The
-manager dialog (opened through `commandsToolbar.levelPlanesDialogOpen`) lists
+manager menu (`PopoverManageLevelPlanes`, opened through
+`commandsToolbar.levelPlanesMenuOpen` under the command button —
+`ButtonManageLevelPlanes` registers it as anchor, two lines per plane) lists
 the planes of the displayed base map and offers « Caler tous les murs ». The
 fit (`computeWallsLevelFit`, one undo step, no lasting link) writes the
-per-vertex `offsetBottom` / `offsetTop` of the VISIBLE walls — every POLYLINE,
+per-vertex `offsetBottom` / `offsetTop` of the VISIBLE walls — every POLYLINE
+and STRIP (a plane split by inner lines is sampled facet by facet,
+`getLevelPlaneZAtPoint`; the fit adds a vertex to the wall wherever the planes
+change along it — outline or inner line crossed, or one of their points lying
+on the wall: `computeWallSlopeBreaks`, the point of the plane is shared when
+it lies there — and CUTS the wall where the height steps from a plane to the
+next one, or where it leaves its plane: each piece at its height, the new
+pieces created through `useCreateAnnotation`; the offsets follow the 3D
+convention of the wall: the head of a thick wall — strip, cm line — rides on
+its foot, `topFollowsFoot`, the head of a thin one is fixed),
 whatever its thickness unit, openings left out — whose vertices lie in a
 plane of their base map: a SURFACE sets the foot (the head follows when no
 UNDERSIDE covers the vertex — the wall keeps its height), an UNDERSIDE sets

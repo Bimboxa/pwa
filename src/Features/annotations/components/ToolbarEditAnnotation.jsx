@@ -397,7 +397,9 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   }
   // Level plane (Features/levelPlanes): a templateless height reference —
   // its own toolbar (name, surface / sous-face, height, fit of the walls).
-  if (selectedAnnotation?.isLevelPlane) {
+  // A part of the plane selected (inner line, guide line, vertex, segment…):
+  // the regular part toolbar below, exactly as on any POLYGON.
+  if (selectedAnnotation?.isLevelPlane && !hasPart) {
     return <ToolbarEditLevelPlane onDragStart={onDragStart} />;
   }
   // Instance of a block (Features/blocks): it draws its block and carries no
