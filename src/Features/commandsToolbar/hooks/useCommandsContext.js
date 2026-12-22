@@ -14,6 +14,7 @@ import {
   selectShowOffsetZones,
   selectShowSectionMarks,
 } from "Features/popperMapListings/popperMapListingsSlice";
+import { selectHiddenAnnotationTemplateIdSet } from "Features/scopeVisibility/selectors/scopeVisibilitySelectors";
 import { selectIsBlankBaseMapPlacementActive } from "Features/threedBaseMapCreate/blankBaseMapPlacementSlice";
 import { selectIsRevolveActive } from "Features/threedRevolve/revolveSlice";
 import { selectIsRectOpeningActive } from "Features/threedRectOpening/rectOpeningSlice";
@@ -32,6 +33,7 @@ import {
   getSelectedMesh3dParts,
 } from "Features/annotationMesh3d/utils/mesh3dPartIds";
 import { isAxesFrameDefault } from "Features/threedEditor/constants/axesDisplay";
+import { LEVEL_PLANES_TEMPLATE_ID } from "Features/annotations/utils/templatelessAnnotations";
 
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import { useOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
@@ -156,6 +158,10 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const showSectionMarks = useSelector(selectShowSectionMarks);
   // « Afficher les zones décalées » (TOGGLE_OFFSET_ZONES).
   const showOffsetZones = useSelector(selectShowOffsetZones);
+  // « Afficher les plans de niveau » (TOGGLE_LEVEL_PLANES).
+  const showLevelPlanes = useSelector(
+    (s) => !selectHiddenAnnotationTemplateIdSet(s).has(LEVEL_PLANES_TEMPLATE_ID)
+  );
   // « + fond de plan » of a section mark armed (Features/baseMapLinks).
   const sectionBaseMapPlacementActive = useSelector(
     selectIsSectionBaseMapPlacementActive
@@ -402,6 +408,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       sectionBaseMapPlacementActive,
       showSectionMarks,
       showOffsetZones,
+      showLevelPlanes,
       blankBaseMapPlacementActive,
       revolveActive,
       rectOpeningActive,
@@ -488,6 +495,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       sectionBaseMapPlacementActive,
       showSectionMarks,
       showOffsetZones,
+      showLevelPlanes,
       blankBaseMapPlacementActive,
       revolveActive,
       rectOpeningActive,

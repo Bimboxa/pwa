@@ -1,4 +1,4 @@
-import IconLevelPlane from "Features/levelPlanes/components/IconLevelPlane";
+import IconLevelPlaneAdd from "Features/levelPlanes/components/IconLevelPlaneAdd";
 import startLevelPlaneDraw from "Features/levelPlanes/utils/startLevelPlaneDraw";
 
 import { ALL_EDITORS } from "../../constants/commandEditors";
@@ -22,7 +22,7 @@ export default {
   usesSelection: false,
   tags: ["DRAWING_COMMAND"],
   label: "Dessiner un plan de niveau",
-  Icon: IconLevelPlane,
+  Icon: IconLevelPlaneAdd,
   editors: ALL_EDITORS,
   getState(ctx) {
     if (ctx.viewerKey !== "MAP") {

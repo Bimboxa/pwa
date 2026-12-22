@@ -1,8 +1,11 @@
 import LayersOutlined from "@mui/icons-material/LayersOutlined";
 
-import { setLevelPlanesDialogOpen } from "../../commandsToolbarSlice";
+import { setLevelPlanesMenuOpen } from "../../commandsToolbarSlice";
 
-// « Gestionnaire des plans de niveau »: opens the list of the level planes
+import ButtonManageLevelPlanes from "./ButtonManageLevelPlanes";
+
+// « Gestionnaire des plans de niveau »: opens, under its button
+// (ButtonManageLevelPlanes), the menu of the level planes
 // of the displayed base map (Features/levelPlanes) — name, surface /
 // sous-face, height, slope, delete — and « Caler tous les murs ». Read only
 // in a read-only scope.
@@ -12,6 +15,7 @@ export default {
   tags: ["DRAWING_COMMAND"],
   label: "Gestionnaire des plans de niveau",
   Icon: LayersOutlined,
+  Button: ButtonManageLevelPlanes,
   getState(ctx) {
     if (ctx.viewerKey !== "MAP") {
       return { enabled: false, reason: "Réservé au module Dessin" };
@@ -22,6 +26,6 @@ export default {
     return { enabled: true };
   },
   run(ctx, { dispatch }) {
-    dispatch(setLevelPlanesDialogOpen(true));
+    dispatch(setLevelPlanesMenuOpen(true));
   },
 };

@@ -25,12 +25,16 @@ import getPolygonSlope from "Features/annotations/utils/getPolygonSlope";
 export const LEVEL_PLANE_KIND_SURFACE = "SURFACE";
 export const LEVEL_PLANE_KIND_UNDERSIDE = "UNDERSIDE";
 
-// Both kinds are drawn in the secondary color: a SURFACE filled, an
-// UNDERSIDE hatched.
+// Both kinds are drawn hatched in the secondary color, each one leaning its
+// own way: a SURFACE « \ » (HATCHING_LEFT), an UNDERSIDE « / » (HATCHING).
 export const LEVEL_PLANE_COLOR = theme.palette.secondary.main;
 
 export const LEVEL_PLANE_KINDS = [
-  { key: LEVEL_PLANE_KIND_SURFACE, label: "Surface", fillType: "SOLID" },
+  {
+    key: LEVEL_PLANE_KIND_SURFACE,
+    label: "Surface",
+    fillType: "HATCHING_LEFT",
+  },
   { key: LEVEL_PLANE_KIND_UNDERSIDE, label: "Sous-face", fillType: "HATCHING" },
 ];
 
@@ -63,8 +67,8 @@ export function getLevelPlaneKindConfig(kind) {
   return LEVEL_PLANE_KINDS.find((k) => k.key === kind) ?? LEVEL_PLANE_KINDS[0];
 }
 
-// Style of a level plane of that kind (the plan must stay readable under a
-// filled surface: see-through).
+// Style of a level plane of that kind (the plan must stay readable under
+// the hatching: see-through).
 export function getLevelPlaneStyle(kind) {
   const { fillType } = getLevelPlaneKindConfig(kind);
   return {

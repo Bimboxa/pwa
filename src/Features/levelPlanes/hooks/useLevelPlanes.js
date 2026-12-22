@@ -9,12 +9,26 @@ import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation"
 import { isLevelPlane } from "../utils/levelPlanePredicates";
 
 // Walls fitted to the level planes: every line (POLYLINE, whatever its
-// thickness unit — px or cm), the openings left out.
-function isWall(annotation) {
-  return annotation?.type === "POLYLINE" && !isOpeningAnnotation(annotation);
+// thickness unit — px or cm) and every strip (STRIP: a line toggled to a
+// band, extruded as a wall too), the openings left out.
+const WALL_TYPES = ["POLYLINE", "STRIP"];
+
+// A thick wall (strip, or line with a width in cm) is extruded from its
+// footprint: its head rides on its foot (top = foot + height + offsetTop),
+// while the head of a thin wall (px line) is fixed — the two conventions of
+// the 3D builders, see computeWallsLevelFit.
+function isThickWall(annotation) {
+  return annotation?.type === "STRIP" || annotation?.strokeWidthUnit === "CM";
 }
 
-// Resolved (px) level planes and VISIBLE walls (lines) of a base map, in the
+function isWall(annotation) {
+  return (
+    WALL_TYPES.includes(annotation?.type) && !isOpeningAnnotation(annotation)
+  );
+}
+
+// Resolved (px) level planes and VISIBLE walls (lines, tagged
+// `topFollowsFoot`) of a base map, in the
 // selected scope. `baseMapId`: the base map of a given plane (a plane
 // selected in the 3D editor may sit on another base map than the main one);
 // the main base map by default.
@@ -38,7 +52,9 @@ export default function useLevelPlanes(baseMapId) {
           numeric: true,
         })
       ),
-      walls: rows.filter((a) => isWall(a) && !a.hidden),
+      walls: rows
+        .filter((a) => isWall(a) && !a.hidden)
+        .map((a) => ({ ...a, topFollowsFoot: isThickWall(a) })),
     };
   }, [annotations, baseMap]);
 }

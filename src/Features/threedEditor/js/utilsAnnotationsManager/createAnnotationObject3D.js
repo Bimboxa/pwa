@@ -21,6 +21,7 @@ import getStripePolygons, {
   ARC_SAMPLES,
 } from "Features/geometry/utils/getStripePolygons";
 import offsetPolygon from "Features/geometry/utils/offsetPolygon";
+import carryRingElevations from "./carryRingElevations";
 import { offsetPolyline } from "Features/geometry/utils/offsetPolylineAsPolygon";
 import buildSlopedStripMesh, {
   getStripStationZ,
@@ -605,8 +606,11 @@ function extrudeStripAsWall(
   // band (which also ignores hiddenSegmentsIdx).
   if (effectiveCloseLine && effectivePoints.length >= 3) {
     const arcPts = expandArcsInPath(effectivePoints, ARC_SAMPLES, true);
-    const centerline = offsetPolygon(arcPts, distance / 2);
-    if (!centerline || centerline.length < 3) return null;
+    const offsetRing = offsetPolygon(arcPts, distance / 2);
+    if (!offsetRing || offsetRing.length < 3) return null;
+    // per-point elevations (sloped top / base) follow the edge points onto
+    // the centerline, as on an open strip below
+    const centerline = carryRingElevations(arcPts, offsetRing, distance / 2);
     // _view3d: the main line of a strip is drawn by the STRIP case itself
     return extrudeWallPolygon(
       { ...annotation, points: centerline, closeLine: true, _view3d: null },
@@ -768,6 +772,52 @@ function extrudeStripPolygons(
   return group;
 }
 
+// A CLOSED wall with per-point elevations (sloped top / base — a wall fitted
+// under a ridge of a level plane) cannot go through the flat hollow-ring
+// extrusion of the closed walls. It is built as the OPEN wall returning to
+// its start instead: the ring is opened in the middle of its longest segment,
+// so the two ends meet flush on a straight run (coplanar end faces, not
+// built) and every corner keeps its mitre.
+function hasPointElevation(points) {
+  return points.some(
+    (p) => (p?.offsetBottom ?? 0) !== 0 || (p?.offsetTop ?? 0) !== 0
+  );
+}
+
+function openRingAtSeam(points) {
+  let ring = points;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (Math.hypot(first.x - last.x, first.y - last.y) < 1e-6) {
+    ring = ring.slice(0, -1);
+  }
+  const count = ring.length;
+  if (count < 3) return null;
+  let seamIdx = 0;
+  let longest = -1;
+  for (let i = 0; i < count; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % count];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length > longest) {
+      longest = length;
+      seamIdx = i;
+    }
+  }
+  const a = ring[seamIdx];
+  const b = ring[(seamIdx + 1) % count];
+  const seam = {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    offsetBottom: ((a.offsetBottom ?? 0) + (b.offsetBottom ?? 0)) / 2,
+    offsetTop: ((a.offsetTop ?? 0) + (b.offsetTop ?? 0)) / 2,
+  };
+  const opened = [seam];
+  for (let k = 1; k <= count; k++) opened.push(ring[(seamIdx + k) % count]);
+  opened.push({ ...seam });
+  return opened;
+}
+
 // Build the rectangular footprint of a single wall polyline (CM stroke
 // width) using the same offset algorithm as the 2D "Contour" action
 // (wallToRectRing in useWallBoundaries), then extrude it. Arcs in the
@@ -868,7 +918,14 @@ function extrudeWallPolygon(
   // so the wall renders as a closed loop instead of a U. Per-vertex offsets are
   // not propagated here: the inset/outset rings have a different vertex count
   // than the centerline, so there is no straightforward 1:1 mapping yet.
-  if (annotation.closeLine && filtered.length >= 3) {
+  const isClosedRing = annotation.closeLine && filtered.length >= 3;
+  // sloped closed wall: opened at a seam, built by the open path below
+  const seamedPts =
+    isClosedRing && hasPointElevation(filtered)
+      ? openRingAtSeam(filtered)
+      : null;
+
+  if (isClosedRing && !seamedPts) {
     const rings = wallToHollowRings(filtered, effHalfWidth);
     if (!rings) return null;
     const outerLocal = pointsToLocal(rings.outer, baseMap);
@@ -897,9 +954,10 @@ function extrudeWallPolygon(
   // Open polyline: trim the two end caps inward as well so the contraction is
   // uniform on all sides. Length is preserved (and per-vertex offsets copied),
   // so the srcIdx → offsetBottom/offsetTop mapping below still holds.
-  const wallPts = applyShrink
-    ? shrinkPolylineEnds(filtered, shrinkPx)
-    : filtered;
+  // (the two ends of a seamed ring meet: never trimmed)
+  const wallPts =
+    seamedPts ??
+    (applyShrink ? shrinkPolylineEnds(filtered, shrinkPx) : filtered);
 
   const ring = wallToRectRing(wallPts, effHalfWidth);
   if (!ring || ring.length < 4) return null;
@@ -940,7 +998,7 @@ function extrudeWallPolygon(
       : null;
   return withAxisLines(
     filtered,
-    false,
+    Boolean(seamedPts),
     extrudeClosedShape(
       local,
       effHeight,
@@ -955,9 +1013,12 @@ function extrudeWallPolygon(
         prismSides: true,
         // « U inversé »: the two end faces of the footprint (ring segments
         // left[n-1] → right[n-1] and right[0] → left[0]) are not built.
+        // Same two end faces on a seamed ring: they face each other.
         ...(invertedU
           ? { openBottom: true, hiddenSegmentsIdx: [n - 1, 2 * n - 1] }
-          : {}),
+          : seamedPts
+            ? { hiddenSegmentsIdx: [n - 1, 2 * n - 1] }
+            : {}),
         view3d: solidView3d,
         resolution: options?.resolution,
       }
