@@ -16,6 +16,8 @@ import { getScene3dDisplay3d } from "Features/scene3d/constants/scene3dConstants
 import getVectorImportDisplay from "Features/vectorImport/utils/getVectorImportDisplay";
 import { getBaseMapVectorImport } from "Features/vectorImport/utils/vectorImportSource";
 import getHiddenVectorLayerNames from "Features/vectorImport/utils/getHiddenVectorLayerNames";
+import { isVectorsModeNone } from "Features/vectorImport/utils/isBaseMapVectorsHidden";
+import copyBaseMapVectorsToClipboardService from "Features/vectorImport/services/copyBaseMapVectorsToClipboardService";
 import activateBaseMapVersion from "../utils/activateBaseMapVersion";
 
 // Toggles of the COMPONENTS a base map may carry besides its image: its 3D
@@ -33,6 +35,8 @@ export default function useBaseMapComponentToggles() {
 
   const scansHiddenGloballyS =
     "3D masquée par le sélecteur Scan 3D de la barre du bas";
+  const vectorsHiddenGloballyS =
+    "Vecteurs masqués par le sélecteur Vecteurs de la barre du bas";
 
   // data
 
@@ -57,6 +61,10 @@ export default function useBaseMapComponentToggles() {
     (s) =>
       s.viewers.baseMapsScanMode === "NONE" && !s.viewers.baseMapsZMapVisible
   );
+
+  // Bottom bar « Vecteurs » selector on « Aucun »: every vector is hidden
+  // whatever the buttons, which are then frozen (off, not editable).
+  const vectorsHiddenGlobally = useSelector(isVectorsModeNone);
 
   // helpers
 
@@ -103,7 +111,7 @@ export default function useBaseMapComponentToggles() {
     // legacy import that lost one of its two versions: nothing to flip
     if (vectorImport.listingId) return null;
     // Layers of the source file (no application layer): shown / hidden
-    // from the menu next to the button.
+    // from the menu next to the button (MenuBaseMapVectorLayers).
     const hiddenNames = getHiddenVectorLayerNames(
       map,
       hiddenVectorLayerNamesById
@@ -116,8 +124,28 @@ export default function useBaseMapComponentToggles() {
       on: !hiddenNames.includes(layer.name),
     }));
     return {
-      on: !hiddenVectorsBaseMapIds.includes(map.id),
-      onToggle: () => dispatch(toggleBaseMapVectorsHidden(map.id)),
+      ...(vectorsHiddenGlobally
+        ? {
+            on: false,
+            disabled: true,
+            disabledTooltip: vectorsHiddenGloballyS,
+            onToggle: null,
+          }
+        : {
+            on: !hiddenVectorsBaseMapIds.includes(map.id),
+            onToggle: () => dispatch(toggleBaseMapVectorsHidden(map.id)),
+          }),
+      // « Modifier les vecteurs… »: base maps made of a PDF page, whose
+      // kept vectors come from filters (Features/pdfVectors)
+      edit: map.pdf ? { baseMapId: map.id } : null,
+      // debug: the vectors of the checked layers, as text, to the clipboard
+      onCopyDebug: vectorImport.vectors?.fileName
+        ? () =>
+            copyBaseMapVectorsToClipboardService({
+              baseMap: map,
+              hiddenLayerNames: hiddenNames,
+            })
+        : null,
       layers,
       onToggleLayer: (name) =>
         setHiddenNames(

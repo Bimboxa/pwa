@@ -12,6 +12,10 @@ import {
 } from "Features/baseMaps/constants/baseMapsImageMode";
 import { isBaseMapsScanMode } from "Features/baseMaps/constants/baseMapsScanMode";
 import {
+  BASE_MAPS_VECTOR_MODE,
+  isBaseMapsVectorMode,
+} from "Features/baseMaps/constants/baseMapsVectorMode";
+import {
   DEFAULT_SOLO_DIM_STYLE,
   isSoloDimStyle,
 } from "Features/annotations/constants/soloDimStyle";
@@ -62,6 +66,10 @@ const viewersInitialState = {
   // null = never chosen in this scope: no point cloud is decoded and the
   // « Scène 3D » meshes keep showing.
   baseMapsScanMode: null,
+  // Vectors carried by base maps (hidden / translucent / as imported), 2D
+  // and 3D. Same per-scope lifecycle as baseMapsImageMode (bottom bar
+  // « Vecteurs », SelectorBaseMapsVectorMode).
+  baseMapsVectorMode: BASE_MAPS_VECTOR_MODE.NORMAL,
   // Look of the annotations left out of a solo (hidden / light grey
   // wireframe / translucent), same in the 2D editors and the 3D scene. Same
   // per-scope lifecycle as baseMapsImageMode (bottom bar ButtonSoloDimStyle).
@@ -162,6 +170,11 @@ export const viewersSlice = createSlice({
         ? action.payload
         : null;
     },
+    setBaseMapsVectorMode: (state, action) => {
+      state.baseMapsVectorMode = isBaseMapsVectorMode(action.payload)
+        ? action.payload
+        : BASE_MAPS_VECTOR_MODE.NORMAL;
+    },
     setSoloDimStyle: (state, action) => {
       state.soloDimStyle = isSoloDimStyle(action.payload)
         ? action.payload
@@ -202,6 +215,8 @@ export const viewersSlice = createSlice({
       state.baseMapsImageMode =
         visibility?.baseMapsImageMode ?? BASE_MAPS_IMAGE_MODE.FULL;
       state.baseMapsScanMode = visibility?.baseMapsScanMode ?? null;
+      state.baseMapsVectorMode =
+        visibility?.baseMapsVectorMode ?? BASE_MAPS_VECTOR_MODE.NORMAL;
       state.soloDimStyle = visibility?.soloDimStyle ?? DEFAULT_SOLO_DIM_STYLE;
       state.legendListingId = visibility?.legendListingId ?? null;
       state.otherBaseMapsGreyed = visibility?.otherBaseMapsGreyed ?? true;
@@ -233,6 +248,7 @@ export const {
   setAnnotationsBaseMapIdsIn2d,
   setBaseMapsImageMode,
   setBaseMapsScanMode,
+  setBaseMapsVectorMode,
   setSoloDimStyle,
   setLegendListingId,
   setOtherBaseMapsGreyed,

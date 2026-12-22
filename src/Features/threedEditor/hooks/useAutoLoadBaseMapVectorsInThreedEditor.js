@@ -6,13 +6,18 @@ import { loadVectorPack } from "Features/vectorImport/services/vectorPackStore";
 import getHiddenVectorLayerNames from "Features/vectorImport/utils/getHiddenVectorLayerNames";
 import { getHiddenLayerIndexes } from "Features/vectorImport/utils/vectorPack";
 import { getBaseMapVectorPackFileName } from "Features/vectorImport/utils/vectorImportSource";
+import {
+  BASE_MAPS_VECTOR_MODE,
+  getBaseMapsVectorModeOpacity,
+} from "Features/baseMaps/constants/baseMapsVectorMode";
 
 import attachVectorPackToBaseMapGroup from "../js/utilsImagesManager/attachVectorPackToBaseMapGroup";
 
 // Vectors imported with the base maps (DXF / SVG…): attaches the vector pack
 // of every base map loaded in the 3D scene to its group, as merged
 // geometries (attachVectorPackToBaseMapGroup), and keeps them in step with
-// the vectors button and the layers menu of the base maps list.
+// the vectors button and the layers menu of the base maps list, and with
+// the bottom bar « Vecteurs » mode (hidden / translucent / as imported).
 //
 // Runs after each annotations load (`annotationsLoadTick`): the base map
 // groups are guaranteed to exist then, and a group rebuilt meanwhile gets
@@ -32,6 +37,7 @@ export default function useAutoLoadBaseMapVectorsInThreedEditor({
   const hiddenNamesById = useSelector(
     (s) => s.baseMaps.hiddenVectorLayerNamesById
   );
+  const vectorMode = useSelector((s) => s.viewers.baseMapsVectorMode);
 
   // effects
 
@@ -44,7 +50,9 @@ export default function useAutoLoadBaseMapVectorsInThreedEditor({
     Object.values(imagesManager.baseMapsMap ?? {}).forEach((baseMap) => {
       const fileName = getBaseMapVectorPackFileName(baseMap);
       if (!fileName) return;
-      const visible = !hiddenVectorsBaseMapIds?.includes(baseMap.id);
+      const visible =
+        vectorMode !== BASE_MAPS_VECTOR_MODE.NONE &&
+        !hiddenVectorsBaseMapIds?.includes(baseMap.id);
       // a hidden pack is not even read
       (visible ? loadVectorPack(fileName) : Promise.resolve(null)).then(
         (pack) => {
@@ -55,6 +63,7 @@ export default function useAutoLoadBaseMapVectorsInThreedEditor({
             baseMap: imagesManager.baseMapsMap[baseMap.id] ?? baseMap,
             pack,
             visible,
+            opacity: getBaseMapsVectorModeOpacity(vectorMode),
             hiddenLayers: pack
               ? getHiddenLayerIndexes(
                   pack,
@@ -75,5 +84,6 @@ export default function useAutoLoadBaseMapVectorsInThreedEditor({
     annotationsLoadTick,
     hiddenVectorsBaseMapIds,
     hiddenNamesById,
+    vectorMode,
   ]);
 }

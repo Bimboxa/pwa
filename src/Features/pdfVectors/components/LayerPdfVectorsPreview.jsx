@@ -7,7 +7,8 @@ import { Box } from "@mui/material";
 //
 // kept: [{ path, stroke, fill }] (filterPdfVectorPaths), in page points;
 // pageSize: size of the page in points; width / height: displayed size (css
-// px) of the page image.
+// px) of the page image — or, with `bboxInRatio` ({ x1, y1, x2, y2 } in ratio
+// of the page), of that crop of the page: only the crop is drawn.
 
 const PREVIEW_COLOR = "#e6007e";
 const FILL_OPACITY = 0.3;
@@ -24,6 +25,7 @@ export default function LayerPdfVectorsPreview({
   pageSize,
   width,
   height,
+  bboxInRatio = null,
 }) {
   // state
 
@@ -43,7 +45,14 @@ export default function LayerPdfVectorsPreview({
       const context = canvas.getContext("2d");
       context.clearRect(0, 0, canvas.width, canvas.height);
       if (!kept?.length) return;
-      const scale = canvas.width / pageSize.width;
+      const cropRatio = bboxInRatio ? bboxInRatio.x2 - bboxInRatio.x1 : 1;
+      const scale = canvas.width / (pageSize.width * cropRatio);
+      context.save();
+      if (bboxInRatio)
+        context.translate(
+          -bboxInRatio.x1 * pageSize.width * scale,
+          -bboxInRatio.y1 * pageSize.height * scale
+        );
       const strokes = new Path2D();
       const fills = new Path2D();
       for (const { path, stroke, fill } of kept) {
@@ -61,9 +70,10 @@ export default function LayerPdfVectorsPreview({
       context.lineWidth = ratio;
       context.lineJoin = "round";
       context.stroke(strokes);
+      context.restore();
     });
     return () => cancelAnimationFrame(frameId);
-  }, [kept, pageSize, width, height]);
+  }, [kept, pageSize, width, height, bboxInRatio]);
 
   // render
 

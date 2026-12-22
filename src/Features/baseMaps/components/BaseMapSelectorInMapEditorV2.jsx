@@ -25,6 +25,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import MapIcon from "@mui/icons-material/Map";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
@@ -44,6 +45,7 @@ import useAnnotationsCountByBaseMapId from "Features/annotations/hooks/useAnnota
 import useMainBaseMapVisibilityToggles from "../hooks/useMainBaseMapVisibilityToggles";
 import useBaseMapComponentToggles from "../hooks/useBaseMapComponentToggles";
 import useBlocksBaseMaps from "Features/blocks/hooks/useBlocksBaseMaps";
+import MenuBaseMapVectorLayers from "./MenuBaseMapVectorLayers";
 
 // Mirrors the main row of the base maps list (SectionBaseMapsList) for the
 // main baseMap: a layers "eye" toggling the image visibility in the DISPLAYED
@@ -51,7 +53,9 @@ import useBlocksBaseMaps from "Features/blocks/hooks/useBlocksBaseMaps";
 // annotations count toggling their visibility (same shared state as the list).
 // When the main baseMap carries other components — imported vectors, a
 // clipping plane, a 3D model — their toggles follow the eye, with the icons
-// and the state of the list row (useBaseMapComponentToggles).
+// and the state of the list row (useBaseMapComponentToggles). The vectors
+// chip holds a small dropdown arrow opening the menu of the layers of the
+// source file (MenuBaseMapVectorLayers, same menu as the list row).
 // Editing a baseMap is done from the BaseMaps module, not from this popover.
 export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }) {
     // strings
@@ -62,6 +66,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
     const showAnnotationsS = "Afficher les annotations";
     const hideVectorS = "Masquer les données vectorielles du fond de plan";
     const showVectorS = "Afficher les données vectorielles du fond de plan";
+    const vectorLayersS = "Calques et options des vecteurs";
     const clipOnS = "Désactiver la coupe par ce fond de plan";
     const clipOffS =
         "Activer la coupe par ce fond de plan (masque les annotations et le nuage de points hors de sa tranche)";
@@ -101,6 +106,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
 
     const [anchorEl, setAnchorEl] = useState(null);
     const [editingMapId, setEditingMapId] = useState(null);
+    const [vectorMenuAnchorEl, setVectorMenuAnchorEl] = useState(null);
     const [tempName, setTempName] = useState("");
 
     const open = Boolean(anchorEl);
@@ -162,8 +168,14 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
         vectorButton && {
             ...vectorButton,
             key: "vector",
-            title: vectorButton.on ? hideVectorS : showVectorS,
+            title: vectorButton.disabled
+                ? (vectorButton.disabledTooltip ?? showVectorS)
+                : vectorButton.on
+                    ? hideVectorS
+                    : showVectorS,
             icon: <PolylineIcon sx={{ fontSize: 14 }} />,
+            // pack-based vectors: dropdown arrow inside the chip
+            hasMenu: Boolean(vectorButton.layers),
         },
         clipButton && {
             ...clipButton,
@@ -196,6 +208,11 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
     const handleToggleChip = (e, chip) => {
         e.stopPropagation();
         if (!chip.disabled) chip.onToggle?.();
+    };
+    const handleOpenVectorMenu = (e) => {
+        e.stopPropagation();
+        // anchored on the chip, not on the small arrow
+        setVectorMenuAnchorEl(e.currentTarget.parentElement);
     };
     const handleToggleAnnotations = (e) => {
         e.stopPropagation();
@@ -268,6 +285,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                         minWidth: 24,
                                         height: 24,
                                         px: chip.label ? 0.75 : 0,
+                                        ...(chip.hasMenu && { pl: 0.5, pr: 0 }),
                                         mr: index === componentChips.length - 1 ? 1 : 0.5,
                                         flexShrink: 0,
                                         borderRadius: "12px",
@@ -288,6 +306,28 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                         >
                                             {chip.label}
                                         </Typography>
+                                    )}
+                                    {chip.hasMenu && (
+                                        <Tooltip title={vectorLayersS}>
+                                            <Box
+                                                component="span"
+                                                role="button"
+                                                aria-label={vectorLayersS}
+                                                onClick={handleOpenVectorMenu}
+                                                // the arrow has its own tooltip
+                                                onMouseOver={(e) => e.stopPropagation()}
+                                                sx={{
+                                                    display: "inline-flex",
+                                                    alignItems: "center",
+                                                    height: 22,
+                                                    borderRadius: "0 11px 11px 0",
+                                                    cursor: "pointer",
+                                                    "&:hover": { bgcolor: "rgba(255,255,255,0.25)" },
+                                                }}
+                                            >
+                                                <ArrowDropDownIcon sx={{ fontSize: 16 }} />
+                                            </Box>
+                                        </Tooltip>
                                     )}
                                 </Box>
                             </Tooltip>
@@ -540,6 +580,16 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                     </ListItemButton>
                 </Box>
             </Popover>
+            {/* app theme: the menu and its dialog are not part of the dark pill */}
+            {vectorButton?.layers && (
+                <ThemeProvider theme={appTheme}>
+                    <MenuBaseMapVectorLayers
+                        anchorEl={vectorMenuAnchorEl}
+                        onClose={() => setVectorMenuAnchorEl(null)}
+                        vectorButton={vectorButton}
+                    />
+                </ThemeProvider>
+            )}
         </ThemeProvider>
     );
 }
