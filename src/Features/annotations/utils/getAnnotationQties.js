@@ -631,6 +631,10 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
     // An offset zone is a mask of the base map image: no quantities.
     if (annotation.isOffsetZone) return { enabled: false };
 
+    // A level plane (Features/levelPlanes) is a height reference for the
+    // walls, not a part of the work: no quantities.
+    if (annotation.isLevelPlane) return { enabled: false };
+
     // DETAIL is a callout bubble: counted (1 u), no length/surface.
     if (annotation.type === "DETAIL")
       return { enabled: true, length: 0, surface: 0 };

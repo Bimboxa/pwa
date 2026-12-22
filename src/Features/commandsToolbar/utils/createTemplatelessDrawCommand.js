@@ -115,6 +115,7 @@ export default function createTemplatelessDrawCommand(
         const active =
           ctx.isTemplatelessDraft &&
           !ctx.isPencilDraft &&
+          !ctx.isLevelPlaneDraft &&
           ctx.templatelessDrawingShape === shapeKey;
         return active
           ? { enabled: true, active: true }

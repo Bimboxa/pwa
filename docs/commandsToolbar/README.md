@@ -125,6 +125,27 @@ and stored as `createAnnotationTemplateDialogSource: "HOTKEY"`) it opens on
 into « Créer le groupe », which adds the empty group to the listing. Not a
 `DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
 
+« Dessiner un plan de niveau » (`DRAW_LEVEL_PLANE`, Dessin module, 2D) and
+« Gestionnaire des plans de niveau » (`MANAGE_LEVEL_PLANES`) form the
+« Plans de niveau » section, right after the walls (`Features/levelPlanes`).
+A level plane is a templateless POLYGON flagged `isLevelPlane` (scope-level,
+own eye sentinel `LEVEL_PLANES_TEMPLATE_ID`, out of the « Sans gabarit » rows,
+no quantities, never auto-merged): a height reference carrying
+`levelPlaneKind` (`SURFACE` / `UNDERSIDE` — « sous-face »), its height
+(`offsetZ`, meters) and, when sloped, the usual guide lines (« Ajouter une
+pente »). The draw command arms the regular surface tools with its own
+session key (`DRAW:LEVEL_PLANE`, twin of the pencil); the commit names the
+plane « PN-01 », « PN-02 »… A selected plane gets its own edit toolbar
+(`ToolbarEditLevelPlane`) and properties (`SectionLevelPlaneProperties`):
+name, kind, height, « Caler les murs ». The manager dialog (opened through
+`commandsToolbar.levelPlanesDialogOpen`) lists the planes of the displayed
+base map and offers « Caler tous les murs ». The fit
+(`computeWallsLevelFit`, one undo step, no lasting link) writes the
+per-vertex `offsetBottom` / `offsetTop` of the VISIBLE walls (POLYLINE with a
+height) whose vertices lie in a plane: a SURFACE sets the foot (the head
+follows when no UNDERSIDE covers the vertex — the wall keeps its height), an
+UNDERSIDE sets the head.
+
 « Dessiner un trait de coupe » (`DRAW_SECTION_LINE`) arms the two-click draw
 of a section mark (`BASE_MAP_LINK`): a template-less helper of the scope,
 labelled « A-A », « B-B »…, drawn in the Fonds de plan and Dessin modules

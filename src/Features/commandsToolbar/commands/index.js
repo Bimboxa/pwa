@@ -113,6 +113,8 @@ import locateSectionLineCommand from "./locateSectionLine/locateSectionLineComma
 import toggleSectionLinesCommand from "./toggleSectionLines/toggleSectionLinesCommand";
 import drawOffsetZoneCommand from "./drawOffsetZone/drawOffsetZoneCommand";
 import toggleOffsetZonesCommand from "./toggleOffsetZones/toggleOffsetZonesCommand";
+import drawLevelPlaneCommand from "./drawLevelPlane/drawLevelPlaneCommand";
+import manageLevelPlanesCommand from "./manageLevelPlanes/manageLevelPlanesCommand";
 import createSectionBaseMapCommand from "./createSectionBaseMap/createSectionBaseMapCommand";
 import cutLinesPromptIaCommand from "./cutLinesPromptIa/cutLinesPromptIaCommand";
 import autoDetectionCommand from "./autoDetection/autoDetectionCommand";
@@ -274,6 +276,8 @@ export const COMMANDS = [
   toggleSectionLinesCommand,
   drawOffsetZoneCommand,
   toggleOffsetZonesCommand,
+  drawLevelPlaneCommand,
+  manageLevelPlanesCommand,
   createSectionBaseMapCommand,
   // mailles (3D, Maillage module)
   addMeshCommand,

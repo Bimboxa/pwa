@@ -65,6 +65,11 @@ import { FREE_TEXT_DEFAULT_TEXT_COLOR } from "Features/annotations/constants/fre
 import getAnnotationColor from "Features/annotations/utils/getAnnotationColor";
 import buildToolDraft from "Features/mapEditor/utils/buildToolDraft";
 import { isOffsetZoneDraft } from "Features/offsetZones/utils/offsetZonePredicates";
+import IconLevelPlane from "Features/levelPlanes/components/IconLevelPlane";
+import {
+  LEVEL_PLANE_LABEL,
+  isLevelPlaneDraft,
+} from "Features/levelPlanes/utils/levelPlanePredicates";
 import { getOffsetZoneDrawingTools } from "Features/offsetZones/utils/startOffsetZoneTools";
 import { selectIsTemplateCoteDrawActive } from "Features/threedDrawing/utils/templateCoteDrawSelectors";
 
@@ -162,9 +167,15 @@ export default function ToolbarDrawingDraft() {
     !drawnTemplate && isTemplatelessAnnotation(newAnnotation)
       ? isPencil
         ? { key: "PENCIL", label: PENCIL_LABEL, icon: <Create /> }
-        : TEMPLATELESS_DRAWING_SHAPES.find(
-            (shape) => shape.key === drawingShape
-          )
+        : isLevelPlaneDraft(newAnnotation)
+          ? {
+              key: "LEVEL_PLANE",
+              label: LEVEL_PLANE_LABEL,
+              icon: <IconLevelPlane />,
+            }
+          : TEMPLATELESS_DRAWING_SHAPES.find(
+              (shape) => shape.key === drawingShape
+            )
       : null;
 
   // helpers
@@ -562,7 +573,11 @@ export default function ToolbarDrawingDraft() {
             {templatelessShapes.map((shape) => (
               <MenuItem
                 key={shape.key}
-                selected={!isPencil && shape.key === drawingShape}
+                selected={
+                  !isPencil &&
+                  !isLevelPlaneDraft(newAnnotation) &&
+                  shape.key === drawingShape
+                }
                 onClick={() => handleShapeChange(shape)}
                 sx={{ gap: 1, py: 0.75 }}
               >

@@ -98,6 +98,14 @@ const OFFSET_ZONES_SECTION = {
   entries: ["DRAW_OFFSET_ZONE", "TOGGLE_OFFSET_ZONES"],
 };
 
+// Level planes ("plans de niveau", Features/levelPlanes): height references
+// (surface / sous-face, possibly sloped) the walls are fitted to.
+const LEVEL_PLANES_SECTION = {
+  key: "LEVEL_PLANES",
+  label: "Plans de niveau",
+  entries: ["DRAW_LEVEL_PLANE", "MANAGE_LEVEL_PLANES"],
+};
+
 // « Nouveau gabarit » — head of the toolbar, glued to the templates popper
 // toggle (no divider in between, see CommandsToolbar)
 export const CREATE_ANNOTATION_TEMPLATE_KEY = "CREATE_ANNOTATION_TEMPLATE";
@@ -187,6 +195,8 @@ const DEFAULT_SECTIONS = [
       },
     ],
   },
+  // level planes, right after the walls they are fitted to
+  LEVEL_PLANES_SECTION,
   // lines added inside the selected surface: iso height / inner lines in one
   // group, the guide line with the two slope actions (which write a guide
   // line) in another, the layout line alone

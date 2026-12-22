@@ -58,6 +58,7 @@ import AnnotationMeasurements from "./AnnotationMeasurements";
 import ToolbarEditRevolutionAxis from "./ToolbarEditRevolutionAxis";
 import ToolbarEditBaseMapLink from "./ToolbarEditBaseMapLink";
 import ToolbarEditOffsetZone from "Features/offsetZones/components/ToolbarEditOffsetZone";
+import ToolbarEditLevelPlane from "Features/levelPlanes/components/ToolbarEditLevelPlane";
 import ToolbarEditRevolutionAxisPlacement from "./ToolbarEditRevolutionAxisPlacement";
 import ToolbarAnnotationActions from "./ToolbarAnnotationActions";
 import ButtonAnnotationBaseMap from "./ButtonAnnotationBaseMap";
@@ -393,6 +394,11 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   // map — its own toolbar (name + shift).
   if (selectedAnnotation?.isOffsetZone) {
     return <ToolbarEditOffsetZone onDragStart={onDragStart} />;
+  }
+  // Level plane (Features/levelPlanes): a templateless height reference —
+  // its own toolbar (name, surface / sous-face, height, fit of the walls).
+  if (selectedAnnotation?.isLevelPlane) {
+    return <ToolbarEditLevelPlane onDragStart={onDragStart} />;
   }
   // Instance of a block (Features/blocks): it draws its block and carries no
   // geometry / template of its own — dedicated toolbar.

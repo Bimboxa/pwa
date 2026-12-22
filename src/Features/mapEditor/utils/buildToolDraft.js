@@ -23,7 +23,12 @@ export default function buildToolDraft(newAnnotation, tool, openingDefaults) {
   const base = { ...newAnnotation, type: tool.annotationType };
   // Tool groups (openings / splits) reuse the previous draft: it must not
   // keep the templateless flag of a previous "Dessin" draw.
-  if (getDrawingToolTypeByKey(tool.key)) delete base.isTemplateless;
+  if (getDrawingToolTypeByKey(tool.key)) {
+    delete base.isTemplateless;
+    // …nor the flags of a level plane draft (Features/levelPlanes).
+    delete base.isLevelPlane;
+    delete base.levelPlaneKind;
+  }
   if (tool.isOpening) {
     base.isOpening = true;
     base.strokeColor = OPENING_COLOR;

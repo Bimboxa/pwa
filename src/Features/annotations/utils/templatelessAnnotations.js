@@ -36,6 +36,15 @@ export function isBlockInstanceAnnotation(annotation) {
   return annotation?.type === "BLOCK_INSTANCE";
 }
 
+// Level planes (Features/levelPlanes, POLYGON flagged `isLevelPlane`) are
+// template-less scope-level rows too: they get their own eye sentinel (the
+// eye of the level planes manager) and stay out of the « Sans gabarit » rows.
+export const LEVEL_PLANES_TEMPLATE_ID = "__LEVEL_PLANES__";
+
+export function isLevelPlaneAnnotation(annotation) {
+  return Boolean(annotation?.isLevelPlane);
+}
+
 export const TEMPLATELESS_LABEL = "Sans gabarit";
 
 export const DEFAULT_TEMPLATELESS_DRAWING_SHAPE = "POLYLINE";
@@ -63,6 +72,7 @@ export function getAnnotationTemplateKey(annotation) {
   if (annotation?.annotationTemplateId) return annotation.annotationTemplateId;
   if (isCutLineAnnotation(annotation)) return CUT_LINES_TEMPLATE_ID;
   if (isBlockInstanceAnnotation(annotation)) return BLOCK_INSTANCES_TEMPLATE_ID;
+  if (isLevelPlaneAnnotation(annotation)) return LEVEL_PLANES_TEMPLATE_ID;
   return isTemplatelessAnnotation(annotation)
     ? getTemplatelessTemplateKey(annotation.listingId)
     : undefined;
@@ -74,6 +84,7 @@ export function isTemplatelessAnnotationInScope(annotation, scopeId) {
   return (
     isTemplatelessAnnotation(annotation) &&
     !isBlockInstanceAnnotation(annotation) &&
+    !isLevelPlaneAnnotation(annotation) &&
     !annotation.listingId &&
     Boolean(scopeId) &&
     annotation.scopeId === scopeId
@@ -130,6 +141,10 @@ export function getDraftSessionKey(draft) {
   // « Crayon » draft (Features/pencil — key inlined, this file is
   // import-free): its own last tool and style, apart from the line ones.
   if (isTemplatelessAnnotation(draft) && draft.isPencil) return "DRAW:PENCIL";
+  // Level plane draft (Features/levelPlanes — key inlined too): its own last
+  // tool and props, apart from the surface ones.
+  if (isTemplatelessAnnotation(draft) && draft.isLevelPlane)
+    return "DRAW:LEVEL_PLANE";
   if (isTemplatelessAnnotation(draft) && draft.drawingShape)
     return getTemplatelessDraftKey(draft.drawingShape);
   return null;
