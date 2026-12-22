@@ -1,6 +1,7 @@
 import { Adjust } from "@mui/icons-material";
 
 import ButtonRevolutionAxis from "./ButtonRevolutionAxis";
+import toggleStripTypeCommand from "../toggleStripType/toggleStripTypeCommand";
 import {
   isRevolutionAxisDrawDrawingMode,
   startDrawRevolutionAxis,
@@ -30,8 +31,10 @@ export default {
   hotkey: {
     key: "a",
     plainOnly: true,
-    // Smart detect owns "a" (pattern detection).
-    yieldWhen: (state, ctx) => ctx.smartDetectEnabled,
+    // Smart detect owns "a" (pattern detection); a selected line / band
+    // gives the letter to « Basculer ligne ↔ bande » (TOGGLE_STRIP_TYPE).
+    yieldWhen: (state, ctx) =>
+      ctx.smartDetectEnabled || toggleStripTypeCommand.getState(ctx).enabled,
   },
   Button: ButtonRevolutionAxis,
   getState(ctx) {

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch, useSelector, useStore } from "react-redux";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 
 import { Box, Divider, Paper } from "@mui/material";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
@@ -30,11 +30,11 @@ import getToolbarLayout, {
   SMALL_SCREEN_LAYOUT,
 } from "../constants/toolbarLayout";
 import useCommandsContext from "../hooks/useCommandsContext";
+import useCommandsDeps from "../hooks/useCommandsDeps";
 import useCommandsHotkeys from "../hooks/useCommandsHotkeys";
 import useToolbarDockDrag from "../hooks/useToolbarDockDrag";
 import isCommandShown from "../utils/isCommandShown";
 import toSlotItem from "../utils/toSlotItem";
-import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import {
   clearCommandsRuntime,
   setCommandsRuntime,
@@ -75,7 +75,6 @@ export default function CommandsToolbar({
   smallScreen = false,
 }) {
   const dispatch = useDispatch();
-  const store = useStore();
 
   // data
 
@@ -93,10 +92,7 @@ export default function CommandsToolbar({
 
   // helpers
 
-  const deps = useMemo(
-    () => ({ dispatch, store, getThreedEditor: getActiveThreedEditor }),
-    [dispatch, store]
-  );
+  const deps = useCommandsDeps();
 
   // ctx / deps published for the commands fired from outside the toolbar
   // (« Commande » block of an info — services/commandsRuntimeRegistry).

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useDispatch, useSelector, useStore } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 import {
   selectShortcutCommandKeys,
@@ -33,8 +33,8 @@ import {
 } from "../constants/phoneDock";
 import { DRAWING_COMMAND, hasCommandTag } from "../constants/commandTags";
 import useCommandsContext from "../hooks/useCommandsContext";
+import useCommandsDeps from "../hooks/useCommandsDeps";
 import toSlotItem from "../utils/toSlotItem";
-import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
 import {
   clearCommandsRuntime,
   setCommandsRuntime,
@@ -112,7 +112,6 @@ function DockButton({ label, icon, active, disabled, onClick, buttonRef }) {
 // ---------------------------------------------------------------------------
 export default function CommandsToolbarPhone() {
   const dispatch = useDispatch();
-  const store = useStore();
 
   // strings
 
@@ -135,10 +134,7 @@ export default function CommandsToolbarPhone() {
 
   // helpers
 
-  const deps = useMemo(
-    () => ({ dispatch, store, getThreedEditor: getActiveThreedEditor }),
-    [dispatch, store]
-  );
+  const deps = useCommandsDeps();
 
   const [runtimeOwner] = useState(() => ({}));
   useEffect(() => {
