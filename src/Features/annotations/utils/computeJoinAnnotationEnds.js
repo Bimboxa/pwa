@@ -26,7 +26,8 @@
 // circle — the arc is prolonged, never bent.
 //
 // With `mergeIfPossible`, a pair of ends whose walls share the same template
-// (hence the same type) and the same width is MERGED instead: the two walls
+// (or have no template at all and the same colour), the same type and the
+// same width is MERGED instead: the two walls
 // become one polyline with a single junction vertex at the intersection of
 // the two end segments (or, for parallel ends that are collinear within
 // JOIN_MERGE_COLLINEAR_TOL_M, at their midpoint). Such pairs are returned in
@@ -45,7 +46,7 @@
 // both ends are simply extended / shortened along their own end segment up to
 // the intersection of the two centerlines (T: the end stops on the host
 // centerline). With `mergeIfPossible`, two thin lines of the same width and
-// the same template — or both without any template — are merged.
+// the same template — or both without any template, same colour — are merged.
 //
 // The input points are never mutated. No alias imports: this module is unit
 // tested with `node --test`.
@@ -348,11 +349,12 @@ const getMergeJunction = (e1, e2, collinearTolPx) => {
   if (!a1 || !a2) return null;
   if (a1.type !== a2.type) return null;
   if (e1.thin !== e2.thin) return null;
-  // Thin lines may also merge when NEITHER has a template.
+  // Two walls WITHOUT any template (« Dessin » tool) merge too: their style
+  // lives on the annotation, so they must share the same colour.
   const t1 = a1.annotationTemplateId || null;
   const t2 = a2.annotationTemplateId || null;
   if (t1 !== t2) return null;
-  if (!t1 && !e1.thin) return null;
+  if (!t1 && (a1.strokeColor || null) !== (a2.strokeColor || null)) return null;
   if ((a1.strokeWidthUnit || null) !== (a2.strokeWidthUnit || null))
     return null;
   if (Math.abs(Number(a1.strokeWidth) - Number(a2.strokeWidth)) > 1e-6)
