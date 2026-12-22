@@ -129,3 +129,98 @@ test("an assistant batch never joins an open undo group", async () => {
     ["x"]
   );
 });
+
+test("the writes of one transaction are one undo step (real Dexie)", async () => {
+  await import("fake-indexeddb/auto");
+  const { default: Dexie } = await import("dexie");
+  const { registerUndoHooks, undo, redo, getRedoStack } = await import(
+    "./undoManager.js"
+  );
+
+  const db = new Dexie(`undo-tx-${Date.now()}`);
+  db.version(1).stores({ points: "id", annotations: "id", rels: "id" });
+  registerUndoHooks(db, ["points", "annotations"]);
+  clearUndo();
+
+  // A drawn annotation: its points and its row, one transaction.
+  await db.transaction("rw", [db.points, db.annotations], async () => {
+    await db.points.bulkAdd([{ id: "p1" }, { id: "p2" }, { id: "p3" }]);
+    await db.annotations.add({ id: "a", points: [{ id: "p1" }] });
+  });
+  assert.equal(getUndoStack().length, 1);
+  assert.equal(getUndoStack()[0].type, "group");
+  assert.equal(getUndoStack()[0].entries.length, 4);
+
+  await undo({ db });
+  assert.equal(await db.annotations.count(), 0);
+  assert.equal(await db.points.count(), 0);
+  await redo({ db });
+  assert.equal(await db.annotations.count(), 1);
+  assert.equal(await db.points.count(), 3);
+
+  // A rolled-back transaction leaves nothing on the stack.
+  await assert.rejects(
+    db.transaction("rw", [db.points], async () => {
+      await db.points.add({ id: "p4" });
+      throw new Error("boom");
+    })
+  );
+  assert.equal(getUndoStack().length, 1);
+
+  // A transaction inside an undo group joins it, flat.
+  clearUndo();
+  await withUndoGroup(async () => {
+    await db.transaction("rw", [db.points], async () => {
+      await db.points.bulkAdd([{ id: "p5" }, { id: "p6" }]);
+    });
+    await db.points.add({ id: "p7" });
+  });
+  assert.equal(getUndoStack().length, 1);
+  assert.deepEqual(
+    getUndoStack()[0].entries.map((e) => e.key),
+    ["p5", "p6", "p7"]
+  );
+
+  // Rows of a table without undo hooks, deleted in the same step.
+  clearUndo();
+  await db.rels.add({ id: "r1", annotationId: "a" });
+  await withUndoGroup(async () => {
+    await db.annotations.update("a", { label: "x" });
+    await db.rels.delete("r1");
+    pushUndo({ type: "delete_rows", table: "rels", rows: [{ id: "r1" }] });
+  });
+  await undo({ db });
+  assert.equal(await db.rels.count(), 1);
+  assert.equal((await db.annotations.get("a")).label, undefined);
+  await redo({ db });
+  assert.equal(await db.rels.count(), 0);
+
+  // Held Ctrl+Z: overlapping undos run one after the other and never record
+  // their own writes as new steps (the redo stack survives).
+  clearUndo();
+  await db.points.add({ id: "q1" });
+  await db.points.add({ id: "q2" });
+  await db.points.add({ id: "q3" });
+  await Promise.all([undo({ db }), undo({ db }), undo({ db })]);
+  assert.equal(getUndoStack().length, 0);
+  assert.equal(getRedoStack().length, 3);
+  assert.equal(await db.points.get("q1"), undefined);
+
+  // A step that cannot be applied is rolled back whole and dropped.
+  clearUndo();
+  await db.points.add({ id: "s1" });
+  await db.transaction("rw", [db.points, db.annotations], async () => {
+    await db.points.add({ id: "s2" });
+    await db.annotations.update("a", { label: "y" });
+  });
+  const failing = () => {
+    throw new Error("guard");
+  };
+  db.annotations.hook("updating", failing);
+  await assert.rejects(undo({ db }));
+  db.annotations.hook("updating").unsubscribe(failing);
+  assert.ok(await db.points.get("s2"));
+  assert.equal(getUndoStack().length, 1);
+  await undo({ db });
+  assert.equal(await db.points.get("s1"), undefined);
+});

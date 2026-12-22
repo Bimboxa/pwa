@@ -606,7 +606,7 @@ export default function useMoveAnnotationPointerHandlers({ annotations }) {
 
     // Capture phase: the copy buffer keys must reach the tool before the
     // window-scoped shortcuts of the other features — in particular
-    // Backspace, which otherwise opens the delete dialog of the selection
+    // Backspace, which otherwise deletes the selection
     // (useDeleteAnnotationOnKeyboardInThreedEditor).
     function onKeyDown(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;

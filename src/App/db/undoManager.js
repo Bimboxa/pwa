@@ -23,41 +23,96 @@ const MAX_UNDO = 50;
 
 let undoStack = [];
 let redoStack = [];
-let _skipUndo = false;
+// Depth of the open withoutUndo calls (a counter, not a flag: two overlapping
+// calls must not re-enable the recording when the first one ends).
+let _skipDepth = 0;
 // Entries collected by withUndoGroup (null: no group open).
 let _group = null;
+// Entries recorded by a Dexie transaction still running, keyed by its root
+// transaction: flushed as ONE undo step when it completes, dropped when it
+// aborts (a rolled-back write must never reach the stack).
+const _txEntries = new WeakMap();
 
-export { UNDO_TABLES, _skipUndo };
+export { UNDO_TABLES };
 
 export function withoutUndo(fn) {
-  _skipUndo = true;
-  return Promise.resolve(fn()).finally(() => {
-    _skipUndo = false;
-  });
+  _skipDepth += 1;
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      _skipDepth -= 1;
+    });
 }
 
 // Runs `fn` as ONE undo step: the writes it makes are undone / redone
 // together (a nested group joins the outer one).
 export async function withUndoGroup(fn) {
-  if (_group) return await fn();
-  _group = [];
+  const endUndoGroup = beginUndoGroup();
   try {
     return await fn();
   } finally {
-    const entries = _group;
-    _group = null;
-    if (entries.length === 1) pushUndo(entries[0]);
-    else if (entries.length > 1) pushUndo({ type: "group", entries });
+    endUndoGroup();
   }
 }
 
-export function pushUndo(entry) {
-  if (_skipUndo) return;
+// Same as withUndoGroup for a long imperative stretch (early returns…):
+// returns the function closing the group — call it in a `finally`. A group
+// opened inside another one joins it (its closer does nothing).
+export function beginUndoGroup() {
+  if (_group) return () => {};
+  const entries = [];
+  _group = entries;
+  return () => {
+    if (_group !== entries) return;
+    _group = null;
+    if (entries.length === 1) commitEntry(entries[0]);
+    else if (entries.length > 1) commitEntry({ type: "group", entries });
+  };
+}
+
+function getRootTransaction(tx) {
+  let root = tx;
+  while (root?.parent) root = root.parent;
+  return root;
+}
+
+// `tx` (optional): the Dexie transaction the write belongs to. Every write of
+// one transaction is one undo step — a drawn annotation and its points are
+// undone by a single Ctrl+Z — without any withUndoGroup around it.
+export function pushUndo(entry, tx) {
+  if (_skipDepth > 0) return;
+  const root = getRootTransaction(tx);
+  if (
+    root &&
+    typeof root.on === "function" &&
+    entry?.type !== "annotation_batch"
+  ) {
+    let pending = _txEntries.get(root);
+    if (!pending) {
+      pending = [];
+      _txEntries.set(root, pending);
+      root.on("complete", () => {
+        _txEntries.delete(root);
+        if (pending.length === 1) commitEntry(pending[0]);
+        else if (pending.length > 1) {
+          commitEntry({ type: "group", entries: pending });
+        }
+      });
+    }
+    pending.push(entry);
+    return;
+  }
+  commitEntry(entry);
+}
+
+function commitEntry(entry) {
   // An assistant batch lands from its own transaction and has its own chat
   // undo (forgetAnnotationBatchUndo): never fold it into an unrelated group
   // left open by a concurrent user edit.
   if (_group && entry?.type !== "annotation_batch") {
-    _group.push(entry);
+    // Flat: a transaction step joins the group entry by entry.
+    if (entry.type === "group") _group.push(...entry.entries);
+    else _group.push(entry);
     return;
   }
   undoStack.push(entry);
@@ -109,7 +164,7 @@ export function registerUndoHooks(db, tableNames = UNDO_TABLES) {
   tableNames.forEach((tableName) => {
     db[tableName].hook("creating", function (primKey, obj, tx) {
       if (
-        _skipUndo ||
+        _skipDepth > 0 ||
         tx?.annotationBatch ||
         tx?.derivedWrite ||
         tx?.skipUndo
@@ -118,19 +173,22 @@ export function registerUndoHooks(db, tableNames = UNDO_TABLES) {
       }
       const snapshot = { ...obj };
       this.onsuccess = (key) => {
-        pushUndo({
-          table: tableName,
-          type: "create",
-          key,
-          before: null,
-          after: { ...snapshot, id: key },
-        });
+        pushUndo(
+          {
+            table: tableName,
+            type: "create",
+            key,
+            before: null,
+            after: { ...snapshot, id: key },
+          },
+          tx
+        );
       };
     });
 
     db[tableName].hook("updating", function (modifications, primKey, obj, tx) {
       if (
-        _skipUndo ||
+        _skipDepth > 0 ||
         tx?.annotationBatch ||
         tx?.derivedWrite ||
         tx?.skipUndo
@@ -145,16 +203,19 @@ export function registerUndoHooks(db, tableNames = UNDO_TABLES) {
       // value for a put over an existing row (update / modify use it).
       const mods = { ...modifications };
       this.onsuccess = (updated) => {
-        pushUndo({
-          table: tableName,
-          type: "update",
-          key: primKey,
-          before,
-          after:
-            updated && typeof updated === "object"
-              ? cloneRow(updated)
-              : applyModifications(cloneRow(obj), mods),
-        });
+        pushUndo(
+          {
+            table: tableName,
+            type: "update",
+            key: primKey,
+            before,
+            after:
+              updated && typeof updated === "object"
+                ? cloneRow(updated)
+                : applyModifications(cloneRow(obj), mods),
+          },
+          tx
+        );
       };
     });
   });
@@ -191,6 +252,28 @@ function getRestoreValue(entry, value) {
   return rest;
 }
 
+// Tables written by an entry, or null when it cannot run inside one Dexie
+// transaction (an assistant batch restores through its own service).
+function getEntryTables(entry) {
+  if (entry.type === "annotation_batch") return null;
+  if (entry.type !== "group") return [entry.table];
+  const tables = new Set();
+  for (const child of entry.entries) {
+    const childTables = getEntryTables(child);
+    if (!childTables) return null;
+    childTables.forEach((table) => tables.add(table));
+  }
+  return [...tables];
+}
+
+// Applies a whole step atomically: a step that fails half-way (ownership
+// guard, read-only scope…) is rolled back instead of leaving a mixed state.
+async function applyAtomic(db, entry, apply) {
+  const tables = getEntryTables(entry);
+  if (!tables || tables.length === 0) return await apply(db, entry);
+  return await db.transaction("rw", tables, () => apply(db, entry));
+}
+
 async function applyUndo(db, entry) {
   switch (entry.type) {
     case "group":
@@ -198,6 +281,10 @@ async function applyUndo(db, entry) {
       for (const child of [...entry.entries].reverse()) {
         await applyUndo(db, child);
       }
+      break;
+    case "delete_rows":
+      // Rows soft-deleted together (table without undo hooks) → restore them.
+      await db[entry.table].bulkPut(entry.rows);
       break;
     case "annotation_batch":
       await restoreBatch(db, entry, "undo");
@@ -221,6 +308,10 @@ async function applyRedo(db, entry) {
   switch (entry.type) {
     case "group":
       for (const child of entry.entries) await applyRedo(db, child);
+      break;
+    case "delete_rows":
+      // Through the soft-delete middleware again.
+      await db[entry.table].bulkDelete(entry.rows.map((row) => row.id));
       break;
     case "annotation_batch":
       await restoreBatch(db, entry, "redo");
@@ -261,34 +352,47 @@ async function notifyApplied(db, entry, direction) {
   }
 }
 
-export async function undo(options) {
-  const entry = undoStack.pop();
-  if (!entry) return;
+// Undo / redo run one at a time, in the order they were asked: a held
+// Ctrl+Z (key repeat) must never interleave two restores.
+let _queue = Promise.resolve();
 
-  const db = options?.db ?? (await getDb());
-
-  await withoutUndo(() => applyUndo(db, entry)).catch((error) => {
-    undoStack.push(entry);
-    throw error;
-  });
-
-  redoStack.push(entry);
-  await withoutUndo(() => notifyApplied(db, entry, "undo"));
+function enqueue(task) {
+  const run = _queue.then(task);
+  _queue = run.catch(() => {});
+  return run;
 }
 
-export async function redo(options) {
-  const entry = redoStack.pop();
-  if (!entry) return;
+// Both resolve with the applied entry, or null when there was nothing to
+// undo / redo. A step that cannot be applied is rolled back, dropped from the
+// history (it would block every older step forever) and the error is thrown.
+export function undo(options) {
+  return enqueue(async () => {
+    const entry = undoStack.pop();
+    if (!entry) return null;
 
-  const db = options?.db ?? (await getDb());
+    const db = options?.db ?? (await getDb());
 
-  await withoutUndo(() => applyRedo(db, entry)).catch((error) => {
+    await withoutUndo(() => applyAtomic(db, entry, applyUndo));
+
     redoStack.push(entry);
-    throw error;
+    await withoutUndo(() => notifyApplied(db, entry, "undo"));
+    return entry;
   });
+}
 
-  undoStack.push(entry);
-  await withoutUndo(() => notifyApplied(db, entry, "redo"));
+export function redo(options) {
+  return enqueue(async () => {
+    const entry = redoStack.pop();
+    if (!entry) return null;
+
+    const db = options?.db ?? (await getDb());
+
+    await withoutUndo(() => applyAtomic(db, entry, applyRedo));
+
+    undoStack.push(entry);
+    await withoutUndo(() => notifyApplied(db, entry, "redo"));
+    return entry;
+  });
 }
 
 // Chat undo already restored this batch; keep keyboard history navigable.

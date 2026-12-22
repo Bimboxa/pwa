@@ -36,7 +36,6 @@ const annotationsInitialState = {
   //
   tempAnnotations: [],
   //
-  openDialogDeleteSelectedAnnotation: false,
   openDialogSaveTempAnnotations: false,
   //
   // Template FOCUS (Dessin module's recap panel): only the annotations of
@@ -115,9 +114,6 @@ export const annotationsSlice = createSlice({
       }
     },
     //
-    setOpenDialogDeleteSelectedAnnotation: (state, action) => {
-      state.openDialogDeleteSelectedAnnotation = action.payload;
-    },
     setOpenDialogSaveTempAnnotations: (state, action) => {
       state.openDialogSaveTempAnnotations = action.payload;
     },
@@ -175,7 +171,6 @@ export const {
   setTempAnnotations,
   updateTempAnnotation,
   //
-  setOpenDialogDeleteSelectedAnnotation,
   setOpenDialogSaveTempAnnotations,
   //
   setSoloAnnotationTemplateId,

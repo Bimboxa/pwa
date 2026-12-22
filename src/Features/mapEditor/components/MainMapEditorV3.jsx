@@ -172,7 +172,6 @@ import EditedVersionLayer from "./EditedVersionLayer";
 import EditedLegendLayer from "./EditedLegendLayer";
 
 import CompareVersionSlider from "./CompareVersionSlider";
-import DialogDeleteSelectedAnnotation from "Features/annotations/components/DialogDeleteSelectedAnnotation";
 import DialogHollowOutAnnotationOutlet from "Features/annotations/components/DialogHollowOutAnnotationOutlet";
 import PopperEditAnnotation from "./PopperEditAnnotation";
 import PopperEditAnnotations from "./PopperEditAnnotations";
@@ -4019,7 +4018,6 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               <OverlayAnnotationsTooltip overlays={baseMapOverlays} />
             )}
 
-          <DialogDeleteSelectedAnnotation />
           {/* Active instance only (this editor is mounted for MAP and
                 BASE_MAPS): the redux-driven "Evider" dialog must render once */}
           {isActiveViewer && <DialogHollowOutAnnotationOutlet />}

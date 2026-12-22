@@ -20,7 +20,7 @@ import getLinkedListingReadOnlyMessage from "Features/listings/utils/getLinkedLi
 import { selectLinkedListingSourceForSelectedScope } from "Features/listings/selectors/listingsSelectors";
 
 import db from "App/db/db";
-import { withUndoGroup } from "App/db/undoManager";
+import { beginUndoGroup, withUndoGroup } from "App/db/undoManager";
 import getAnnotationTemplateFromNewAnnotation from "Features/annotations/utils/getAnnotationTemplateFromNewAnnotation";
 import imageUrlToPng from "Features/images/utils/imageUrlToPng";
 import useSelectedListing from "Features/listings/hooks/useSelectedListing";
@@ -1490,6 +1490,11 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // Sauvegarde DB — single transaction: deferred point rows + snap
         // updates + annotation (+ mapping rels) commit atomically, so the
         // liveQueries re-run once per drawing commit.
+        // ONE undo step for the whole commit: the annotation, its points and
+        // every follow-up write below (opening link, replaced placements,
+        // auto-merge…) — a single Ctrl+Z brings back the state before it.
+        const endCommitUndoGroup = beginUndoGroup();
+        try {
         const writeCommit = async () => {
             if (_updatedAnnotation) {
                 await updateAnnotation(_updatedAnnotation, {
@@ -1827,6 +1832,10 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         }
 
 
+
+        } finally {
+            endCommitUndoGroup();
+        }
 
         // Reset
         //resetNewAnnotation();
