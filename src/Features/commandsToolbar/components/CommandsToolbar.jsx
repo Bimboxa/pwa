@@ -20,6 +20,7 @@ import DialogCommands from "./DialogCommands";
 import DialogCreateAnnotationTemplateFromCommand from "../commands/createAnnotationTemplate/DialogCreateAnnotationTemplateFromCommand";
 import DialogCreateBusinessObjectFromCommand from "../commands/createBusinessObject/DialogCreateBusinessObjectFromCommand";
 import DialogsAnnotationGroupsFromCommand from "../commands/addAnnotationGroup/DialogsAnnotationGroupsFromCommand";
+import DialogManageLevelPlanesFromCommand from "../commands/manageLevelPlanes/DialogManageLevelPlanesFromCommand";
 import MenuCommandShortcuts from "./MenuCommandShortcuts";
 import { COMMANDS_BY_KEY } from "../commands";
 import { getCommandButtonSizeVars } from "../constants/commandButtonSizes";
@@ -338,6 +339,7 @@ export default function CommandsToolbar({
       {!smallScreen && <DialogCreateAnnotationTemplateFromCommand />}
       {!smallScreen && <DialogCreateBusinessObjectFromCommand />}
       {!smallScreen && <DialogsAnnotationGroupsFromCommand />}
+      {!smallScreen && <DialogManageLevelPlanesFromCommand />}
       {/* Dock preview while dragging near an edge */}
       {isDragging && snapDock && (
         <Box

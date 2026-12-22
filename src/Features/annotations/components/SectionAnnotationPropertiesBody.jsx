@@ -27,6 +27,7 @@ import SectionAnnotationHostPart from "Features/hostParts/components/SectionAnno
 import SectionAnnotationSurfaceCuts from "Features/threedFaceCut/components/SectionAnnotationSurfaceCuts";
 import SectionBaseMapLinkProperties from "Features/baseMapLinks/components/SectionBaseMapLinkProperties";
 import SectionOffsetZoneProperties from "Features/offsetZones/components/SectionOffsetZoneProperties";
+import SectionLevelPlaneProperties from "Features/levelPlanes/components/SectionLevelPlaneProperties";
 import SectionAnnotationPluginFields from "Features/plugins/components/SectionAnnotationPluginFields";
 import SectionAnnotationLocalFrame from "Features/plugins/components/SectionAnnotationLocalFrame";
 import BoxPluginObjectProperties from "Features/plugins/components/BoxPluginObjectProperties";
@@ -150,9 +151,17 @@ export default function SectionAnnotationPropertiesBody({
             <SectionOffsetZoneProperties annotation={annotation} />
           )}
 
+        {/* Level plane (Features/levelPlanes): its own short content. */}
+        {!hasPart &&
+          effectiveTab === "PROPERTIES" &&
+          annotation.isLevelPlane && (
+            <SectionLevelPlaneProperties annotation={annotation} />
+          )}
+
         {!hasPart &&
           effectiveTab === "PROPERTIES" &&
           !annotation.isOffsetZone &&
+          !annotation.isLevelPlane &&
           annotation.type !== "BASE_MAP_LINK" && (
           <>
             {/* Zone / segment painted on a host with the 2D brush (« Partie »

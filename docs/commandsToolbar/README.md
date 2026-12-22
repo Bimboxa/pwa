@@ -125,6 +125,37 @@ and stored as `createAnnotationTemplateDialogSource: "HOTKEY"`) it opens on
 into « Créer le groupe », which adds the empty group to the listing. Not a
 `DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
 
+« Dessiner un plan de niveau » (`DRAW_LEVEL_PLANE`, Dessin module, 2D and 3D
+editors) and « Gestionnaire des plans de niveau » (`MANAGE_LEVEL_PLANES`)
+form the « Plans de niveau » section, right after the walls
+(`Features/levelPlanes`). A level plane is a templateless POLYGON flagged
+`isLevelPlane` (scope-level, own eye sentinel `LEVEL_PLANES_TEMPLATE_ID`, out
+of the « Sans gabarit » rows, no quantities, never auto-merged): a height
+reference carrying `levelPlaneKind` (`SURFACE` / `UNDERSIDE` — « sous-face »),
+its height (`offsetZ`, meters) and its slope. Both kinds use the secondary
+color: a surface is filled (`fillType` SOLID), a sous-face hatched (HATCHING)
+— the kind and its fill are always written together (`getLevelPlaneStyle`).
+The draw command arms the regular surface tools with its own session key
+(`DRAW:LEVEL_PLANE`, twin of the pencil); the drawing toolbar shows the
+surface / sous-face toggle (remembered), and the commit names the plane
+« PN-01 », « PN-02 »… per scope. In 2D the height is the offset typed in the
+drawing toolbar and the slope a guide line (« Ajouter une pente »); in 3D both
+come from the drawn face (`commitDrawnFace`: parallel to a base map, or tilted
+— per-vertex `offsetBottom`); a vertical face is refused. A selected plane
+gets its own edit toolbar (`ToolbarEditLevelPlane`) and properties
+(`SectionLevelPlaneProperties`): name, kind, height, « Caler les murs ». The
+manager dialog (opened through `commandsToolbar.levelPlanesDialogOpen`) lists
+the planes of the displayed base map and offers « Caler tous les murs ». The
+fit (`computeWallsLevelFit`, one undo step, no lasting link) writes the
+per-vertex `offsetBottom` / `offsetTop` of the VISIBLE walls — every POLYLINE,
+whatever its thickness unit, openings left out — whose vertices lie in a
+plane of their base map: a SURFACE sets the foot (the head follows when no
+UNDERSIDE covers the vertex — the wall keeps its height), an UNDERSIDE sets
+the head. Planes are sampled at each vertex (`getAnnotationHeightAtPoint`:
+guide line ramp or per-vertex plane), so a wall follows a slope exactly
+between two vertices of one plane; walls running over a change of slope or
+half outside a plane are counted in the toast (they need a vertex there).
+
 « Dessiner un trait de coupe » (`DRAW_SECTION_LINE`) arms the two-click draw
 of a section mark (`BASE_MAP_LINK`): a template-less helper of the scope,
 labelled « A-A », « B-B »…, drawn in the Fonds de plan and Dessin modules

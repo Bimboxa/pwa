@@ -371,6 +371,10 @@ export default function useCommandsContext({ enabled = true } = {}) {
       ),
       // « Crayon » draft (DRAW_PENCIL), a templateless line draft too.
       isPencilDraft: Boolean(enabledDrawingMode && newAnnotation?.isPencil),
+      // Level plane draft (DRAW_LEVEL_PLANE), a templateless surface draft.
+      isLevelPlaneDraft: Boolean(
+        enabledDrawingMode && newAnnotation?.isLevelPlane
+      ),
       // Type of the armed draft (DRAW_CUT_LINE tells its own draft apart
       // from the « Dessin » shapes).
       newAnnotationType: newAnnotation?.type ?? null,
@@ -467,6 +471,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       enabledDrawingMode,
       newAnnotation?.isTemplateless,
       newAnnotation?.isPencil,
+      newAnnotation?.isLevelPlane,
       newAnnotation?.type,
       newAnnotation?.isOffsetZone,
       selectedToolKeyByTemplateId,
