@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import { useDispatch, useSelector } from "react-redux";
 
 import {
@@ -7,6 +9,7 @@ import {
 } from "Features/baseMapCreator/baseMapCreatorSlice";
 
 import {
+  Alert,
   Box,
   Checkbox,
   Chip,
@@ -22,6 +25,7 @@ import {
   NO_MAX_LINE_WIDTH,
   PDF_VECTOR_PRESETS,
   POINTS_PER_MM,
+  getPdfVectorExclusions,
   isDarkColor,
 } from "../utils/filterPdfVectorPaths";
 
@@ -130,6 +134,15 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
   const colorsS = "Couleurs";
   const layersS = "Calques du PDF";
   const imageOpacityS = "Opacité de l'image";
+  const nothingKeptS = "Aucun tracé retenu avec ces réglages :";
+  const exclusionS = {
+    layer: "sur des calques décochés",
+    size: "plus petits que la taille minimale",
+    strokesOff: "traits (case « Traits » décochée)",
+    fillsOff: "remplissages (case « Remplissages » décochée)",
+    lineWidth: "hors de la plage d'épaisseur de trait",
+    color: "d'une couleur décochée ou non foncée",
+  };
 
   // data
 
@@ -160,6 +173,14 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
   const layers = vectors?.hasLayers ? vectors.layers : [];
   const allColors = (vectors?.colors ?? []).map(({ color }) => color);
   const allLayers = layers.map(({ name }) => name);
+  // what stops the paths, only when nothing is kept: checked colours may
+  // exist as fills only, or sit on unchecked layers
+  const exclusions = useMemo(() => {
+    if (!vectors || !filters || kept?.length) return [];
+    return Object.entries(getPdfVectorExclusions(vectors.paths, filters))
+      .filter(([, count]) => count > 0)
+      .sort((a, b) => b[1] - a[1]);
+  }, [vectors, filters, kept]);
 
   // handlers
 
@@ -257,6 +278,18 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
         <Typography variant="body2" sx={{ fontWeight: "bold" }}>
           {`${keptCount.toLocaleString("fr-FR")} tracés retenus sur ${total.toLocaleString("fr-FR")}`}
         </Typography>
+        {exclusions.length > 0 && (
+          <Alert severity="warning" sx={{ mt: 1, py: 0, px: 1 }}>
+            <Typography variant="caption" sx={{ display: "block" }}>
+              {nothingKeptS}
+            </Typography>
+            {exclusions.map(([key, count]) => (
+              <Typography key={key} variant="caption" sx={{ display: "block" }}>
+                {`• ${count.toLocaleString("fr-FR")} ${exclusionS[key]}`}
+              </Typography>
+            ))}
+          </Alert>
+        )}
       </Box>
       <Divider />
 

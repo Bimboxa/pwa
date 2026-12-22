@@ -121,3 +121,44 @@ export function getPdfVectorGroups(paths) {
       .sort((a, b) => b.count - a.count);
   return { colors: sorted(colors, "color"), layers: sorted(layers, "name") };
 }
+
+// Why the filters keep nothing of a page: the number of paths stopped by
+// each filter, a path counting once, at the first filter that stops it
+// (same order as filterPdfVectorPaths; a path both stroked and filled is
+// read as a stroke).
+//   { layer, size, strokesOff, fillsOff, lineWidth, color }
+export function getPdfVectorExclusions(paths, filters, options = {}) {
+  const disabledColors = new Set(filters.disabledColors ?? []);
+  const disabledLayers = new Set(
+    filters.disabledLayers ?? options.defaultDisabledLayers ?? []
+  );
+  const colorOk = (color) =>
+    !disabledColors.has(color) && (!filters.darkOnly || isDarkColor(color));
+  const counts = {
+    layer: 0,
+    size: 0,
+    strokesOff: 0,
+    fillsOff: 0,
+    lineWidth: 0,
+    color: 0,
+  };
+  for (const path of paths ?? []) {
+    if (disabledLayers.has(path.layer)) counts.layer++;
+    else if (path.size < filters.minSize) counts.size++;
+    else if (path.strokeColor) {
+      if (!filters.includeStrokes) counts.strokesOff++;
+      else if (
+        !(
+          path.lineWidth >= filters.minLineWidth &&
+          path.lineWidth <= filters.maxLineWidth
+        )
+      )
+        counts.lineWidth++;
+      else if (!colorOk(path.strokeColor)) counts.color++;
+    } else if (path.fillColor) {
+      if (!filters.includeFills) counts.fillsOff++;
+      else if (!colorOk(path.fillColor)) counts.color++;
+    }
+  }
+  return counts;
+}
