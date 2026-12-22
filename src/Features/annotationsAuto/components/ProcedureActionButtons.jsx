@@ -66,6 +66,9 @@ export default function ProcedureActionButtons({
   // IS the re-run and the separate refresh button is hidden. The label
   // switches to "Relancer" once outputs exist.
   relaunchOnPlay = false,
+  // Called once a run (play / re-run) is over, with its result — lets a host
+  // dialog close itself. Not called by the reset alone.
+  onRunDone = null,
 }) {
   const dispatch = useDispatch();
 
@@ -161,6 +164,7 @@ export default function ProcedureActionButtons({
           }
     );
     notifyProcedureRunResult(dispatch, result);
+    onRunDone?.(result);
   }
 
   // Reset = sweep every live output of this procedure from these sources,

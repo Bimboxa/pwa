@@ -224,6 +224,8 @@ function RowProcedureActionAutoBand({ annotation, procedure, actions }) {
           open
           onClose={() => setOpenParams(false)}
           procedure={procedure}
+          baseMapId={annotation?.baseMapId}
+          sourceAnnotationIds={sourceAnnotationIds}
         />
       )}
 
