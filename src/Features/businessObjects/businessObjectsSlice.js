@@ -53,6 +53,11 @@ const businessObjectsInitialState = {
   // null = no narrowing; "" (NO_ANNOTATION_GROUP_KEY) = the annotations
   // without group. Always null without a soloed object.
   soloAnnotationGroupKey: null,
+  // Annotation listing the object solo is narrowed to (rows of « Ventiler
+  // par liste d'annotations »): only the soloed object's annotations of that
+  // annotation listing show. null = no narrowing; "" = the annotations
+  // without listing. Always null without a soloed object.
+  soloAnnotationListingKey: null,
   soloWorkPackageId: null,
   // Tree navigation (Krnet TreeList pattern, shared by the left panel, the
   // popper and the Viewer panel):
@@ -119,6 +124,7 @@ function resetObjectFocus(state) {
   state.activeWorkPackageId = null;
   state.soloBusinessObjectId = null;
   state.soloAnnotationGroupKey = null;
+  state.soloAnnotationListingKey = null;
   state.soloWorkPackageId = null;
   state.linkingBusinessObjectId = null;
   state.linkingMode = "LINK";
@@ -172,14 +178,20 @@ export const businessObjectsSlice = createSlice({
     setSoloBusinessObjectId: (state, action) => {
       state.soloBusinessObjectId = action.payload;
       state.soloAnnotationGroupKey = null;
+      state.soloAnnotationListingKey = null;
       if (action.payload) state.soloWorkPackageId = null;
     },
-    // payload: {id, groupKey} — the object's annotations of ONE annotation
-    // group (groupKey "" = the annotations without group)
+    // payload: {id, groupKey, annotationListingKey} — the object's
+    // annotations of ONE annotation group (groupKey "" = the annotations
+    // without group) and / or of ONE annotation listing
+    // (annotationListingKey "" = the annotations without listing)
     setSoloBusinessObjectGroup: (state, action) => {
-      const { id, groupKey } = action.payload ?? {};
+      const { id, groupKey, annotationListingKey } = action.payload ?? {};
       state.soloBusinessObjectId = id ?? null;
       state.soloAnnotationGroupKey = id ? (groupKey ?? null) : null;
+      state.soloAnnotationListingKey = id
+        ? (annotationListingKey ?? null)
+        : null;
       if (id) state.soloWorkPackageId = null;
     },
     setSoloWorkPackageId: (state, action) => {
@@ -187,6 +199,7 @@ export const businessObjectsSlice = createSlice({
       if (action.payload) {
         state.soloBusinessObjectId = null;
         state.soloAnnotationGroupKey = null;
+        state.soloAnnotationListingKey = null;
       }
     },
     setLinkingWorkPackageId: (state, action) => {

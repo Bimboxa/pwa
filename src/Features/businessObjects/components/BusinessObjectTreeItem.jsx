@@ -107,6 +107,12 @@ export default function BusinessObjectTreeItem({
   // title), `rowKey` its unique key. Same number / color / click / solo as
   // an object row; no dnd, no linking, no status.
   group = null,
+  // Row of « Ventiler par liste d'annotations » (copy of the tree under an
+  // annotation listing, expandBusinessObjectsTreeByAnnotationListing): key
+  // of that annotation listing — `qties`, `linkedAnnotations` and
+  // `soloAnnotations` are the object's ones in it, the solo is narrowed to
+  // it. `rowKey` is the unique key of the row.
+  annotationListingKey = null,
   label = null,
   asTitle = null,
   rowKey = null,
@@ -181,6 +187,9 @@ export default function BusinessObjectTreeItem({
   const soloAnnotationGroupKey = useSelector(
     (s) => s.businessObjects.soloAnnotationGroupKey ?? null
   );
+  const soloAnnotationListingKey = useSelector(
+    (s) => s.businessObjects.soloAnnotationListingKey ?? null
+  );
   const isPhaseSelected = useSelector((s) =>
     s.phasing.selectedPhaseIds.includes(businessObject.id)
   );
@@ -224,7 +233,8 @@ export default function BusinessObjectTreeItem({
   // an object row and its group rows are soloed apart
   const isSolo =
     soloBusinessObjectId === businessObject.id &&
-    soloAnnotationGroupKey === groupKey;
+    soloAnnotationGroupKey === groupKey &&
+    soloAnnotationListingKey === annotationListingKey;
   const isTitle = Boolean(asTitle ?? businessObject.isTitle);
   const rowLabel = label ?? businessObject.label;
 
@@ -477,6 +487,7 @@ export default function BusinessObjectTreeItem({
   function handleSoloClick() {
     toggleBusinessObjectSolo(businessObject, soloAnnotations, mainAnnotations, {
       groupKey,
+      annotationListingKey,
     });
   }
 

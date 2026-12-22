@@ -8,12 +8,20 @@ import {
 
 import { setToaster } from "Features/layout/layoutSlice";
 
-import { Menu, MenuItem, Divider } from "@mui/material";
+import {
+  Menu,
+  MenuItem,
+  Divider,
+  ListItemIcon,
+  ListItemText,
+} from "@mui/material";
+import { Check } from "@mui/icons-material";
 
 import db from "App/db/db";
 
 import useFavoriteBusinessObjectListings from "../hooks/useFavoriteBusinessObjectListings";
 import useDeleteBusinessObjectListing from "../hooks/useDeleteBusinessObjectListing";
+import useSetListingSplitByAnnotationListing from "../hooks/useSetListingSplitByAnnotationListing";
 import renumberBusinessObjectsService from "../services/renumberBusinessObjectsService";
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 
@@ -27,7 +35,9 @@ import MenuItemCopyBusinessObjectsData from "./MenuItemCopyBusinessObjectsData";
 // come from the remote list), Renommer, Ajouter aux / Retirer des favoris
 // (the list and its rows kept as a reusable favorite, see
 // useFavoriteBusinessObjectListings), Copier les données (the rows as a table
-// in the clipboard, MenuItemCopyBusinessObjectsData), Supprimer. One menu per host section,
+// in the clipboard, MenuItemCopyBusinessObjectsData), Ventiler par liste
+// d'annotations (types with quantities, checkable:
+// listing.splitByAnnotationListing), Supprimer. One menu per host section,
 // anchored on the clicked button; `listing` is the listing it acts on.
 // ---------------------------------------------------------------------------
 
@@ -46,12 +56,14 @@ export default function MenuMoreActionsBusinessObjectListing({
   const addFavoriteS = "Ajouter aux favoris";
   const removeFavoriteS = "Retirer des favoris";
   const favoriteAddedS = "Liste ajoutée à vos favoris";
+  const splitByAnnotationListingS = "Ventiler par liste d'annotations";
 
   // data
 
   const deleteBusinessObjectListing = useDeleteBusinessObjectListing();
   const { isFavorite, addFavorite, removeFavorite } =
     useFavoriteBusinessObjectListings();
+  const setSplitByAnnotationListing = useSetListingSplitByAnnotationListing();
 
   // state
 
@@ -63,9 +75,10 @@ export default function MenuMoreActionsBusinessObjectListing({
 
   // "Renuméroter" writes the `code` field: types without it (QUANTITY, whose
   // numbering is computed at display time) do not offer it.
-  const hasCode = Boolean(
-    getBusinessObjectTypeOfListing(listing).features?.code
-  );
+  const type = getBusinessObjectTypeOfListing(listing);
+  const hasCode = Boolean(type.features?.code);
+  const hasQuantities = Boolean(type.features?.quantities);
+  const splitByAnnotationListing = Boolean(listing?.splitByAnnotationListing);
   const isFavoriteListing = Boolean(listing) && isFavorite(listing.id);
 
   // handlers
@@ -84,6 +97,11 @@ export default function MenuMoreActionsBusinessObjectListing({
       .toArray();
     addFavorite({ listing, businessObjects });
     dispatch(setToaster({ message: favoriteAddedS }));
+  };
+
+  const handleToggleSplitByAnnotationListing = () => {
+    onClose();
+    setSplitByAnnotationListing(listing, !splitByAnnotationListing);
   };
 
   const handleRename = () => {
@@ -125,6 +143,20 @@ export default function MenuMoreActionsBusinessObjectListing({
           {isFavoriteListing ? removeFavoriteS : addFavoriteS}
         </MenuItem>
         <MenuItemCopyBusinessObjectsData listing={listing} onClose={onClose} />
+        {hasQuantities && <Divider />}
+        {hasQuantities && (
+          <MenuItem onClick={handleToggleSplitByAnnotationListing}>
+            {splitByAnnotationListing && (
+              <ListItemIcon>
+                <Check fontSize="small" />
+              </ListItemIcon>
+            )}
+            <ListItemText inset={!splitByAnnotationListing}>
+              {splitByAnnotationListingS}
+            </ListItemText>
+          </MenuItem>
+        )}
+        {hasQuantities && <Divider />}
         <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
           {deleteS}
         </MenuItem>

@@ -16,6 +16,8 @@ import {
   resolveAnnotationView3d,
 } from "../utils/templateView3d";
 import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
+import { getAnnotationListingKey } from "../utils/annotationListingKeys";
+import { getSoloBusinessObjectListingId } from "../utils/businessObjectListingSoloId";
 
 const EMPTY_SET = new Set();
 const EMPTY_MAP = new Map();
@@ -66,6 +68,9 @@ const EMPTY_RESULT = {
 // Solo narrowed to an annotation group (businessObjects.
 // soloAnnotationGroupKey, rows of « Décomposer par groupe »): only the
 // annotations of that group are kept ("" = the ones without group).
+// Solo narrowed to an annotation listing (businessObjects.
+// soloAnnotationListingKey, rows of « Ventiler par liste d'annotations »):
+// only the annotations of that listing are kept ("" = without listing).
 //
 // The sets are read from the db: they come AFTER the solo id. Filtering on
 // the id with the sets not resolved yet blanks the editors for a few frames
@@ -83,6 +88,9 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   const groupKey = useSelector(
     (s) => s.businessObjects?.soloAnnotationGroupKey ?? null
   );
+  const annotationListingKey = useSelector(
+    (s) => s.businessObjects?.soloAnnotationListingKey ?? null
+  );
   const relsUpdatedAt = useSelector((s) => s.businessObjects?.relsUpdatedAt);
   const businessObjectsUpdatedAt = useSelector(
     (s) => s.businessObjects?.businessObjectsUpdatedAt
@@ -93,7 +101,26 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
 
   const result = useLiveQuery(async () => {
     if (!businessObjectId) return null;
-    const object = await db.businessObjects.get(businessObjectId);
+    // solo of a whole listing (header rows of « Ventiler par liste
+    // d'annotations », businessObjectListingSoloId.js): every object of it
+    const soloListingId = getSoloBusinessObjectListingId(businessObjectId);
+    const soloListingObjects = soloListingId
+      ? (
+          await db.businessObjects
+            .where("listingId")
+            .equals(soloListingId)
+            .toArray()
+        ).filter((o) => !o.deletedAt)
+      : null;
+    const object = soloListingId
+      ? soloListingObjects[0]
+        ? {
+            listingId: soloListingId,
+            projectId: soloListingObjects[0].projectId,
+            scopeId: soloListingObjects[0].scopeId,
+          }
+        : null
+      : await db.businessObjects.get(businessObjectId);
     // deleted object: a resolved, empty solo
     if (!object || object.deletedAt)
       return {
@@ -103,16 +130,20 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
         templateIds: [],
         objectIds: [],
       };
-    const listingObjects = (
-      await db.businessObjects
-        .where("listingId")
-        .equals(object.listingId)
-        .toArray()
-    ).filter((o) => !o.deletedAt);
-    const objects = [
-      object,
-      ...getBusinessObjectDescendants(listingObjects, businessObjectId),
-    ];
+    const objects =
+      soloListingObjects ??
+      (await (async () => {
+        const listingObjects = (
+          await db.businessObjects
+            .where("listingId")
+            .equals(object.listingId)
+            .toArray()
+        ).filter((o) => !o.deletedAt);
+        return [
+          object,
+          ...getBusinessObjectDescendants(listingObjects, businessObjectId),
+        ];
+      })());
     const ids = objects.map((o) => o.id);
     const objectById = Object.fromEntries(objects.map((o) => [o.id, o]));
     const entries = [];
@@ -187,7 +218,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
           result.push(row.hostAnnotationId);
       });
     }
-    if (groupKey == null)
+    if (groupKey == null && annotationListingKey == null)
       return {
         businessObjectId,
         ids: result,
@@ -197,25 +228,33 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
       };
 
     // narrowed to one annotation group — the groups of the object's scope,
-    // like the quantities: a deleted group reads as no group
-    const groupIdSet = object.scopeId
-      ? new Set(
-          (
-            await db.annotationGroups
-              .where("scopeId")
-              .equals(object.scopeId)
-              .toArray()
-          )
-            .filter((group) => !group.deletedAt)
-            .map((group) => group.id)
-        )
-      : null;
+    // like the quantities: a deleted group reads as no group — and / or to
+    // one annotation listing
+    const groupIdSet =
+      groupKey == null
+        ? null
+        : object.scopeId
+          ? new Set(
+              (
+                await db.annotationGroups
+                  .where("scopeId")
+                  .equals(object.scopeId)
+                  .toArray()
+              )
+                .filter((group) => !group.deletedAt)
+                .map((group) => group.id)
+            )
+          : null;
     const uniqueIds = [...new Set(result)];
     const soloAnnotations = await db.annotations.bulkGet(uniqueIds);
     const groupIds = uniqueIds.filter((id, i) => {
       const annotation = soloAnnotations[i];
       return (
-        annotation && getAnnotationGroupKey(annotation, groupIdSet) === groupKey
+        annotation &&
+        (groupKey == null ||
+          getAnnotationGroupKey(annotation, groupIdSet) === groupKey) &&
+        (annotationListingKey == null ||
+          getAnnotationListingKey(annotation) === annotationListingKey)
       );
     });
     const inGroup = new Set(groupIds);
@@ -229,6 +268,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   }, [
     businessObjectId,
     groupKey,
+    annotationListingKey,
     relsUpdatedAt,
     businessObjectsUpdatedAt,
     annotationsUpdatedAt,

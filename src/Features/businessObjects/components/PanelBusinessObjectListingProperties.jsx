@@ -59,6 +59,7 @@ import useLocationAnnotationTemplates from "../hooks/useLocationAnnotationTempla
 import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfListing";
 import useScopeAnnotationTags from "../hooks/useScopeAnnotationTags";
 import useSyncBusinessObjectsTagLinks from "../hooks/useSyncBusinessObjectsTagLinks";
+import useSetListingSplitByAnnotationListing from "../hooks/useSetListingSplitByAnnotationListing";
 import renumberBusinessObjectsService from "../services/renumberBusinessObjectsService";
 import canLocateBusinessObjects from "../utils/canLocateBusinessObjects";
 import allowsMultipleLocationAnnotations from "../utils/allowsMultipleLocationAnnotations";
@@ -110,7 +111,9 @@ const LISTING_TYPES = BUSINESS_OBJECT_TYPES.filter((type) =>
 // of the scope, listing.locationTemplateListingIds) — drawing one from the
 // popper (business-object mode) creates the object's main annotation.
 // Turning the option off hides the templates card only: templates and
-// existing main annotations are kept. When the org has the Krnet
+// existing main annotations are kept. Types with quantities: the « Ventiler
+// par liste d'annotations » option (listing.splitByAnnotationListing — the
+// tree repeats its rows under each annotation listing feeding them). When the org has the Krnet
 // integration the panel gets two tabs: "Général" (the cards above) and
 // "Avancé" (the listing configuration synced with Krnet: fields, state
 // models, codification, object preview — SectionNotesAppListingAdvanced);
@@ -132,6 +135,9 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
   const numberingCaptionS =
     "Écrit la numérotation de l'arborescence (1, 1.1, 1.2…) dans le code des ouvrages. Les codes existants sont remplacés.";
   const treeModeS = "Mode arbre (hiérarchie)";
+  const splitByAnnotationListingS = "Ventiler par liste d'annotations";
+  const splitByAnnotationListingCaptionS =
+    "L'arborescence commence par une ligne par liste d'annotations liée, puis reprend les lignes sous chacune avec leurs quantités dans cette liste (affichage en liste).";
   const tagLinksS = "Relier depuis les tags";
   const tagLinksSyncS = "Mettre à jour les liens";
   const tagLinksCaptionS =
@@ -213,6 +219,7 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
     annotationTemplates: hasQuantities ? undefined : [],
   });
   const syncTagLinks = useSyncBusinessObjectsTagLinks();
+  const setSplitByAnnotationListing = useSetListingSplitByAnnotationListing();
   const [syncingTagLinks, setSyncingTagLinks] = useState(false);
   const tagLinkedObjectIds = (businessObjects ?? [])
     .filter((o) => getTagLinks(o).length > 0)
@@ -324,6 +331,10 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
     updateNotesAppConfig.updateSettings((s) =>
       setBooleanSetting(s, "treeMode", e.target.checked)
     );
+  }
+
+  function handleToggleSplitByAnnotationListing(e) {
+    setSplitByAnnotationListing(listing, e.target.checked);
   }
 
   // "Style par rang": row style per tree rank (null = default display)
@@ -560,6 +571,34 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
               listing={listing}
               onChange={handleRankStylesChange}
             />
+          )}
+
+          {hasQuantities && (
+            <WhiteSectionGeneric>
+              <Box sx={{ p: 1 }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={Boolean(listing.splitByAnnotationListing)}
+                      onChange={handleToggleSplitByAnnotationListing}
+                    />
+                  }
+                  label={
+                    <Typography variant="body2">
+                      {splitByAnnotationListingS}
+                    </Typography>
+                  }
+                  sx={{ ml: 0 }}
+                />
+                <Typography
+                  variant="caption"
+                  sx={{ display: "block", color: "text.secondary" }}
+                >
+                  {splitByAnnotationListingCaptionS}
+                </Typography>
+              </Box>
+            </WhiteSectionGeneric>
           )}
 
           {hasQuantities && (
