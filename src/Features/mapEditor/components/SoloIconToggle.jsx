@@ -25,6 +25,8 @@ export default function SoloIconToggle({
   // Horizontal alignment of the content in the slot (justify-content) — a
   // number column is flush right.
   justify = "center",
+  // Class of the slot, for the host row to style itself on the slot's hover.
+  className,
   children,
 }) {
   // strings
@@ -45,6 +47,7 @@ export default function SoloIconToggle({
   return (
     <Tooltip title={tooltipS} arrow placement="right">
       <Box
+        className={className}
         onClick={handleClick}
         onDoubleClick={(e) => e.stopPropagation()}
         sx={(theme) => ({
