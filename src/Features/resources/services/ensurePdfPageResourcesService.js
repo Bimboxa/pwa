@@ -1,5 +1,5 @@
 import { nanoid } from "@reduxjs/toolkit";
-import { PDFDocument, PDFName, PDFObjectCopier } from "pdf-lib";
+import { PDFDocument, PDFName, PDFObjectCopier, PDFPage } from "pdf-lib";
 
 import db from "App/db/db";
 
@@ -345,20 +345,25 @@ export default async function ensurePdfPageResources({
   return result;
 }
 
-// Copies one page (1-based) into a fresh document. copyPages bakes the
-// inherited Resources / MediaBox / CropBox / Rotate into the copied leaf, so
-// pdfjs computes the same viewport as on the source page. The catalog's
-// optional-content config (CAD layers hidden by default) is not part of the
-// page tree: copy it too when present, otherwise hidden layers would render.
+// Copies one page (1-based) into a fresh document. Copying the page leaf
+// bakes the inherited Resources / MediaBox / CropBox / Rotate into it (what
+// PDFDocument.copyPages does), so pdfjs computes the same viewport as on the
+// source page. The catalog's optional-content config (CAD layers, some
+// hidden by default) is not part of the page tree: copy it too when present,
+// with the SAME copier as the page — a second copier would copy the layers
+// a second time, and the page content would point at layers the catalog does
+// not list (no layer name, hidden layers drawn; repairPdfPageLayers mends
+// the resources extracted that way).
 async function extractPage(srcDoc, pageNumber) {
   const dest = await PDFDocument.create();
-  const [page] = await dest.copyPages(srcDoc, [pageNumber - 1]);
-  dest.addPage(page);
+  const copier = PDFObjectCopier.for(srcDoc.context, dest.context);
+  const copiedLeaf = copier.copy(srcDoc.getPage(pageNumber - 1).node);
+  const ref = dest.context.register(copiedLeaf);
+  dest.addPage(PDFPage.of(copiedLeaf, ref, dest));
   try {
     const ocKey = PDFName.of("OCProperties");
     const oc = srcDoc.catalog.lookup(ocKey);
     if (oc) {
-      const copier = PDFObjectCopier.for(srcDoc.context, dest.context);
       dest.catalog.set(ocKey, copier.copy(oc));
     }
   } catch (e) {

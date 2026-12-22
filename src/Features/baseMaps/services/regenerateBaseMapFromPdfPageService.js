@@ -12,6 +12,7 @@ import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
 import { notifyLocalChange } from "Features/remoteScopeConfigurations/services/localChangeTracker";
 
 import { PDFJS_DOC_PARAMS } from "Features/pdf/utils/pdfjsParams";
+import repairPdfPageLayers from "Features/pdf/utils/repairPdfPageLayers";
 import { renderPageToPngBlob } from "Features/pdf/utils/pdfToPngAsync";
 import { resolveDetailResource } from "./detailBaseMapUtils";
 import { prepareVersionImageReplacement } from "./replaceVersionImageService";
@@ -127,8 +128,10 @@ export default async function regenerateBaseMapFromPdfPageService({
   }
 
   onProgress?.("render");
+  // pages extracted before the layers fix: see repairPdfPageLayers
+  const pdfBytes = await repairPdfPageLayers(fileRecord.fileArrayBuffer);
   const loadingTask = getDocument({
-    data: fileRecord.fileArrayBuffer.slice(0),
+    data: pdfBytes.slice(0),
     ...PDFJS_DOC_PARAMS,
   });
   const pdfDocument = await loadingTask.promise;
