@@ -102,7 +102,8 @@ export const offsetPolyline = (points, distance) => {
 // Au-delà de ce ratio (longueur du miter / largeur), le coin de jonction est
 // biseauté au lieu de mitré. Les coins carrés (√2 ≈ 1.41) et les plis à 45°
 // (≈ 1.08) restent mitrés ; seules les jonctions très ouvertes (> ~106°)
-// basculent en bevel — celles dont le miter file loin et dessine des pointes.
+// sont tronquées — celles dont le miter file loin et dessine des pointes. La
+// coupe passe alors à une largeur de bande du sommet.
 const MITER_RATIO_LIMIT = 2;
 
 // Distance (px) under which a ring vertex is considered aligned with its two
@@ -235,6 +236,21 @@ export function offsetPolylineAsPolygons(points, distance) {
         );
         if (X && Math.hypot(X.x - v.x, X.y - v.y) <= MITER_RATIO_LIMIT * absDist) {
             ring.push([X.x, X.y]);
+        } else {
+            // Miter trop long : côté extérieur du virage, on le tronque par une
+            // coupe perpendiculaire à la bissectrice, à une largeur de bande du
+            // sommet (au lieu du biseau pEnd → cStart, qui rase le sommet).
+            const isOuterSide = (p.vx * c.vy - p.vy * c.vx) * distance < 0;
+            const mx = p.ox + c.ox;
+            const my = p.oy + c.oy;
+            const mLen = Math.hypot(mx, my);
+            if (isOuterSide && mLen > 1e-6 * absDist) {
+                // cos(φ/2) = |o_p + o_c| / 2d, avance le long des bords = d·tan(φ/4)
+                const halfAngle = Math.acos(Math.min(1, mLen / (2 * absDist)));
+                const advance = absDist * Math.tan(halfAngle / 2);
+                ring.push([pEnd.x + p.vx * advance, pEnd.y + p.vy * advance]);
+                ring.push([cStart.x - c.vx * advance, cStart.y - c.vy * advance]);
+            }
         }
         ring.push([cStart.x, cStart.y]);
         ring.push([v.x, v.y]);
