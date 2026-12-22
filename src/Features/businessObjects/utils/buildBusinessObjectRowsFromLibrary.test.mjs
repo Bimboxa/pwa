@@ -98,7 +98,7 @@ test("a listing round-trips through a favorite", () => {
   ]);
 });
 
-test("splitByGroup is carried on object rows only", () => {
+test("splitByGroup is carried on object and title rows", () => {
   let n = 0;
   const rows = buildBusinessObjectRowsFromLibrary({
     listing: { id: "l1", projectId: "p1" },
@@ -118,5 +118,5 @@ test("splitByGroup is carried on object rows only", () => {
   const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
   assert.equal(byLabel.Surface.splitByGroup, true);
   assert.equal(byLabel.Gorge.splitByGroup, undefined);
-  assert.equal(byLabel.Fosse.splitByGroup, undefined);
+  assert.equal(byLabel.Fosse.splitByGroup, true);
 });

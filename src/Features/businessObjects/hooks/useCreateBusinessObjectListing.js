@@ -25,6 +25,7 @@ export default function useCreateBusinessObjectListing() {
     name,
     typeKey,
     canLocateBusinessObjects,
+    rankStyles,
   } = {}) => {
     const listing = await createBusinessObjectListingService({
       projectId: projectId ?? _projectId,
@@ -32,6 +33,7 @@ export default function useCreateBusinessObjectListing() {
       name,
       typeKey: typeKey ?? selectedTypeKey ?? DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
       canLocateBusinessObjects,
+      rankStyles,
       appConfig,
     });
     // the service may seed a default location template

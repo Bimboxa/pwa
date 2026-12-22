@@ -54,6 +54,7 @@ import DialogCreateAnnotationTemplate from "Features/annotations/components/Dial
 import useAnnotationSpriteImage from "Features/annotations/hooks/useAnnotationSpriteImage";
 import useDeleteAnnotationTemplate from "Features/annotations/hooks/useDeleteAnnotationTemplate";
 
+import SectionBusinessObjectListingRankStyles from "./SectionBusinessObjectListingRankStyles";
 import useLocationAnnotationTemplates from "../hooks/useLocationAnnotationTemplates";
 import useBusinessObjectTypeOfListing from "../hooks/useBusinessObjectTypeOfListing";
 import useScopeAnnotationTags from "../hooks/useScopeAnnotationTags";
@@ -325,6 +326,13 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
     );
   }
 
+  // "Style par rang": row style per tree rank (null = default display)
+  async function handleRankStylesChange(rankStyles) {
+    if (!listing?.id || !guardEditRecord(listing)) return;
+    await db.listings.update(listing.id, { rankStyles });
+    dispatch(triggerListingsUpdate());
+  }
+
   async function handleSyncTagLinks() {
     setSyncingTagLinks(true);
     await syncTagLinks({
@@ -547,6 +555,13 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
             </Box>
           </WhiteSectionGeneric>
 
+          {isTree && (
+            <SectionBusinessObjectListingRankStyles
+              listing={listing}
+              onChange={handleRankStylesChange}
+            />
+          )}
+
           {hasQuantities && (
             <WhiteSectionGeneric>
               <Box sx={{ p: 1 }}>
@@ -570,7 +585,9 @@ export default function PanelBusinessObjectListingProperties({ listing }) {
                     size="small"
                     variant="outlined"
                     color="inherit"
-                    disabled={tagLinkedObjectIds.length === 0 || syncingTagLinks}
+                    disabled={
+                      tagLinkedObjectIds.length === 0 || syncingTagLinks
+                    }
                     onClick={handleSyncTagLinks}
                     sx={{ flexShrink: 0, textTransform: "none" }}
                   >

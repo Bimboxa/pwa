@@ -1,5 +1,6 @@
 import compareSortIndex from "./compareSortIndex.js";
 import { getTagLinks } from "./tagLinks.js";
+import { normalizeRankStyles } from "./businessObjectRankStyles.js";
 import { DEFAULT_BUSINESS_OBJECT_TYPE_KEY } from "../data/businessObjectTypesCatalog.js";
 
 /**
@@ -8,7 +9,7 @@ import { DEFAULT_BUSINESS_OBJECT_TYPE_KEY } from "../data/businessObjectTypesCat
  * buildBusinessObjectRowsFromLibrary), keyed by `sourceListingId`: what
  * « Ajouter aux favoris » keeps (useFavoriteBusinessObjectListings).
  *
- * Kept per row: label, title flag, unit, code, description, color, the tag
+ * Kept on the list: « Style par rang » (rankStyles). Kept per row: label, title flag, unit, code, description, color, the tag
  * links and « Décomposer par groupe » (splitByGroup). NOT kept: everything bound to the source project — template
  * links and their formulas (template ids), annotation links, reference
  * quantities. A row is therefore re-linked in another project only through
@@ -57,14 +58,18 @@ export default function buildBusinessObjectsLibraryFromListing({
       ...(object.description ? { description: object.description } : {}),
       ...(object.color ? { color: object.color } : {}),
       ...(tagLinks.length > 0 ? { tagLinks } : {}),
-      ...(object.splitByGroup && !object.isTitle ? { splitByGroup: true } : {}),
+      ...(object.splitByGroup ? { splitByGroup: true } : {}),
     };
   });
+
+  // « Style par rang » of the listing
+  const rankStyles = normalizeRankStyles(listing.rankStyles);
 
   return {
     sourceListingId: listing.id,
     name: listing.name,
     typeKey: listing.businessObjectType ?? DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
+    ...(rankStyles ? { rankStyles } : {}),
     items,
   };
 }

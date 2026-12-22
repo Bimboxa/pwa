@@ -41,4 +41,7 @@ export const DEFAULT_HOURS_RATIO_MODE = "RATIO";
 // m² by default (h/m² being the usual planning input).
 export const DEFAULT_HOURS_RATIO_UNIT = "S";
 
-export const DEFAULT_BUSINESS_OBJECT_COLOR = "#00695c";
+// Default color of a business object: the secondary color of the theme
+// (Styles/theme.js, palette.secondary.main) — this module stays pure (node
+// --test), so the value is repeated here.
+export const DEFAULT_BUSINESS_OBJECT_COLOR = "#423188";

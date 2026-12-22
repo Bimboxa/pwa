@@ -233,3 +233,33 @@ test("splitByGroup: quantities broken down per annotation group", () => {
   // not flagged: no breakdown
   assert.equal(qtiesByGroupKeyByObjectId.o2, undefined);
 });
+
+test("splitByGroup on a parent: its descendants are broken down too", () => {
+  const { qtiesByGroupKeyByObjectId } = computeBusinessObjectQties({
+    rels: [
+      { businessObjectId: "sol", annotationId: "a1" },
+      { businessObjectId: "sol", annotationId: "a2" },
+      { businessObjectId: "other", annotationId: "a1" },
+    ],
+    annotations: [
+      {
+        id: "a1",
+        annotationGroupId: "g1",
+        qties: { enabled: true, count: 1, length: 0, surface: 10 },
+      },
+      {
+        id: "a2",
+        qties: { enabled: true, count: 1, length: 0, surface: 5 },
+      },
+    ],
+    businessObjects: [
+      { id: "fosse", isTitle: true, splitByGroup: true },
+      { id: "sol", parentId: "fosse", unit: "m²" },
+      { id: "other", unit: "m²" },
+    ],
+    annotationGroups: [{ id: "g1", name: "Fosse 1m x 1m x ht. 2m" }],
+  });
+  assert.equal(qtiesByGroupKeyByObjectId.sol.g1.surface, 10);
+  assert.equal(qtiesByGroupKeyByObjectId.sol[""].surface, 5);
+  assert.equal(qtiesByGroupKeyByObjectId.other, undefined);
+});

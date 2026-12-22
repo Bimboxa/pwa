@@ -59,6 +59,7 @@ import {
 } from "../utils/getBusinessObjectStatus";
 import isWholeResourceRel from "../utils/isWholeResourceRel";
 import { formatHours, formatHoursRatio } from "../utils/hoursRatioConversions";
+import { getRankRowStyle } from "../utils/businessObjectRankStyles";
 import selectedBusinessObjectBgcolor from "../utils/selectedBusinessObjectBgcolor";
 
 // Row backgrounds. Title rows: grey band, darker at each TITLE nesting
@@ -74,6 +75,8 @@ const OBJECT_BGCOLOR = "background.paper";
 // template rows; the label's first line is padded down to be centered on it.
 const FIRST_LINE_HEIGHT = 24;
 const LABEL_LINE_HEIGHT = 20;
+// label indentation per depth level (theme spacing), listings with codes
+const LABEL_INDENT = 1.5;
 const firstLineSx = {
   display: "flex",
   alignItems: "center",
@@ -122,6 +125,11 @@ export default function BusinessObjectTreeItem({
   // groups, sorted — one greyed italic row per group under the object's row
   groupQties,
   annotationGroups,
+  // "Décomposer par groupe" on a TITLE row: the breakdown of the rows under
+  // it, one section per annotation group (getBusinessObjectGroupSections:
+  // [{key, name, rows: [{id, label, depth, qtyLabel}]}]) — a group header
+  // then one greyed italic row per descendant, under the title's row
+  groupSections,
   linkedAnnotations,
   paintedParts,
   soloAnnotations,
@@ -333,8 +341,30 @@ export default function BusinessObjectTreeItem({
     displayMeta?.titleAncestors ?? 0,
     TITLE_BGCOLORS.length - 1
   );
-  const rowBgcolor = isTitle ? TITLE_BGCOLORS[titleLevel] : OBJECT_BGCOLOR;
-  const labelFontWeight = isTitle ? (titleLevel === 0 ? 700 : 600) : 400;
+  // "Style par rang" of the listing (listing.rankStyles): the style of the
+  // row's rank in the full tree replaces the default title band / white row.
+  // A title row stays bold whatever its rank.
+  const rankStyle = getRankRowStyle(
+    listing?.rankStyles,
+    (displayMeta?.titleAncestors ?? 0) + (displayMeta?.objectAncestors ?? 0) + 1
+  );
+  const rowBgcolor = rankStyle
+    ? rankStyle.bgcolor
+    : isTitle
+      ? TITLE_BGCOLORS[titleLevel]
+      : OBJECT_BGCOLOR;
+  const labelColor = rankStyle?.color;
+  // Listing with codes: the rows stay flat (aligned code and quantity
+  // columns), the LABEL alone is indented by the depth relative to the
+  // displayed level. Not while searching / filtering (the path is shown).
+  const labelIndent =
+    showCodes && indent && !pathLabel ? depth * LABEL_INDENT : 0;
+  const defaultFontWeight = isTitle ? (titleLevel === 0 ? 700 : 600) : 400;
+  const labelFontWeight = rankStyle
+    ? rankStyle.bold || isTitle
+      ? 700
+      : 400
+    : defaultFontWeight;
 
   // handlers
 
@@ -499,7 +529,7 @@ export default function BusinessObjectTreeItem({
         ...(hasCodeSwatchColumn && { px: 0.5 }),
         fontFamily: "monospace",
         lineHeight: `${FIRST_LINE_HEIGHT}px`,
-        color: isTitle ? "text.primary" : "text.secondary",
+        color: labelColor ?? (isTitle ? "text.primary" : "text.secondary"),
         fontWeight: labelFontWeight,
         whiteSpace: "nowrap",
       }}
@@ -661,7 +691,8 @@ export default function BusinessObjectTreeItem({
         onMouseLeave={() => setIsHovered(false)}
         sx={{
           // Listing with codes: flat 3-column rows — the code carries the
-          // hierarchy, no indentation. DESCENDANTS mode indents by the depth
+          // hierarchy, only the label is indented (labelIndent).
+          // DESCENDANTS mode indents by the depth
           // relative to the displayed level; CHILDREN mode is flat.
           pl: showCodes ? 1.5 : indent ? 2 + depth * 2 : 2,
           pr: 1.5,
@@ -745,11 +776,12 @@ export default function BusinessObjectTreeItem({
 
         {/* col 2: label (+ secondary text / ratio · quantity caption) */}
         {secondaryLine ? (
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 1, minWidth: 0, pl: labelIndent }}>
             <Typography
               variant="body2"
               sx={{
                 ...labelSx,
+                color: labelColor,
                 fontWeight: labelFontWeight,
                 overflowWrap: "anywhere",
                 ...closedLabelSx,
@@ -776,6 +808,8 @@ export default function BusinessObjectTreeItem({
               ...labelSx,
               flex: 1,
               minWidth: 0,
+              pl: labelIndent,
+              color: labelColor,
               fontWeight: labelFontWeight,
               overflowWrap: "anywhere",
               ...closedLabelSx,
@@ -903,7 +937,7 @@ export default function BusinessObjectTreeItem({
             variant="caption"
             color="inherit"
             noWrap
-            sx={{ flex: 1, minWidth: 0 }}
+            sx={{ flex: 1, minWidth: 0, pl: labelIndent + LABEL_INDENT }}
           >
             {row.name}
           </Typography>
@@ -915,6 +949,74 @@ export default function BusinessObjectTreeItem({
           >
             {row.label}
           </Typography>
+        </Box>
+      ))}
+      {/* "Décomposer par groupe" on a title: one section per annotation
+          group — the group's name, then the rows under the title with their
+          quantity in that group */}
+      {(groupSections ?? []).map((section) => (
+        <Box
+          key={section.key || "none"}
+          sx={{
+            pl: showCodes ? 1.5 : indent ? 2 + depth * 2 : 2,
+            pr: 1.5,
+            py: 0.25,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            bgcolor: OBJECT_BGCOLOR,
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "center", minHeight: 22 }}>
+            <Box sx={{ width: slotWidth, mr: 1, flexShrink: 0 }} />
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              noWrap
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                pl: labelIndent + LABEL_INDENT,
+                fontWeight: 600,
+                fontStyle: section.isNoGroup ? "italic" : "normal",
+              }}
+            >
+              {section.name}
+            </Typography>
+          </Box>
+          {section.rows.map((row) => (
+            <Box
+              key={row.id}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                minHeight: 20,
+                fontStyle: "italic",
+                color: "text.disabled",
+              }}
+            >
+              <Box sx={{ width: slotWidth, mr: 1, flexShrink: 0 }} />
+              <Typography
+                variant="caption"
+                color="inherit"
+                noWrap
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  pl: labelIndent + (2 + row.depth) * LABEL_INDENT,
+                }}
+              >
+                {row.label}
+              </Typography>
+              <Typography
+                variant="caption"
+                color="inherit"
+                noWrap
+                sx={{ ml: 1, flexShrink: 0, fontFamily: "monospace" }}
+              >
+                {row.qtyLabel}
+              </Typography>
+            </Box>
+          ))}
         </Box>
       ))}
       {showRowMenu && (

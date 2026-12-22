@@ -11,7 +11,8 @@ import { getTagLinks } from "./tagLinks.js";
  * the tag links (« Configuration par tag », turned into template links by
  * syncBusinessObjectsTagLinksService once the rows are written), the row
  * color and « Décomposer par groupe » (`splitByGroup: true` — the row's
- * quantities broken down per annotation group, Features/annotationGroups). Template links are never part of a library: template ids belong to
+ * quantities broken down per annotation group, Features/annotationGroups; on
+ * a title row, the breakdown of the rows under it, one section per group). Template links are never part of a library: template ids belong to
  * one project.
  *
  * Pure module (node --test friendly): keep the imports relative with .js.
@@ -45,7 +46,7 @@ export default function buildBusinessObjectRowsFromLibrary({
     if (typeof item.color === "string" && item.color) row.color = item.color;
     const tagLinks = row.isTitle ? [] : getTagLinks(item);
     if (tagLinks.length > 0) row.tagLinks = tagLinks;
-    if (item.splitByGroup === true && !row.isTitle) row.splitByGroup = true;
+    if (item.splitByGroup === true) row.splitByGroup = true;
   });
 
   return rows;
