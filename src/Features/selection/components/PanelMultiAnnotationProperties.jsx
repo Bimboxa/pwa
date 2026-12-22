@@ -142,7 +142,7 @@ export default function PanelMultiAnnotationProperties() {
 
   async function handleDeleteConfirm() {
     // Same bulk deletion path as the Delete/Backspace key
-    // (DialogDeleteSelectedAnnotation): one transaction, cascades included.
+    // (useDeleteSelectedAnnotations): one transaction, cascades included.
     const annotationIds = selectedItems
       .filter((item) => item.nodeId)
       .map((item) => item.nodeId);

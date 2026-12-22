@@ -62,7 +62,7 @@ import {
   clearStepsBuffer,
 } from 'Features/mapEditor/mapEditorSlice';
 import { setColorToReplace } from 'Features/opencv/opencvSlice';
-import { setOpenDialogDeleteSelectedAnnotation, setTempAnnotations, setNewAnnotation, patchNewAnnotation, triggerAnnotationsUpdate } from 'Features/annotations/annotationsSlice';
+import { setTempAnnotations, setNewAnnotation, patchNewAnnotation, triggerAnnotationsUpdate } from 'Features/annotations/annotationsSlice';
 import getDraftFieldVisibility from 'Features/mapEditor/utils/getDraftFieldVisibility';
 import isOpeningAnnotation, { getOpeningType } from 'Features/annotations/utils/isOpeningAnnotation';
 import { isSurfaceCutDraft } from 'Features/surfaceCut/utils/surfaceCutTools';
@@ -308,7 +308,8 @@ import {
 import fitFreehandShape from "Features/mapEditor/utils/fitFreehandShape";
 import boundaryChainToPolylinePoints from "Features/smartDetect/utils/boundaryChainToPolylinePoints";
 import expandConstraintLengths from "Features/mapEditor/utils/expandConstraintLengths";
-import useUndo from "App/db/useUndo";
+import useUndo, { registerUndoBlocker } from "App/db/useUndo";
+import useDeleteSelectedAnnotations from "Features/annotations/hooks/useDeleteSelectedAnnotations";
 import TransformToolPreviewLayer from "Features/annotationTransform/components/TransformToolPreviewLayer";
 import TransformToolBadge from "Features/annotationTransform/components/TransformToolBadge";
 import { TRANSFORM_TOOL_MODES, ROTATE_ANNOTATION_MODE, isTransformToolMode } from "Features/annotationTransform/utils/transformToolModes";
@@ -984,6 +985,9 @@ const InteractionLayer = forwardRef(({
 
   // undo / redo (CTRL-Z / CTRL-SHIFT-Z)
   useUndo();
+  // Delete / Backspace on a selection: direct deletion (no confirmation),
+  // one undo step. Stable function — safe in the bind-once key handler.
+  const deleteSelectedAnnotations = useDeleteSelectedAnnotations();
 
   // Surface detection also closes zones with the imported vectors of the
   // base map: the segments of its vector pack around the cursor, as thin
@@ -3546,6 +3550,19 @@ const InteractionLayer = forwardRef(({
     isActiveViewerRef.current = isActiveViewer;
   }, [isActiveViewer]);
 
+  // A drawing with placed points owns Ctrl+Z (the keydown handler pops the
+  // last point): the global db undo stays out until the draft is empty.
+  useEffect(
+    () =>
+      registerUndoBlocker(
+        () =>
+          isActiveViewerRef.current &&
+          Boolean(enabledDrawingModeRef.current) &&
+          (drawingPointsRef.current?.length ?? 0) > 0
+      ),
+    []
+  );
+
   // mesh editing is active → the Delete/Backspace handler must not delete the
   // parent annotation (MeshEditor handles removing the selected cut line).
   const meshEditing = useSelector((s) => s.mesh.editing);
@@ -5647,10 +5664,13 @@ const InteractionLayer = forwardRef(({
         (e.key === "z" || e.key === "Z")
       ) {
         if (!enabledDrawingMode) return; // no tool → global undo handles it
+        const pts = drawingPointsRef.current || [];
+        // Nothing placed yet: the global undo handles it too (Ctrl+Z right
+        // after a commit undoes the annotation just drawn — see the undo
+        // blocker registered next to isActiveViewerRef).
+        if (pts.length === 0) return;
         e.preventDefault();
         e.stopPropagation();
-        const pts = drawingPointsRef.current || [];
-        if (pts.length === 0) return; // nothing to pop, stay in the tool
         const next = pts.slice(0, -1);
         setDrawingPoints(next);
         drawingPointsRef.current = next;
@@ -7272,7 +7292,8 @@ const InteractionLayer = forwardRef(({
           else if (selectedNode?.nodeId) {
             // PERMISSION GUARD : bloquer si pas propriétaire de l'annotation
             if (!permissions.canEditAnnotation(selectedNode?.nodeId)) break;
-            dispatch(setOpenDialogDeleteSelectedAnnotation(true));
+            // No confirmation: Ctrl+Z restores the whole selection.
+            deleteSelectedAnnotations();
             e.stopPropagation();
           }
 

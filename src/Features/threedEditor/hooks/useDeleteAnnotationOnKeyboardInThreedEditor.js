@@ -2,12 +2,10 @@ import { useEffect } from "react";
 import { useDispatch, useStore } from "react-redux";
 
 import db from "App/db/db";
-import {
-  setOpenDialogDeleteSelectedAnnotation,
-  triggerAnnotationsUpdate,
-} from "Features/annotations/annotationsSlice";
+import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { triggerSelectionBack } from "Features/selection/selectionSlice";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
+import useDeleteSelectedAnnotations from "Features/annotations/hooks/useDeleteSelectedAnnotations";
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
@@ -18,6 +16,7 @@ export default function useDeleteAnnotationOnKeyboardInThreedEditor({
   const dispatch = useDispatch();
   const store = useStore();
   const { canEditAnnotation } = useAnnotationPermissions({ annotations });
+  const deleteSelectedAnnotations = useDeleteSelectedAnnotations();
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -64,11 +63,12 @@ export default function useDeleteAnnotationOnKeyboardInThreedEditor({
       const isMesh3d = selectedNode.nodeType === "MESH3D";
       if (!isMesh3d && !canEditAnnotation(nodeId)) return;
 
-      dispatch(setOpenDialogDeleteSelectedAnnotation(true));
+      // No confirmation: the whole selection goes at once, Ctrl+Z restores it.
+      deleteSelectedAnnotations();
       e.stopPropagation();
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [store, dispatch, canEditAnnotation]);
+  }, [store, dispatch, canEditAnnotation, deleteSelectedAnnotations]);
 }

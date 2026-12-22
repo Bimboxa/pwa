@@ -1117,6 +1117,9 @@ function isUndoSkippedTransaction() {
 }
 
 async function softDeleteByKeys(downlevelTable, req, tableName) {
+  // Captured before any await: the undo entries of this delete join the step
+  // of its transaction (undoManager.pushUndo).
+  const undoTx = Dexie.currentTransaction;
   const existingRecords = await downlevelTable.getMany({
     trans: req.trans,
     keys: req.keys,
@@ -1172,12 +1175,13 @@ async function softDeleteByKeys(downlevelTable, req, tableName) {
     values: valuesToPut,
   });
 
-  undoEntries.forEach((entry) => pushUndo(entry));
+  undoEntries.forEach((entry) => pushUndo(entry, undoTx));
 
   return result;
 }
 
 async function softDeleteByRange(downlevelTable, req, tableName) {
+  const undoTx = Dexie.currentTransaction;
   const queryResult = await downlevelTable.query({
     trans: req.trans,
     query: { index: req.range.index ?? null, range: req.range },
@@ -1227,13 +1231,16 @@ async function softDeleteByRange(downlevelTable, req, tableName) {
 
   if (UNDO_TABLES.has(tableName) && !isUndoSkippedTransaction()) {
     recordsToDelete.forEach((record, i) => {
-      pushUndo({
-        table: tableName,
-        type: "delete",
-        key: record.id ?? record.listingId,
-        before: { ...record },
-        after: { ...valuesToPut[i] },
-      });
+      pushUndo(
+        {
+          table: tableName,
+          type: "delete",
+          key: record.id ?? record.listingId,
+          before: { ...record },
+          after: { ...valuesToPut[i] },
+        },
+        undoTx
+      );
     });
   }
 

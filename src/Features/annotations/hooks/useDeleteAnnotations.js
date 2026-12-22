@@ -3,7 +3,7 @@ import { useDispatch } from "react-redux";
 import { triggerAnnotationsUpdate } from "../annotationsSlice";
 
 import db from "App/db/db";
-import { withUndoGroup } from "App/db/undoManager";
+import { pushUndo, withUndoGroup } from "App/db/undoManager";
 import collectReferencedPointIds from "Features/annotations/utils/collectReferencedPointIds";
 import softDeleteOrphanPoints from "Features/annotations/services/softDeleteOrphanPoints";
 import collectBaseMapLinkCloneIds from "Features/baseMapLinks/services/collectBaseMapLinkCloneIds";
@@ -400,6 +400,29 @@ export default function useDeleteAnnotations() {
     // together.
     await withUndoGroup(async () => {
       await runWrites();
+
+      // Relation tables without undo hooks: record the rows just deleted so
+      // Ctrl+Z restores the links (openings on their wall, mesh cells,
+      // business objects, work packages) with the annotations.
+      const liveRowsById = (rows, ids) => {
+        const idSet = new Set(ids);
+        const byId = new Map();
+        rows.forEach((r) => {
+          if (idSet.has(r.id) && !r.deletedAt) byId.set(r.id, r);
+        });
+        return [...byId.values()];
+      };
+      [
+        ["relAnnotationMeshCells", [...meshRelsAsParent, ...meshRelsAsCell], meshRelIds],
+        ["relAnnotationOpenings", [...openingRelsAsHost, ...openingRelsAsOpening], openingRelIds],
+        ["relsBusinessObjectAnnotation", businessObjectRels, businessObjectRelIds],
+        ["relsWorkPackageAnnotation", workPackageRels, workPackageRelIds],
+      ].forEach(([table, rows, ids]) => {
+        const deletedRows = liveRowsById(rows, ids);
+        if (deletedRows.length > 0) {
+          pushUndo({ type: "delete_rows", table, rows: deletedRows });
+        }
+      });
 
       // 5b. Best-effort cascade: soft-delete points orphaned by this
       // deletion — those referenced by the just-deleted annotations that no

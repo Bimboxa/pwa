@@ -187,8 +187,8 @@ départ ; le commit écrit les copies par
 ## Clavier
 
 Les handlers écoutent `keydown` en **phase capture** : `⌫` doit atteindre le
-buffer avant `useDeleteAnnotationOnKeyboardInThreedEditor` (qui ouvrirait la
-boîte de suppression de la sélection), et les chiffres avant les raccourcis
+buffer avant `useDeleteAnnotationOnKeyboardInThreedEditor` (qui supprimerait
+la sélection), et les chiffres avant les raccourcis
 globaux. `Échap` : buffer tapé → saisie en cours (les roots reviennent à
 leur pose de départ, fantômes jetés) → sortie du mode.
 
