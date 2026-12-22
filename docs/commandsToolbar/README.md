@@ -770,7 +770,7 @@ export default {
   editors: ["2D", "3D"],          // default both; elsewhere disabled with a reason
   hotkey: { key: "e", editors: ["2D"], plainOnly, yieldWhen(state, ctx), showBadgeWhen(ctx) },
   getState: (ctx) => ({ enabled, reason?, active? }),   // PURE
-  run: (ctx, { dispatch, store, getThreedEditor }, variantKey?) => void,
+  run: (ctx, { dispatch, store, getThreedEditor, updateAnnotation, toggleStripType }, variantKey?) => void,
   Button: ButtonHollowOut,        // OR a component for popup / hook commands
   variants: (ctx) => [{ key, label, Icon | icon }],     // split button
   getActiveVariant: (ctx) => variant,
