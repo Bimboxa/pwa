@@ -48,6 +48,7 @@ import {
   setSmartDetectionPresent,
   setSmartDetectMode,
   setAutoLineHoverEnabled,
+  setTemplatePickEnabled,
   setGlobalDetectionRunning,
   setAutoOffsetsOnCommit,
   setTemplateBrushDuplicateTarget,
@@ -108,6 +109,7 @@ import useAnnotationPermissions from 'Features/mapEditor/hooks/useAnnotationPerm
 import usePointDrag from 'Features/mapEditor/hooks/usePointDrag';
 import useAnnotationDrag from 'Features/mapEditor/hooks/useAnnotationDrag';
 import useDrawingCommit from 'Features/mapEditor/hooks/useDrawingCommit';
+import useDrawTemplatePick from 'Features/mapEditor/hooks/useDrawTemplatePick';
 import useSaveTempAnnotations from 'Features/mapEditor/hooks/useSaveTempAnnotations';
 import useBaseMapDrag from 'Features/mapEditor/hooks/useBaseMapDrag';
 import useVersionDrag from 'Features/mapEditor/hooks/useVersionDrag';
@@ -261,6 +263,7 @@ import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnno
 import { AUTO_LINE_MODE } from 'Features/commandsToolbar/commands/autoLine/autoLineMode';
 import { AUTO_OUTLINE_MODE, isAutoWallMode } from 'Features/commandsToolbar/commands/autoOutline/autoOutlineMode';
 import { selectAutoLineHoverOffered } from 'Features/vectorImport/utils/autoLineHover';
+import { selectTemplatePickOffered } from 'Features/mapEditor/utils/drawTemplatePick';
 import { OFFSET_MODE } from "Features/offset/constants/offsetConstants";
 import { fireOffsetClick } from "Features/offset/services/offsetSessionStore";
 import { COPY_ANNOTATION_STYLE_MODE } from 'Features/annotations/constants/copyAnnotationStyleMode';
@@ -4671,6 +4674,15 @@ const InteractionLayer = forwardRef(({
     lastSmartROI,
   });
 
+  // « Gabarit » of the first click (drawing helper, G): the annotation under
+  // the first point of a templateless draw gives its template to the draft.
+  useDrawTemplatePick({
+    drawingPointsCount: drawingPoints.length,
+    drawingPointsRef,
+    annotationsRef,
+    isActiveViewer,
+  });
+
   // --- « RÉPÉTITION DU MOTIF » (`*N` typed while drawing, utils/patternRepeat) ---
 
   const patternRepeatBuffer = useSelector((s) => s.mapEditor.patternRepeatBuffer);
@@ -6839,6 +6851,22 @@ const InteractionLayer = forwardRef(({
             refreshSmartDetectZoom();
           }
           break;
+
+        case "g":
+        case "G": {
+          // « Gabarit » switch of the drawing helper: the draft takes the
+          // template of the annotation under the first click, or goes back
+          // to its default props.
+          if (!isActiveViewerRef.current) break;
+          if (e.ctrlKey || e.metaKey || e.altKey) break;
+          const state = store.getState();
+          if (!selectTemplatePickOffered(state)) break;
+          e.preventDefault();
+          dispatch(
+            setTemplatePickEnabled(!state.mapEditor.templatePickEnabled)
+          );
+          break;
+        }
 
         case "s": {
           if (!isActiveViewerRef.current) break;
