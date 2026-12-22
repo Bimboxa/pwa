@@ -142,8 +142,8 @@ const threedEditorInitialState = {
   environment3d: "EXTERIOR",
   // PHOTOREAL cast shadows (session-only). Off = same lighting, no shadow
   // map / shadow catchers (the only render mode with cast shadows).
-  // (off at start in light mode — still switchable from the 3D properties).
-  showShadows3d: !loadLightMode3d(),
+  // Off by default — switchable from the 3D properties.
+  showShadows3d: false,
   // « Mode allégé » (device preference, localStorage; on by default on a
   // phone): lower render resolution while the camera moves, no cast shadows.
   // Synced by MainThreedEditor → SceneManager.setLightMode.
@@ -689,7 +689,9 @@ export const threedEditorSlice = createSlice({
     setLightMode3d: (state, action) => {
       state.lightMode3d = Boolean(action.payload);
       storeLightMode3d(state.lightMode3d);
-      state.showShadows3d = !state.lightMode3d;
+      // Light mode forces shadows off; leaving it keeps them as they are
+      // (off by default).
+      if (state.lightMode3d) state.showShadows3d = false;
     },
     setNavigationPreset: (state, action) => {
       if (!isNavigationPreset(action.payload)) return;

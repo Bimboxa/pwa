@@ -105,7 +105,7 @@ export default class RenderModeManager {
     this.sceneManager = sceneManager;
     this.mode = RENDER_MODE_STANDARD;
     this.envKey = ENVIRONMENT3D_EXTERIOR;
-    this.shadows = true;
+    this.shadows = false;
 
     this._env = null;
     this._hdrTextures = {}; // url → resolved texture (avoids a fallback frame)
