@@ -11,6 +11,7 @@ import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
 import { notifyLocalChange } from "Features/remoteScopeConfigurations/services/localChangeTracker";
 
 import { PDFJS_DOC_PARAMS } from "Features/pdf/utils/pdfjsParams";
+import repairPdfPageLayers from "Features/pdf/utils/repairPdfPageLayers";
 import { resolveDetailResource } from "Features/baseMaps/services/detailBaseMapUtils";
 import { findPdfVersion } from "Features/baseMaps/services/regenerateBaseMapFromPdfPageService";
 import {
@@ -66,8 +67,10 @@ export async function openBaseMapPdfDocument(record) {
   });
   const fileRecord = resource ? await db.files.get(resource.fileName) : null;
   if (!fileRecord?.fileArrayBuffer) throw new Error(NO_SOURCE_S);
+  // pages extracted before the layers fix: see repairPdfPageLayers
+  const pdfBytes = await repairPdfPageLayers(fileRecord.fileArrayBuffer);
   return getDocument({
-    data: fileRecord.fileArrayBuffer.slice(0),
+    data: pdfBytes.slice(0),
     ...PDFJS_DOC_PARAMS,
   }).promise;
 }
