@@ -37,6 +37,8 @@ export default async function createBusinessObjectListingService({
   name,
   typeKey = DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
   canLocateBusinessObjects,
+  // « Style par rang » (utils/businessObjectRankStyles.js), or null
+  rankStyles,
   withDefaultLocationTemplate = true,
   appConfig,
 } = {}) {
@@ -87,6 +89,7 @@ export default async function createBusinessObjectListingService({
     // v1 only handles tree listings (parentId + fractional sortIndex).
     isTree: true,
     ...(isLocated ? { canLocateBusinessObjects: true } : {}),
+    ...(rankStyles?.length ? { rankStyles } : {}),
   };
 
   await db.listings.add(listing);

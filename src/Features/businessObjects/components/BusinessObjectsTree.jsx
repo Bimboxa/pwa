@@ -47,6 +47,7 @@ import useBusinessObjectsListCard from "../hooks/useBusinessObjectsListCard";
 import useRelsBusinessObjectResource from "../hooks/useRelsBusinessObjectResource";
 import sortDocumentRels from "../utils/sortDocumentRels";
 import useTaskPlanningProgress from "Features/planning/hooks/useTaskPlanningProgress";
+import getBusinessObjectGroupSections from "../utils/getBusinessObjectGroupSections";
 import buildBusinessObjectsTree, {
   buildBusinessObjectsChildrenMap,
   getBusinessObjectAncestors,
@@ -289,6 +290,23 @@ export default function BusinessObjectsTree({
     annotationsByObjectId,
     partHostsByObjectId,
   ]);
+
+  // "Décomposer par groupe" on a title row: the breakdown of the rows under
+  // it, one section per annotation group
+  const groupSectionsByObjectId = useMemo(() => {
+    const byId = {};
+    (businessObjects ?? []).forEach((businessObject) => {
+      if (!businessObject.isTitle || !businessObject.splitByGroup) return;
+      byId[businessObject.id] = getBusinessObjectGroupSections({
+        descendants: buildBusinessObjectsTree(businessObjects, {
+          scopeId: businessObject.id,
+        }),
+        qtiesByGroupKeyByObjectId,
+        annotationGroups,
+      });
+    });
+    return byId;
+  }, [businessObjects, qtiesByGroupKeyByObjectId, annotationGroups]);
 
   // Hours budget per task (own + descendants) and listing total — tasks only.
   const hoursBudget = useMemo(
@@ -761,6 +779,7 @@ export default function BusinessObjectsTree({
                       : null
                   }
                   annotationGroups={annotationGroups}
+                  groupSections={groupSectionsByObjectId[businessObject.id]}
                   linkedAnnotations={annotationsByObjectId[businessObject.id]}
                   paintedParts={paintedPartsByObjectId?.[businessObject.id]}
                   soloAnnotations={soloAnnotationsByObjectId[businessObject.id]}

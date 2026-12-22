@@ -9,6 +9,7 @@ import useScopeAnnotationTags from "./useScopeAnnotationTags";
 import createBusinessObjectsFromPromptIaService from "../services/createBusinessObjectsFromPromptIaService";
 import syncBusinessObjectsTagLinksService from "../services/syncBusinessObjectsTagLinksService";
 import buildBusinessObjectRowsFromLibrary from "../utils/buildBusinessObjectRowsFromLibrary";
+import { normalizeRankStyles } from "../utils/businessObjectRankStyles";
 import {
   DEFAULT_BUSINESS_OBJECT_TYPE_KEY,
   getBusinessObjectType,
@@ -16,7 +17,8 @@ import {
 
 // Creates a business-object listing from a library — an org library
 // (appConfig.businessObjectsLibraries) or a favorite
-// (useFavoriteBusinessObjectListings), same shape: the listing, its rows,
+// (useFavoriteBusinessObjectListings), same shape: the listing (with the
+// library's « Style par rang », rankStyles), its rows,
 // then the tag links of the rows are applied once (same rule as « Mettre à
 // jour les liens ») against the annotation templates of the selected scope,
 // so the quantities are fed right away by the templates carrying the tags.
@@ -35,6 +37,8 @@ export default function useCreateBusinessObjectListingFromLibrary() {
       name: name || library?.name,
       typeKey,
       canLocateBusinessObjects,
+      // « Style par rang » of the library, written with the listing
+      rankStyles: normalizeRankStyles(library?.rankStyles),
     });
     if (!listing) return null;
 

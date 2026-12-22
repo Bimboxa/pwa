@@ -549,6 +549,12 @@ export default async function resolveAppConfig(appConfig) {
   //                               // "STANDARD"…); absent => STANDARD. A
   //                               // library is only offered in the module
   //                               // of its type
+  //     rankStyles: [{ bold, bgTone, textTone }],
+  //                               // « Style par rang » of the list, index 0
+  //                               // = rank 1 (businessObjectRankStyles.js:
+  //                               // bgTone WHITE | LIGHT | MEDIUM | DARK,
+  //                               // textTone BLACK | GREY); absent =>
+  //                               // default display
   //     items: [{                 // rows, in display order
   //       ref,                    // key of the row inside the library
   //       parentRef,              // ref of the parent row (tree); absent =>
@@ -567,7 +573,9 @@ export default async function resolveAppConfig(appConfig) {
   //                               // liens »
   //       splitByGroup: true,     // « Décomposer par groupe »: the row's
   //                               // quantities broken down per annotation
-  //                               // group (Features/annotationGroups)
+  //                               // group (Features/annotationGroups).
+  //                               // On a title row: the breakdown of the
+  //                               // rows under it, one section per group
   //     }] }
   // No yaml flag: the registry file is the switch.
   if (orgaCode) {

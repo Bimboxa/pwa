@@ -41,7 +41,9 @@ import { getAnnotationGroupKey } from "../../annotationGroups/utils/annotationGr
 // annotationGroups (optional): the annotation groups of the scope
 // (Features/annotationGroups). An object flagged `splitByGroup`
 // ("Décomposer par groupe") also gets its quantities broken down per group
-// of its annotations — qtiesByGroupKeyByObjectId[objectId][groupKey] =
+// of its annotations, and so do its DESCENDANTS (a flagged title row shows
+// the breakdown of the rows under it, getBusinessObjectGroupSections) —
+// qtiesByGroupKeyByObjectId[objectId][groupKey] =
 // {count, length, surface, formula?}, groupKey = the group id, or
 // NO_ANNOTATION_GROUP_KEY for the annotations without group (or whose group
 // is not in `annotationGroups`; a caller omitting the groups trusts the
@@ -66,9 +68,27 @@ export default function computeBusinessObjectQties({
   annotationGroups,
 } = {}) {
   // "Décomposer par groupe": per-group buckets of the flagged objects
+  // (the flagged objects and their descendants: the breakdown of a title is
+  // read on the rows under it)
+  const objectById = new Map(
+    (businessObjects ?? []).map((businessObject) => [
+      businessObject.id,
+      businessObject,
+    ])
+  );
+  const isSplitByGroup = (businessObject) => {
+    const visited = new Set(); // cycle guard
+    let current = businessObject;
+    while (current && !visited.has(current.id)) {
+      if (current.splitByGroup) return true;
+      visited.add(current.id);
+      current = objectById.get(current.parentId);
+    }
+    return false;
+  };
   const splitObjectIdSet = new Set(
     (businessObjects ?? [])
-      .filter((businessObject) => businessObject.splitByGroup)
+      .filter(isSplitByGroup)
       .map((businessObject) => businessObject.id)
   );
   const groupIdSet = annotationGroups
