@@ -18,6 +18,7 @@ import renumberBusinessObjectsService from "../services/renumberBusinessObjectsS
 import getBusinessObjectTypeOfListing from "../utils/getBusinessObjectTypeOfListing";
 
 import DialogRenameBusinessObjectListing from "./DialogRenameBusinessObjectListing";
+import MenuItemCopyBusinessObjectsData from "./MenuItemCopyBusinessObjectsData";
 
 // ---------------------------------------------------------------------------
 // MenuMoreActionsBusinessObjectListing — "..." menu of a business-object
@@ -25,7 +26,8 @@ import DialogRenameBusinessObjectListing from "./DialogRenameBusinessObjectListi
 // Renuméroter (types with a `code`, not on Krnet-linked listings whose codes
 // come from the remote list), Renommer, Ajouter aux / Retirer des favoris
 // (the list and its rows kept as a reusable favorite, see
-// useFavoriteBusinessObjectListings), Supprimer. One menu per host section,
+// useFavoriteBusinessObjectListings), Copier les données (the rows as a table
+// in the clipboard, MenuItemCopyBusinessObjectsData), Supprimer. One menu per host section,
 // anchored on the clicked button; `listing` is the listing it acts on.
 // ---------------------------------------------------------------------------
 
@@ -122,6 +124,7 @@ export default function MenuMoreActionsBusinessObjectListing({
         <MenuItem onClick={handleToggleFavorite}>
           {isFavoriteListing ? removeFavoriteS : addFavoriteS}
         </MenuItem>
+        <MenuItemCopyBusinessObjectsData listing={listing} onClose={onClose} />
         <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
           {deleteS}
         </MenuItem>
