@@ -14,6 +14,9 @@
  * @param {number} [tolerance=5] - Merge / intersection tolerance in pixels
  * @returns {Array<Array<{x:number, y:number}>>} - Closed rings (last point === first point)
  */
+const MAX_REPLANARIZE_PASSES = 3;
+const BBOX_PAD = 1e-3;
+
 export default function findPolygonCandidates(segments, tolerance = 5) {
   if (!segments || segments.length === 0) return [];
 
@@ -22,8 +25,25 @@ export default function findPolygonCandidates(segments, tolerance = 5) {
   if (split.length === 0) return [];
 
   // 2. Build the planar graph (endpoints merged by proximity).
-  const graph = buildGraph(split, tolerance);
+  let graph = buildGraph(split, tolerance);
   if (graph.nodes.length === 0) return [];
+
+  // 2b. Welding moves endpoints by up to `tolerance`. Where two lines run
+  // almost on top of each other (an imported vector along the edge of a
+  // band), this leaves nodes lying on an edge they do not split (overlapping
+  // edges) and edges crossing without a node: the face walk then fuses the
+  // two zones such an edge separates. Snap the nodes onto the edges and split
+  // the welded edges again, until the graph is stable.
+  for (let pass = 0; pass < MAX_REPLANARIZE_PASSES; pass++) {
+    let changed = snapNodesOntoEdges(graph, tolerance);
+    const edges = getGraphEdges(graph);
+    const resplit = splitSegmentsAtIntersections(edges, tolerance, true);
+    if (resplit.length !== edges.length) {
+      graph = buildGraph(resplit, tolerance);
+      changed = true;
+    }
+    if (!changed) break;
+  }
 
   // 3. Drop dangling edges (degree <= 1) — they can't bound a loop.
   pruneLeaves(graph);
@@ -36,7 +56,15 @@ export default function findPolygonCandidates(segments, tolerance = 5) {
 // Step 1: planar split
 // ---------------------------------------------------------------------------
 
-function splitSegmentsAtIntersections(segments, tolerance) {
+// `splitNearEndpoints`: also split at a crossing that falls within the
+// tolerance of an endpoint (down to a tenth of it). The first pass leaves
+// those to the node merge; on welded edges nothing merges them any more.
+function splitSegmentsAtIntersections(
+  segments,
+  tolerance,
+  splitNearEndpoints = false
+) {
+  const margin = splitNearEndpoints ? tolerance / 10 : tolerance;
   // Normalize input + drop degenerate (zero-length) segments.
   const segs = [];
   for (const s of segments) {
@@ -48,20 +76,33 @@ function splitSegmentsAtIntersections(segments, tolerance) {
       a: { x: s.a.x, y: s.a.y },
       b: { x: s.b.x, y: s.b.y },
       len: Math.sqrt(dx * dx + dy * dy),
+      // bounding box, padded for the endpoint epsilon of the intersection
+      minX: Math.min(s.a.x, s.b.x) - BBOX_PAD,
+      maxX: Math.max(s.a.x, s.b.x) + BBOX_PAD,
+      minY: Math.min(s.a.y, s.b.y) - BBOX_PAD,
+      maxY: Math.max(s.a.y, s.b.y) + BBOX_PAD,
     });
   }
 
   const n = segs.length;
   const splitTs = segs.map(() => []); // interior split params per segment
 
-  for (let i = 0; i < n; i++) {
+  // Sweep on x: only pairs whose bounding boxes overlap can intersect.
+  const order = segs
+    .map((_, i) => i)
+    .sort((p, q) => segs[p].minX - segs[q].minX);
+  for (let oi = 0; oi < n; oi++) {
+    const i = order[oi];
     const s1 = segs[i];
-    const eps1 = tolerance / s1.len;
-    for (let j = i + 1; j < n; j++) {
+    const eps1 = margin / s1.len;
+    for (let oj = oi + 1; oj < n; oj++) {
+      const j = order[oj];
       const s2 = segs[j];
+      if (s2.minX > s1.maxX) break;
+      if (s2.minY > s1.maxY || s2.maxY < s1.minY) continue;
       const hit = segmentIntersection(s1.a, s1.b, s2.a, s2.b);
       if (!hit) continue;
-      const eps2 = tolerance / s2.len;
+      const eps2 = margin / s2.len;
       if (hit.t1 > eps1 && hit.t1 < 1 - eps1) splitTs[i].push(hit.t1);
       if (hit.t2 > eps2 && hit.t2 < 1 - eps2) splitTs[j].push(hit.t2);
     }
@@ -70,7 +111,7 @@ function splitSegmentsAtIntersections(segments, tolerance) {
   const out = [];
   for (let i = 0; i < n; i++) {
     const { a, b, len } = segs[i];
-    const epsT = tolerance / len;
+    const epsT = margin / len;
     const ts = splitTs[i];
     ts.push(0, 1);
     ts.sort((x, y) => x - y);
@@ -170,6 +211,85 @@ function buildGraph(segments, tolerance) {
   return { nodes, adj };
 }
 
+// Edges of the graph as independent segments (welded node positions).
+function getGraphEdges(graph) {
+  const { nodes, adj } = graph;
+  const edges = [];
+  for (let i = 0; i < nodes.length; i++) {
+    for (const j of adj[i]) {
+      if (j > i) edges.push({ a: nodes[i], b: nodes[j] });
+    }
+  }
+  return edges;
+}
+
+// Split every edge at the nodes lying on it (within `tolerance`, strictly
+// between its ends): the edge is replaced by the chain through those nodes.
+// Returns true when an edge was split.
+function snapNodesOntoEdges(graph, tolerance) {
+  const { nodes, adj } = graph;
+  const tolSq = tolerance * tolerance;
+
+  // connected nodes sorted on x, to scan only those around each edge
+  const byX = [];
+  for (let i = 0; i < nodes.length; i++) if (adj[i].size > 0) byX.push(i);
+  byX.sort((p, q) => nodes[p].x - nodes[q].x);
+  const xs = byX.map((i) => nodes[i].x);
+
+  const pairs = [];
+  for (let i = 0; i < nodes.length; i++) {
+    for (const j of adj[i]) if (j > i) pairs.push([i, j]);
+  }
+
+  let changed = false;
+  for (const [i, j] of pairs) {
+    const a = nodes[i];
+    const b = nodes[j];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-12) continue;
+
+    const minX = Math.min(a.x, b.x) - tolerance;
+    const maxX = Math.max(a.x, b.x) + tolerance;
+    let lo = 0;
+    let hi = xs.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] < minX) lo = mid + 1;
+      else hi = mid;
+    }
+
+    const onEdge = [];
+    for (let k = lo; k < xs.length && xs[k] <= maxX; k++) {
+      const ni = byX[k];
+      if (ni === i || ni === j) continue;
+      const p = nodes[ni];
+      const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+      if (t <= 0 || t >= 1) continue;
+      const ex = a.x + t * dx - p.x;
+      const ey = a.y + t * dy - p.y;
+      if (ex * ex + ey * ey > tolSq) continue;
+      onEdge.push({ ni, t });
+    }
+    if (onEdge.length === 0) continue;
+
+    onEdge.sort((p, q) => p.t - q.t);
+    adj[i].delete(j);
+    adj[j].delete(i);
+    let prev = i;
+    for (const { ni } of onEdge) {
+      adj[prev].add(ni);
+      adj[ni].add(prev);
+      prev = ni;
+    }
+    adj[prev].add(j);
+    adj[j].add(prev);
+    changed = true;
+  }
+  return changed;
+}
+
 // ---------------------------------------------------------------------------
 // Step 3: prune dangling edges
 // ---------------------------------------------------------------------------
@@ -263,13 +383,21 @@ function extractFaces(graph) {
 
       if (!ok || cycle.length < 3) continue;
 
-      const key = normalizeCycleKey(cycle);
-      if (seenKeys.has(key)) continue;
-      seenKeys.add(key);
+      // A walk that comes back through a node (two loops pinched at a vertex,
+      // loops joined by a bridge, leftover of two near-coincident lines) is
+      // not a simple polygon: keep each simple loop it is made of.
+      for (const simple of splitIntoSimpleCycles(cycle)) {
+        const key = normalizeCycleKey(simple);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
 
-      const ring = cycle.map((idx) => ({ x: nodes[idx].x, y: nodes[idx].y }));
-      ring.push({ x: ring[0].x, y: ring[0].y }); // close
-      faces.push(ring);
+        const ring = simple.map((idx) => ({
+          x: nodes[idx].x,
+          y: nodes[idx].y,
+        }));
+        ring.push({ x: ring[0].x, y: ring[0].y }); // close
+        faces.push(ring);
+      }
     }
   }
 
@@ -279,6 +407,29 @@ function extractFaces(graph) {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Cut a cycle of node indices at every node it visits more than once, into
+ * simple cycles (3+ nodes, each node once). A simple cycle is returned as is.
+ */
+function splitIntoSimpleCycles(cycle) {
+  if (new Set(cycle).size === cycle.length) return [cycle];
+
+  const out = [];
+  const stack = [];
+  const posInStack = new Map();
+  for (const v of cycle) {
+    if (posInStack.has(v)) {
+      const loop = stack.splice(posInStack.get(v));
+      for (const w of loop) posInStack.delete(w);
+      if (loop.length >= 3) out.push(loop);
+    }
+    posInStack.set(v, stack.length);
+    stack.push(v);
+  }
+  if (stack.length >= 3) out.push(stack);
+  return out;
+}
 
 /**
  * Normalize a cycle of node indices for dedup: rotate to the smallest index,
