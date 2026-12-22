@@ -20,6 +20,7 @@ import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotatio
 const EMPTY_SET = new Set();
 const EMPTY_MAP = new Map();
 const EMPTY_RESULT = {
+  resolvedBusinessObjectId: null,
   idSet: EMPTY_SET,
   view3dByAnnotationId: EMPTY_MAP,
   templateIdSet: EMPTY_SET,
@@ -66,6 +67,17 @@ const EMPTY_RESULT = {
 // soloAnnotationGroupKey, rows of « Décomposer par groupe »): only the
 // annotations of that group are kept ("" = the ones without group).
 //
+// The sets are read from the db: they come AFTER the solo id. Filtering on
+// the id with the sets not resolved yet blanks the editors for a few frames
+// (nothing is in the empty set), so the consumers filter on
+//   resolvedBusinessObjectId — the object the sets are resolved for: null
+//                          while the first solo resolves (no filter yet: the
+//                          display stays as it is), the PREVIOUS object
+//                          while the solo moves from one object to another
+//                          (its sets are kept until the new ones are ready),
+//                          null as soon as the solo is left.
+// never on the redux soloBusinessObjectId itself.
+//
 // Queries only when an id is set; returns stable empty values otherwise.
 export function useBusinessObjectSoloAnnotations(businessObjectId) {
   const groupKey = useSelector(
@@ -82,7 +94,15 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   const result = useLiveQuery(async () => {
     if (!businessObjectId) return null;
     const object = await db.businessObjects.get(businessObjectId);
-    if (!object || object.deletedAt) return null;
+    // deleted object: a resolved, empty solo
+    if (!object || object.deletedAt)
+      return {
+        businessObjectId,
+        ids: [],
+        entries: [],
+        templateIds: [],
+        objectIds: [],
+      };
     const listingObjects = (
       await db.businessObjects
         .where("listingId")
@@ -168,7 +188,13 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
       });
     }
     if (groupKey == null)
-      return { ids: result, entries, templateIds, objectIds: ids };
+      return {
+        businessObjectId,
+        ids: result,
+        entries,
+        templateIds,
+        objectIds: ids,
+      };
 
     // narrowed to one annotation group — the groups of the object's scope,
     // like the quantities: a deleted group reads as no group
@@ -194,6 +220,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
     });
     const inGroup = new Set(groupIds);
     return {
+      businessObjectId,
       ids: groupIds,
       entries: entries.filter(([annotationId]) => inGroup.has(annotationId)),
       templateIds,
@@ -208,8 +235,10 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
   ]);
 
   return useMemo(() => {
-    if (!result) return EMPTY_RESULT;
+    // solo left: no filter at once, whatever the query still holds
+    if (!businessObjectId || !result) return EMPTY_RESULT;
     return {
+      resolvedBusinessObjectId: result.businessObjectId,
       objectIdSet: new Set(result.objectIds),
       idSet: result.ids.length ? new Set(result.ids) : EMPTY_SET,
       templateIdSet: result.templateIds.length
@@ -219,7 +248,7 @@ export function useBusinessObjectSoloAnnotations(businessObjectId) {
         ? new Map(result.entries)
         : EMPTY_MAP,
     };
-  }, [result]);
+  }, [businessObjectId, result]);
 }
 
 // Set of annotationIds only (see above).

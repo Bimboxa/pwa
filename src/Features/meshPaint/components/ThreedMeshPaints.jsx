@@ -30,7 +30,7 @@ import selectSoloWorkPackageId from "Features/businessObjects/utils/selectSoloWo
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import useMeshCellRelations from "Features/annotations/hooks/useMeshCellRelations";
 import { useBusinessObjectSoloAnnotations } from "Features/businessObjects/hooks/useBusinessObjectSoloAnnotationIdSet";
-import useWorkPackageSoloAnnotationIdSet from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
+import { useWorkPackageSoloAnnotations } from "Features/businessObjects/hooks/useWorkPackageSoloAnnotationIdSet";
 import useZoneSoloAnnotationIdSet from "Features/zonings/hooks/useZoneSoloAnnotationIdSet";
 import useMeshPaints from "Features/meshPaint/hooks/useMeshPaints";
 
@@ -286,16 +286,20 @@ export default function ThreedMeshPaints() {
   // Planning "Play" mode replaces the work-package solo (useAnnotationsV2).
   const playActive = useSelector((s) => Boolean(s.planning?.playActive));
   const soloWorkPackageIdRaw = useSelector(selectSoloWorkPackageId);
-  const soloWorkPackageId = playActive ? null : soloWorkPackageIdRaw;
-  const workPackageSoloAnnotationIds =
-    useWorkPackageSoloAnnotationIdSet(soloWorkPackageId);
-  const soloBusinessObjectId = useSelector(
+  // the solos read from the db filter on the id their set is RESOLVED for
+  // (no blank frame while it loads — useBusinessObjectSoloAnnotations)
+  const {
+    idSet: workPackageSoloAnnotationIds,
+    resolvedWorkPackageId: soloWorkPackageId,
+  } = useWorkPackageSoloAnnotations(playActive ? null : soloWorkPackageIdRaw);
+  const requestedSoloBusinessObjectId = useSelector(
     (s) => s.businessObjects?.soloBusinessObjectId ?? null
   );
   const {
     idSet: businessObjectSoloAnnotationIds,
     templateIdSet: businessObjectSoloTemplateIds,
-  } = useBusinessObjectSoloAnnotations(soloBusinessObjectId);
+    resolvedBusinessObjectId: soloBusinessObjectId,
+  } = useBusinessObjectSoloAnnotations(requestedSoloBusinessObjectId);
 
   // state
 
