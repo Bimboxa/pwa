@@ -18,6 +18,9 @@ import {
 // All positions are in the base map's pixel frame (resolved points).
 //   kind: "MOVE" | "ROTATE" | null — null: nothing grabbed
 //   carriedAnnotationIds
+//   carriedPointIds: MOVE = the points of the single carried annotation the
+//     move is restricted to (sub-selection: vertices, segments, an opening —
+//     getSubSelectionPointIds), null = the annotations are carried whole
 //   anchor: MOVE = grabbed point, ROTATE = pivot
 //   reference: ROTATE = point fixing the reference axis (null before 2/3)
 //   cursor: last cursor position (snapped when a snap is active; MOVE with
@@ -35,7 +38,8 @@ import {
 //     = plain move (see utils/copyBuffer). It may be typed BEFORE the grab
 //     (kind null, « Déplacer » armed): the next grab picks it up.
 //   copiesRefused: MOVE = the carried annotation is never copied (revolution
-//     axis, disc) — the `*N` tail is dropped
+//     axis, disc, a move restricted to some points) — the `*N` tail is
+//     dropped
 //   repeat: MOVE « Recommencer à chaque clic » (R) — survives the grabs and
 //     the commits, dropped when the tool is left (resetTransformTool)
 //   committing: the write is in flight — the preview stays until the
@@ -43,6 +47,7 @@ import {
 const EMPTY = Object.freeze({
   kind: null,
   carriedAnnotationIds: [],
+  carriedPointIds: null,
   anchor: null,
   reference: null,
   cursor: null,

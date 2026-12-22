@@ -48,7 +48,10 @@ import {
   getBufferValuePart,
 } from "../utils/copyBuffer";
 import { isTransformable2dType } from "../utils/transform2dTypes";
+import getSubSelectionPointIds from "../utils/getSubSelectionPointIds";
+import { isPointBasedAnnotationType } from "Features/threedAnnotationMove/utils/annotationTransformTypes";
 import {
+  MULTI_COPY_POINTS_UNSUPPORTED_MESSAGE,
   MULTI_COPY_UNSUPPORTED_MESSAGE,
   ROTATE_FREE_PIVOT_NO_SELECTION_MESSAGE,
   TRANSFORM_UNSUPPORTED_GRAB_MESSAGE,
@@ -94,6 +97,9 @@ const isEditableTarget = (el) => {
 //   angle around the pivot.
 // The grabbed annotation carries the whole selection when it belongs to it
 // (getCarriedAnnotationIdsFromSelection — shared with the 3D tools).
+// Déplacer with a sub-selection on the single selected annotation (vertices,
+// segments, an opening): only those points move, the rest of the annotation
+// stays in place (getSubSelectionPointIds — never copied).
 // Accepted types (isTransformable2dType): the point-based list shared with
 // the 3D tools, plus COTE / RULER (db.points too) and, for a move only,
 // FREE_TEXT (inline targetPoint / labelPoint, grabbed on its box).
@@ -134,14 +140,21 @@ export default function useAnnotationTransformTool({
 
   // helpers
 
-  const toastCopiesRefused = useCallback(() => {
-    dispatch(
-      setToaster({
-        message: MULTI_COPY_UNSUPPORTED_MESSAGE,
-        severity: "warning",
-      })
-    );
-  }, [dispatch]);
+  // pointsOnly: the move is restricted to some points of the annotation
+  // (default: read from the session).
+  const toastCopiesRefused = useCallback(
+    (pointsOnly = Boolean(getTransformSession().carriedPointIds)) => {
+      dispatch(
+        setToaster({
+          message: pointsOnly
+            ? MULTI_COPY_POINTS_UNSUPPORTED_MESSAGE
+            : MULTI_COPY_UNSUPPORTED_MESSAGE,
+          severity: "warning",
+        })
+      );
+    },
+    [dispatch]
+  );
 
   // snap: the clicked point ({x, y} in the pixel frame) with the snapped
   // annotation's id when the click landed on one (annotationId /
@@ -209,21 +222,41 @@ export default function useAnnotationTransformTool({
         return;
       }
 
-      const carriedAnnotationIds = isRevolutionAxisMove
-        ? [annotationId]
-        : getCarriedAnnotationIdsFromSelection({
-            grabbed: {
-              annotationId,
-              annotationType: annotation.type,
-              listingId: annotation.listingId,
-              annotationTemplateId: annotation.annotationTemplateId,
-              baseMapId: annotation.baseMapId,
-            },
-            selectedItems,
-            allAnnotations: annotationsRef.current,
-            dispatch,
-            isCarriableType,
-          });
+      // Sub-selection (vertices, segments, an opening) on the single selected
+      // annotation: the move carries those points only. An isMesh3d / surface
+      // cut annotation is always carried whole (its mesh follows ONE affine).
+      const selection = store.getState().selection;
+      const carriedPointIds =
+        kind === "MOVE" &&
+        !isRevolutionAxisMove &&
+        selectedItems.length === 1 &&
+        isPointBasedAnnotationType(annotation.type) &&
+        !annotation.isMesh3d &&
+        !annotation.surfaceCuts?.length
+          ? getSubSelectionPointIds({
+              annotation,
+              selectedItem: selectedItems[0],
+              selectedPointIds: selection.selectedPointIds,
+              selectedPartIds: selection.selectedPartIds,
+            })
+          : null;
+
+      const carriedAnnotationIds =
+        isRevolutionAxisMove || carriedPointIds
+          ? [annotationId]
+          : getCarriedAnnotationIdsFromSelection({
+              grabbed: {
+                annotationId,
+                annotationType: annotation.type,
+                listingId: annotation.listingId,
+                annotationTemplateId: annotation.annotationTemplateId,
+                baseMapId: annotation.baseMapId,
+              },
+              selectedItems,
+              allAnnotations: annotationsRef.current,
+              dispatch,
+              isCarriableType,
+            });
       if (!carriedAnnotationIds.length) return;
 
       // Ownership / read-only: every carried annotation must be editable
@@ -237,16 +270,19 @@ export default function useAnnotationTransformTool({
       // `*N` tail on an annotation that is never copied (axis, disc).
       const armedBuffer =
         kind === "MOVE" ? getTransformSession().copyBuffer : "";
-      const copiesRefused = kind === "MOVE" && isRevolutionAxisMove;
+      const copiesRefused =
+        kind === "MOVE" && (isRevolutionAxisMove || Boolean(carriedPointIds));
       const copyBuffer = copiesRefused
         ? getBufferValuePart(armedBuffer)
         : armedBuffer;
-      if (copiesRefused && armedBuffer.includes("*")) toastCopiesRefused();
+      if (copiesRefused && armedBuffer.includes("*"))
+        toastCopiesRefused(Boolean(carriedPointIds));
 
       const anchor = { x: snap.x, y: snap.y };
       setTransformSession({
         kind,
         carriedAnnotationIds,
+        carriedPointIds,
         anchor,
         reference: null,
         cursor: anchor,
@@ -334,6 +370,7 @@ export default function useAnnotationTransformTool({
         } else {
           await commitAnnotationsTransform2d({
             annotationIds,
+            pointIds: session.carriedPointIds,
             allAnnotations: annotationsRef.current,
             transform,
             imageSize,
