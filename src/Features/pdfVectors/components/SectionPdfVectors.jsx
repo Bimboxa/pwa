@@ -11,6 +11,7 @@ import {
 import {
   Alert,
   Box,
+  Button,
   Checkbox,
   Chip,
   CircularProgress,
@@ -135,6 +136,7 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
   const layersS = "Calques du PDF";
   const imageOpacityS = "Opacité de l'image";
   const nothingKeptS = "Aucun tracé retenu avec ces réglages :";
+  const recheckLayersS = "Recocher tous les calques";
   const exclusionS = {
     layer: "sur des calques décochés",
     size: "plus petits que la taille minimale",
@@ -288,6 +290,18 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
                 {`• ${count.toLocaleString("fr-FR")} ${exclusionS[key]}`}
               </Typography>
             ))}
+            {/* the layers list sits at the bottom of the panel, and a page
+                without layers shows none */}
+            {exclusions.some(([key]) => key === "layer") && (
+              <Button
+                size="small"
+                color="inherit"
+                onClick={() => update({ disabledLayers: [] })}
+                sx={{ mt: 0.5, textTransform: "none" }}
+              >
+                {recheckLayersS}
+              </Button>
+            )}
           </Alert>
         )}
       </Box>
