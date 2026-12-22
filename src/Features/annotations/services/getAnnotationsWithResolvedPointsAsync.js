@@ -21,7 +21,10 @@ export default async function getAnnotationsWithResolvedPointsAsync(
 
     const baseMapIds = [...new Set(annotations.map(a => a.baseMapId))];
 
-    const points = await db.points.where("baseMapId").anyOf(baseMapIds).toArray();
+    // Soft-deleted points take part in no computation.
+    const points = (
+        await db.points.where("baseMapId").anyOf(baseMapIds).toArray()
+    ).filter((point) => !point.deletedAt);
     const baseMaps = await db.baseMaps.where("id").anyOf(baseMapIds).toArray();
 
     const pointsById = points.reduce((acc, point) => {
@@ -39,7 +42,9 @@ export default async function getAnnotationsWithResolvedPointsAsync(
     const annotationsWithResolvedPoints = annotations.map(a => {
         const baseMap = baseMapsById[a.baseMapId];
         const { width, height } = baseMap.image.imageSize;
-        const points = a.points.map(p => {
+        // A ref whose point row is missing / deleted is dropped, as the
+        // read path does (useAnnotationsV2).
+        const points = a.points.filter(p => pointsById[p.id]).map(p => {
             const point = pointsById[p.id];
             const x = pointsInRatio ? point.x : point.x * width;
             const y = pointsInRatio ? point.y : point.y * height;

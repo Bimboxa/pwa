@@ -17,7 +17,10 @@ export default async function getBaseMapExistingSegmentsService({
     db.annotations.where("baseMapId").equals(baseMapId).toArray(),
     db.points.where("baseMapId").equals(baseMapId).toArray(),
   ]);
-  const pointById = new Map(points.map((p) => [p.id, p]));
+  // Soft-deleted points take part in no computation.
+  const pointById = new Map(
+    points.filter((p) => !p.deletedAt).map((p) => [p.id, p])
+  );
   const resolve = (ref) => {
     const point = pointById.get(ref?.id) ?? ref;
     if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null;
