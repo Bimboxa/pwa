@@ -108,7 +108,7 @@ function classifySegment(
 
   // No water level: heights pass through verbatim. Only a guide wall whose
   // top is slanted is measured — the wall stops at its nominal top, follows
-  // the wall top where it runs below, and carries no RTP.
+  // the wall top where it runs below (sloped RTP there, none above).
   if (waterRel == null) {
     const cap = nominalCapLevel(fallback, passthroughHeight);
     if (!isSlanted || cap == null) {
@@ -119,7 +119,8 @@ function classifySegment(
 
   if (floor >= waterRel) return null;
   // Slanted wall top: the VCT follows it, capped at the water level. An RTP
-  // only exists along a horizontal wall top edge, so none rests here.
+  // only exists along the top edge of the wall: sloped where the VCT follows
+  // that edge, none where the wall emerges above the water.
   if (isSlanted) return slantedClass(ends, waterRel, floor);
   // Flat wall top (per-vertex offsets included when the guide carries them).
   const flatTop = ends != null ? (ends.topA + ends.topB) / 2 : wallTop;
@@ -150,9 +151,13 @@ function nominalCapLevel(fallback, passthroughHeight) {
 }
 
 // Class of a segment running along a slanted wall top, capped at `cap`
-// (absolute): never RTP-eligible. Flat when the wall stays above the cap
-// over the whole segment, else a start and an end top.
+// (absolute). Flat when the wall stays above the cap over the whole segment
+// (emerging wall: no RTP), else a start and an end top. A segment that
+// follows the wall top over its whole length (wall at or below the cap) runs
+// along the top edge of the wall: it carries a sloped RTP.
 function slantedClass(ends, cap, floor) {
+  const followsWallTop =
+    ends.topA <= cap + TOP_EPS && ends.topB <= cap + TOP_EPS;
   const topAtA = Math.min(ends.topA, cap) - floor;
   const topAtB = Math.min(ends.topB, cap) - floor;
   if (topAtA <= 0 && topAtB <= 0) return null;
@@ -165,7 +170,7 @@ function slantedClass(ends, cap, floor) {
     height: Math.max(startTop, endTop),
     startTop,
     endTop,
-    rtpEligible: false,
+    rtpEligible: followsWallTop,
   };
 }
 
@@ -224,6 +229,11 @@ function continuesRun(prev, next) {
   if (prev.startTop == null && next.startTop == null) {
     return prev.height === next.height;
   }
+  // RTP-bearing runs: a flat top (horizontal RTP) and a slanted one (sloped
+  // RTP) never share a run, even when their tops meet.
+  if (prev.rtpEligible && (prev.startTop == null) !== (next.startTop == null)) {
+    return false;
+  }
   const end = endTopOf(prev);
   const start = startTopOf(next);
   if (end == null || start == null) return false;
@@ -263,7 +273,9 @@ function makeRun(chain, classes) {
  *   `topB` = absolute wall top at each end (walls of variable height). A
  *   slanted top (topA ≠ topB) is followed by the run in every mode: capped at
  *   the water level (or, without water level, at the nominal height), split
- *   where the top crosses that cap, and never RTP-eligible
+ *   where the top crosses that cap; RTP-eligible only where the run follows
+ *   the wall top (wall at or below the cap), its `tops` then give the slope
+ *   of the RTP
  * @param {number} tolPx - guide detection tolerance (pixels)
  * @param {number} fallbackBottomZ - wall bottom when no guide matches
  * @param {number|null} fallbackWallHeight - wall height when no guide matches
