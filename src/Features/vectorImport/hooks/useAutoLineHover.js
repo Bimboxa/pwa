@@ -24,6 +24,7 @@ import {
 import computeAutoLineJoin from "../utils/computeAutoLineJoin";
 import detectAutoLines, { prepareAutoLines } from "../utils/detectAutoLines";
 import getAutoLinePolygon from "../utils/getAutoLinePolygon";
+import isBaseMapVectorsHidden from "../utils/isBaseMapVectorsHidden";
 
 // Minimal reach of the hover around a wall (cm).
 const HOVER_MIN_REACH_CM = 30;
@@ -81,7 +82,7 @@ export default function useAutoLineHover({
   const minCm = useSelector((s) => s.mapEditor.autoLineMinCm);
   const maxCm = useSelector((s) => s.mapEditor.autoLineMaxCm);
   const vectorsHidden = useSelector((s) =>
-    Boolean(s.baseMaps.hiddenVectorsBaseMapIds?.includes(baseMap?.id))
+    isBaseMapVectorsHidden(s, baseMap?.id)
   );
   const meterByPx = baseMap?.getMeterByPx?.() ?? 0;
   const wanted = enabled && switchedOn;

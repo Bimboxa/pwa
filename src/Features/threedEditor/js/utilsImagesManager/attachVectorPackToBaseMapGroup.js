@@ -247,11 +247,13 @@ function buildVectorsObject(pack, baseMapForRender) {
  * @param {boolean} [args.visible] - vectors button of the base maps list;
  *   false only hides what is built (`pack` is not needed then)
  * @param {Set<number>} [args.hiddenLayers] - hidden layer indexes of the pack
+ * @param {number} [args.opacity] - opacity factor over the imported
+ *   opacities (bottom bar « Vecteurs » mode: 0.5 translucent, 1 as imported)
  * @returns {boolean} whether the scene changed
  */
 export default function attachVectorPackToBaseMapGroup(
   group,
-  { baseMap, pack, visible = true, hiddenLayers = null }
+  { baseMap, pack, visible = true, hiddenLayers = null, opacity = 1 }
 ) {
   if (!group) return false;
   const existing = group.userData.vectorsObject ?? null;
@@ -289,6 +291,17 @@ export default function attachVectorPackToBaseMapGroup(
   }
   if (!object.visible) {
     object.visible = true;
+    changed = true;
+  }
+  if (object.userData.opacityFactor !== opacity) {
+    object.userData.opacityFactor = opacity;
+    object.traverse((child) => {
+      const material = child.material;
+      if (!material) return;
+      // opacity of the import, kept aside on first pass
+      material.userData.baseOpacity ??= material.opacity;
+      material.opacity = material.userData.baseOpacity * opacity;
+    });
     changed = true;
   }
   object.userData.layerGroups.forEach((layerGroup, layerIndex) => {

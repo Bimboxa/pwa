@@ -87,6 +87,9 @@ const scopeVisibilityPersistMiddleware = (store) => (next) => (action) => {
   if (prev.viewers?.baseMapsScanMode !== state.viewers?.baseMapsScanMode) {
     patch.baseMapsScanMode = state.viewers?.baseMapsScanMode ?? null;
   }
+  if (prev.viewers?.baseMapsVectorMode !== state.viewers?.baseMapsVectorMode) {
+    patch.baseMapsVectorMode = state.viewers?.baseMapsVectorMode ?? null;
+  }
   if (prev.viewers?.soloDimStyle !== state.viewers?.soloDimStyle) {
     patch.soloDimStyle = state.viewers?.soloDimStyle ?? null;
   }

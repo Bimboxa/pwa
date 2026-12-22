@@ -9,6 +9,7 @@ import { getVectorPackIndex } from "../services/vectorPackStore";
 import createBaseMapVectorPicker from "../utils/createBaseMapVectorPicker";
 import getHiddenVectorLayerNames from "../utils/getHiddenVectorLayerNames";
 import { getHiddenLayerIndexes } from "../utils/vectorPack";
+import isBaseMapVectorsHidden from "../utils/isBaseMapVectorsHidden";
 
 // Pointer queries on the DISPLAYED vectors of a base map (utils/
 // createBaseMapVectorPicker): null when the base map has no vectors, while
@@ -21,9 +22,7 @@ export default function useBaseMapVectorPicker(
   // data
 
   const baseMapId = baseMap?.id;
-  const hidden = useSelector((s) =>
-    Boolean(s.baseMaps.hiddenVectorsBaseMapIds?.includes(baseMapId))
-  );
+  const hidden = useSelector((s) => isBaseMapVectorsHidden(s, baseMapId));
   const hiddenNamesById = useSelector(
     (s) => s.baseMaps.hiddenVectorLayerNamesById
   );

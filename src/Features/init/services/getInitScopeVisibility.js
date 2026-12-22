@@ -5,6 +5,7 @@
 // Features/scopeVisibility.
 import { isBaseMapsImageMode } from "Features/baseMaps/constants/baseMapsImageMode";
 import { isBaseMapsScanMode } from "Features/baseMaps/constants/baseMapsScanMode";
+import { isBaseMapsVectorMode } from "Features/baseMaps/constants/baseMapsVectorMode";
 import { isSoloDimStyle } from "Features/annotations/constants/soloDimStyle";
 
 const STORAGE_KEY_PREFIX = "scopeVisibility:";
@@ -72,6 +73,10 @@ export default function getInitScopeVisibility(scopeId) {
         : null,
       baseMapsScanMode: isBaseMapsScanMode(parsed.baseMapsScanMode)
         ? parsed.baseMapsScanMode
+        : null,
+      // global base map vectors display (null = default applies)
+      baseMapsVectorMode: isBaseMapsVectorMode(parsed.baseMapsVectorMode)
+        ? parsed.baseMapsVectorMode
         : null,
       // look of the annotations left out of a solo (null = default applies)
       soloDimStyle: isSoloDimStyle(parsed.soloDimStyle)

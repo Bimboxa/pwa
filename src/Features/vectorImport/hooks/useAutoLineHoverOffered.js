@@ -4,6 +4,7 @@ import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
 
 import { selectAutoLineHoverOffered } from "../utils/autoLineHover";
 import { getBaseMapVectorImport } from "../utils/vectorImportSource";
+import isBaseMapVectorsHidden from "../utils/isBaseMapVectorsHidden";
 
 // True while the hover « Ligne auto » is offered: a line / band tool is armed
 // (selectAutoLineHoverOffered) on a main base map whose vectors are
@@ -15,7 +16,7 @@ export default function useAutoLineHoverOffered() {
   const baseMap = useMainBaseMap();
   const offered = useSelector(selectAutoLineHoverOffered);
   const vectorsHidden = useSelector((s) =>
-    Boolean(s.baseMaps.hiddenVectorsBaseMapIds?.includes(baseMap?.id))
+    isBaseMapVectorsHidden(s, baseMap?.id)
   );
 
   // helpers

@@ -31,6 +31,10 @@ import {
 // kept vectors of its crop.
 //
 // selection: result of usePdfVectorSelection.
+// controlled: { filters, onFiltersChange(changes), imageOpacity,
+// onImageOpacityChange(value) } — the filters live in the host instead of the
+// creator slice (« Modifier les vecteurs » of an existing base map,
+// DialogEditBaseMapPdfVectors): no « add to the base map » switch then.
 
 const MAX_COLORS = 30;
 // sliders, in millimetres on the sheet
@@ -104,7 +108,7 @@ function GroupTitle({ label, values, disabledValues, onSetAll }) {
   );
 }
 
-export default function SectionPdfVectors({ selection }) {
+export default function SectionPdfVectors({ selection, controlled = null }) {
   const dispatch = useDispatch();
 
   // strings
@@ -130,10 +134,12 @@ export default function SectionPdfVectors({ selection }) {
   // data
 
   const enabled = useSelector((s) => s.baseMapCreator.vectorsEnabled);
-  const rawFilters = useSelector((s) => s.baseMapCreator.vectorFilters);
-  const imageOpacity = useSelector(
+  const creatorFilters = useSelector((s) => s.baseMapCreator.vectorFilters);
+  const creatorImageOpacity = useSelector(
     (s) => s.baseMapCreator.vectorPreviewImageOpacity
   );
+  const rawFilters = controlled?.filters ?? creatorFilters;
+  const imageOpacity = controlled?.imageOpacity ?? creatorImageOpacity;
   const { status, vectors, kept, filters } = selection;
 
   // helpers
@@ -157,7 +163,10 @@ export default function SectionPdfVectors({ selection }) {
 
   // handlers
 
-  const update = (changes) => dispatch(setVectorFilters(changes));
+  const update = (changes) =>
+    controlled
+      ? controlled.onFiltersChange(changes)
+      : dispatch(setVectorFilters(changes));
 
   function handleWidthChange(_event, [min, max]) {
     update({
@@ -222,26 +231,30 @@ export default function SectionPdfVectors({ selection }) {
       }}
     >
       <Box sx={{ px: 2, pt: 1.5, pb: 1 }}>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={enabled}
-              onChange={(event) =>
-                dispatch(setVectorsEnabled(event.target.checked))
+        {!controlled && (
+          <>
+            <FormControlLabel
+              control={
+                <Switch
+                  size="small"
+                  checked={enabled}
+                  onChange={(event) =>
+                    dispatch(setVectorsEnabled(event.target.checked))
+                  }
+                />
               }
+              label={<Typography variant="body2">{enableS}</Typography>}
             />
-          }
-          label={<Typography variant="body2">{enableS}</Typography>}
-        />
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: "block", mt: 0.5 }}
-        >
-          {enableHelpS}
-        </Typography>
-        <Typography variant="body2" sx={{ mt: 1.5, fontWeight: "bold" }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", mt: 0.5, mb: 1.5 }}
+            >
+              {enableHelpS}
+            </Typography>
+          </>
+        )}
+        <Typography variant="body2" sx={{ fontWeight: "bold" }}>
           {`${keptCount.toLocaleString("fr-FR")} tracés retenus sur ${total.toLocaleString("fr-FR")}`}
         </Typography>
       </Box>
@@ -407,7 +420,9 @@ export default function SectionPdfVectors({ selection }) {
               step={5}
               value={imageOpacity}
               onChange={(_event, value) =>
-                dispatch(setVectorPreviewImageOpacity(value))
+                controlled
+                  ? controlled.onImageOpacityChange(value)
+                  : dispatch(setVectorPreviewImageOpacity(value))
               }
             />
           </Box>

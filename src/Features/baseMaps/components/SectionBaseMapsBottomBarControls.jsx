@@ -5,6 +5,7 @@ import { Box } from "@mui/material";
 import ButtonSoloDimStyle from "Features/annotations/components/ButtonSoloDimStyle";
 import ToggleButtonPrintView from "./ToggleButtonPrintView";
 import SelectorBaseMapsImageMode from "./SelectorBaseMapsImageMode";
+import SelectorBaseMapsVectorMode from "./SelectorBaseMapsVectorMode";
 import SelectorLegendMode from "Features/legend/components/SelectorLegendMode";
 import ButtonToggleOtherBaseMapsGreyed from "./ButtonToggleOtherBaseMapsGreyed";
 import SelectorBaseMapsScanMode from "./SelectorBaseMapsScanMode";
@@ -19,6 +20,7 @@ import {
 } from "Features/viewers/utils/effectiveViewerKey";
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import useHasScanBaseMaps from "Features/baseMaps/hooks/useHasScanBaseMaps";
+import useHasVectorBaseMaps from "Features/baseMaps/hooks/useHasVectorBaseMaps";
 import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloActive";
 
 // Bottom bar controls of the displayed editor: the look of the annotations
@@ -26,7 +28,9 @@ import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloAct
 // translucent, ButtonSoloDimStyle), the legend of the annotations (own
 // colors / styles of a business objects listing, SelectorLegendMode — only
 // when the scope has such a listing), the base map image display
-// mode (hidden / faded / as is), the « other base maps greyed / as is »
+// mode (hidden / faded / as is), the display mode of the vectors of the
+// base maps (project with imported vectors: hidden / translucent / as
+// imported), the « other base maps greyed / as is »
 // toggle (Dessin module only), the scans display mode (3D editor, project
 // with scan base maps: hidden / points / realistic), the « Séparer les surfaces en contact »
 // and « Caméra ortho » toggles (3D editor only) and the base maps grid button (2D grid layer, or
@@ -45,6 +49,7 @@ export default function SectionBaseMapsBottomBarControls() {
   const disable3D = useSelector((s) => s.appConfig.disable3D);
   const captureFramingActive = useSelector(selectCaptureFramingActive);
   const hasScanBaseMaps = useHasScanBaseMaps();
+  const hasVectorBaseMaps = useHasVectorBaseMaps();
   const isAnySoloActive = useSelector(selectIsAnySoloActive);
   // an active legend dims the annotations it does not cover the same way
   const isLegendActive = useSelector((s) => Boolean(s.viewers.legendListingId));
@@ -80,6 +85,7 @@ export default function SectionBaseMapsBottomBarControls() {
       {(isAnySoloActive || isLegendActive) && <ButtonSoloDimStyle />}
       <SelectorLegendMode />
       <SelectorBaseMapsImageMode />
+      {hasVectorBaseMaps && <SelectorBaseMapsVectorMode />}
       {isDessinModule && <ButtonToggleOtherBaseMapsGreyed />}
       {is3dEditor && hasScanBaseMaps && <SelectorBaseMapsScanMode />}
       {is3dEditor && <ButtonToggleAntiAliasingShrink />}

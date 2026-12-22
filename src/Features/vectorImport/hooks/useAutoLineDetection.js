@@ -14,6 +14,7 @@ import editor from "App/editor";
 import createAutoLineAnnotationsService from "../services/createAutoLineAnnotationsService";
 import detectAutoLines from "../utils/detectAutoLines";
 import getAutoLinePolygon from "../utils/getAutoLinePolygon";
+import isBaseMapVectorsHidden from "../utils/isBaseMapVectorsHidden";
 
 const NO_RESULT_MESSAGES = {
   NO_SCALE: "Le plan n'a pas d'échelle : impossible de mesurer les murs",
@@ -62,7 +63,7 @@ export default function useAutoLineDetection({
   // The vectors load asynchronously: the run waits for them.
   const hasVectors = Boolean(vectorPicker);
   const vectorsHidden = useSelector((s) =>
-    Boolean(s.baseMaps.hiddenVectorsBaseMapIds?.includes(baseMap?.id))
+    isBaseMapVectorsHidden(s, baseMap?.id)
   );
 
   // state

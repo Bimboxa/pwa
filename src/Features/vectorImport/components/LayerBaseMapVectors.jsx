@@ -7,6 +7,8 @@ import useBaseMapVectorPack from "../hooks/useBaseMapVectorPack";
 import getHiddenVectorLayerNames from "../utils/getHiddenVectorLayerNames";
 import getVectorPackSvgBuckets from "../utils/getVectorPackSvgBuckets";
 import { getHiddenLayerIndexes } from "../utils/vectorPack";
+import isBaseMapVectorsHidden from "../utils/isBaseMapVectorsHidden";
+import { getBaseMapsVectorModeOpacity } from "Features/baseMaps/constants/baseMapsVectorMode";
 
 const HATCHING_SPACING = 12;
 const bucketsByPack = new WeakMap();
@@ -27,16 +29,20 @@ const TEXT_ANCHORS = { LEFT: "start", RIGHT: "end" };
 // whatever the number of vectors. Display only — inert to the pointer; the
 // brush and the hover detection read the pack through its spatial index.
 // Shown / hidden per base map and per source layer from the base maps list
-// (baseMaps.hiddenVectorsBaseMapIds / hiddenVectorLayerNamesById).
+// (baseMaps.hiddenVectorsBaseMapIds / hiddenVectorLayerNamesById), and for
+// every base map by the bottom bar « Vecteurs » mode (hidden / translucent /
+// as imported, viewers.baseMapsVectorMode).
 function LayerBaseMapVectors({ baseMap, imageSize, meterByPx, containerK }) {
   // data
 
   const baseMapId = baseMap?.id;
-  const hidden = useSelector((s) =>
-    Boolean(s.baseMaps.hiddenVectorsBaseMapIds?.includes(baseMapId))
-  );
+  const hidden = useSelector((s) => isBaseMapVectorsHidden(s, baseMapId));
   const hiddenNamesById = useSelector(
     (s) => s.baseMaps.hiddenVectorLayerNamesById
+  );
+  // bottom bar « Vecteurs » mode: translucent or as imported
+  const opacity = useSelector((s) =>
+    getBaseMapsVectorModeOpacity(s.viewers.baseMapsVectorMode)
   );
   const pack = useBaseMapVectorPack(baseMap, { enabled: !hidden });
 
@@ -87,6 +93,7 @@ function LayerBaseMapVectors({ baseMap, imageSize, meterByPx, containerK }) {
         scaleX !== 1 || scaleY !== 1 ? `scale(${scaleX} ${scaleY})` : undefined
       }
       style={{ pointerEvents: "none" }}
+      opacity={opacity < 1 ? opacity : undefined}
       strokeLinejoin="round"
     >
       {hatchColors.length > 0 && (

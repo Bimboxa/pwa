@@ -1,20 +1,13 @@
 import { useState } from "react";
 
-import {
-  Box,
-  Checkbox,
-  Divider,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Box, Tooltip, Typography } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ContentCutIcon from "@mui/icons-material/ContentCut";
 import LayersIcon from "@mui/icons-material/Layers";
 import PolylineIcon from "@mui/icons-material/Polyline";
 import ViewInArIcon from "@mui/icons-material/ViewInAr";
+
+import MenuBaseMapVectorLayers from "./MenuBaseMapVectorLayers";
 
 // ---------------------------------------------------------------------------
 // ChipsBaseMapControls — the display controls of ONE base map, left to
@@ -37,8 +30,10 @@ export default function ChipsBaseMapControls({
   imageEye, // null | { on, onToggle }
   annotationsBadge, // null | { count, on, onToggle } — onToggle null = plain
   scanButton, // null | { on, disabled, disabledTooltip?, onToggle }
-  // null | { on, onToggle, layers?: [{ name, count, on }], onToggleLayer?,
-  // onSetAllLayers? } — imported vectors shown, layers of the source file
+  // null | { on, disabled?, disabledTooltip?, onToggle, layers?: [{ name,
+  // count, on }], onToggleLayer?, onSetAllLayers?, edit?, onCopyDebug? } —
+  // imported vectors shown, menu of the layers of the source file
+  // (MenuBaseMapVectorLayers)
   vectorButton = null,
   clipButton = null, // null | { on, onToggle } — cut by this base map (3D)
   clipBoxButton = null, // null | { on, onToggle } — clip box shown (3D)
@@ -54,9 +49,7 @@ export default function ChipsBaseMapControls({
   const scanOffS = "3D non affichée (Affichage 3D : projection / masqué)";
   const hideVectorS = "Masquer les données vectorielles du fond de plan";
   const showVectorS = "Afficher les données vectorielles du fond de plan";
-  const vectorLayersS = "Calques du fichier importé";
-  const allLayersS = "Tout afficher";
-  const noLayersS = "Tout masquer";
+  const vectorLayersS = "Calques et options des vecteurs";
   const clipBoxOnS = "Masquer la boîte de coupe";
   const clipBoxOffS = "Afficher la boîte de coupe";
   const clipOnS = "Désactiver la coupe par ce fond de plan";
@@ -69,7 +62,8 @@ export default function ChipsBaseMapControls({
 
   // helpers
 
-  const vectorLayers = vectorButton?.layers ?? [];
+  // pack-based vectors (not a legacy import): layers / edit / debug menu
+  const hasVectorMenu = Boolean(vectorButton?.layers);
   const badgeOn = Boolean(annotationsBadge?.on);
   const badgeClickable = Boolean(annotationsBadge?.onToggle);
 
@@ -267,7 +261,11 @@ export default function ChipsBaseMapControls({
         vectorButton && {
           ...vectorButton,
           key: "vector",
-          title: vectorButton.on ? hideVectorS : showVectorS,
+          title: vectorButton.disabled
+            ? (vectorButton.disabledTooltip ?? showVectorS)
+            : vectorButton.on
+              ? hideVectorS
+              : showVectorS,
           icon: <PolylineIcon sx={{ fontSize: 13 }} />,
         },
       ]
@@ -276,7 +274,8 @@ export default function ChipsBaseMapControls({
           <Tooltip key={chip.key} title={chip.title} disableInteractive>
             <Box
               role="button"
-              onClick={(e) => stop(e, chip.onToggle)}
+              aria-disabled={chip.disabled || undefined}
+              onClick={(e) => stop(e, chip.disabled ? null : chip.onToggle)}
               sx={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -284,6 +283,7 @@ export default function ChipsBaseMapControls({
                 width: 20,
                 height: 20,
                 flexShrink: 0,
+                opacity: chip.disabled ? (dark ? 0.6 : 0.4) : 1,
                 borderRadius: "50%",
                 border: "1px solid",
                 borderColor: chip.on || dark ? "transparent" : "panel.border",
@@ -311,8 +311,9 @@ export default function ChipsBaseMapControls({
           </Tooltip>
         ))}
 
-      {/* Layers of the imported file: shown / hidden one by one */}
-      {vectorLayers.length > 0 && (
+      {/* Layers of the imported file (shown / hidden one by one), edit of
+          the kept vectors, debug copy */}
+      {hasVectorMenu && (
         <>
           <Tooltip title={vectorLayersS} disableInteractive>
             <Box
@@ -338,70 +339,11 @@ export default function ChipsBaseMapControls({
               <ArrowDropDownIcon sx={{ fontSize: 18 }} />
             </Box>
           </Tooltip>
-          <Menu
+          <MenuBaseMapVectorLayers
             anchorEl={layersAnchorEl}
-            open={Boolean(layersAnchorEl)}
             onClose={() => setLayersAnchorEl(null)}
-            onClick={(e) => e.stopPropagation()}
-            slotProps={{ paper: { sx: { maxHeight: 360 } } }}
-          >
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ px: 2, display: "block" }}
-            >
-              {vectorLayersS}
-            </Typography>
-            <Box sx={{ display: "flex", gap: 1, px: 2, py: 0.5 }}>
-              {[
-                { label: allLayersS, on: true },
-                { label: noLayersS, on: false },
-              ].map((action) => (
-                <Typography
-                  key={action.label}
-                  variant="caption"
-                  role="button"
-                  onClick={() => vectorButton.onSetAllLayers?.(action.on)}
-                  sx={{
-                    color: "secondary.main",
-                    cursor: "pointer",
-                    "&:hover": { textDecoration: "underline" },
-                  }}
-                >
-                  {action.label}
-                </Typography>
-              ))}
-            </Box>
-            <Divider />
-            {vectorLayers.map((layer) => (
-              <MenuItem
-                key={layer.name}
-                dense
-                onClick={() => vectorButton.onToggleLayer?.(layer.name)}
-                sx={{ py: 0 }}
-              >
-                <Checkbox
-                  size="small"
-                  checked={layer.on}
-                  disableRipple
-                  sx={{ p: 0.5, mr: 0.5 }}
-                />
-                <ListItemText
-                  primary={layer.name}
-                  slotProps={{ primary: { variant: "body2" } }}
-                />
-                {layer.count != null && (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ ml: 2, fontFamily: "monospace" }}
-                  >
-                    {layer.count}
-                  </Typography>
-                )}
-              </MenuItem>
-            ))}
-          </Menu>
+            vectorButton={vectorButton}
+          />
         </>
       )}
 
