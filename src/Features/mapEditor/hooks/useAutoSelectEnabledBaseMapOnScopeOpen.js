@@ -21,6 +21,10 @@ import useDisabledBaseMapListingIds from "Features/baseMapEditor/hooks/useDisabl
 // the selection on a scope change, so scope B could open on scope A's base
 // map — possibly of a listing disabled for B — or on no base map at all.
 //
+// When the scope has no enabled base map at all (new project, "empty"
+// scope), a selection left by ANOTHER project is cleared instead: nothing of
+// the previous project may show up in the new one.
+//
 // One pass per scope open (re-armed on the dashboard round-trip): a later
 // deliberate deselection by the user is not overridden.
 //
@@ -44,10 +48,20 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
   // base map, hidden folders included: the stale main must still be found
   // to know it belongs to a hidden folder.
   const { value: baseMaps } = useBaseMaps({ includeDisabledListings: true });
+  // The live query keeps serving the PREVIOUS project's list (every base map
+  // on the dashboard, where no project is selected) until the new one
+  // resolves: the list seen when the project changed is not a loaded one.
+  const staleBaseMapsRef = useRef({ projectId, baseMaps });
+  if (staleBaseMapsRef.current.projectId !== projectId) {
+    staleBaseMapsRef.current = { projectId, baseMaps };
+  }
+  const baseMapsLoaded =
+    baseMaps !== undefined && baseMaps !== staleBaseMapsRef.current.baseMaps;
   const { disabledListingIds, synced } = useDisabledBaseMapListingIds();
-  // Folder of the two selections, read by id (raw rows): the project list
-  // above leaves out some base maps (other project, detail, blocks...), and
-  // a selection it does not hold must still be recognised as hidden.
+  // Folder and project of the two selections, read by id (raw rows): the
+  // project list above leaves out some base maps (other project, detail,
+  // blocks...), and a selection it does not hold must still be recognised as
+  // hidden, or as left over from another project.
   const selectedListingIds = useLiveQuery(async () => {
     const [main, grid] = await Promise.all(
       [selectedBaseMapId, gridSelectedBaseMapId].map((id) =>
@@ -57,8 +71,10 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
     return {
       mainId: selectedBaseMapId,
       main: main?.listingId ?? null,
+      mainProjectId: main?.projectId ?? null,
       gridId: gridSelectedBaseMapId,
       grid: grid?.listingId ?? null,
+      gridProjectId: grid?.projectId ?? null,
     };
   }, [selectedBaseMapId, gridSelectedBaseMapId]);
 
@@ -76,15 +92,37 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
       return;
     }
     if (doneScopeIdRef.current === scopeId) return;
-    if (!projectId || baseMaps === undefined || !synced) return;
+    if (!projectId || !baseMapsLoaded || !synced) return;
+    // the raw rows of the selections must be the current ones
+    if (
+      !selectedListingIds ||
+      selectedListingIds.mainId !== selectedBaseMapId ||
+      selectedListingIds.gridId !== gridSelectedBaseMapId
+    )
+      return;
 
     // Filter the base maps (not the listings), same rule as the selectors.
     const enabledBaseMaps = (baseMaps ?? []).filter(isEnabled);
 
     doneScopeIdRef.current = scopeId;
 
+    // Sheet of another project left selected in the base maps grid.
+    const isFromOtherProject = (rowProjectId) =>
+      Boolean(rowProjectId) && rowProjectId !== projectId;
+    if (isFromOtherProject(selectedListingIds.gridProjectId)) {
+      dispatch(setBaseMapsGridSelectedBaseMapId(null));
+    }
+
     if (enabledBaseMaps.some((bm) => bm.id === selectedBaseMapId)) return;
-    if (enabledBaseMaps.length === 0) return;
+    if (enabledBaseMaps.length === 0) {
+      // Nothing to select: at least drop the previous project's base map.
+      if (isFromOtherProject(selectedListingIds.mainProjectId)) {
+        console.log("[AUTO] clear the previous project's main baseMap");
+        dispatch(setSelectedBaseMapsListingId(null));
+        dispatch(setSelectedMainBaseMapId(null));
+      }
+      return;
+    }
 
     const baseMap0 = enabledBaseMaps[0];
     console.log("[AUTO] select enabled baseMap on scope open", baseMap0.id);
@@ -94,9 +132,12 @@ export default function useAutoSelectEnabledBaseMapOnScopeOpen() {
     scopeId,
     projectId,
     baseMaps,
+    baseMapsLoaded,
     disabledListingIds,
     synced,
     selectedBaseMapId,
+    gridSelectedBaseMapId,
+    selectedListingIds,
     dispatch,
   ]);
 
