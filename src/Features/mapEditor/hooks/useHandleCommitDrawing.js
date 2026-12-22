@@ -32,6 +32,7 @@ import getAnnotationBBox from "Features/annotations/utils/getAnnotationBbox";
 import mergePolygonAnnotationsService from "Features/annotations/services/mergePolygonAnnotationsService";
 import avoidVisibleAnnotationsService from "Features/annotations/services/avoidVisibleAnnotationsService";
 import applyOpeningOnPolygon from "Features/annotations/utils/applyOpeningOnPolygon";
+import getHostCutsWithMergedCut from "Features/annotations/utils/getHostCutsWithMergedCut";
 import {
     clipInnerLinesAfterCutChangeService,
     snapshotInnerLinesService,
@@ -969,7 +970,33 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
                         heightCuts: [...(_updatedAnnotation?.heightCuts ?? []), heightCut],
                     };
                 } else {
-                    const newCuts = _updatedAnnotation?.cuts ? [..._updatedAnnotation?.cuts, cut] : [cut];
+                    let newCuts = _updatedAnnotation?.cuts ? [..._updatedAnnotation?.cuts, cut] : [cut];
+                    // An opening biting into existing ones is merged with
+                    // them: one hole, their union, instead of stacked cuts.
+                    const mergedCuts = await getHostCutsWithMergedCut({
+                        host: _updatedAnnotation,
+                        cut,
+                        cutPointsPx: rawPoints,
+                        imageSize: { width, height },
+                    });
+                    if (mergedCuts) {
+                        newCuts = mergedCuts.cuts;
+                        // Drawn vertices swallowed by the union are not
+                        // written — unless another annotation got them
+                        // through a snap insertion.
+                        const keptIds = new Set([
+                            ...newCuts.flatMap((c) => (c.points ?? []).map((ref) => ref.id)),
+                            ...snapInsertions.map((ins) => ins.pointId),
+                        ]);
+                        const drawnIds = new Set(finalPointIds);
+                        for (let i = pendingPointRows.length - 1; i >= 0; i--) {
+                            const rowId = pendingPointRows[i].id;
+                            if (drawnIds.has(rowId) && !keptIds.has(rowId)) {
+                                pendingPointRows.splice(i, 1);
+                            }
+                        }
+                        pendingPointRows.push(...mergedCuts.newPointRows);
+                    }
                     if (_updatedAnnotation?.type === "POLYGON") {
                         innerLinesClipHostId = _updatedAnnotation.id;
                     }
