@@ -6,6 +6,7 @@ import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
 import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
+import { AUTO_OUTLINE_MODE } from "Features/commandsToolbar/commands/autoOutline/autoOutlineMode";
 import { selectOffsetZoneMoveActive } from "Features/offsetZones/offsetZoneMoveSlice";
 import selectActiveMeshHelperTool from "Features/threedMesh/utils/selectActiveMeshHelperTool";
 import {
@@ -57,6 +58,9 @@ export default function selectDrawingHelperTitle(s) {
   }
   // « Ligne auto » command (2D editor, base map with vectors).
   if (s.mapEditor.enabledDrawingMode === AUTO_LINE_MODE) return "Ligne auto";
+  // « Contour auto » command (same conditions).
+  if (s.mapEditor.enabledDrawingMode === AUTO_OUTLINE_MODE)
+    return "Contour auto";
   // « Offset » command (2D and 3D editors).
   if (s.mapEditor.enabledDrawingMode === OFFSET_MODE) return "Offset";
   if (s.mapEditor.enabledDrawingMode === COPY_ANNOTATION_STYLE_MODE) {

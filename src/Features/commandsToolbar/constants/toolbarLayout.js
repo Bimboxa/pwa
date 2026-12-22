@@ -337,14 +337,15 @@ const DEFAULT_SECTIONS = [
       "ARCIFY",
     ],
   },
-  // automatic detection: « Ligne auto » (walls read from the vectors of the
-  // base map — the command hides itself on a base map without vectors) next
+  // automatic detection: « Ligne auto » and « Contour auto » (walls / outer
+  // walls read from the vectors of the base map — both commands hide
+  // themselves on a base map without vectors) next
   // to the AI « Détection auto » session on the selected listing (Dessin
   // module only — the command hides itself elsewhere)
   {
     key: "AI",
     label: "Détection automatique",
-    entries: ["AUTO_LINE", "AUTO_DETECTION"],
+    entries: ["AUTO_LINE", "AUTO_OUTLINE", "AUTO_DETECTION"],
   },
 ];
 

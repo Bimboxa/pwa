@@ -632,30 +632,40 @@ function createWalls(parts, lineType) {
       strokeWidthUnit: "CM",
       type: lineType,
     };
+    // `piece.flipFace` (« Contour auto »): the path of a band runs on the
+    // other face of the wall — the inner arc, the line facing `ref`.
+    const flipFace = Boolean(piece.flipFace);
     if (piece.arc) {
       // Band: the path runs on the outer arc with growing angles, its left
       // normal points to the centre.
       const radius =
         lineType === "STRIP"
-          ? piece.arc.rOut
+          ? flipFace
+            ? piece.arc.rIn
+            : piece.arc.rOut
           : (piece.arc.rOut + piece.arc.rIn) / 2;
       return {
         ...base,
         hasArc: true,
-        ...(lineType === "STRIP" && { stripOrientation: 1 }),
+        ...(lineType === "STRIP" && { stripOrientation: flipFace ? -1 : 1 }),
         points: getArcPath(piece.arc, radius, t0, t1).map(point),
       };
     }
     const { ref } = piece;
-    if (lineType === "STRIP")
+    if (lineType === "STRIP") {
+      const onFace = (t) => {
+        const o = flipFace ? offsetAt(piece.proj, t) : 0;
+        return point({
+          x: ref.ax + ref.dx * t - ref.dy * o,
+          y: ref.ay + ref.dy * t + ref.dx * o,
+        });
+      };
       return {
         ...base,
-        stripOrientation: piece.side,
-        points: [
-          point({ x: ref.ax + ref.dx * t0, y: ref.ay + ref.dy * t0 }),
-          point({ x: ref.ax + ref.dx * t1, y: ref.ay + ref.dy * t1 }),
-        ],
+        stripOrientation: flipFace ? -piece.side : piece.side,
+        points: [onFace(t0), onFace(t1)],
       };
+    }
     return {
       ...base,
       points: [point(pointOnAxis(piece, t0)), point(pointOnAxis(piece, t1))],
@@ -709,7 +719,15 @@ function flipStrip(wall, meterByPx) {
 
 // `collinearOnly`: stops after the collinear merges (4a) — each wall stays
 // one straight (or tangent) run, no corner nor T junction.
-function joinWalls(walls, meterByPx, maxPx, { collinearOnly = false } = {}) {
+// `bridge` ({ reach, accept? }, « Contour auto »): collinear pieces are also
+// merged across a gap of `reach` pixels at most, when `accept(endA, endB)`
+// says so (always, without `accept`) — openings of a facade.
+function joinWalls(
+  walls,
+  meterByPx,
+  maxPx,
+  { collinearOnly = false, bridge = null } = {}
+) {
   const overlapPx = JOIN_OVERLAP_M / meterByPx;
   const collinearTolPx = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1);
   const byId = new Map(walls.map((wall) => [wall.id, wall]));
@@ -838,12 +856,14 @@ function joinWalls(walls, meterByPx, maxPx, { collinearOnly = false } = {}) {
 
   // 4a. Collinear pieces of the same thickness (mouth of a T junction, line
   // cut by a vertex): merged across a gap of one wall thickness at most.
+  const collinearReach = 1.15 * maxPx + 1;
   runRounds(
-    1.15 * maxPx + 1,
-    (a, b) =>
+    Math.max(collinearReach, bridge?.reach ?? 0),
+    (a, b, d) =>
       a.wallId !== b.wallId &&
       sinOf(a, b) < JOIN_PARALLEL_SIN &&
-      a.dir.x * b.dir.x + a.dir.y * b.dir.y < 0,
+      a.dir.x * b.dir.x + a.dir.y * b.dir.y < 0 &&
+      (d <= collinearReach || !bridge?.accept || bridge.accept(a, b)),
     (a, b) => {
       const merge = getMerge(a, b, () => true);
       if (merge) applyMerge(merge);
@@ -974,6 +994,47 @@ function simplifyPath(points, tolerance) {
   }
   return out;
 }
+
+// The joined walls as lines to create: arcs restored, vertices lying on the
+// line of their neighbours dropped.
+function wallsToLines(walls, type, meterByPx, arcTol) {
+  const tolerance = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1) / 2;
+  const lines = [];
+  for (const wall of walls) {
+    const path = wall.points.map(({ x, y }) => ({ x, y }));
+    const points = simplifyPath(
+      wall.hasArc ? restoreArcs(path, arcTol) : path,
+      tolerance
+    );
+    if (points.length < 2) continue;
+    lines.push({
+      type,
+      points,
+      strokeWidthCm: wall.strokeWidth,
+      ...(type === "STRIP" && {
+        stripOrientation: (wall.stripOrientation ?? 1) < 0 ? -1 : 1,
+      }),
+    });
+  }
+  return lines;
+}
+
+// Building blocks of « Contour auto » (utils/detectAutoOutline.js): the
+// outer walls go through the same mask and the same joining.
+export {
+  addMaskAnnotations,
+  clipPieces,
+  createCoverage,
+  createWalls,
+  flipStrip,
+  getArcPath,
+  getPieceLength,
+  joinWalls,
+  offsetAt,
+  pointOnAxis,
+  wallsToLines,
+  widthPx,
+};
 
 // Stages 0 → 2 (arcs, pairing, thicknesses): the wall pieces of the vectors,
 // before the mask. They only depend on the vectors and on the thickness
@@ -1207,24 +1268,6 @@ export default function detectAutoLines({
   const walls = joinWalls(createWalls(parts, type), meterByPx, maxPx, {
     collinearOnly: joinMode === "COLLINEAR",
   });
-  const tolerance = Math.max(JOIN_MERGE_COLLINEAR_TOL_M / meterByPx, 1) / 2;
-
-  const lines = [];
-  for (const wall of walls) {
-    const path = wall.points.map(({ x, y }) => ({ x, y }));
-    const points = simplifyPath(
-      wall.hasArc ? restoreArcs(path, arcTol) : path,
-      tolerance
-    );
-    if (points.length < 2) continue;
-    lines.push({
-      type,
-      points,
-      strokeWidthCm: wall.strokeWidth,
-      ...(type === "STRIP" && {
-        stripOrientation: (wall.stripOrientation ?? 1) < 0 ? -1 : 1,
-      }),
-    });
-  }
+  const lines = wallsToLines(walls, type, meterByPx, arcTol);
   return { lines, reason: lines.length ? undefined : "NO_WALL" };
 }

@@ -130,13 +130,20 @@ function FieldThicknessCm({ label, value, onCommit }) {
 // button: hooks/useAutoLineDetection (mounted by the 2D editor) runs the
 // detection when the mode is armed and each time an option changes — the
 // thickness fields change the option when they are left, not on each key.
-export default function SectionAutoLineOptions() {
+//
+// `outline`: body of « Contour auto » (AUTO_OUTLINE,
+// hooks/useAutoOutlineDetection) — same options, but the created annotations
+// are always bands.
+export default function SectionAutoLineOptions({ outline = false }) {
   const dispatch = useDispatch();
 
   // strings
 
-  const hintS =
-    "Détecte les murs dessinés par deux lignes parallèles des vecteurs du fond de plan";
+  const hintS = outline
+    ? "Détecte les murs extérieurs du bâtiment principal à partir des vecteurs du fond de plan"
+    : "Détecte les murs dessinés par deux lignes parallèles des vecteurs du fond de plan";
+  const outlineS =
+    "Une bande par mur extérieur, la plus continue possible, ligne principale côté intérieur.";
   const typeS = "Annotation créée";
   const lineS = "Ligne";
   const stripS = "Bande";
@@ -213,26 +220,33 @@ export default function SectionAutoLineOptions() {
 
       <WhiteSectionGeneric>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <Box sx={ROW_SX}>
+          {outline && (
             <Typography variant="caption" color="text.secondary">
-              {typeS}
+              {outlineS}
             </Typography>
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={type === "POLYLINE" ? "POLYLINE" : "STRIP"}
-              onChange={(e, value) => {
-                if (value) dispatch(setAutoLineOptions({ type: value }));
-              }}
-            >
-              <ToggleButton value="POLYLINE" sx={BUTTON_SX}>
-                {lineS}
-              </ToggleButton>
-              <ToggleButton value="STRIP" sx={BUTTON_SX}>
-                {stripS}
-              </ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+          )}
+          {!outline && (
+            <Box sx={ROW_SX}>
+              <Typography variant="caption" color="text.secondary">
+                {typeS}
+              </Typography>
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={type === "POLYLINE" ? "POLYLINE" : "STRIP"}
+                onChange={(e, value) => {
+                  if (value) dispatch(setAutoLineOptions({ type: value }));
+                }}
+              >
+                <ToggleButton value="POLYLINE" sx={BUTTON_SX}>
+                  {lineS}
+                </ToggleButton>
+                <ToggleButton value="STRIP" sx={BUTTON_SX}>
+                  {stripS}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+          )}
           <FieldThicknessCm
             label={minS}
             value={minCm}

@@ -120,6 +120,7 @@ import createSectionBaseMapCommand from "./createSectionBaseMap/createSectionBas
 import cutLinesPromptIaCommand from "./cutLinesPromptIa/cutLinesPromptIaCommand";
 import autoDetectionCommand from "./autoDetection/autoDetectionCommand";
 import autoLineCommand from "./autoLine/autoLineCommand";
+import autoOutlineCommand from "./autoOutline/autoOutlineCommand";
 import addMeshCommand from "./addMesh/addMeshCommand";
 import createMeshesCommand from "./createMeshes/createMeshesCommand";
 import deleteAllMeshesCommand from "./deleteAllMeshes/deleteAllMeshesCommand";
@@ -218,6 +219,7 @@ export const COMMANDS = [
   anchorCommand,
   detectSimilarStripsCommand,
   autoLineCommand,
+  autoOutlineCommand,
   cleanCommand,
   repairCommand,
   simplifyCommand,

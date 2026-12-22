@@ -138,6 +138,7 @@ import SectionVectorBrushOptions from "Features/vectorImport/components/SectionV
 import SectionAutoLineOptions from "Features/vectorImport/components/SectionAutoLineOptions";
 import SectionAutoLineHover from "Features/vectorImport/components/SectionAutoLineHover";
 import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
+import { AUTO_OUTLINE_MODE } from "Features/commandsToolbar/commands/autoOutline/autoOutlineMode";
 
 // Modes that select existing geometry — no smart detect needed
 const SEGMENT_SELECT_MODES = [
@@ -767,6 +768,11 @@ export default function SectionDrawingHelperContent() {
   // detection of the walls drawn by the vectors of the base map.
   if (enabledDrawingMode === AUTO_LINE_MODE) {
     return <SectionAutoLineOptions />;
+  }
+
+  // « Contour auto »: same options, bands only.
+  if (enabledDrawingMode === AUTO_OUTLINE_MODE) {
+    return <SectionAutoLineOptions outline />;
   }
 
   // « Copier le style » brush armed from ToolbarEditAnnotation (2D and 3D).
