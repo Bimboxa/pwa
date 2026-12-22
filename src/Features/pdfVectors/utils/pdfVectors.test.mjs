@@ -7,6 +7,7 @@ import extractPdfPageVectors, {
 import filterPdfVectorPaths, {
   DEFAULT_PDF_VECTOR_FILTERS,
   PDF_VECTOR_PRESETS,
+  getPdfVectorExclusions,
   getPdfVectorGroups,
 } from "./filterPdfVectorPaths.js";
 import buildPdfVectorDrawing, {
@@ -436,4 +437,37 @@ test("the kept vectors become a pack in the pixels of the cropped image", () => 
   const style = pack.styles[pack.objectStyle[0]];
   assert.equal(style.strokeWidthUnit, "CM");
   assert.ok(Math.abs(style.strokeWidth - 0.2 * (2.54 / 72) * 100) < 1e-6);
+});
+
+test("an empty selection tells which filter stops the paths", () => {
+  const path = (values) => ({
+    layer: "A",
+    size: 10,
+    lineWidth: 0,
+    strokeColor: null,
+    fillColor: null,
+    ...values,
+  });
+  const paths = [
+    path({ fillColor: "#202020" }),
+    path({ fillColor: "#202020" }),
+    path({ strokeColor: "#878787" }),
+    path({ strokeColor: "#000000", size: 1 }),
+    path({ strokeColor: "#000000", layer: "B" }),
+    path({ strokeColor: "#000000", lineWidth: 5 }),
+  ];
+  const filters = {
+    ...DEFAULT_PDF_VECTOR_FILTERS,
+    maxLineWidth: 2,
+    disabledLayers: ["B"],
+  };
+  assert.equal(filterPdfVectorPaths(paths, filters).length, 0);
+  assert.deepEqual(getPdfVectorExclusions(paths, filters), {
+    layer: 1,
+    size: 1,
+    strokesOff: 0,
+    fillsOff: 2,
+    lineWidth: 1,
+    color: 1,
+  });
 });
