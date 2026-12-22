@@ -105,6 +105,44 @@ export const offsetPolyline = (points, distance) => {
 // basculent en bevel — celles dont le miter file loin et dessine des pointes.
 const MITER_RATIO_LIMIT = 2;
 
+// Distance (px) under which a ring vertex is considered aligned with its two
+// neighbours. The union leaves such vertices where two quads meet edge to edge.
+const COLLINEAR_TOLERANCE = 1e-6;
+
+// Drops the vertices of a closed ring ([x, y] pairs, no closing duplicate)
+// that sit on the straight segment joining their two neighbours.
+const removeCollinearRingPoints = (ring) => {
+    let pts = ring;
+    let changed = true;
+    while (changed && pts.length > 3) {
+        changed = false;
+        const next = [];
+        for (let i = 0; i < pts.length; i++) {
+            const prev = next.length ? next[next.length - 1] : pts[pts.length - 1];
+            const cur = pts[i];
+            const nxt = pts[(i + 1) % pts.length];
+            const dx = nxt[0] - prev[0];
+            const dy = nxt[1] - prev[1];
+            const chord = Math.hypot(dx, dy);
+            const ex = cur[0] - prev[0];
+            const ey = cur[1] - prev[1];
+            const isBetween = dx * ex + dy * ey >= 0 &&
+                dx * (nxt[0] - cur[0]) + dy * (nxt[1] - cur[1]) >= 0;
+            if (
+                chord > 1e-9 && isBetween &&
+                Math.abs(dx * ey - dy * ex) / chord < COLLINEAR_TOLERANCE
+            ) {
+                changed = true;
+                continue;
+            }
+            next.push(cur);
+        }
+        if (next.length < 3) break;
+        pts = next;
+    }
+    return pts;
+};
+
 /**
  * Comme offsetPolylineAsPolygon, mais construit la bande comme l'UNION de
  * quads par segment + coins de jonction (miter plafonné, bevel au-delà), au
@@ -129,21 +167,59 @@ export function offsetPolylineAsPolygons(points, distance) {
         if (len < 1e-9) continue;
         const vx = dx / len;
         const vy = dy / len;
-        segs.push({ a, b, vx, vy, ox: -vy * distance, oy: vx * distance });
+        segs.push({
+            a, b, vx, vy, len,
+            ox: -vy * distance, oy: vx * distance,
+            startTrim: 0, endTrim: 0,
+        });
     }
     if (!segs.length) return [];
 
-    const inputs = segs.map(({ a, b, ox, oy }) => [[[
+    // 1.b Jonctions aiguës (< 90°) côté intérieur du virage : le bout carré de
+    // chaque quad dépasse de l'autre côté de l'axe du segment voisin et dessine
+    // une pointe parasite au sommet. On recule alors le coin décalé du quad
+    // jusqu'à l'axe du voisin (le quad devient un trapèze) et on saute le coin
+    // de jonction, inutile de ce côté.
+    const absDist = Math.abs(distance);
+    const trimmedJoins = new Set();
+    for (let i = 1; i < segs.length; i++) {
+        const p = segs[i - 1];
+        const c = segs[i];
+        const cross = p.vx * c.vy - p.vy * c.vx;
+        const dot = p.vx * c.vx + p.vy * c.vy;
+        const isInnerSide = cross * distance > 0;
+        if (!isInnerSide || dot >= 0) continue;
+        const sin = Math.abs(cross);
+        if (sin < 1e-6) continue; // demi-tour : pas de coin défini
+        // Longueur d'axe voisin couverte par la bande : les deux segments
+        // doivent la contenir, sinon on garde le comportement historique.
+        const reach = absDist / sin;
+        if (p.len < reach || c.len < reach) continue;
+        const back = (absDist * -dot) / sin;
+        p.endTrim = back;
+        c.startTrim = back;
+        trimmedJoins.add(i);
+    }
+    segs.forEach((s, i) => {
+        if (s.startTrim + s.endTrim <= s.len) return;
+        // Segment trop court pour ses deux reculs : on y renonce.
+        if (s.startTrim) { trimmedJoins.delete(i); segs[i - 1].endTrim = 0; }
+        if (s.endTrim) { trimmedJoins.delete(i + 1); segs[i + 1].startTrim = 0; }
+        s.startTrim = 0;
+        s.endTrim = 0;
+    });
+
+    const inputs = segs.map(({ a, b, vx, vy, ox, oy, startTrim, endTrim }) => [[[
         [a.x, a.y],
         [b.x, b.y],
-        [b.x + ox, b.y + oy],
-        [a.x + ox, a.y + oy],
+        [b.x + ox - vx * endTrim, b.y + oy - vy * endTrim],
+        [a.x + ox + vx * startTrim, a.y + oy + vy * startTrim],
         [a.x, a.y],
     ]]]);
 
     // 2. Coins de jonction entre segments consécutifs
-    const absDist = Math.abs(distance);
     for (let i = 1; i < segs.length; i++) {
+        if (trimmedJoins.has(i)) continue;
         const p = segs[i - 1];
         const c = segs[i];
         const v = c.a; // sommet partagé (les segments nuls ont été sautés)
@@ -175,7 +251,7 @@ export function offsetPolylineAsPolygons(points, distance) {
             // Retrait du point de fermeture doublon
             resultRing.pop();
 
-            return resultRing.map(p => ({
+            return removeCollinearRingPoints(resultRing).map(p => ({
                 id: nanoid(),
                 x: p[0],
                 y: p[1]
