@@ -567,6 +567,24 @@ test("merge: different width or template → classic corner join", () => {
   assert.equal(r3.merges.length, 0);
   assert.equal(r3.moves.length, 2);
 
+  // No template on both sides → merged, unless the colours differ.
+  const A0 = wall("A", [
+    [0, 100],
+    [0, 10],
+  ]);
+  const rNoTpl = mergeOf([A0, B3], rectAround(0, 0));
+  assert.equal(rNoTpl.merges.length, 1);
+  assert.equal(rNoTpl.moves.length, 0);
+  const rNoTplColors = mergeOf(
+    [
+      { ...A0, strokeColor: "#ff0000" },
+      { ...B3, strokeColor: "#0000ff" },
+    ],
+    rectAround(0, 0)
+  );
+  assert.equal(rNoTplColors.merges.length, 0);
+  assert.equal(rNoTplColors.moves.length, 2);
+
   // Different types (POLYLINE vs STRIP) never merge.
   const S = wall(
     "S",
@@ -1180,4 +1198,41 @@ test("arc end: a T junction keeps the end on its circle", () => {
   assert.equal(move.pointId, "c2");
   assert.ok(Math.abs(Math.hypot(move.x, move.y) - 100) < 1e-3);
   assert.ok(move.y < -30 && move.y > -60, `y = ${move.y}`);
+});
+
+test("merge: two templateless STRIP walls (user example) become one", () => {
+  const strip = (id, pts) => ({
+    id,
+    type: "STRIP",
+    strokeColor: "#423188",
+    strokeWidth: 20,
+    strokeWidthUnit: "CM",
+    isTemplateless: true,
+    points: pts.map(([x, y], k) => ({
+      id: `${id}_${k}`,
+      x,
+      y,
+      type: "square",
+    })),
+  });
+  const r = computeJoinAnnotationEnds({
+    annotations: [
+      strip("A", [
+        [4520.553, 2357.426],
+        [4609.423, 2371.16],
+      ]),
+      strip("B", [
+        [4622.775, 2382.699],
+        [4625.625, 2429.873],
+      ]),
+    ],
+    rect: { x: 4595, y: 2355, width: 45, height: 45 },
+    meterByPx: 0.014767441860465117,
+    mergeIfPossible: true,
+  });
+  assert.equal(r.moves.length, 0);
+  assert.equal(r.merges.length, 1);
+  assert.equal(r.merges[0].keepId, "A");
+  assert.equal(r.merges[0].dropId, "B");
+  assert.equal(r.merges[0].reverseDropped, false);
 });

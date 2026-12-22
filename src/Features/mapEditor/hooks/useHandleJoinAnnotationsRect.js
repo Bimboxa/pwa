@@ -11,8 +11,8 @@ import isOpeningAnnotation from "Features/annotations/utils/isOpeningAnnotation"
 // clicks); the wall ends inside it are extended / shortened along their own
 // end segment so the walls connect (corner, T, collinear gap). With the
 // « Fusionner si possible » switch (mapEditor.joinMergeIfPossible), pairs of
-// walls sharing the same template and width are merged into one polyline
-// instead. Polylines with a PX width are joined as zero-width lines: both
+// walls sharing the same template (or both without template, same colour)
+// and the same width are merged into one polyline instead. Polylines with a PX width are joined as zero-width lines: both
 // ends are extended up to the intersection, and merged when they share the
 // same width and template (or have no template at all). Geometry in
 // computeJoinAnnotationEnds, persistence in applyJoinAnnotationsService (moves
