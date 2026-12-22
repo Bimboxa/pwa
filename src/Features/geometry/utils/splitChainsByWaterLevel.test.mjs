@@ -101,7 +101,7 @@ test("a wall top slanting below the nominal height lowers the wall", () => {
   assert.equal(slanted.rtpEligible, true);
 });
 
-test("flat guides without water level: strict passthrough", () => {
+test("flat guides without water level: the wall stops at a lower wall top", () => {
   const flatGuides = [P0, P1, P2, P3].map((p, i, all) =>
     wall(p, all[(i + 1) % 4], 2, 2)
   );
@@ -114,6 +114,37 @@ test("flat guides without water level: strict passthrough", () => {
   assert.equal(splitOccurred, false);
   assert.equal(runs.length, 1);
   assert.equal(runs[0].chain, chain);
-  assert.equal(runs[0].height, 2.5);
+  assert.equal(runs[0].height, 2);
   assert.equal(runs[0].rtpEligible, true);
+});
+
+test("flat guides at or above the nominal height: passthrough", () => {
+  const flatGuides = [P0, P1, P2, P3].map((p, i, all) =>
+    wall(p, all[(i + 1) % 4], 3, 3)
+  );
+  const chain = ring();
+  const { runs, splitOccurred } = run({
+    chains: [chain],
+    guideEdges: flatGuides,
+    passthroughHeight: 2.5,
+  });
+  assert.equal(splitOccurred, false);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].chain, chain);
+  assert.equal(runs[0].height, 2.5);
+});
+
+test("flat guides of two heights without water level: one run per height", () => {
+  const stepped = [
+    wall(P0, P1, 1, 1),
+    wall(P1, P2, 1, 1),
+    wall(P2, P3, 2, 2),
+    wall(P3, P0, 2, 2),
+  ];
+  const { runs, splitOccurred } = run({
+    guideEdges: stepped,
+    passthroughHeight: 2.5,
+  });
+  assert.equal(splitOccurred, true);
+  assert.deepEqual(runs.map((r) => r.height).sort(), [1, 2]);
 });

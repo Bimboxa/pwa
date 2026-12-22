@@ -106,15 +106,22 @@ function classifySegment(
   const ends = guideEndTops(edge, a, b, wallTop);
   const isSlanted = ends != null && Math.abs(ends.topA - ends.topB) > TOP_EPS;
 
-  // No water level: heights pass through verbatim. Only a guide wall whose
-  // top is slanted is measured — the wall stops at its nominal top, follows
-  // the wall top where it runs below (sloped RTP there, none above).
+  // No water level: the wall stops at its nominal top, or at the top of the
+  // guide wall it runs along where that one is lower — slanted (sloped RTP
+  // where the wall follows it, none above) or flat (horizontal RTP). Without
+  // a measurable guide wall the height passes through verbatim.
   if (waterRel == null) {
     const cap = nominalCapLevel(fallback, passthroughHeight);
-    if (!isSlanted || cap == null) {
+    if (ends == null || cap == null) {
       return { height: passthroughHeight, rtpEligible: true };
     }
-    return slantedClass(ends, cap, floor);
+    if (isSlanted) return slantedClass(ends, cap, floor);
+    const flatTop = (ends.topA + ends.topB) / 2;
+    // Guide wall lower than the nominal top (and above the floor): stop there.
+    if (flatTop > floor + TOP_EPS && flatTop < cap - TOP_EPS) {
+      return { height: roundHeight(flatTop - floor), rtpEligible: true };
+    }
+    return { height: passthroughHeight, rtpEligible: true };
   }
 
   if (floor >= waterRel) return null;
@@ -271,6 +278,8 @@ function makeRun(chain, classes) {
  * @param {Array<{ax,ay,bx,by,padPx?,bottomZ?,wallHeight?,topA?,topB?}>} guideEdges -
  *   enriched COTE:EXT guide edges (pixels); [] in non-guide mode. `topA` /
  *   `topB` = absolute wall top at each end (walls of variable height). A
+ *   flat top lower than the nominal height stops the run there, without water
+ *   level too (RTP-eligible). A
  *   slanted top (topA ≠ topB) is followed by the run in every mode: capped at
  *   the water level (or, without water level, at the nominal height), split
  *   where the top crosses that cap; RTP-eligible only where the run follows
@@ -301,8 +310,10 @@ export default function splitChainsByWaterLevel({
   passthroughHeight,
   fullHeightMargin = null,
 }) {
-  // Guide walls with a slanted top (per-vertex offsetTop) are measured even
-  // without water level: everything else is a strict passthrough.
+  // Guide walls with a height are measured even without water level (the
+  // runs stop at their top where it is lower than the nominal one): with
+  // none, strict passthrough.
+  const hasMeasuredGuide = guideEdges.some((e) => e.wallHeight != null);
   const hasSlantedGuide = guideEdges.some(
     (e) =>
       e.wallHeight != null &&
@@ -310,7 +321,7 @@ export default function splitChainsByWaterLevel({
       Number.isFinite(e.topB) &&
       Math.abs(e.topA - e.topB) > TOP_EPS
   );
-  if (waterRel == null && fullHeightMargin == null && !hasSlantedGuide) {
+  if (waterRel == null && fullHeightMargin == null && !hasMeasuredGuide) {
     return {
       runs: chains.map((chain) => ({
         chain,
