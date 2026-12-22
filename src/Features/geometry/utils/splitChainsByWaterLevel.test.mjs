@@ -53,14 +53,24 @@ test("water at the arase: no RTP under the slanted wall top", () => {
 
 test("water above the arase: the wall follows the slanted top up to the water", () => {
   const { runs } = run({ waterRel: 3 });
-  assert.equal(runs.length, 2);
-  const slanted = runs.find((r) => r.chain.includes(P1));
-  assert.equal(slanted.rtpEligible, false);
-  assert.deepEqual(slanted.tops, [2, 3, 3, 3, 2]);
+  assert.equal(runs.length, 4);
+  const xy = (r) => r.chain.map((p) => [p.x, p.y]);
+  // emerging part of the triangle: flat at the water level, no RTP
+  const capped = runs.find((r) => r.chain.includes(P1));
   assert.deepEqual(
-    slanted.chain.map((p) => [p.x, p.y]),
-    [[0, 0], [50, 0], [100, 0], [100, 50], [100, 100]]
+    { height: capped.height, rtp: capped.rtpEligible, tops: capped.tops },
+    { height: 3, rtp: false, tops: undefined }
   );
+  assert.deepEqual(xy(capped), [[50, 0], [100, 0], [100, 50]]);
+  // start of each slope: the wall follows the wall top edge → sloped RTP
+  const up = runs.find((r) => r.tops && r.chain[0] === P0);
+  assert.deepEqual({ tops: up.tops, rtp: up.rtpEligible }, { tops: [2, 3], rtp: true });
+  assert.deepEqual(xy(up), [[0, 0], [50, 0]]);
+  const down = runs.find((r) => r.tops && r.chain[r.chain.length - 1] === P2);
+  assert.deepEqual({ tops: down.tops, rtp: down.rtpEligible }, { tops: [3, 2], rtp: true });
+  // shared split vertices between the sloped and the capped runs
+  assert.equal(up.chain[1], capped.chain[0]);
+  assert.equal(down.chain[0], capped.chain[2]);
   const flat = runs.find((r) => r.chain.includes(P3));
   assert.deepEqual(
     { height: flat.height, rtp: flat.rtpEligible },
@@ -88,7 +98,7 @@ test("a wall top slanting below the nominal height lowers the wall", () => {
   const { runs } = run({ passthroughHeight: 2, guideEdges: low });
   const slanted = runs.find((r) => r.chain.includes(P1));
   assert.deepEqual(slanted.tops, [2, 1, 2]);
-  assert.equal(slanted.rtpEligible, false);
+  assert.equal(slanted.rtpEligible, true);
 });
 
 test("flat guides without water level: strict passthrough", () => {
