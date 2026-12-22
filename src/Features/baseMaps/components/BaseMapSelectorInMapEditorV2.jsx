@@ -285,7 +285,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                         minWidth: 24,
                                         height: 24,
                                         px: chip.label ? 0.75 : 0,
-                                        ...(chip.hasMenu && { pl: 0.5, pr: 0 }),
+                                        ...(chip.hasMenu && { pl: 0.75, pr: 0 }),
                                         mr: index === componentChips.length - 1 ? 1 : 0.5,
                                         flexShrink: 0,
                                         borderRadius: "12px",
@@ -319,13 +319,19 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                                                 sx={{
                                                     display: "inline-flex",
                                                     alignItems: "center",
+                                                    justifyContent: "center",
+                                                    // wide enough to be clicked without
+                                                    // hitting the toggle next to it
+                                                    width: 24,
                                                     height: 22,
+                                                    ml: 0.5,
+                                                    borderLeft: "1px solid rgba(255,255,255,0.3)",
                                                     borderRadius: "0 11px 11px 0",
                                                     cursor: "pointer",
                                                     "&:hover": { bgcolor: "rgba(255,255,255,0.25)" },
                                                 }}
                                             >
-                                                <ArrowDropDownIcon sx={{ fontSize: 16 }} />
+                                                <ArrowDropDownIcon sx={{ fontSize: 18 }} />
                                             </Box>
                                         </Tooltip>
                                     )}
