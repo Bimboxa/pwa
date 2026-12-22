@@ -60,6 +60,7 @@ import useIsLandscape from "Features/layout/hooks/useIsLandscape";
 import useMainBaseMap from "../hooks/useMainBaseMap";
 import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
+import useAlignCaptureRatioOnPrintZone from "../hooks/useAlignCaptureRatioOnPrintZone";
 import { selectCaptureRightInset } from "../utils/captureRightInset";
 import { CAPTURE_PHONE_BAND_HEIGHT } from "./PanelCaptureTool";
 import { getActiveMapEditor } from "../services/mapEditorRegistry";
@@ -151,6 +152,7 @@ export default function ButtonSaveCapture() {
   const hostViewerKey = useSelector(selectCaptureHostViewerKey);
   // Resolved value (preset key or the base map's numeric ratio) — must match
   // the frame drawn by ImageModeOverlay.
+  useAlignCaptureRatioOnPrintZone();
   const aspectRatio = useCaptureAspectRatio();
   const whiteBackground = useSelector(
     (s) => s.mapEditor.imageModeWhiteBackground
