@@ -65,7 +65,10 @@ const businessObjectsInitialState = {
   // - treeStateFilter: active chip of the state filter band — "ALL" |
   //   "OPEN" | "CLOSED" (types with a status, ISSUE) | a Krnet state id of
   //   the listing's primary state model. Reset with the scope.
+  // - treeQtyOnly: « Qté » toggle — only the rows having a quantity, with
+  //   their parents. A global display preference: never reset.
   treeMode: "DESCENDANTS",
+  treeQtyOnly: false,
   treeScopeId: null,
   treeStateFilter: "ALL",
   // picking mode: business object armed for link/unlink clicks on the map
@@ -205,6 +208,9 @@ export const businessObjectsSlice = createSlice({
       state.treeMode =
         action.payload === "DESCENDANTS" ? "DESCENDANTS" : "CHILDREN";
     },
+    setTreeQtyOnly: (state, action) => {
+      state.treeQtyOnly = Boolean(action.payload);
+    },
     setTreeScopeId: (state, action) => {
       state.treeScopeId = action.payload ?? null;
     },
@@ -306,6 +312,7 @@ export const {
   setPanelTabKey,
   setListingPropertiesTab,
   setTreeMode,
+  setTreeQtyOnly,
   setTreeScopeId,
   setLinkingBusinessObjectId,
   setLinkingByTemplate,

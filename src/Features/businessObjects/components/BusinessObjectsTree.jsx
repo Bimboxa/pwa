@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import {
   setTreeMode,
+  setTreeQtyOnly,
   setTreeScopeId,
   setTreeStateFilter,
 } from "../businessObjectsSlice";
@@ -50,6 +51,7 @@ import useTaskPlanningProgress from "Features/planning/hooks/useTaskPlanningProg
 import getBusinessObjectGroupSections from "../utils/getBusinessObjectGroupSections";
 import expandBusinessObjectsTreeByGroup from "../utils/expandBusinessObjectsTreeByGroup";
 import getHoursRatioUnit from "../utils/getHoursRatioUnit";
+import getBusinessObjectIdsWithQty from "../utils/getBusinessObjectIdsWithQty";
 import { getAnnotationGroupKey } from "Features/annotationGroups/utils/annotationGroupKeys";
 import buildBusinessObjectsTree, {
   buildBusinessObjectsChildrenMap,
@@ -68,6 +70,7 @@ import { getHoursBudgetByObjectId } from "../utils/getBusinessObjectHoursBudget"
 import { formatHours } from "../utils/hoursRatioConversions";
 
 import BandBusinessObjectsTreeScope from "./BandBusinessObjectsTreeScope";
+import ToggleBusinessObjectsTreeQtyOnly from "./ToggleBusinessObjectsTreeQtyOnly";
 import ToggleBusinessObjectsTreeMode from "./ToggleBusinessObjectsTreeMode";
 import ChipsBusinessObjectsStateFilter from "./ChipsBusinessObjectsStateFilter";
 import BusinessObjectTreeItem from "./BusinessObjectTreeItem";
@@ -88,7 +91,9 @@ import compareSortIndex from "../utils/compareSortIndex";
 //   text; the dnd is off meanwhile.
 // The level and the filter live in redux (shared by the left panel and the
 // popper, reset on listing switch); the search text is per instance and
-// cleared on level change. « Décomposer par groupe » (splitByGroup): in the
+// cleared on level change. The « Qté » toggle (redux treeQtyOnly, types with
+// quantities) keeps the rows having a quantity and their parents — the
+// numbering stays the full tree's. « Décomposer par groupe » (splitByGroup): in the
 // plain DESCENDANTS display the annotation groups are one more rank of the
 // tree — numbered, clickable, solo-able rows
 // (expandBusinessObjectsTreeByGroup); in CHILDREN mode and while searching /
@@ -159,6 +164,7 @@ export default function BusinessObjectsTree({
   // band, no drill-down, no indentation, no sub-object creation.
   const isTree = isBusinessObjectsTreeListing(listing);
   const treeMode = useSelector((s) => s.businessObjects.treeMode);
+  const treeQtyOnly = useSelector((s) => s.businessObjects.treeQtyOnly);
   const treeScopeId = useSelector((s) => s.businessObjects.treeScopeId);
   const treeStateFilter = useSelector((s) => s.businessObjects.treeStateFilter);
   const listCard = useBusinessObjectsListCard({ listing, businessObjects });
@@ -435,6 +441,22 @@ export default function BusinessObjectsTree({
     return stateIdById[o.id] === stateFilter;
   };
 
+  // « Qté » toggle: the objects having a quantity (in their own unit) and
+  // their ancestors. null = no narrowing.
+  const hasQuantities = Boolean(type.features?.quantities);
+  const qtyOnly = hasQuantities && treeQtyOnly && !expanded;
+  const qtyObjectIdSet = useMemo(
+    () =>
+      qtyOnly
+        ? getBusinessObjectIdsWithQty({
+            businessObjects,
+            qtiesByObjectId,
+            getUnit: groupExpansion.getUnit,
+          })
+        : null,
+    [qtyOnly, businessObjects, qtiesByObjectId, groupExpansion]
+  );
+
   // helpers — rows
 
   const query = searchText.trim();
@@ -446,17 +468,24 @@ export default function BusinessObjectsTree({
   const groupRowsMode = !childrenMode && !filtering;
 
   const rows = useMemo(() => {
+    const hasQty = (businessObject) =>
+      !qtyObjectIdSet || qtyObjectIdSet.has(businessObject.id);
     if (childrenMode) {
-      return (childrenMap[scopeKey] ?? []).map((businessObject) => ({
-        businessObject,
-        depth: 0,
-        parentPath: "",
-        rowKey: businessObject.id,
-      }));
+      return (childrenMap[scopeKey] ?? [])
+        .filter(hasQty)
+        .map((businessObject) => ({
+          businessObject,
+          depth: 0,
+          parentPath: "",
+          rowKey: businessObject.id,
+        }));
     }
+    const qtyTree = scopedTree.filter(({ businessObject }) =>
+      hasQty(businessObject)
+    );
     if (!filtering)
-      return expandBusinessObjectsTreeByGroup(scopedTree, groupExpansion);
-    return scopedTree
+      return expandBusinessObjectsTreeByGroup(qtyTree, groupExpansion);
+    return qtyTree
       .filter(
         ({ businessObject }) =>
           matchesBusinessObjectSearch(businessObject, query) &&
@@ -473,6 +502,7 @@ export default function BusinessObjectsTree({
     query,
     stateFilter,
     stateIdById,
+    qtyObjectIdSet,
   ]);
   // the objects' own rows (dnd, scroll): the group rows are not objects
   const rowIds = useMemo(
@@ -497,7 +527,7 @@ export default function BusinessObjectsTree({
       ].join(" / ")
     : null;
 
-  const emptyS = filtering ? noResultS : type.strings.empty;
+  const emptyS = filtering || qtyOnly ? noResultS : type.strings.empty;
   const addS = scopeNode ? type.strings.addChild : type.strings.newObject;
   const canAddChildren = isTree && !readOnly;
 
@@ -579,6 +609,10 @@ export default function BusinessObjectsTree({
 
   function handleModeChange(value) {
     dispatch(setTreeMode(value));
+  }
+
+  function handleQtyOnlyChange(value) {
+    dispatch(setTreeQtyOnly(value));
   }
 
   function handleDrill(businessObject) {
@@ -736,6 +770,13 @@ export default function BusinessObjectsTree({
           dense={toolbarHosted}
         />
       </Box>
+      {hasQuantities && (
+        <ToggleBusinessObjectsTreeQtyOnly
+          selected={treeQtyOnly}
+          onChange={handleQtyOnlyChange}
+          dense={toolbarHosted}
+        />
+      )}
       {isTree && (
         <ToggleBusinessObjectsTreeMode
           mode={effectiveMode}
