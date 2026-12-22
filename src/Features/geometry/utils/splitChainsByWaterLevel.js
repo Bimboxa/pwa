@@ -54,7 +54,8 @@ function classifySegment(
   guideEdges,
   tolPx,
   fallback,
-  fullHeightMargin
+  fullHeightMargin,
+  passthroughHeight
 ) {
   const edge = guideEdges.length
     ? findGuideEdgeForSubEdge(a, b, guideEdges, tolPx)
@@ -100,12 +101,107 @@ function classifySegment(
     };
   }
 
+  // Real top of the guide wall at the two ends of the segment (per-vertex
+  // offsetTop included); null when no guide wall with a height matches.
+  const ends = guideEndTops(edge, a, b, wallTop);
+  const isSlanted = ends != null && Math.abs(ends.topA - ends.topB) > TOP_EPS;
+
+  // No water level: heights pass through verbatim. Only a guide wall whose
+  // top is slanted is measured — the wall stops at its nominal top, follows
+  // the wall top where it runs below, and carries no RTP.
+  if (waterRel == null) {
+    const cap = nominalCapLevel(fallback, passthroughHeight);
+    if (!isSlanted || cap == null) {
+      return { height: passthroughHeight, rtpEligible: true };
+    }
+    return slantedClass(ends, cap, floor);
+  }
+
   if (floor >= waterRel) return null;
-  if (wallTop != null && wallTop <= floor) return null;
-  if (wallTop != null && wallTop <= waterRel) {
-    return { height: roundHeight(wallTop - floor), rtpEligible: true };
+  // Slanted wall top: the VCT follows it, capped at the water level. An RTP
+  // only exists along a horizontal wall top edge, so none rests here.
+  if (isSlanted) return slantedClass(ends, waterRel, floor);
+  // Flat wall top (per-vertex offsets included when the guide carries them).
+  const flatTop = ends != null ? (ends.topA + ends.topB) / 2 : wallTop;
+  if (flatTop != null && flatTop <= floor) return null;
+  if (flatTop != null && flatTop <= waterRel) {
+    return { height: roundHeight(flatTop - floor), rtpEligible: true };
   }
   return { height: roundHeight(waterRel - floor), rtpEligible: false };
+}
+
+// Absolute tops of the guide wall at the ends of the sub-edge (a, b), or null
+// when the edge carries no measurable wall (no guide, or no wall height).
+function guideEndTops(edge, a, b, fallbackTop) {
+  if (edge == null || edge.wallHeight == null || fallbackTop == null) {
+    return null;
+  }
+  return {
+    topA: guideTopAt(edge, a, fallbackTop),
+    topB: guideTopAt(edge, b, fallbackTop),
+  };
+}
+
+// Level (absolute) the wall stops at when no water level is given: the
+// procedure height, else the fallback wall height, above the floor.
+function nominalCapLevel(fallback, passthroughHeight) {
+  const nominal = passthroughHeight ?? fallback.wallHeight;
+  return nominal != null ? fallback.bottomZ + nominal : null;
+}
+
+// Class of a segment running along a slanted wall top, capped at `cap`
+// (absolute): never RTP-eligible. Flat when the wall stays above the cap
+// over the whole segment, else a start and an end top.
+function slantedClass(ends, cap, floor) {
+  const topAtA = Math.min(ends.topA, cap) - floor;
+  const topAtB = Math.min(ends.topB, cap) - floor;
+  if (topAtA <= 0 && topAtB <= 0) return null;
+  const startTop = roundHeight(Math.max(topAtA, 0));
+  const endTop = roundHeight(Math.max(topAtB, 0));
+  if (Math.abs(startTop - endTop) <= TOP_EPS) {
+    return { height: startTop, rtpEligible: false };
+  }
+  return {
+    height: Math.max(startTop, endTop),
+    startTop,
+    endTop,
+    rtpEligible: false,
+  };
+}
+
+/**
+ * Insert a vertex where a slanted guide wall top crosses the cap level
+ * (water level, or nominal top without water level), so the wall follows the
+ * slanted top on one side and stays flat at the cap on the other. Returns
+ * the chain itself when nothing is inserted (a cyclic chain keeps its
+ * first === last reference either way).
+ */
+function splitChainAtCapCrossings(chain, cap, guideEdges, tolPx) {
+  if (cap == null || guideEdges.length === 0) return chain;
+  let out = null;
+  for (let i = 0; i + 1 < chain.length; i++) {
+    const a = chain[i];
+    const b = chain[i + 1];
+    out?.push(a);
+    const edge = findGuideEdgeForSubEdge(a, b, guideEdges, tolPx);
+    if (edge == null || edge.wallHeight == null) continue;
+    const ends = guideEndTops(
+      edge,
+      a,
+      b,
+      (edge.bottomZ ?? 0) + edge.wallHeight
+    );
+    const da = ends.topA - cap;
+    const db = ends.topB - cap;
+    if (Math.abs(da) <= TOP_EPS || Math.abs(db) <= TOP_EPS) continue;
+    if (da > 0 === db > 0) continue;
+    const t = da / (da - db);
+    if (!out) out = chain.slice(0, i + 1);
+    out.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+  }
+  if (!out) return chain;
+  out.push(chain[chain.length - 1]);
+  return out;
 }
 
 // Tops (above the polygon floor) at the two ends of a classified segment: a
@@ -164,8 +260,10 @@ function makeRun(chain, classes) {
  *   (offsetZ space); null → strict passthrough (current behavior)
  * @param {Array<{ax,ay,bx,by,padPx?,bottomZ?,wallHeight?,topA?,topB?}>} guideEdges -
  *   enriched COTE:EXT guide edges (pixels); [] in non-guide mode. `topA` /
- *   `topB` = absolute wall top at each end (walls of variable height), read
- *   by the full-height rule only
+ *   `topB` = absolute wall top at each end (walls of variable height). A
+ *   slanted top (topA ≠ topB) is followed by the run in every mode: capped at
+ *   the water level (or, without water level, at the nominal height), split
+ *   where the top crosses that cap, and never RTP-eligible
  * @param {number} tolPx - guide detection tolerance (pixels)
  * @param {number} fallbackBottomZ - wall bottom when no guide matches
  * @param {number|null} fallbackWallHeight - wall height when no guide matches
@@ -191,7 +289,16 @@ export default function splitChainsByWaterLevel({
   passthroughHeight,
   fullHeightMargin = null,
 }) {
-  if (waterRel == null && fullHeightMargin == null) {
+  // Guide walls with a slanted top (per-vertex offsetTop) are measured even
+  // without water level: everything else is a strict passthrough.
+  const hasSlantedGuide = guideEdges.some(
+    (e) =>
+      e.wallHeight != null &&
+      Number.isFinite(e.topA) &&
+      Number.isFinite(e.topB) &&
+      Math.abs(e.topA - e.topB) > TOP_EPS
+  );
+  if (waterRel == null && fullHeightMargin == null && !hasSlantedGuide) {
     return {
       runs: chains.map((chain) => ({
         chain,
@@ -210,8 +317,18 @@ export default function splitChainsByWaterLevel({
   const runs = [];
   let splitOccurred = false;
 
-  for (const chain of chains) {
-    if (!chain || chain.length < 2) continue;
+  // Level the walls are capped at along a slanted wall top (full-height mode
+  // has no cap: the wall follows the top everywhere).
+  const capLevel =
+    fullHeightMargin != null
+      ? null
+      : (waterRel ?? nominalCapLevel(fallback, passthroughHeight));
+
+  for (const rawChain of chains) {
+    if (!rawChain || rawChain.length < 2) continue;
+    const chain = hasSlantedGuide
+      ? splitChainAtCapCrossings(rawChain, capLevel, guideEdges, tolPx)
+      : rawChain;
 
     const segClasses = [];
     for (let i = 0; i + 1 < chain.length; i++) {
@@ -223,7 +340,8 @@ export default function splitChainsByWaterLevel({
           guideEdges,
           tolPx,
           fallback,
-          fullHeightMargin
+          fullHeightMargin,
+          passthroughHeight
         )
       );
     }
