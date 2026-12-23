@@ -1,17 +1,35 @@
-import { useSelector, useDispatch } from "react-redux";
+import { useCallback, useEffect } from "react";
+import { useSelector, useDispatch, useStore } from "react-redux";
 
 import useMainBaseMap from "../hooks/useMainBaseMap";
 
 import { setEnabledDrawingMode } from "../mapEditorSlice";
 import { setNewAnnotation } from "Features/annotations/annotationsSlice";
 
+import { selectBaseMapsGridMounted } from "Features/baseMapsGrid/baseMapsGridSlice";
+import { selectPdfEditorOpen } from "Features/pdfEditor/pdfEditorSlice";
+
 import { Architecture as Scale } from "@mui/icons-material";
 import { Button, IconButton, Box, Paper, Tooltip } from "@mui/material";
 
+import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
+
+import canFireCommandHotkey from "Features/commandsToolbar/utils/canFireCommandHotkey";
+
 import theme from "Styles/theme";
 
-export default function ButtonEditScaleVariantFirst() {
+const MEASURE_HOTKEY = "Q";
+
+// Bottom-left « Prendre une cote » button of the 2D editor (MEASURE tool).
+// Hotkey « Q », same letter as the 3D editor's « Cote » button
+// (ButtonQuickCoteThreed), shown in the same corner badge. The key fires from
+// the displayed 2D instance only (`isActiveViewer`: the MAP and BASE_MAPS
+// instances may both be mounted), behind the shared guards of the command
+// hotkeys (no modifier, no text input, no armed draw…), never under the PDF
+// editor / base maps grid layers.
+export default function ButtonEditScaleVariantFirst({ isActiveViewer }) {
   const dispatch = useDispatch();
+  const store = useStore();
 
   // data
 
@@ -20,9 +38,9 @@ export default function ButtonEditScaleVariantFirst() {
 
   const noScale = Boolean(baseMap) && !baseMap.meterByPx;
 
-  // handler
+  // handlers
 
-  function handleClick() {
+  const handleClick = useCallback(() => {
     dispatch(setEnabledDrawingMode("MEASURE"));
     dispatch(setNewAnnotation(
       {
@@ -32,7 +50,25 @@ export default function ButtonEditScaleVariantFirst() {
         strokeWidthUnit: "PX",
       }
     ));
-  }
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!isActiveViewer || !baseMap) return undefined;
+
+    const handleKeyDown = (e) => {
+      if (e.key?.toLowerCase?.() !== MEASURE_HOTKEY.toLowerCase()) return;
+      if (e.shiftKey) return;
+      const state = store.getState();
+      if (!canFireCommandHotkey(e, state)) return;
+      if (selectPdfEditorOpen(state)) return;
+      if (selectBaseMapsGridMounted(state)) return;
+      e.preventDefault();
+      handleClick();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isActiveViewer, baseMap, store, handleClick]);
 
   if (enabledDrawingMode === "MEASURE") {
     return null;
@@ -59,13 +95,29 @@ export default function ButtonEditScaleVariantFirst() {
         bgcolor: "background.paper",
         border: "none",
         display: "inline-flex",
-        overflow: "hidden",
+        position: "relative",
         "&:hover": {
           elevation: 6,
           transform: "translateY(-2px)",
         },
       }}
     >
+      <Box
+        sx={{
+          position: "absolute",
+          bottom: -6,
+          right: -2,
+          transform: "scale(0.75)",
+          transformOrigin: "bottom right",
+          pointerEvents: "none",
+          zIndex: 1,
+          bgcolor: "background.paper",
+          borderRadius: "6px",
+          lineHeight: 0,
+        }}
+      >
+        <ShortcutBadge>{MEASURE_HOTKEY}</ShortcutBadge>
+      </Box>
       <Box sx={{ p: 0.5 }}>
         <Tooltip title="Prendre une cote">
           <IconButton onClick={handleClick} >
