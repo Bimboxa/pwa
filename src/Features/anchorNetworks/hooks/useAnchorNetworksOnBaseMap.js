@@ -4,13 +4,16 @@ import { useSelector } from "react-redux";
 
 import { selectAnchorNetworksVisible } from "../anchorNetworksSlice";
 
+import { getAnchorNetworkSegments } from "../utils/anchorNetworkGraph";
+
 import useAnchorNetworks from "./useAnchorNetworks";
 
 const EMPTY = [];
 
 // The anchor networks of the scope drawn on `baseMap`, their points resolved
 // to the pixel frame of its annotations:
-// [{ id, name, points: [{ id, x, y, locked }] }].
+// [{ id, name, points: [{ id, x, y, locked }], segments: [{ a, b, via? }] }]
+// (`segments` by point id — see utils/anchorNetworkGraph).
 // Empty while the display is off (unless `ignoreVisibility`), the hook is
 // disabled or the base map has no image size.
 export default function useAnchorNetworksOnBaseMap(
@@ -36,6 +39,7 @@ export default function useAnchorNetworksOnBaseMap(
         y: p.y * height,
         locked: Boolean(p.locked),
       })),
+      segments: getAnchorNetworkSegments(network),
     }));
   }, [active, networks, width, height]);
 }

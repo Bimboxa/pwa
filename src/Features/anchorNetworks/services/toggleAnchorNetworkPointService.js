@@ -1,8 +1,8 @@
 import db from "App/db/db";
 
-// Toggles the lock of one point of a network. A locked point marks the side
-// of the chain that stays in place when another point is dragged (see
-// getAnchorNetworkMovingSide).
+// Toggles the lock of one point of a network. A locked point marks the
+// branch of the network that stays in place when another point is dragged
+// (see getAnchorNetworkMoveSetup).
 export default async function toggleAnchorNetworkPointService(
   networkId,
   pointId
