@@ -1,0 +1,56 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "STRIP",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 0],
+        [2.5, 0]
+      ],
+      "strokeColor": "#8D6E63",
+      "fillColor": "#8D6E63",
+      "strokeWidth": 40,
+      "strokeWidthUnit": "CM"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Bande",
+    "description": "Ruban de largeur réelle porté d'un côté de la ligne directrice (« stripOrientation » ±1). Longueur = ligne directrice, surface = ruban.",
+    "keyFields": ["type", "strokeWidth", "strokeWidthUnit", "stripOrientation"],
+    "theory": {
+      "length": {
+        "value": 5,
+        "formula": "5"
+      },
+      "surface": {
+        "value": 2,
+        "formula": "5 × 0,4"
+      }
+    }
+  },
+  "threed": {}
+}

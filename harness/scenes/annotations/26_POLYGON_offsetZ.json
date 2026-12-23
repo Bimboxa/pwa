@@ -1,0 +1,71 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1.5],
+        [2, -1.5],
+        [2, 1.5],
+        [-2, 1.5]
+      ],
+      "fillColor": "#4FC3F7",
+      "strokeColor": "#0277BD",
+      "offsetZ": 2.5
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2, 1.5],
+        [-2, -1.5],
+        [2, -1.5]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Surface en altitude",
+    "description": "« offsetZ » place la surface à 2,5 m (faux plafond, dalle haute).",
+    "keyFields": ["type", "offsetZ"],
+    "theory": {
+      "length": {
+        "value": 14,
+        "formula": "2 × (4 + 3)"
+      },
+      "surface": {
+        "value": 12,
+        "formula": "4 × 3"
+      }
+    },
+    "measuredId": "m"
+  },
+  "threed": {}
+}

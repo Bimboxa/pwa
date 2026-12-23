@@ -1,0 +1,62 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 1],
+        [-0.5, 1],
+        [-0.5, -1],
+        [2.5, -1]
+      ],
+      "strokeColor": "#314788",
+      "strokeWidth": 3
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Ligne",
+    "description": "Polyligne fine (épaisseur en px écran). Quantité : sa longueur.",
+    "keyFields": [
+      "type",
+      "strokeColor",
+      "strokeWidth",
+      "strokeWidthUnit",
+      "strokeType"
+    ],
+    "theory": {
+      "length": {
+        "value": 7,
+        "formula": "2 + 2 + 3"
+      },
+      "surface": {
+        "value": 0,
+        "formula": "ligne sans hauteur"
+      }
+    }
+  },
+  "threed": {}
+}

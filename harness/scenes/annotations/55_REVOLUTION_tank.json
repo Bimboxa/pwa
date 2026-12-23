@@ -1,0 +1,74 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 8,
+      "heightM": 6,
+      "meterByPx": 0.01,
+      "orientation": "VERTICAL",
+      "position": {
+        "x": 0,
+        "y": 3,
+        "z": 0
+      }
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [0, 1],
+        [1.5, 1],
+        [1.5, -0.5],
+        [1, -1]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "shape3D": {
+        "key": "REVOLUTION"
+      },
+      "revolutionAxisPointsM": [
+        [0, -2.5],
+        [0, 2.5]
+      ]
+    }
+  ],
+  "doc": {
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Surface de révolution (réservoir)",
+    "description": "Profil en trois segments : radier (disque), voile (cylindre) et ceinture inclinée.",
+    "keyFields": ["type", "shape3D", "revolutionAxisPoints"],
+    "theory": {
+      "length": {
+        "value": 3.7071,
+        "formula": "1,5 + 1,5 + √0,5"
+      },
+      "surface": {
+        "value": 26.7594,
+        "formula": "π 1,5² + 2 π × 1,5 × 1,5 + π × 2,5 × √0,5"
+      }
+    }
+  },
+  "threed": {
+    "camera": {
+      "position": [3.2, 5.2, 5.5],
+      "target": [0, 3, 0]
+    }
+  }
+}

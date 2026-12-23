@@ -1,0 +1,73 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 8,
+      "heightM": 6,
+      "meterByPx": 0.01,
+      "orientation": "VERTICAL",
+      "position": {
+        "x": 0,
+        "y": 3,
+        "z": 0
+      }
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [1.5, 1],
+        [0.5, -1]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "shape3D": {
+        "key": "REVOLUTION"
+      },
+      "revolutionAxisPointsM": [
+        [0, -2.5],
+        [0, 2.5]
+      ]
+    }
+  ],
+  "doc": {
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Surface de révolution (tronc de cône)",
+    "description": "Sur un fond de plan vertical (élévation), une ligne en forme 3D « REVOLUTION » tourne autour d'un axe de révolution : rayon 1,5 m en pied, 0,5 m en tête, hauteur 2 m.",
+    "keyFields": ["type", "shape3D", "revolutionAxisPoints"],
+    "theory": {
+      "length": {
+        "value": 2.2361,
+        "formula": "√(1² + 2²) (génératrice)"
+      },
+      "surface": {
+        "value": 14.0496,
+        "formula": "π × (1,5 + 0,5) × √5 (Pappus)"
+      }
+    },
+    "notes": "L'axe est normalement résolu par l'application depuis l'annotation « axe de révolution » référencée (shape3D.axisAnnotationId) ; il est fourni ici directement."
+  },
+  "threed": {
+    "camera": {
+      "position": [3.2, 5.2, 5.5],
+      "target": [0, 3, 0]
+    }
+  }
+}

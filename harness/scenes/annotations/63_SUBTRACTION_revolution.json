@@ -1,0 +1,99 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 8,
+      "heightM": 6,
+      "meterByPx": 0.01,
+      "orientation": "VERTICAL",
+      "position": {
+        "x": 0,
+        "y": 3,
+        "z": 0
+      }
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [1.5, 1],
+        [1.5, -1]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "shape3D": {
+        "key": "REVOLUTION"
+      },
+      "revolutionAxisPointsM": [
+        [0, -2.5],
+        [0, 2.5]
+      ],
+      "subtractionTargets": [
+        {
+          "baseMapId": "plan",
+          "type": "POLYGON",
+          "pointsM": [
+            [-0.4, -0.3],
+            [0.4, -0.3],
+            [0.4, 0.3],
+            [-0.4, 0.3]
+          ],
+          "height": 4,
+          "offsetZ": -2
+        }
+      ]
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "pointsM": [
+        [-0.4, -0.3],
+        [0.4, -0.3],
+        [0.4, 0.3],
+        [-0.4, 0.3]
+      ],
+      "fillColor": "#E53935",
+      "fillOpacity": 0.4
+    }
+  ],
+  "doc": {
+    "group": "7. Découpes par volumes",
+    "title": "Soustraction dans une révolution",
+    "description": "Un voile cylindrique (rayon 1,5 m, hauteur 2 m) traversé de part en part par un volume 0,8 × 0,6 m : deux percements. La surface de l'hôte est sa surface analytique moins l'aire percée.",
+    "keyFields": ["type", "shape3D", "subtractionTargets"],
+    "theory": {
+      "surface": {
+        "value": 18.8496,
+        "formula": "2 π × 1,5 × 2 (avant soustraction)"
+      },
+      "subtractedSurface": {
+        "value": 17.8778,
+        "formula": "2 π × 1,5 × 2 − 2 × [1,5 × 2 asin(0,4 / 1,5)] × 0,6"
+      }
+    },
+    "notes": "L'application garde la surface analytique de la révolution et en retire l'aire enlevée par le creusement 3D (computeSubtractedSurfaceM2Async). L'écart résiduel vient de la discrétisation du cylindre au droit des percements. Les cibles sont normalement lues depuis la table des relations de soustraction ; elles sont fournies ici directement."
+  },
+  "threed": {
+    "camera": {
+      "position": [3.2, 5.2, 5.5],
+      "target": [0, 3, 0]
+    }
+  }
+}

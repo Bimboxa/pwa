@@ -1,0 +1,55 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "RULER",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 0],
+        [-1, 0],
+        [0.8, 0],
+        [2.5, 0]
+      ],
+      "showTotalCote": true
+    }
+  ],
+  "doc": {
+    "group": "4. Cotation et textes",
+    "title": "Règle",
+    "description": "Chaîne de cotes : une cote par segment et, en option, la cote totale. Sans quantité.",
+    "keyFields": [
+      "type",
+      "unit",
+      "decimals",
+      "showTotalCote",
+      "showRulerLabel",
+      "showIn3d"
+    ],
+    "theory": {
+      "enabled": false
+    }
+  },
+  "threed": false
+}

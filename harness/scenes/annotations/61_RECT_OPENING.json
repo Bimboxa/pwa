@@ -1,0 +1,76 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2, 0],
+        [2, 0]
+      ],
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5,
+      "strokeColor": "#90A4AE"
+    }
+  ],
+  "doc": {
+    "group": "7. Découpes par volumes",
+    "title": "Ouverture rectangulaire",
+    "description": "Commande « Ouverture rectangulaire » : une boîte 1,2 × 1 m creusée définitivement dans un mur de 20 cm. Le mur devient un maillage percé.",
+    "keyFields": ["type", "isMesh3d", "@operation", "@result"],
+    "notes": "L'opération est exécutée par le service de l'application sur une base locale ; chaque pièce devient une annotation maillage (isMesh3d). Ses quantités sont lues sur le maillage : surface = somme des faces, longueur = somme des arêtes.",
+    "pieces": [
+      {
+        "label": "Mur percé",
+        "theory": {
+          "surface": {
+            "value": 21.08,
+            "formula": "22,6 − 2 × 1,2 × 1 + 2 × (1,2 + 1) × 0,2 (tableaux)"
+          },
+          "length": {
+            "value": 36.4,
+            "formula": "26,8 + 2 × 4,4 (deux contours) + 4 × 0,2"
+          }
+        }
+      }
+    ]
+  },
+  "threed": {
+    "camera": {
+      "position": [2.6, 2.6, 5.2],
+      "target": [0, 1.2, 0]
+    }
+  },
+  "operation": {
+    "type": "RECT_OPENING",
+    "position": [0, 1.25, 0.1],
+    "normal": [0, 0, 1],
+    "viewDirection": [0, 0, -1],
+    "width": 1.2,
+    "height": 1,
+    "depth": 1
+  }
+}

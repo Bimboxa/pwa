@@ -1,0 +1,31 @@
+{
+  "kind": "scene3d",
+  "size": { "width": 1600, "height": 1000, "pixelRatio": 2 },
+  "renderMode": "STANDARD",
+  "baseMaps": [
+    { "id": "plan", "widthM": 21, "heightM": 14.85, "meterByPx": 0.01 }
+  ],
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [0, 0],
+        [2, 0]
+      ],
+      "height": 2.5,
+      "strokeColor": "#314788",
+      "strokeWidth": 3,
+      "strokeWidthUnit": "PX",
+      "strokeOpacity": 1
+    }
+  ],
+  "grid": { "enabled": true, "stepM": 1 },
+  "figure": {
+    "imageUrl": "/harness/assets/figure.png",
+    "heightM": 1.75,
+    "position": [2.7, 0, 0.6]
+  },
+  "showAxes": true,
+  "camera": { "position": [3.9, 1.9, 4.6], "target": [1.4, 1.1, 0] }
+}

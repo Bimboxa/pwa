@@ -1,0 +1,52 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DISC",
+      "id": "m",
+      "pointM": [0, 0],
+      "radiusM": 1.5,
+      "fillColor": "#26A69A",
+      "strokeColor": "#00796B"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Disque",
+    "description": "Centre + rayon (m). Surface π r², longueur = circonférence.",
+    "keyFields": ["type", "radiusM", "partialRevolution"],
+    "theory": {
+      "length": {
+        "value": 9.4248,
+        "formula": "2 π × 1,5"
+      },
+      "surface": {
+        "value": 7.0686,
+        "formula": "π × 1,5²"
+      }
+    }
+  },
+  "threed": {}
+}

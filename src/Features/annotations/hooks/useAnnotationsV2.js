@@ -2914,8 +2914,7 @@ export default function useAnnotationsV2(options) {
             (t) => t?.baseMapId && t.baseMapId !== a.baseMapId
           );
           // A mesh host (isMesh3d) keeps its stored-mesh quantities until
-          // « Soustraire définitivement »: `_carvedSurfaceM2` is only
-          // consumed for REVOLUTION, no headless carve for it.
+          // « Soustraire définitivement »: no headless carve for it.
           if (
             a.isMesh3d ||
             (!isCrossBaseMap && !isSheetHost && shapeKey !== "REVOLUTION")
@@ -2946,9 +2945,10 @@ export default function useAnnotationsV2(options) {
                 : undefined
             );
             if (res) {
-              // POLYLINE sheets keep their analytic surface (exact arcs)
-              // and lose the REMOVED area in stage B.
-              if (isSheetHost) {
+              // POLYLINE sheets and revolutions keep their analytic
+              // surface (exact arcs / Pappus) and lose the REMOVED area in
+              // stage B.
+              if (isSheetHost || shapeKey === "REVOLUTION") {
                 a._subtractedSurfaceM2 = res.removedM2;
               } else {
                 a._carvedSurfaceM2 = res.carvedM2;
@@ -3535,13 +3535,18 @@ export default function useAnnotationsV2(options) {
           }
 
           // Open-surface hosts (POLYLINE sheet — PX wall or inline
-          // extrusion): subtract the 3D developed surface removed
-          // by the boolean (precomputed in the async query as
-          // `_subtractedSurfaceM2`).
+          // extrusion — and REVOLUTION): subtract the 3D developed surface
+          // removed by the boolean (precomputed in the async query as
+          // `_subtractedSurfaceM2`) from the analytic surface. The area of
+          // the carved mesh is NOT used as the quantity: a lathe is a
+          // faceted approximation, so the surface of a revolution would
+          // drop by the faceting gap of the whole shell as soon as one hole
+          // is subtracted from it.
           if (
             withQties &&
             subtractionTargets.length > 0 &&
-            isPolylineSheetHost(a) &&
+            (isPolylineSheetHost(a) ||
+              getShape3DKey(a?.shape3D) === "REVOLUTION") &&
             a?._subtractedSurfaceM2 > 0 &&
             withSub.qties
           ) {
@@ -3552,25 +3557,6 @@ export default function useAnnotationsV2(options) {
             }
             if (Number.isFinite(q.surfaceDeveloped)) {
               q.surfaceDeveloped = Math.max(0, q.surfaceDeveloped - removed);
-            }
-            withSub.qties = q;
-          }
-
-          // REVOLUTION hosts: the carved surface IS the triangle-sum of the
-          // carved lathe mesh (precomputed as `_carvedSurfaceM2`) — replaces
-          // the analytic Pappus value so the qty matches the 3D mesh exactly.
-          if (
-            withQties &&
-            subtractionTargets.length > 0 &&
-            getShape3DKey(a?.shape3D) === "REVOLUTION" &&
-            a?._carvedSurfaceM2 > 0 &&
-            withSub.qties
-          ) {
-            const carved = a._carvedSurfaceM2;
-            const q = { ...withSub.qties };
-            if (Number.isFinite(q.surface)) q.surface = carved;
-            if (Number.isFinite(q.surfaceDeveloped)) {
-              q.surfaceDeveloped = carved;
             }
             withSub.qties = q;
           }

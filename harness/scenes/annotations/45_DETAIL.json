@@ -1,0 +1,59 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DETAIL",
+      "id": "m",
+      "pointM": [-1.2, 0],
+      "label": "D1",
+      "fillColor": "#314788"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "DETAIL",
+      "pointM": [1.2, 0],
+      "label": "D2",
+      "arrowAngle": 90,
+      "fillColor": "#E53935"
+    }
+  ],
+  "doc": {
+    "group": "4. Cotation et textes",
+    "title": "Détail",
+    "description": "Bulle de renvoi vers un détail, avec flèche orientable (« arrowAngle »). Comptée à l'unité.",
+    "keyFields": ["type", "label", "arrowAngle", "fillColor"],
+    "theory": {
+      "length": {
+        "value": 0,
+        "formula": "—"
+      },
+      "surface": {
+        "value": 0,
+        "formula": "—"
+      }
+    }
+  },
+  "threed": false
+}

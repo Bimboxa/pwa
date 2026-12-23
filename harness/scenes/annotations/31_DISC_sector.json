@@ -1,0 +1,61 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DISC",
+      "id": "m",
+      "pointM": [0, 0],
+      "radiusM": 1.5,
+      "partialRevolution": true,
+      "revolutionAngleStartDeg": 0,
+      "revolutionAngleEndDeg": 240,
+      "fillColor": "#EC407A",
+      "strokeColor": "#AD1457"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Secteur de disque",
+    "description": "« partialRevolution » limite le disque à un secteur angulaire (ici 0° → 240°).",
+    "keyFields": [
+      "type",
+      "radiusM",
+      "partialRevolution",
+      "revolutionAngleStartDeg",
+      "revolutionAngleEndDeg"
+    ],
+    "theory": {
+      "length": {
+        "value": 6.2832,
+        "formula": "1,5 × 240° en rad"
+      },
+      "surface": {
+        "value": 4.7124,
+        "formula": "π × 1,5² × 240 / 360"
+      }
+    }
+  },
+  "threed": {}
+}

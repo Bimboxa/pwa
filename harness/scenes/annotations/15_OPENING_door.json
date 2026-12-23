@@ -1,0 +1,76 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2.8, 0],
+        [2.8, 0]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "drawingShape": "OPENING",
+      "pointsM": [
+        [-0.45, 0],
+        [0.45, 0]
+      ],
+      "openingType": "DOOR"
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Ouverture — porte",
+    "description": "Ouverture (drawingShape OPENING) dessinée sur un mur : largeur = longueur du segment, « openingType » DOOR trace le débattement.",
+    "keyFields": [
+      "type",
+      "drawingShape",
+      "isOpening",
+      "openingType",
+      "height",
+      "doorHinge",
+      "doorSide"
+    ],
+    "theory": {
+      "length": {
+        "value": 0.9,
+        "formula": "largeur 0,9"
+      },
+      "surface": {
+        "value": 1.89,
+        "formula": "0,9 × 2,1"
+      }
+    },
+    "notes": "Le collage de l'ouverture sur son mur (percement en 3D, déduction de la surface du mur) est dérivé par l'application à la lecture de la base : non reproduit ici.",
+    "measuredId": "m"
+  },
+  "threed": false
+}

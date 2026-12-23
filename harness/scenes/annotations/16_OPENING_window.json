@@ -1,0 +1,69 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2.8, 0],
+        [2.8, 0]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "drawingShape": "OPENING",
+      "pointsM": [
+        [-0.6, 0],
+        [0.6, 0]
+      ],
+      "openingType": "WINDOW",
+      "height": 1.2,
+      "offsetZ": 0.9
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Ouverture — fenêtre",
+    "description": "« openingType » WINDOW : symbole de fenêtre dans l'épaisseur du mur.",
+    "keyFields": ["type", "drawingShape", "openingType", "height", "offsetZ"],
+    "theory": {
+      "length": {
+        "value": 1.2,
+        "formula": "largeur 1,2"
+      },
+      "surface": {
+        "value": 1.44,
+        "formula": "1,2 × 1,2"
+      }
+    },
+    "measuredId": "m"
+  },
+  "threed": false
+}

@@ -1,0 +1,48 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "IMAGE",
+      "id": "m",
+      "bboxM": {
+        "x": -2,
+        "y": -1.5,
+        "width": 4,
+        "height": 3
+      },
+      "image": {
+        "imageUrlClient": "/harness/assets/site-photo.jpg"
+      }
+    }
+  ],
+  "doc": {
+    "group": "4. Cotation et textes",
+    "title": "Image (photo de chantier)",
+    "description": "Photo posée sur le plan : boîte (bbox) + rotation, image propre à l'annotation.",
+    "keyFields": ["type", "bbox", "rotation", "image", "opacity"],
+    "notes": "L'image utilisée ici est provisoire : remplacer harness/assets/site-photo.jpg par une vraie photo de chantier."
+  },
+  "threed": false
+}

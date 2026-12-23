@@ -1,0 +1,69 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2, 0],
+        [2, 0]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "profileLinesM": [
+        {
+          "pointsM": [
+            [0, 0, 0],
+            [0, 0.5, 0],
+            [0, 0.5, 0.3]
+          ]
+        }
+      ]
+    }
+  ],
+  "doc": {
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Profil extrudé le long d'une ligne",
+    "description": "Une ligne portant un profil (profileLines) le balaye sur toute sa longueur. Ici une rive en L : 0,5 m à plat puis 0,3 m de relevé, sur 4 m.",
+    "keyFields": ["type", "profileLines[].points", "closeLine"],
+    "theory": {
+      "length": {
+        "value": 4,
+        "formula": "longueur de la ligne guide"
+      },
+      "surface": {
+        "value": 3.2,
+        "formula": "(0,5 + 0,3) × 4"
+      }
+    },
+    "notes": "Le profil est dessiné sur le plan, en travers de la ligne : chaque sommet porte sa position en plan et une hauteur. La surface est l'aire du maillage balayé (une seule face)."
+  },
+  "threed": {
+    "camera": {
+      "position": [2.6, 3.2, 4.2],
+      "target": [0, 0.2, 0.3]
+    }
+  }
+}

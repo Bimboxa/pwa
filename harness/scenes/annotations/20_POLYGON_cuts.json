@@ -1,0 +1,73 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1.5],
+        [2, -1.5],
+        [2, 1.5],
+        [-2, 1.5]
+      ],
+      "cutsM": [
+        [
+          [-1.5, -1],
+          [-0.3, -1],
+          [-0.3, 0.4],
+          [-1.5, 0.4]
+        ],
+        [
+          [0.6, -0.4],
+          [1.6, -0.4],
+          [1.1, 0.8]
+        ]
+      ],
+      "fillColor": "#7C4DFF",
+      "strokeColor": "#7C4DFF"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Surface avec trémies",
+    "description": "« cuts » : contours intérieurs déduits de la surface ; leur périmètre s'ajoute à la longueur. La surface « vide pour plein » ignore les trémies.",
+    "keyFields": ["type", "cuts"],
+    "theory": {
+      "length": {
+        "value": 22.8,
+        "formula": "14 + 5,2 + (1 + 2 × 1,3)"
+      },
+      "surface": {
+        "value": 9.72,
+        "formula": "12 − 1,2 × 1,4 − 1 × 1,2 / 2"
+      },
+      "surfaceVpp": {
+        "value": 12,
+        "formula": "4 × 3 (trémies ignorées)"
+      }
+    }
+  },
+  "threed": {}
+}

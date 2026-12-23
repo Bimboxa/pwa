@@ -1,0 +1,54 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POINT",
+      "id": "m",
+      "pointM": [0, 0],
+      "variant": "SQUARE",
+      "size": 30,
+      "sizeUnit": "CM",
+      "fillColor": "#607D8B",
+      "height": 2.5
+    }
+  ],
+  "doc": {
+    "group": "1. Ponctuels",
+    "title": "Point avec hauteur (poteau)",
+    "description": "Un point portant une hauteur est extrudé verticalement en 3D. Sa longueur est sa hauteur.",
+    "keyFields": ["type", "variant", "size", "sizeUnit", "height"],
+    "theory": {
+      "length": {
+        "value": 2.5,
+        "formula": "h = 2,5"
+      },
+      "surface": {
+        "value": 0,
+        "formula": "—"
+      }
+    }
+  },
+  "threed": {}
+}

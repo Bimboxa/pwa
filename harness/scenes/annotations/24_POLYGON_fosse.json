@@ -1,0 +1,64 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1.5],
+        [2, -1.5],
+        [2, 1.5],
+        [-2, 1.5]
+      ],
+      "fillColor": "#90A4AE",
+      "strokeColor": "#546E7A",
+      "height": 1,
+      "shape3D": {
+        "key": "FOSSE"
+      }
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Fosse",
+    "description": "Forme 3D « FOSSE » : le prisme sans sa face supérieure (fond + parois).",
+    "keyFields": ["type", "height", "shape3D"],
+    "theory": {
+      "length": {
+        "value": 14,
+        "formula": "2 × (4 + 3)"
+      },
+      "surface": {
+        "value": 12,
+        "formula": "4 × 3"
+      },
+      "surfaceDeveloped": {
+        "value": 26,
+        "formula": "12 + 14 × 1"
+      }
+    }
+  },
+  "threed": {}
+}
