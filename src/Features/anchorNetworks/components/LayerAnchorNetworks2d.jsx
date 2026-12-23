@@ -16,7 +16,9 @@ import {
   buildAnchorNetworkSelectionItem,
   selectSelectedAnchorNetworkId,
 } from "../utils/anchorNetworkSelection";
-import computeAnchorNetworkMove from "../utils/computeAnchorNetworkMove";
+import computeAnchorNetworkMove, {
+  getAnchorNetworkMovingIndexes,
+} from "../utils/computeAnchorNetworkMove";
 import getAnchorNetworkConnections, {
   getConnectedPointMoves,
 } from "../utils/getAnchorNetworkConnections";
@@ -44,17 +46,19 @@ const isTextTarget = (el) =>
 // on the displayed base map (`networks` of useAnchorNetworksOnBaseMap),
 // mounted OVER every annotation.
 // - a network is a dashed chain; a click on its line selects it (shared
-//   selection slice) and shows its vertices — filled = anchored, hollow =
-//   anchoring off;
-// - click on a vertex: toggles its anchoring;
+//   selection slice) and shows its vertices — filled = locked, hollow =
+//   free;
+// - click on a vertex: toggles its lock. The locked points tell which side
+//   of the chain stays when a point is dragged (getAnchorNetworkMovingSide);
 // - drag of a vertex (not in `readOnly`): rigid-arm move
-//   (computeAnchorNetworkMove) — the points before stay, the points after
-//   follow (translation + rotation), and the annotation vertices lying on
-//   the anchored points that move follow them (dashed ghosts while
-//   dragging). The dragged vertex snaps like a polyline vertex being edited
-//   (`interactionLayerRef.computeExternalDragSnap`: vertex / midpoint /
-//   segment, axis lock, grid); Shift = ortho constraint from the previous
-//   point. One transaction + one undo step at drop;
+//   (computeAnchorNetworkMove) — the side holding a locked point stays, the
+//   other side follows (translation + rotation), and the vertices of the
+//   DISPLAYED annotations lying on the points that move follow them, always
+//   (dashed ghosts while dragging). The dragged vertex snaps like a polyline
+//   vertex being edited (`interactionLayerRef.computeExternalDragSnap`:
+//   vertex / midpoint / segment, axis lock, grid); Shift = ortho constraint
+//   from the neighbour of the fixed side. One transaction + one undo step
+//   at drop;
 // - Delete / Backspace: removes the selected network.
 // Self-contained gesture: pointer capture + getScreenCTM, the editor's pan /
 // draw / selection never see it. `interactive: false` (a draw is armed) lets
@@ -75,7 +79,7 @@ export default function LayerAnchorNetworks2d({
   // strings
 
   const vertexTipS =
-    "Glisser pour déplacer · cliquer pour activer / désactiver l'ancrage";
+    "Glisser pour déplacer · cliquer pour verrouiller / déverrouiller le point";
   const moveErrorS = "Le déplacement du réseau a échoué";
 
   // data
@@ -207,15 +211,16 @@ export default function LayerAnchorNetworks2d({
     if (readOnly || draftRef.current) return;
     e.preventDefault();
     const before = network.points;
-    // Only the dragged point and the ones after it move.
+    // Only the dragged point and the ones of the moving side move.
+    const moving = getAnchorNetworkMovingIndexes(before, index);
     const connections = getAnchorNetworkConnections({
       points: before,
       annotations,
-    }).filter((c) => c.index >= index);
+    }).filter((c) => moving.has(c.index));
     const extraSnapPoints = [];
     (networks ?? []).forEach((n) => {
       n.points.forEach((p, i) => {
-        if (n.id === network.id && i >= index) return;
+        if (n.id === network.id && moving.has(i)) return;
         extraSnapPoints.push({ x: p.x, y: p.y });
       });
     });
@@ -228,6 +233,8 @@ export default function LayerAnchorNetworks2d({
       connections,
       excludePointIds: new Set(connections.map((c) => c.pointId)),
       extraSnapPoints,
+      // Shift constrains from the neighbour of the fixed side.
+      pivot: moving.has(index - 1) ? before[index + 1] : before[index - 1],
       moved: false,
     };
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -248,10 +255,7 @@ export default function LayerAnchorNetworks2d({
     let target = raw;
     if (e.shiftKey) {
       endSnap();
-      target = constrainOrtho(
-        raw,
-        drag.before[drag.index - 1] ?? drag.before[drag.index]
-      );
+      target = constrainOrtho(raw, drag.pivot ?? drag.before[drag.index]);
     } else {
       const snap = interactionLayerRef?.current?.computeExternalDragSnap?.({
         clientX: e.clientX,
@@ -292,7 +296,7 @@ export default function LayerAnchorNetworks2d({
       updateDraft(null);
       return;
     }
-    // A plain click toggles the anchoring of the point.
+    // A plain click toggles the lock of the point.
     if (!drag.moved || !dropped) {
       updateDraft(null);
       toggleAnchorNetworkPointService(drag.networkId, drag.pointId);
@@ -407,7 +411,7 @@ export default function LayerAnchorNetworks2d({
               vectorEffect="non-scaling-stroke"
             />
 
-            {/* vertices of the selected network: filled = anchored */}
+            {/* vertices of the selected network: filled = locked */}
             {isSelected &&
               points.map((point, index) => (
                 <g
@@ -441,11 +445,11 @@ export default function LayerAnchorNetworks2d({
                       <circle r={vertexHitRadius} fill="transparent" />
                       <circle
                         r={vertexRadius}
-                        fill={point.anchored ? lineColor : "#fff"}
-                        stroke={point.anchored ? "#fff" : lineColor}
-                        strokeWidth={point.anchored ? 1.5 : 2}
+                        fill={point.locked ? lineColor : "#fff"}
+                        stroke={point.locked ? "#fff" : lineColor}
+                        strokeWidth={point.locked ? 1.5 : 2}
                       />
-                      {point.anchored && (
+                      {point.locked && (
                         <circle
                           r={vertexRadius + 1.5}
                           fill="none"

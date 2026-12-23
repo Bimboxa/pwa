@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import computeAnchorNetworkMove from "./computeAnchorNetworkMove.js";
+import computeAnchorNetworkMove, {
+  getAnchorNetworkMovingIndexes,
+  getAnchorNetworkMovingSide,
+} from "./computeAnchorNetworkMove.js";
 import getAnchorNetworkConnections, {
   getConnectedAnnotationIds,
   getConnectedPointMoves,
@@ -115,13 +118,46 @@ test("connections: vertices lying on the network points (cuts included)", () => 
   );
 });
 
-test("connections: an unanchored point carries nothing", () => {
-  const points = chain.map((p, i) => (i === 1 ? { ...p, anchored: false } : p));
-  const connections = getAnchorNetworkConnections({ points, annotations });
-  assert.deepEqual(
-    connections.map((c) => c.pointId),
-    ["p2", "p4"]
+test("locked point after: the points before follow, the ones after stay", () => {
+  const points = chain.map((p, i) => (i === 3 ? { ...p, locked: true } : p));
+  // b turns a quarter around c: (10, 0) → (20, -10)
+  const next = computeAnchorNetworkMove({
+    points,
+    index: 1,
+    target: { x: 20, y: -10 },
+  });
+  assert.equal(next[2], points[2]);
+  assert.equal(next[3], points[3]);
+  near(next[1].x, 20);
+  near(next[1].y, -10);
+  // a was 10 further from c along the arm
+  near(next[0].x, 20);
+  near(next[0].y, -20);
+  assert.equal(getAnchorNetworkMovingSide(points, 1), "BEFORE");
+});
+
+test("locked points on both sides: the dragged point moves alone", () => {
+  const points = chain.map((p, i) =>
+    i === 0 || i === 3 ? { ...p, locked: true } : p
   );
+  const next = computeAnchorNetworkMove({
+    points,
+    index: 1,
+    target: { x: 12, y: 4 },
+  });
+  assert.equal(next[0], points[0]);
+  assert.equal(next[2], points[2]);
+  assert.equal(next[3], points[3]);
+  near(next[1].x, 12);
+  assert.deepEqual([...getAnchorNetworkMovingIndexes(points, 1)], [1]);
+});
+
+test("locked point before (or none): the points after follow", () => {
+  const points = chain.map((p, i) => (i === 0 ? { ...p, locked: true } : p));
+  assert.equal(getAnchorNetworkMovingSide(points, 2), "AFTER");
+  assert.equal(getAnchorNetworkMovingSide(chain, 2), "AFTER");
+  // the lock of the dragged point itself is not read
+  assert.equal(getAnchorNetworkMovingSide(points, 0), "AFTER");
 });
 
 test("moves: connected vertices land on their network point", () => {

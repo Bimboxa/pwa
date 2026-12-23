@@ -6,7 +6,8 @@ import getNextAnchorNetworkName from "../utils/getNextAnchorNetworkName";
 
 // Creates an anchor network of the scope on a base map. `points`: [{x, y}]
 // NORMALIZED to [0..1] vs the image size of the base map (like db.points).
-// Every point starts anchored. Its name is the next free "Réseau <n>".
+// The first point starts locked (the points after it follow a drag — see
+// computeAnchorNetworkMove). Its name is the next free "Réseau <n>".
 export default async function createAnchorNetworkService({
   projectId,
   scopeId,
@@ -32,11 +33,11 @@ export default async function createAnchorNetworkService({
     scopeId,
     baseMapId,
     name: getNextAnchorNetworkName(names),
-    points: valid.map((p) => ({
+    points: valid.map((p, index) => ({
       id: nanoid(),
       x: p.x,
       y: p.y,
-      anchored: true,
+      locked: index === 0,
     })),
   };
   await db.anchorNetworks.add(network);

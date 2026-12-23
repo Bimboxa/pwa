@@ -42,8 +42,8 @@ import getAnchorNetworkConnections from "../utils/getAnchorNetworkConnections";
 // - the display option: every annotation, or only the ones connected to a
 //   network of the displayed base map;
 // - the networks of the base map (click = select, bin = delete), each with
-//   its number of anchored points;
-// - the annotations connected to them (a vertex on an anchored point),
+//   its number of locked points;
+// - the annotations connected to them (a vertex on a network point),
 //   click = select.
 // Mounted only while the panel is open (its queries run then).
 export default function SectionManageAnchorNetworks({
@@ -60,7 +60,7 @@ export default function SectionManageAnchorNetworks({
   const noNetworkS = "Aucun réseau sur ce fond de plan";
   const annotationsS = "Annotations connectées";
   const noAnnotationS =
-    "Aucune annotation n'a de sommet sur un point ancré d'un réseau";
+    "Aucune annotation n'a de sommet sur un point d'un réseau";
   const deleteS = "Supprimer le réseau";
 
   // data
@@ -191,7 +191,7 @@ export default function SectionManageAnchorNetworks({
       ) : (
         <MenuList dense disablePadding>
           {networks.map((network) => {
-            const anchored = network.points.filter((p) => p.anchored).length;
+            const locked = network.points.filter((p) => p.locked).length;
             return (
               <MenuItem
                 key={network.id}
@@ -201,7 +201,7 @@ export default function SectionManageAnchorNetworks({
               >
                 <ListItemText
                   primary={network.name}
-                  secondary={`${network.points.length} points · ${anchored} ancrés`}
+                  secondary={`${network.points.length} points · ${locked} verrouillé${locked > 1 ? "s" : ""}`}
                   slotProps={{
                     primary: { variant: "body2", sx: { fontWeight: 600 } },
                     secondary: { variant: "caption" },
