@@ -133,6 +133,12 @@ import PopperEditBaseMap from "Features/baseMaps/components/PopperEditBaseMap";
 import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
 import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
 import { REFERENCE_POINT_DRAWING_MODE } from "Features/referencePoints/constants/referencePoints";
+import LayerAnchorNetworks2d from "Features/anchorNetworks/components/LayerAnchorNetworks2d";
+import useAnchorNetworksOnBaseMap from "Features/anchorNetworks/hooks/useAnchorNetworksOnBaseMap";
+import useCommitAnchorNetwork2d from "Features/anchorNetworks/hooks/useCommitAnchorNetwork2d";
+import { selectShowConnectedAnnotationsOnly } from "Features/anchorNetworks/anchorNetworksSlice";
+import { isAnchorNetworkDraft } from "Features/anchorNetworks/utils/anchorNetworkDraw";
+import { getConnectedAnnotationIds } from "Features/anchorNetworks/utils/getAnchorNetworkConnections";
 import useCommitBaseMapPointHeight2d from "Features/baseMapPointHeight/hooks/useCommitBaseMapPointHeight2d";
 import { BASE_MAP_POINT_HEIGHT_DRAWING_MODE } from "Features/baseMapPointHeight/constants/baseMapPointHeight";
 import PhotoPlanGuideLinesLayer from "Features/photoPlans/components/PhotoPlanGuideLinesLayer";
@@ -955,20 +961,44 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
     setOverlayFootprints(overlayFootprints);
     return () => setOverlayFootprints(null);
   }, [isActiveViewer, overlayFootprints]);
+  // Anchor networks (Features/anchorNetworks): the chains of anchor points
+  // drawn on this base map (drawn over the annotations + snap targets), and
+  // the « annotations du réseau » display option (only the annotations with
+  // a vertex on an anchored point). Display only, like the filters above.
+  const anchorNetworksOnBaseMap = useAnchorNetworksOnBaseMap(baseMap, {
+    enabled: isActiveViewer,
+  });
+  const showConnectedAnnotationsOnly = useSelector(
+    selectShowConnectedAnnotationsOnly
+  );
   // Everything below (interaction, snapping, edit layers, legend, qties)
   // works on the annotations of the solo only.
   const annotations = useMemo(() => {
-    const list = applyMeshCellsDisplay(
+    let list = applyMeshCellsDisplay(
       keepSoloDimmed && rawAnnotations
         ? rawAnnotations.filter((a) => !a._soloDimmed)
         : rawAnnotations
     );
+    if (showConnectedAnnotationsOnly && list?.length > 0) {
+      const connectedIds = getConnectedAnnotationIds({
+        networks: anchorNetworksOnBaseMap,
+        annotations: list,
+      });
+      list = list.filter((a) => connectedIds.has(a.id));
+    }
     // The overlay footprints have their own toggles (base maps list): they
     // follow neither the annotations eye of the main base map nor the solo.
     return overlayFootprints.length > 0
       ? [...(list ?? []), ...overlayFootprints]
       : list;
-  }, [rawAnnotations, keepSoloDimmed, applyMeshCellsDisplay, overlayFootprints]);
+  }, [
+    rawAnnotations,
+    keepSoloDimmed,
+    applyMeshCellsDisplay,
+    overlayFootprints,
+    showConnectedAnnotationsOnly,
+    anchorNetworksOnBaseMap,
+  ]);
   // Elevation view popper: the footprints hidden above stay projected.
   // The plan footprints of the section annotations are left out: the
   // elevation view shows the section itself.
@@ -1380,10 +1410,19 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const referencePointsOnBaseMap = useReferencePointsOnBaseMap(baseMap, {
     enabled: isActiveViewer,
   });
-  const referenceSnapPoints = useMemo(
-    () => referencePointsOnBaseMap.map(({ px }) => ({ x: px.x, y: px.y })),
-    [referencePointsOnBaseMap]
-  );
+  // ...plus the points of the anchor networks: an annotation vertex snapped
+  // on one is connected to it (same coordinates).
+  const referenceSnapPoints = useMemo(() => {
+    const points = referencePointsOnBaseMap.map(({ px }) => ({
+      x: px.x,
+      y: px.y,
+    }));
+    anchorNetworksOnBaseMap.forEach((network) =>
+      network.points.forEach((p) => points.push({ x: p.x, y: p.y }))
+    );
+    return points;
+  }, [referencePointsOnBaseMap, anchorNetworksOnBaseMap]);
+  const commitAnchorNetwork2d = useCommitAnchorNetwork2d(baseMap);
   const commitReferencePoint2d = useCommitReferencePoint2d(baseMap);
   const commitBaseMapPointHeight2d = useCommitBaseMapPointHeight2d(baseMap);
 
@@ -3548,6 +3587,11 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                 if (enabledDrawingMode === REFERENCE_POINT_DRAWING_MODE) {
                   return commitReferencePoint2d(points);
                 }
+                // « Réseau de points d'ancrage »: a chain of anchor points,
+                // not an annotation.
+                if (isAnchorNetworkDraft(newAnnotation)) {
+                  return commitAnchorNetwork2d(points);
+                }
                 // « Altitude d'un point du fond de plan »: a pick, not an annotation.
                 if (enabledDrawingMode === BASE_MAP_POINT_HEIGHT_DRAWING_MODE) {
                   return commitBaseMapPointHeight2d(points);
@@ -3880,6 +3924,22 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   basePose={basePose}
                   baseMap={baseMap}
                   annotations={annotations}
+                  interactive={!enabledDrawingMode}
+                  readOnly={isReadOnlyScope}
+                />
+
+                {/* Anchor networks of the scope on this base map
+                        (« Réseaux de points d'ancrage » commands), over
+                        every annotation. */}
+                <LayerAnchorNetworks2d
+                  networks={anchorNetworksOnBaseMap}
+                  basePose={basePose}
+                  baseMap={baseMap}
+                  annotations={annotations}
+                  interactionLayerRef={interactionLayerRef}
+                  onPointsMoved={({ movedPointIds, annotationIds }) =>
+                    reflowOpenings({ movedPointIds, hostIds: annotationIds })
+                  }
                   interactive={!enabledDrawingMode}
                   readOnly={isReadOnlyScope}
                 />

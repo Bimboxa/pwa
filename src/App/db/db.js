@@ -677,6 +677,21 @@ db.version(51).stores({
   annotationGroups: "id,projectId,scopeId,[projectId+scopeId]",
 });
 
+// v52 — Anchor networks (Features/anchorNetworks, « Réseaux de points
+//   d'ancrage »).
+//   anchorNetworks: {id, projectId, scopeId, baseMapId, name ("Réseau 1"…),
+//    points: [{id, x, y, anchored}]}
+//   A chain of anchor points of the SCOPE drawn on ONE base map; x / y are
+//   normalized to [0..1] vs the image size of the base map (like db.points).
+//   Moving a point carries the points after it (rigid arm) and the
+//   annotation vertices lying on the anchored points (`anchored !== false`).
+//   Shared (anyone moves / deletes them), soft-deleted, undoable.
+//   Ships in the scope's Krto zip and in the project export.
+//   See docs/anchorNetworks/README.md.
+db.version(52).stores({
+  anchorNetworks: "id,projectId,scopeId,baseMapId,[projectId+scopeId]",
+});
+
 // --- AUDIT HOOKS ---
 
 const AUDIT_TABLES = [
@@ -737,6 +752,7 @@ const AUDIT_TABLES = [
   "aiSessions",
   "referencePoints",
   "annotationGroups",
+  "anchorNetworks",
 ];
 
 // Shared/collaborative tables exempt from the ownership guard: records here can
@@ -794,6 +810,7 @@ const OWNERSHIP_EXEMPT_TABLES = new Set([
   // Reference points are shared landmarks: anyone moves or renames them.
   "referencePoints", // Annotation groups are shared structure: anyone renames / reorders them.
   "annotationGroups",
+  "anchorNetworks",
 ]);
 
 // --- READ-ONLY SCOPE GUARD ---
@@ -1096,6 +1113,7 @@ const SOFT_DELETE_TABLES = new Set([
   "aiSessions",
   "referencePoints",
   "annotationGroups",
+  "anchorNetworks",
 ]);
 
 let _skipSoftDelete = false;

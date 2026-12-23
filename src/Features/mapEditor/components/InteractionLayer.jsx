@@ -2273,6 +2273,8 @@ const InteractionLayer = forwardRef(({
 
   // expose handlers
 
+  const computeExternalDragSnapRef = useRef(null);
+  const clearExternalDragSnapRef = useRef(null);
   useImperativeHandle(ref, () => ({
     setCameraMatrix: (cameraMatrix) => {
       if (viewportRef.current) {
@@ -2291,6 +2293,10 @@ const InteractionLayer = forwardRef(({
     getViewportRect: () => {
       return viewportRef.current?.getViewportRect() ?? null;
     },
+    // External vertex drags (Features/anchorNetworks): the snap cascade of a
+    // dragged polyline vertex, with its markers.
+    computeExternalDragSnap: (args) => computeExternalDragSnapRef.current?.(args) ?? null,
+    clearExternalDragSnap: () => clearExternalDragSnapRef.current?.(),
   }));
 
   // newAnnotation
@@ -2956,6 +2962,95 @@ const InteractionLayer = forwardRef(({
     return { ...result, local };
   };
 
+
+  // Snap of a vertex dragged by a layer living OUTSIDE this component (the
+  // anchor networks, Features/anchorNetworks): same cascade and same markers
+  // as a dragged polyline vertex (A. DRAG POINT of handleWorldMouseMove) —
+  // vertex / midpoint / projection, then the distant-point axis lock (+ grid
+  // node on the locked branch), then the editor grid.
+  // - `excludePointIds`: Set of db.points ids moving with the drag;
+  // - `extraSnapPoints`: [{x, y}] id-less targets (local px).
+  // Returns { x, y, type } in local (image) px, or null (free move).
+  const computeExternalDragSnap = ({ clientX, clientY, excludePointIds = null, extraSnapPoints = null }) => {
+    const vp = viewportRef.current;
+    const worldPos = vp?.screenToWorld(clientX, clientY);
+    if (!worldPos || !snappingEnabled) return null;
+    const rect = vp.getViewportRect?.();
+    const viewportPos = { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) };
+    const scale = getTargetScale() * (vp.getZoom() || 1);
+    const localPos = toLocalCoords(worldPos);
+    const snapThreshold = SNAP_THRESHOLD_ABSOLUTE / scale;
+    const excluded = excludePointIds?.size ? excludePointIds : null;
+    const keep = (pt) => !excluded.has(pt?.id);
+    const sources = (annotations ?? []).map((ann) =>
+      excluded
+        ? {
+          ...ann,
+          points: ann.points?.filter(keep),
+          cuts: ann.cuts?.map((cut) => ({ ...cut, points: cut.points?.filter(keep) })),
+        }
+        : ann
+    );
+    if (extraSnapPoints?.length > 0) {
+      sources.push({ id: "__EXTERNAL_DRAG_SNAP__", _snapPoints: extraSnapPoints });
+    }
+    const toViewport = (p) => {
+      const pose = getTargetPose();
+      return vp.worldToViewport(p.x * pose.k + pose.x, p.y * pose.k + pose.y);
+    };
+
+    showGridSnapMarker(null);
+    const snapResult = withBaseMapVectorVertexSnap(
+      getBestSnap(localPos, sources, snapThreshold, { vertex: true, midpoint: true, projection: true }),
+      localPos,
+      snapThreshold
+    );
+    if (snapResult) {
+      const screenSnap = toViewport(snapResult);
+      const screenDistance = screenSnap
+        ? Math.hypot(screenSnap.x - viewportPos.x, screenSnap.y - viewportPos.y)
+        : Infinity;
+      // The projection has no threshold of its own (nearest segment wins).
+      const tooFar = snapResult.type === "PROJECTION" && screenDistance > 10;
+      if (!tooFar) {
+        if (screenSnap) snappingLayerRef.current?.update({ ...screenSnap, type: snapResult.type, screenDistance });
+        axisSnapLayerRef.current?.update(null);
+        screenCursorRef.current?.setSnappedBranches(null);
+        return { x: snapResult.x, y: snapResult.y, type: snapResult.type };
+      }
+    }
+    snappingLayerRef.current?.update(null);
+
+    const axisSnap = computeAxisSnap(viewportPos, {
+      excludePointIds: excluded,
+      annotationsList: sources,
+    });
+    axisSnapLayerRef.current?.update(axisSnap?.markers || null);
+    screenCursorRef.current?.setSnappedBranches(axisSnap?.snappedBranches || null);
+    if (axisSnap?.hasLock && axisSnap.local) {
+      const onLock = computeGridSnapOnAxisLock(axisSnap);
+      if (onLock) {
+        showGridSnapMarker(onLock);
+        return { x: onLock.x, y: onLock.y, type: "GRID" };
+      }
+      return { x: axisSnap.local.x, y: axisSnap.local.y, type: "AXIS" };
+    }
+
+    const gridSnap = computeGridSnap(localPos);
+    if (gridSnap) {
+      showGridSnapMarker(gridSnap);
+      return { x: gridSnap.x, y: gridSnap.y, type: "GRID" };
+    }
+    return null;
+  };
+  const clearExternalDragSnap = () => {
+    snappingLayerRef.current?.update(null);
+    axisSnapLayerRef.current?.update(null);
+    screenCursorRef.current?.setSnappedBranches(null);
+    showGridSnapMarker(null);
+  };
+  computeExternalDragSnapRef.current = computeExternalDragSnap;
+  clearExternalDragSnapRef.current = clearExternalDragSnap;
 
   // Reset logic is now handled by Redux updates.
 

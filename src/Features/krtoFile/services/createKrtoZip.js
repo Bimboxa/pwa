@@ -85,6 +85,9 @@ export default async function createKrtoZip(scopeId, options) {
         // Annotation groups (Features/annotationGroups): the scope's groups
         // (annotation.annotationGroupId points at them).
         "annotationGroups",
+        // Anchor networks (Features/anchorNetworks): the scope's chains of
+        // anchor points, per base map.
+        "anchorNetworks",
     ]);
 
     // Tables avec listingId (sans projectId)

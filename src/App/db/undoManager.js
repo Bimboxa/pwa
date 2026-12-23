@@ -18,6 +18,9 @@ const UNDO_TABLES = new Set([
   // Reference points (Features/referencePoints): placing, moving, renaming
   // or deleting a landmark is one undo step.
   "referencePoints",
+  // Anchor networks (Features/anchorNetworks): a network move is one undo
+  // step with the annotation vertices it carries.
+  "anchorNetworks",
 ]);
 const MAX_UNDO = 50;
 

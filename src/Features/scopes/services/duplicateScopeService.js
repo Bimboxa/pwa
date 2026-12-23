@@ -131,6 +131,10 @@ export default async function duplicateScopeService({
     await db.referencePoints.where("scopeId").equals(scope.id).toArray()
   ).filter(notDeleted);
 
+  const sourceAnchorNetworks = (
+    await db.anchorNetworks.where("scopeId").equals(scope.id).toArray()
+  ).filter(notDeleted);
+
   const sourceAnnotationGroups = (
     await db.annotationGroups.where("scopeId").equals(scope.id).toArray()
   ).filter(notDeleted);
@@ -425,6 +429,14 @@ export default async function duplicateScopeService({
     id: referencePointIdMap[p.id],
     scopeId: newScopeId,
   }));
+  // Anchor networks (Features/anchorNetworks): base maps are project-shared
+  // (baseMapId kept) and the connections are read from the coordinates.
+  const anchorNetworkIdMap = buildIdMap(sourceAnchorNetworks);
+  const newAnchorNetworks = sourceAnchorNetworks.map((n) => ({
+    ...prepareCopy(n, createdBy),
+    id: anchorNetworkIdMap[n.id],
+    scopeId: newScopeId,
+  }));
   // Annotation groups (Features/annotationGroups): the copies keep their
   // order (orderIndex) and their annotations follow them.
   const annotationGroupIdMap = buildIdMap(sourceAnnotationGroups);
@@ -614,6 +626,7 @@ export default async function duplicateScopeService({
           db.blocks,
           db.referencePoints,
           db.annotationGroups,
+          db.anchorNetworks,
           db.baseMapViews,
           db.dimensions3d,
           db.scopeConfigs,
@@ -657,6 +670,8 @@ export default async function duplicateScopeService({
             await db.referencePoints.bulkAdd(newReferencePoints);
           if (newAnnotationGroups.length > 0)
             await db.annotationGroups.bulkAdd(newAnnotationGroups);
+          if (newAnchorNetworks.length > 0)
+            await db.anchorNetworks.bulkAdd(newAnchorNetworks);
           if (newBaseMapViews.length > 0)
             await db.baseMapViews.bulkAdd(newBaseMapViews);
           if (newDimensions3d.length > 0)
