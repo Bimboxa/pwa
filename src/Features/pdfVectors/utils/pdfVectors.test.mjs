@@ -10,6 +10,8 @@ import filterPdfVectorPaths, {
   getPdfVectorExclusions,
   getPdfVectorGroups,
 } from "./filterPdfVectorPaths.js";
+import detectPdfHatchPaths from "./detectPdfHatchPaths.js";
+import classifyPdfVectorPaths from "./classifyPdfVectorPaths.js";
 import buildPdfVectorDrawing, {
   chainLineObjects,
   clipLineToCrop,
@@ -465,9 +467,113 @@ test("an empty selection tells which filter stops the paths", () => {
   assert.deepEqual(getPdfVectorExclusions(paths, filters), {
     layer: 1,
     size: 1,
+    hatch: 0,
+    diagonal: 0,
     strokesOff: 0,
     fillsOff: 2,
     lineWidth: 1,
     color: 1,
   });
+});
+
+// A two-point stroke, as extractPdfPageVectors returns it.
+const strokeLine = (x1, y1, x2, y2, values = {}) => ({
+  rings: [new Float32Array([x1, y1, x2, y2])],
+  closed: [false],
+  layer: "A",
+  strokeColor: "#000000",
+  fillColor: null,
+  lineWidth: 0.24,
+  bounds: [
+    Math.min(x1, x2),
+    Math.min(y1, y2),
+    Math.max(x1, x2),
+    Math.max(y1, y2),
+  ],
+  size: Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)),
+  ...values,
+});
+
+test("parallel strokes at a regular spacing are a hatch", () => {
+  // a 100 × 10 wall hatched at 45°, one line every 0.8 pt
+  const wall = [
+    strokeLine(0, 0, 100, 0),
+    strokeLine(100, 0, 100, 10),
+    strokeLine(100, 10, 0, 10),
+    strokeLine(0, 10, 0, 0),
+  ];
+  const hatch = [];
+  for (let x = 0.4; x < 90; x += 0.8 * Math.SQRT2)
+    hatch.push(strokeLine(x, 10, x + 10, 0));
+  // two walls 1 pt apart, a red line among the hatch, treads 9 pt apart
+  const others = [
+    strokeLine(0, 30, 100, 30),
+    strokeLine(0, 31, 100, 31),
+    strokeLine(20, 10, 30, 0, { strokeColor: "#ff0000" }),
+  ];
+  const treads = [];
+  for (let i = 0; i < 8; i++) treads.push(strokeLine(200, 9 * i, 230, 9 * i));
+  const paths = [...wall, ...hatch, ...others, ...treads];
+
+  const spacings = detectPdfHatchPaths(paths);
+  wall.forEach((_path, i) => assert.equal(spacings[i], 0));
+  hatch.forEach((_path, i) =>
+    assert.ok(Math.abs(spacings[wall.length + i] - 0.8) < 0.01)
+  );
+  others.forEach((_path, i) =>
+    assert.equal(spacings[wall.length + hatch.length + i], 0)
+  );
+  // regular parallel lines too, told apart by their spacing
+  const firstTread = paths.length - treads.length;
+  assert.ok(Math.abs(spacings[firstTread] - 9) < 0.01);
+
+  classifyPdfVectorPaths(paths);
+  const all = { ...DEFAULT_PDF_VECTOR_FILTERS, ...PDF_VECTOR_PRESETS.ALL };
+  const count = (filters) => filterPdfVectorPaths(paths, filters).length;
+  assert.equal(count(all), paths.length);
+  assert.equal(
+    count({ ...all, excludeHatches: true }),
+    paths.length - hatch.length
+  );
+  assert.equal(
+    count({ ...all, excludeHatches: true, maxHatchSpacing: 10 }),
+    paths.length - hatch.length - treads.length
+  );
+  // the red line among the hatch is a diagonal, not a hatch line
+  assert.equal(
+    count({ ...all, excludeDiagonals: true }),
+    paths.length - hatch.length - 1
+  );
+  assert.equal(
+    getPdfVectorExclusions(paths, {
+      ...all,
+      excludeHatches: true,
+      excludeDiagonals: true,
+    }).diagonal,
+    1
+  );
+  // filters stored before these keys keep everything
+  const { excludeHatches, excludeDiagonals, maxHatchSpacing, ...old } = all;
+  assert.equal(count(old), paths.length);
+});
+
+test("a ±45° stroke is a diagonal whatever its direction", () => {
+  const flags = classifyPdfVectorPaths([
+    strokeLine(0, 0, 10, 10),
+    strokeLine(0, 10, 10, 0),
+    strokeLine(10, 10, 0, 0),
+    strokeLine(0, 0, 10, 0),
+    strokeLine(0, 0, 10, 8),
+    // a zigzag of diagonals, and a filled square standing on a corner
+    {
+      ...strokeLine(0, 0, 5, 5),
+      rings: [new Float32Array([0, 0, 5, 5, 10, 0])],
+    },
+    {
+      ...strokeLine(0, 5, 5, 0),
+      strokeColor: null,
+      fillColor: "#000000",
+    },
+  ]).map((path) => path.isDiagonal);
+  assert.deepEqual(flags, [true, true, true, false, false, true, false]);
 });

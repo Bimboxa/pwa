@@ -1,6 +1,7 @@
 import { OPS } from "pdfjs-dist";
 
 import extractPdfPageVectors from "../utils/extractPdfPageVectors";
+import classifyPdfVectorPaths from "../utils/classifyPdfVectorPaths";
 import filterPdfVectorPaths, {
   getPdfVectorGroups,
   resolvePdfVectorFilters,
@@ -36,6 +37,8 @@ export async function loadPdfPageVectors(pdfDocument, pageNumber, rotation) {
     viewportTransform: viewport.transform,
     getLayerName,
   });
+  // hatch lines and ±45° strokes, for the filters
+  classifyPdfVectorPaths(paths);
   return {
     paths,
     hasLayers,

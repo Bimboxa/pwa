@@ -26,6 +26,9 @@ to create.
   - presets « Traits foncés » (default) / « Tout »;
   - kinds: strokes, fills, dark colours only;
   - line width range and minimal size, in millimetres on the sheet;
+  - « Nettoyage »: « Retirer les hachures » (with the maximal spacing of the
+    hatches, in millimetres on the sheet) and « Retirer les traits à ±45° »,
+    each with its number of strokes — see « Hatches » below;
   - colours of the page (30 most used) and layers of the PDF (optional
     content groups), each with its number of paths. The layers hidden in the
     PDF start unchecked.
@@ -103,7 +106,39 @@ chain stops at a junction of three lines or more.
 surfaces clipped) and groups the subpaths of a fill into contour + holes,
 `utils/buildPdfVectorPack` writes the pack.
 
+## Hatches
+
+A CAD export without layers draws a hatch as loose two-point strokes with
+the colour and the width of the walls. They clutter the snaps, the brush and
+the hover detection, and only geometry tells them apart.
+
+`utils/classifyPdfVectorPaths` flags every path when the page is read
+(`loadPdfPageVectors`, so « Régénérer depuis le PDF » replays it):
+
+- `hatchSpacing` (`utils/detectPdfHatchPaths`): the path is a line of a
+  **family of parallel segments** of the same colour and width, lying side by
+  side on at least 5 lines at a regular spacing (5 mm at most). The value is
+  that spacing, in page points. Two neighbours are linked only when their
+  distance is close to the smallest distance either has to a neighbour, so a
+  wall line running further away from a hatch stays out of it.
+- `isDiagonal`: a stroke whose segments all run at ±45° of the sheet (2°,
+  more for the short segments snapped on the device grid).
+
+Filters (`filterPdfVectorPaths`): `excludeHatches` drops the hatch lines up to
+`maxHatchSpacing` (2 mm by default — stair treads and paving joints are
+regular parallel lines too, further apart), `excludeDiagonals` drops the
+diagonals. « Traits foncés » removes the hatches; filters stored before
+these keys keep everything.
+
+« Retirer les traits à ±45° » is the blunt tool for what the hatch detection
+misses (two hatches drawn over each other, corners of a few lines); it also
+drops the real 45° lines of the plan (door swings drawn as lines, chamfers).
+
 ## Limits
+
+- A line parallel to a hatch and standing at one spacing of it (the edge of
+  the zone, for a hatch parallel to the walls) is read as a hatch line.
+  Hatches made of curves, of dots or of crossed dashes are not detected.
 
 - 250 000 objects / 2 000 000 points per base map; beyond, the base map is
   added without vectors (toaster) — tighten the filters or the crop.
