@@ -131,7 +131,8 @@ click-by-click polyline draw) and « Annotations du réseau »
 (`MANAGE_ANCHOR_NETWORKS`, display option + lists) form the « Réseaux de
 points d'ancrage » section of the default layout (2D editor,
 `Features/anchorNetworks`): chains of anchor points whose moves carry the
-points after them and the annotation vertices lying on the anchored points.
+points of the side without locked point and the annotation vertices lying
+on the points that move.
 See [`docs/anchorNetworks/README.md`](../anchorNetworks/README.md).
 
 « Dessiner un plan de niveau » (`DRAW_LEVEL_PLANE`, Dessin module, 2D and 3D

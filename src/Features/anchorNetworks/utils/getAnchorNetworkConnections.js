@@ -11,22 +11,18 @@ function forEachVertex(annotation, callback) {
 
 // The annotation vertices connected to the points of a network: those lying
 // on a network point (within `tolerance`, px of the base map).
-// `points`: [{x, y, anchored}] (px), `annotations`: resolved annotations (px).
+// Every network point couples the vertices lying on it — no opt-out.
+// `points`: [{x, y}] (px), `annotations`: resolved annotations (px).
 // Returns [{ pointId, annotationId, index }] — `index` of the network point;
 // a vertex shared by several annotations comes once per annotation.
-// `anchoredOnly` (default) skips the points whose anchoring is off.
 export default function getAnchorNetworkConnections({
   points,
   annotations,
   tolerance = ANCHOR_CONNECTION_TOLERANCE_PX,
-  anchoredOnly = true,
 }) {
   const connections = [];
   if (!points?.length || !annotations?.length) return connections;
-  const candidates = points
-    .map((p, index) => ({ p, index }))
-    .filter(({ p }) => !anchoredOnly || p.anchored !== false);
-  if (candidates.length === 0) return connections;
+  const candidates = points.map((p, index) => ({ p, index }));
 
   annotations.forEach((annotation) => {
     forEachVertex(annotation, (vertex) => {
@@ -47,7 +43,7 @@ export default function getAnchorNetworkConnections({
 }
 
 // Ids of the annotations connected to at least one of the `networks`
-// ([{ points: [{x, y, anchored}] }], px).
+// ([{ points: [{x, y}] }], px).
 export function getConnectedAnnotationIds({
   networks,
   annotations,

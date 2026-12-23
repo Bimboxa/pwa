@@ -680,11 +680,11 @@ db.version(51).stores({
 // v52 — Anchor networks (Features/anchorNetworks, « Réseaux de points
 //   d'ancrage »).
 //   anchorNetworks: {id, projectId, scopeId, baseMapId, name ("Réseau 1"…),
-//    points: [{id, x, y, anchored}]}
+//    points: [{id, x, y, locked}]}
 //   A chain of anchor points of the SCOPE drawn on ONE base map; x / y are
 //   normalized to [0..1] vs the image size of the base map (like db.points).
-//   Moving a point carries the points after it (rigid arm) and the
-//   annotation vertices lying on the anchored points (`anchored !== false`).
+//   Moving a point carries the points of the side without locked point
+//   (rigid arm) and the annotation vertices lying on the points that move.
 //   Shared (anyone moves / deletes them), soft-deleted, undoable.
 //   Ships in the scope's Krto zip and in the project export.
 //   See docs/anchorNetworks/README.md.

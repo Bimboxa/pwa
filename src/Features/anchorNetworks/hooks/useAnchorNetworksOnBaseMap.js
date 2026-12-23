@@ -10,7 +10,7 @@ const EMPTY = [];
 
 // The anchor networks of the scope drawn on `baseMap`, their points resolved
 // to the pixel frame of its annotations:
-// [{ id, name, points: [{ id, x, y, anchored }] }].
+// [{ id, name, points: [{ id, x, y, locked }] }].
 // Empty while the display is off (unless `ignoreVisibility`), the hook is
 // disabled or the base map has no image size.
 export default function useAnchorNetworksOnBaseMap(
@@ -34,7 +34,7 @@ export default function useAnchorNetworksOnBaseMap(
         id: p.id,
         x: p.x * width,
         y: p.y * height,
-        anchored: p.anchored !== false,
+        locked: Boolean(p.locked),
       })),
     }));
   }, [active, networks, width, height]);

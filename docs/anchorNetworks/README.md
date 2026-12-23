@@ -1,9 +1,10 @@
 # Anchor networks (« Réseaux de points d'ancrage »)
 
 A network is a chain of anchor points drawn like a polyline on a base map,
-for a **scope**. Moving one of its points carries the points **after** it —
-translation + rotation, as a rigid arm — and the annotation vertices lying on
-the anchored points deform with them. The points **before** it never move.
+for a **scope**. Moving one of its points carries the points of one side of
+the chain — translation + rotation, as a rigid arm — and the vertices of the
+displayed annotations lying on the points that move deform with them. The
+other side never moves: it is the one holding a **locked** point.
 
 Feature folder: `src/Features/anchorNetworks`. 2D editor only.
 
@@ -12,14 +13,15 @@ Feature folder: `src/Features/anchorNetworks`. 2D editor only.
 Table `db.anchorNetworks` (Dexie v52):
 
 ```
-{ id, projectId, scopeId, baseMapId, name, points: [{ id, x, y, anchored }] }
+{ id, projectId, scopeId, baseMapId, name, points: [{ id, x, y, locked }] }
 ```
 
 - `x, y`: **normalized `[0..1]`** vs the image size of the base map, like
   `db.points`. `useAnchorNetworksOnBaseMap(baseMap)` resolves them to the
   pixel frame of the annotations.
-- `anchored` (default `true`): the point carries the annotation vertices
-  lying on it. Off, it moves alone.
+- `locked` (default `false`, the first point of a new network is locked):
+  the point marks the side of the chain that stays when another point is
+  dragged. Toggled by a click on the vertex.
 - Names: `getNextAnchorNetworkName` = « Réseau `<max + 1>` ».
 - Shared table (no ownership guard), soft-deleted, undoable (`UNDO_TABLES`).
 - Ships with the scope: `createKrtoZip`, `createProjectExportZip`,
@@ -44,21 +46,27 @@ place — within `ANCHOR_CONNECTION_TOLERANCE_PX` (0.5 px of the image),
 Only the annotations **displayed** in the editor are read (the list
 `MainMapEditorV3` works on): a hidden annotation does not follow.
 
-To move a point without its annotations (or to hook it on other vertices):
-switch its anchoring off, drag it, switch it back on.
+The coupling is systematic: there is no per-point opt-out.
 
 ## Move (rigid arm)
 
-`utils/computeAnchorNetworkMove.js` — point `i` dragged to `target`:
+`utils/computeAnchorNetworkMove.js` — point `i` dragged to `target`. The
+moving side comes from the locked points (`getAnchorNetworkMovingSide`):
 
-- points `< i`: unchanged;
-- point `i`: `target`;
-- points `> i`: translated with the point and turned around it by the angle
-  the segment `(i - 1 → i)` turned by (its length may change: no scaling);
-- `i = 0`: no segment before it — the whole network is translated.
+| Locked points            | Fixed        | Follow the point |
+| ------------------------ | ------------ | ---------------- |
+| none, or before `i` only | points `< i` | points `> i`     |
+| after `i` only           | points `> i` | points `< i`     |
+| on both sides            | all others   | none             |
 
-`getConnectedPointMoves` then sends every connected vertex of an anchored
-point that moved onto the new position of its point.
+The lock of the dragged point itself is not read. The following points are
+translated with the point and turned around it by the angle the segment
+(neighbour of the fixed side → `i`) turned by (its length may change: no
+scaling). Without such a neighbour (end of the chain) they are only
+translated.
+
+`getConnectedPointMoves` then sends every connected vertex of a point that
+moved onto the new position of its point.
 
 Commit = `moveAnchorNetworkPointsService`: the network row + `db.points`
 (`bulkUpdate`) in **one transaction and one undo step**, then the glued
@@ -92,14 +100,14 @@ layers (drawn over every annotation), hidden in the captures:
 
 - dashed chain; a click on the line selects the network (selection item
   `{ id, type: "ANCHOR_NETWORK" }`) and shows its vertices — **filled =
-  anchored**, hollow = anchoring off;
-- click on a vertex: toggles its anchoring;
+  locked**, hollow = free;
+- click on a vertex: toggles its lock;
 - drag of a vertex: the rigid-arm move, with dashed ghosts of the deformed
   annotations. The dragged vertex snaps like a polyline vertex being edited:
   `InteractionLayer` exposes `computeExternalDragSnap` /
   `clearExternalDragSnap` on its ref (vertex / midpoint / segment, then the
   distant-point axis lock, then the editor grid — with the usual markers).
-  Shift = ortho constraint from the previous point;
+  Shift = ortho constraint from the neighbour of the fixed side;
 - Delete / Backspace: removes the selected network (the annotations keep
   their geometry).
 

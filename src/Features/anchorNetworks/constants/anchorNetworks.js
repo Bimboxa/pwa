@@ -1,6 +1,7 @@
 // Anchor networks (« Réseaux de points d'ancrage »): chains of anchor points
-// drawn on a base map; moving a point carries the points after it (rigid arm)
-// and the annotation vertices lying on the anchored points.
+// drawn on a base map; moving a point carries the points of the side without
+// locked point (rigid arm) and the annotation vertices lying on the points
+// that move.
 // See docs/anchorNetworks/README.md.
 
 // Item type in the shared selection slice ({ id: <network id>, type }).

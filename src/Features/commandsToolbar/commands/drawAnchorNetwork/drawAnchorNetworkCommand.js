@@ -11,8 +11,9 @@ import { DRAW_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
 // arms the click-by-click draw of an anchor network, exactly like a polyline
 // (same snaps and axis locks; double click / Enter ends it). The network
 // belongs to the scope and to the displayed base map. Moving one of its
-// points later carries the points after it (translation + rotation) and the
-// annotation vertices lying on the anchored points; the points before stay.
+// points later carries the points of the side without locked point
+// (translation + rotation) and the vertices of the displayed annotations
+// lying on the points that move; the side of the locked point stays.
 // A second click on the armed button disarms it.
 //
 // Not gated by getDrawToolsGate: no template, no listing needed.
