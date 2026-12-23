@@ -80,6 +80,7 @@ const PROJECT_TABLES = new Set([
   "aiSessions",
   "referencePoints",
   "annotationGroups",
+  "anchorNetworks",
   "portfolioPages",
   "portfolioBaseMapContainers",
   "scopeConfigs",

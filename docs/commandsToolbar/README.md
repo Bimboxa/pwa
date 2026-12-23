@@ -125,6 +125,15 @@ and stored as `createAnnotationTemplateDialogSource: "HOTKEY"`) it opens on
 into « Créer le groupe », which adds the empty group to the listing. Not a
 `DRAWING_COMMAND`: templates can be prepared before the scope has a base map.
 
+« Afficher les réseaux de points d'ancrage » (`TOGGLE_ANCHOR_NETWORKS`),
+« Dessiner un réseau de points d'ancrage » (`DRAW_ANCHOR_NETWORK`, rides the
+click-by-click polyline draw) and « Annotations du réseau »
+(`MANAGE_ANCHOR_NETWORKS`, display option + lists) form the « Réseaux de
+points d'ancrage » section of the default layout (2D editor,
+`Features/anchorNetworks`): chains of anchor points whose moves carry the
+points after them and the annotation vertices lying on the anchored points.
+See [`docs/anchorNetworks/README.md`](../anchorNetworks/README.md).
+
 « Dessiner un plan de niveau » (`DRAW_LEVEL_PLANE`, Dessin module, 2D and 3D
 editors), « Gestionnaire des plans de niveau » (`MANAGE_LEVEL_PLANES`) and
 « Afficher les plans de niveau » (`TOGGLE_LEVEL_PLANES`, the eye sentinel of

@@ -98,6 +98,19 @@ const OFFSET_ZONES_SECTION = {
   entries: ["DRAW_OFFSET_ZONE", "TOGGLE_OFFSET_ZONES"],
 };
 
+// Anchor networks ("réseaux de points d'ancrage", Features/anchorNetworks):
+// chains of anchor points carrying the annotation vertices lying on them —
+// show / hide, draw, then the annotations of the networks (display option).
+const ANCHOR_NETWORKS_SECTION = {
+  key: "ANCHOR_NETWORKS",
+  label: "Réseaux de points d'ancrage",
+  entries: [
+    "TOGGLE_ANCHOR_NETWORKS",
+    "DRAW_ANCHOR_NETWORK",
+    "MANAGE_ANCHOR_NETWORKS",
+  ],
+};
+
 // Level planes ("plans de niveau", Features/levelPlanes): height references
 // (surface / sous-face, possibly sloped) the walls are fitted to.
 const LEVEL_PLANES_SECTION = {
@@ -125,6 +138,7 @@ const DEFAULT_SECTIONS = [
   BASE_MAP_SECTION,
   SECTION_LINES_SECTION,
   OFFSET_ZONES_SECTION,
+  ANCHOR_NETWORKS_SECTION,
   // level planes, right before the draw commands (« Crayon »)
   LEVEL_PLANES_SECTION,
   // « Dessin » — the templateless annotation types (the point-like types and

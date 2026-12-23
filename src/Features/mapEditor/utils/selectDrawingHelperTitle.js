@@ -78,6 +78,8 @@ export default function selectDrawingHelperTitle(s) {
   }
   if (s.mapEditor.enabledDrawingMode) {
     const draft = s.annotations.newAnnotation;
+    // « Dessiner un réseau de points d'ancrage » (Features/anchorNetworks).
+    if (draft?.isAnchorNetwork) return "Réseau de points d'ancrage";
     if (isBaseMapLinkLocateDraft(draft)) return "Repérage du trait de coupe";
     if (isBaseMapLinkDraft(draft)) return "Trait de coupe";
   }

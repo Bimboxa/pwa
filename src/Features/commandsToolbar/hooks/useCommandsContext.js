@@ -11,6 +11,10 @@ import { selectSelectedTraceBaseMapId } from "Features/baseMapTraces/baseMapTrac
 import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
 import { selectIsSectionBaseMapPlacementActive } from "Features/baseMapLinks/sectionBaseMapPlacementSlice";
 import {
+  selectAnchorNetworksVisible,
+  selectShowConnectedAnnotationsOnly,
+} from "Features/anchorNetworks/anchorNetworksSlice";
+import {
   selectShowOffsetZones,
   selectShowSectionMarks,
 } from "Features/popperMapListings/popperMapListingsSlice";
@@ -158,6 +162,11 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const showSectionMarks = useSelector(selectShowSectionMarks);
   // « Afficher les zones décalées » (TOGGLE_OFFSET_ZONES).
   const showOffsetZones = useSelector(selectShowOffsetZones);
+  // Anchor networks (TOGGLE_ANCHOR_NETWORKS / MANAGE_ANCHOR_NETWORKS).
+  const anchorNetworksVisible = useSelector(selectAnchorNetworksVisible);
+  const showConnectedAnnotationsOnly = useSelector(
+    selectShowConnectedAnnotationsOnly
+  );
   // « Afficher les plans de niveau » (TOGGLE_LEVEL_PLANES).
   const showLevelPlanes = useSelector(
     (s) => !selectHiddenAnnotationTemplateIdSet(s).has(LEVEL_PLANES_TEMPLATE_ID)
@@ -386,6 +395,11 @@ export default function useCommandsContext({ enabled = true } = {}) {
       newAnnotationType: newAnnotation?.type ?? null,
       // Offset zone draft armed by « Dessiner une zone décalée ».
       isOffsetZoneDraft: Boolean(newAnnotation?.isOffsetZone),
+      // Anchor network draft armed by « Dessiner un réseau de points
+      // d'ancrage ».
+      isAnchorNetworkDraft: Boolean(newAnnotation?.isAnchorNetwork),
+      anchorNetworksVisible,
+      showConnectedAnnotationsOnly,
       // CUT_LINE draft armed by « Plan de coupe » (DRAW_CUT_PLANE).
       isCutPlaneDraft: Boolean(newAnnotation?.cutPlane),
       // CUT_LINE draft armed by « Segment de coupe » (DRAW_CUT_SEGMENT).
@@ -481,6 +495,9 @@ export default function useCommandsContext({ enabled = true } = {}) {
       newAnnotation?.isLevelPlane,
       newAnnotation?.type,
       newAnnotation?.isOffsetZone,
+      newAnnotation?.isAnchorNetwork,
+      anchorNetworksVisible,
+      showConnectedAnnotationsOnly,
       selectedToolKeyByTemplateId,
       templatelessDrawingShape,
       activeThreedTool,

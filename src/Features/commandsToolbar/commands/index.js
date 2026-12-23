@@ -113,6 +113,9 @@ import locateSectionLineCommand from "./locateSectionLine/locateSectionLineComma
 import toggleSectionLinesCommand from "./toggleSectionLines/toggleSectionLinesCommand";
 import drawOffsetZoneCommand from "./drawOffsetZone/drawOffsetZoneCommand";
 import toggleOffsetZonesCommand from "./toggleOffsetZones/toggleOffsetZonesCommand";
+import drawAnchorNetworkCommand from "./drawAnchorNetwork/drawAnchorNetworkCommand";
+import manageAnchorNetworksCommand from "./manageAnchorNetworks/manageAnchorNetworksCommand";
+import toggleAnchorNetworksCommand from "./toggleAnchorNetworks/toggleAnchorNetworksCommand";
 import drawLevelPlaneCommand from "./drawLevelPlane/drawLevelPlaneCommand";
 import manageLevelPlanesCommand from "./manageLevelPlanes/manageLevelPlanesCommand";
 import toggleLevelPlanesCommand from "./toggleLevelPlanes/toggleLevelPlanesCommand";
@@ -279,6 +282,10 @@ export const COMMANDS = [
   toggleSectionLinesCommand,
   drawOffsetZoneCommand,
   toggleOffsetZonesCommand,
+  // anchor networks (2D)
+  toggleAnchorNetworksCommand,
+  drawAnchorNetworkCommand,
+  manageAnchorNetworksCommand,
   drawLevelPlaneCommand,
   manageLevelPlanesCommand,
   toggleLevelPlanesCommand,
