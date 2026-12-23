@@ -1,0 +1,42 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "REVOLUTION_AXIS_PLACEMENT",
+      "id": "m",
+      "pointM": [0, 1.3],
+      "revolutionAxisRadiusM": 1.3,
+      "revolutionAxisHeightM": 2.6,
+      "strokeColor": "#FB8C00"
+    }
+  ],
+  "doc": {
+    "group": "5. Repères de construction",
+    "title": "Position de l'axe (élévation)",
+    "description": "Trace de l'axe de révolution sur un fond de plan vertical.",
+    "keyFields": ["type", "revolutionAxisRadiusM", "revolutionAxisHeightM"]
+  },
+  "threed": false
+}

@@ -1,0 +1,53 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DISC",
+      "id": "m",
+      "pointM": [0, 0],
+      "radiusM": 1.2,
+      "height": 1.5,
+      "fillColor": "#90A4AE",
+      "strokeColor": "#546E7A"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Cylindre (disque + hauteur)",
+    "description": "Avec une hauteur, le disque est extrudé en cylindre.",
+    "keyFields": ["type", "radiusM", "height"],
+    "theory": {
+      "length": {
+        "value": 7.5398,
+        "formula": "2 π × 1,2"
+      },
+      "surface": {
+        "value": 4.5239,
+        "formula": "π × 1,2² (emprise)"
+      }
+    }
+  },
+  "threed": {}
+}

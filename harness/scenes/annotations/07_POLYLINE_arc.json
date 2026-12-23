@@ -1,0 +1,61 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 0.5],
+        [-1.5, 0.5],
+        {
+          "x": 0,
+          "y": -1,
+          "type": "circle"
+        },
+        [1.5, 0.5],
+        [2.5, 0.5]
+      ],
+      "strokeColor": "#314788",
+      "strokeWidth": 3
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Ligne avec arc",
+    "description": "Un point de type « circle » est le point milieu d'un arc passant par ses deux voisins (ici un demi-cercle de rayon 1,5 m entre deux droites de 1 m).",
+    "keyFields": ["type", "points[].type"],
+    "theory": {
+      "length": {
+        "value": 6.7124,
+        "formula": "1 + π × 1,5 + 1"
+      },
+      "surface": {
+        "value": 0,
+        "formula": "—"
+      }
+    }
+  },
+  "threed": {}
+}

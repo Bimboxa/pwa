@@ -1,0 +1,56 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DISC",
+      "id": "m",
+      "pointM": [0, 0],
+      "radiusM": 1.5,
+      "height": 1,
+      "shape3D": {
+        "key": "DISC_DOME"
+      },
+      "fillColor": "#4FC3F7",
+      "strokeColor": "#0277BD"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Coupole",
+    "description": "Forme 3D « DISC_DOME » : solide de révolution d'un quart d'ellipse (rayon 1,5 m, flèche 1 m). Surface = aire développée de la coupole.",
+    "keyFields": ["type", "radiusM", "height", "shape3D"],
+    "theory": {
+      "length": {
+        "value": 9.4248,
+        "formula": "2 π × 1,5"
+      },
+      "surface": {
+        "value": 11.1251,
+        "formula": "demi-ellipsoïde a = 1,5 ; c = 1 (intégration numérique)"
+      }
+    }
+  },
+  "threed": {}
+}

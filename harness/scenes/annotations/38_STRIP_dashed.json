@@ -1,0 +1,57 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "STRIP",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 0],
+        [2.5, 0]
+      ],
+      "strokeColor": "#E53935",
+      "fillColor": "#E53935",
+      "strokeWidth": 30,
+      "strokeWidthUnit": "CM",
+      "strokeType": "DASHED"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Bande tiretée (membrane)",
+    "description": "Style « DASHED » : la bande est dessinée comme une membrane (blocs colorés sur fond blanc).",
+    "keyFields": ["type", "strokeType", "strokeWidth"],
+    "theory": {
+      "length": {
+        "value": 5,
+        "formula": "5"
+      },
+      "surface": {
+        "value": 1.5,
+        "formula": "5 × 0,3"
+      }
+    }
+  },
+  "threed": {}
+}

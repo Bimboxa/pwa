@@ -1,0 +1,72 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        {
+          "x": -2,
+          "y": -1.5,
+          "offsetBottom": 0
+        },
+        {
+          "x": 2,
+          "y": -1.5,
+          "offsetBottom": 1
+        },
+        {
+          "x": 2,
+          "y": 1.5,
+          "offsetBottom": 1
+        },
+        {
+          "x": -2,
+          "y": 1.5,
+          "offsetBottom": 0
+        }
+      ],
+      "fillColor": "#FFB300",
+      "strokeColor": "#FF6F00"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Rampe (surface inclinée)",
+    "description": "Les points portent « offsetBottom » : la surface monte de 0 à 1 m sur 4 m. La surface développée est mesurée dans le plan incliné.",
+    "keyFields": ["type", "points[].offsetBottom", "points[].offsetTop"],
+    "theory": {
+      "surface": {
+        "value": 12,
+        "formula": "4 × 3 (emprise)"
+      },
+      "surfaceDeveloped": {
+        "value": 12.3693,
+        "formula": "3 × √(4² + 1²)"
+      }
+    }
+  },
+  "threed": {}
+}

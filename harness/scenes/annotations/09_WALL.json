@@ -1,0 +1,58 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 1],
+        [-0.5, 1],
+        [-0.5, -1],
+        [2.5, -1]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Mur (ligne épaisse + hauteur)",
+    "description": "Ligne d'épaisseur réelle (20 cm) avec une hauteur : extrudée en mur en 3D. Surface = face développée longueur × hauteur.",
+    "keyFields": ["type", "strokeWidth", "strokeWidthUnit", "height"],
+    "theory": {
+      "length": {
+        "value": 7,
+        "formula": "2 + 2 + 3"
+      },
+      "surface": {
+        "value": 17.5,
+        "formula": "7 × 2,5"
+      }
+    }
+  },
+  "threed": {}
+}

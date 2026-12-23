@@ -1,0 +1,65 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "LINEAR_LAYOUT",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 1],
+        [2.5, 1]
+      ],
+      "width": 2,
+      "strokeColor": "#5E35B1"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Calepinage linéaire",
+    "description": "Barres réparties le long d'une ligne (entraxe « densityValue » cm, largeur de bande « width » m). Longueur = nombre de barres × largeur.",
+    "keyFields": [
+      "type",
+      "width",
+      "densityMode",
+      "densityValue",
+      "layoutAlign",
+      "axisPosition"
+    ],
+    "theory": {
+      "count": {
+        "value": 16,
+        "formula": "entier(5 / 0,33) + 1"
+      },
+      "length": {
+        "value": 32,
+        "formula": "16 barres × 2"
+      },
+      "surface": {
+        "value": 10,
+        "formula": "5 × 2"
+      }
+    }
+  },
+  "threed": {}
+}

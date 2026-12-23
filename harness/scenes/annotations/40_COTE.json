@@ -1,0 +1,66 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2, 0.8],
+        [2, 0.8]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "COTE",
+      "id": "m",
+      "pointsM": [
+        [-2, 0.2],
+        [2, 0.2]
+      ]
+    }
+  ],
+  "doc": {
+    "group": "4. Cotation et textes",
+    "title": "Cote",
+    "description": "Cote entre deux points : la valeur affichée est la distance réelle. Objet de mesure, sans quantité.",
+    "keyFields": [
+      "type",
+      "unit",
+      "decimals",
+      "extensionOffset",
+      "fontSize",
+      "coteStyle",
+      "showIn3d"
+    ],
+    "theory": {
+      "enabled": false
+    },
+    "notes": "Constat : getAnnotationQties renvoie une longueur pour une COTE (4 m ici), alors que la RULER est explicitement exclue « comme la COTE » d'après le commentaire du code. À confirmer : la cote doit-elle compter dans les quantités ?",
+    "measuredId": "m"
+  },
+  "threed": false
+}

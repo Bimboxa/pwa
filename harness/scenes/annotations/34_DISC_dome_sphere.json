@@ -1,0 +1,57 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "DISC",
+      "id": "m",
+      "pointM": [0, 0],
+      "radiusM": 1.5,
+      "height": 1.5,
+      "shape3D": {
+        "key": "DISC_DOME"
+      },
+      "fillColor": "#4FC3F7",
+      "strokeColor": "#0277BD"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Coupole hémisphérique",
+    "description": "Cas de contrôle : flèche = rayon, la coupole est une demi-sphère (2 π r²).",
+    "keyFields": ["type", "radiusM", "height", "shape3D"],
+    "theory": {
+      "length": {
+        "value": 9.4248,
+        "formula": "2 π × 1,5"
+      },
+      "surface": {
+        "value": 14.1372,
+        "formula": "2 π × 1,5²"
+      }
+    },
+    "notes": "L'écart résiduel vient de la discrétisation du profil de la coupole par l'application."
+  },
+  "threed": {}
+}

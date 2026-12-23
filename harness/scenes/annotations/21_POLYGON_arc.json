@@ -1,0 +1,61 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1],
+        [1, -1],
+        {
+          "x": 2,
+          "y": 0,
+          "type": "circle"
+        },
+        [1, 1],
+        [-2, 1]
+      ],
+      "fillColor": "#26A69A",
+      "strokeColor": "#00796B"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Surface à bord courbe",
+    "description": "Contour avec un arc (point « circle ») : rectangle 3 × 2 m terminé par un demi-disque de rayon 1 m.",
+    "keyFields": ["type", "points[].type"],
+    "theory": {
+      "length": {
+        "value": 11.1416,
+        "formula": "3 + π × 1 + 3 + 2"
+      },
+      "surface": {
+        "value": 7.5708,
+        "formula": "3 × 2 + π × 1² / 2"
+      }
+    }
+  },
+  "threed": {}
+}

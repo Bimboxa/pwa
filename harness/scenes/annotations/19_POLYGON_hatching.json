@@ -1,0 +1,59 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1.5],
+        [2, -1.5],
+        [2, 0],
+        [0, 0],
+        [0, 1.5],
+        [-2, 1.5]
+      ],
+      "fillColor": "#E53935",
+      "strokeColor": "#E53935",
+      "fillType": "HATCHING"
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Surface hachurée",
+    "description": "Remplissage « HATCHING » (ou HATCHING_LEFT) au lieu de l'aplat.",
+    "keyFields": ["type", "fillType", "fillColor"],
+    "theory": {
+      "length": {
+        "value": 14.0,
+        "formula": "4 + 1,5 + 2 + 1,5 + 2 + 3"
+      },
+      "surface": {
+        "value": 9.0,
+        "formula": "4 × 3 − 2 × 1,5"
+      }
+    }
+  },
+  "threed": {}
+}

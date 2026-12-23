@@ -1,0 +1,67 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 1],
+        [-0.5, 1],
+        [-0.5, -1],
+        [2.5, -1]
+      ],
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 2.5,
+      "hiddenSegmentsIdx": [1],
+      "hiddenSegmentsPointIds": ["m-p1"]
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Mur avec segment masqué",
+    "description": "Un segment masqué n'est ni dessiné en 2D ni compté dans les quantités (ici le 2e segment).",
+    "keyFields": [
+      "type",
+      "strokeWidthUnit",
+      "hiddenSegmentsIdx",
+      "hiddenSegmentsPointIds",
+      "height"
+    ],
+    "theory": {
+      "length": {
+        "value": 5,
+        "formula": "2 + 3 (segment de 2 m masqué)"
+      },
+      "surface": {
+        "value": 12.5,
+        "formula": "5 × 2,5"
+      }
+    },
+    "notes": "Constat : pour une ligne épaisse (largeur en CM), la 3D construit quand même le segment masqué (extrudeWallPolygon ne lit pas hiddenSegmentsIdx), alors que la 2D et les quantités l'excluent. Voir la fiche suivante : en ligne fine, la 3D respecte le masquage."
+  },
+  "threed": {}
+}

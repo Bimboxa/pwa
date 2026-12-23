@@ -1,0 +1,57 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2.5, 0],
+        [2.5, 0]
+      ],
+      "strokeColor": "#8D6E63",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM",
+      "height": 0.6,
+      "offsetZ": 1.9
+    }
+  ],
+  "doc": {
+    "group": "2. Lignes",
+    "title": "Mur décalé en altitude",
+    "description": "« offsetZ » remonte la base de l'annotation (ici une retombée de 0,6 m dont la base est à 1,9 m).",
+    "keyFields": ["type", "height", "offsetZ"],
+    "theory": {
+      "length": {
+        "value": 5,
+        "formula": "5"
+      },
+      "surface": {
+        "value": 3,
+        "formula": "5 × 0,6"
+      }
+    }
+  },
+  "threed": {}
+}

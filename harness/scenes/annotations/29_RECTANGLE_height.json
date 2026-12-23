@@ -1,0 +1,57 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "RECTANGLE",
+      "id": "m",
+      "bboxM": {
+        "x": -1,
+        "y": -0.75,
+        "width": 2,
+        "height": 1.5
+      },
+      "fillColor": "#8D6E63",
+      "strokeColor": "#4E342E",
+      "height": 0.8
+    }
+  ],
+  "doc": {
+    "group": "3. Surfaces",
+    "title": "Rectangle avec hauteur",
+    "description": "Avec une hauteur, le rectangle est extrudé en 3D (massif, plot, équipement).",
+    "keyFields": ["type", "bbox", "height"],
+    "theory": {
+      "length": {
+        "value": 7,
+        "formula": "2 × (2 + 1,5)"
+      },
+      "surface": {
+        "value": 3,
+        "formula": "2 × 1,5"
+      }
+    }
+  },
+  "threed": {}
+}

@@ -48,6 +48,9 @@ function toBaseMap(spec) {
 //                                   → LABEL, FREE_TEXT, TEXT anchors
 //   bboxM: { x, y, width, height }  → bbox (RECTANGLE, IMAGE, OBJECT_3D…),
 //     x / y being the top-left corner
+//   revolutionAxisPointsM: [[x, y], [x, y]] → revolutionAxisPoints, the axis
+//     line a REVOLUTION shape turns around (resolved by the app from the
+//     axis annotation)
 // Every other field is passed through as is: it is the app's own annotation
 // model (type, height, strokeColor, fillColor, shape3D…), on top of the
 // defaults of its drawing shape (DRAWING_SHAPE_CONFIG, what a new template
@@ -108,6 +111,13 @@ function toAnnotation(spec, index, baseMapsById) {
       width: bboxM.width / meterByPx,
       height: bboxM.height / meterByPx,
     };
+  }
+  if (fields.revolutionAxisPointsM) {
+    annotation.revolutionAxisPoints = toRing(
+      fields.revolutionAxisPointsM,
+      `${id}-axis`
+    );
+    delete annotation.revolutionAxisPointsM;
   }
   POINT_FIELDS.forEach((field) => {
     const valueM = fields[`${field}M`];

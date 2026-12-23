@@ -14,7 +14,10 @@ import {
 import store from "App/store";
 import getAppConfigDefault from "Features/appConfig/services/getAppConfigDefault";
 import resolveAppConfig from "Features/appConfig/utils/resolveAppConfig";
+import getAnnotationQties from "Features/annotations/utils/getAnnotationQties";
+
 import Map2d from "./Map2d";
+import sceneToEditorInputs from "../shared/sceneToEditorInputs";
 
 // Standalone page that renders a declarative scene with the REAL 2D editor
 // content (StaticMapContent → NodeAnnotationStatic and the per-type nodes),
@@ -80,6 +83,23 @@ window.__harness = {
   async render(scene) {
     await loadScene(scene);
     return { selector: "#scene" };
+  },
+
+  // scene → [{ id, type, annotation, qties }]: the quantities the app
+  // computes for each annotation, on the same resolved annotations as the
+  // ones drawn
+  measure(scene) {
+    const { baseMaps, annotations } = sceneToEditorInputs(scene);
+    const baseMapsById = Object.fromEntries(baseMaps.map((b) => [b.id, b]));
+    return annotations.map((annotation) => {
+      const baseMap = baseMapsById[annotation.baseMapId];
+      const qties = getAnnotationQties({
+        annotation,
+        meterByPx: baseMap.meterByPx,
+        imageSize: baseMap.getImageSize(),
+      });
+      return { id: annotation.id, type: annotation.type, annotation, qties };
+    });
   },
 };
 

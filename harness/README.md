@@ -21,9 +21,11 @@ harness/
 ├── shared/
 │   └── sceneToEditorInputs.js  # scene (metres) → BaseMap instances + annotations
 ├── scenes/                     # scene descriptions (JSON)
-│   └── annotations2d/          # one 2D example per annotation type
+│   └── annotations/            # annotation catalogue (2D + 3D + quantities)
 ├── assets/                     # images used by the scenes
-└── render.mjs                  # Node: scene.json → PNG (headless Chromium)
+├── lib/session.mjs             # Vite server + headless Chromium shared by the scripts
+├── render.mjs                  # Node: scene.json → PNG
+└── annotationsDoc.mjs          # Node: annotation catalogue → PDF
 ```
 
 ## Isolation rules
@@ -48,14 +50,14 @@ node harness/render.mjs harness/scenes/wall2m.json output/wall2m.png
 Render every scene of a folder (sub-folders included), one PNG per scene:
 
 ```bash
-node harness/render.mjs harness/scenes/annotations2d output/annotations2d
+node harness/render.mjs harness/scenes/annotations output/annotations
 ```
 
 Look at a scene in a browser, with the dev server running (`npm run dev`):
 
 ```
 http://localhost:5173/harness/scene3d/index.html?scene=wall2m
-http://localhost:5173/harness/map2d/index.html?scene=annotations2d/POLYGON
+http://localhost:5173/harness/map2d/index.html?scene=annotations/18_POLYGON
 ```
 
 ## Scene format
@@ -121,17 +123,38 @@ no rotation), in the `…M` twin of the field the renderers read:
 A point may also be `{ x, y, …pointFields }`, e.g. `type: "circle"` for the
 middle point of an arc.
 
-## 2D annotation catalogue
+## Annotation catalogue
 
-`scenes/annotations2d/` holds one scene per annotation type the 2D editor
-draws: MARKER, POINT, POLYLINE (plain / dashed / thick, arcs, closed),
-POLYGON (plain, hatched, holes, with its label), RECTANGLE, DISC, STRIP,
-OPENING (door / window / gap), CIRCULATION, LINEAR_LAYOUT, COTE, RULER, TEXT,
-LABEL, FREE_TEXT, DETAIL, IMAGE, BASE_MAP_LINK, REVOLUTION_AXIS,
-REVOLUTION_AXIS_PLACEMENT, PHOTO.
+`scenes/annotations/` holds one entry per annotation variant the app
+handles: points, lines (walls, openings, circulation), surfaces (polygons,
+rectangles, discs, strips, layouts, revolutions), dimensions and texts,
+construction helpers. An entry is a `map2d` scene plus:
 
-Not covered: OBJECT_3D (needs a 3D model file) and BLOCK_INSTANCE (reads its
-block from the database).
+| Field    | Meaning                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doc`    | `{ group, title, description, keyFields, measuredId?, notes?, theory? }` — texts of the document, in French like the app.                      |
+| `theory` | `{ <qty>: { value, formula } }` expected quantities (`length`, `surface`, `surfaceDeveloped`, `surfaceVpp`, `count`), or `{ enabled: false }`. |
+| `threed` | `false`, or `{ camera?, renderMode? }` for the 3D twin of the entry.                                                                           |
+
+Build the document — 2D image, 3D image, key fields, and the quantities the
+app computes (`getAnnotationQties`) next to the expected ones:
+
+```bash
+node harness/annotationsDoc.mjs harness/scenes/annotations output/annotations-doc
+```
+
+It writes `annotations.pdf`, `annotations.html`, `report.json` and the
+images, and exits with code 1 when a computed quantity is more than 0.5 % off
+its theory. The theoretical values are written by hand in the entries: they
+must stay independent of the app code they check.
+
+`assets/site-photo.jpg` (IMAGE entry) is a placeholder: replace it with a
+real site photo.
+
+Not covered: OBJECT_3D (needs a 3D model file), BLOCK_INSTANCE (reads its
+block from the database), and what the app derives from other rows at read
+time (openings glued on walls, subtractions, profiles, stairs, iso height
+lines, mesh 3D).
 
 ## Limits
 

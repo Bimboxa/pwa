@@ -1,0 +1,61 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ],
+      "closeLine": true,
+      "strokeColor": "#607D8B",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "BASE_MAP_LINK",
+      "id": "m",
+      "pointsM": [
+        [0, -1.7],
+        [0, 1.7]
+      ],
+      "label": "A"
+    }
+  ],
+  "doc": {
+    "group": "5. Repères de construction",
+    "title": "Coupe — élévation",
+    "description": "Trait de coupe : deux points, un libellé, une direction de vue. Aide de navigation, sans quantité.",
+    "keyFields": ["type", "label", "linkedBaseMapId"],
+    "theory": {
+      "enabled": false
+    },
+    "measuredId": "m"
+  },
+  "threed": false
+}

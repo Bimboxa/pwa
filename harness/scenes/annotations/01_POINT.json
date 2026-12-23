@@ -1,0 +1,64 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POINT",
+      "id": "m",
+      "pointM": [-1.5, 0]
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POINT",
+      "pointM": [0, 0],
+      "variant": "SQUARE",
+      "fillColor": "#f44336",
+      "size": 28
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POINT",
+      "pointM": [1.5, 0],
+      "fillColor": "#4caf50",
+      "size": 36
+    }
+  ],
+  "doc": {
+    "group": "1. Ponctuels",
+    "title": "Point (taille écran)",
+    "description": "Point posé au clic, de taille fixe à l'écran (unité PX). Compté à l'unité ; ni longueur ni surface.",
+    "keyFields": ["type", "variant", "size", "sizeUnit", "fillColor"],
+    "theory": {
+      "length": {
+        "value": 0,
+        "formula": "point sans hauteur"
+      },
+      "surface": {
+        "value": 0,
+        "formula": "—"
+      }
+    }
+  },
+  "threed": {}
+}
