@@ -8,6 +8,7 @@ import getAnnotationAsPolygons from "Features/geometry/utils/getAnnotationAsPoly
 import { getStripDistancePx } from "Features/geometry/utils/getStripePolygons";
 
 import getSurfaceDetectionAnnotations from "Features/annotationComponents/utils/getSurfaceDetectionAnnotations";
+import getRectangleCorners from "Features/rectangles/utils/getRectangleCorners";
 
 import findPolygonCandidates from "./findPolygonCandidates";
 
@@ -19,8 +20,8 @@ const MAX_SEGMENTS = 1500;
 /**
  * detectPolygonFromAnnotations
  *
- * 1. Decompose annotations (POLYGON + cuts, POLYLINE, STRIP) + drawingPoints
- *    into INDEPENDENT segments
+ * 1. Decompose annotations (POLYGON + cuts, RECTANGLE, POLYLINE, STRIP) +
+ *    drawingPoints into INDEPENDENT segments
  * 2. Call findPolygonCandidates → minimal closed loops of the planar arrangement
  * 3. Pick the smallest loop containing the mouse position
  * 4. Find cuts (closed loops fully inside the envelope)
@@ -48,7 +49,9 @@ export default function detectPolygonFromAnnotations({
   meterByPx,
 }) {
   if (!annotationsProp || !mousePos) return null;
-  const annotations = getSurfaceDetectionAnnotations(annotationsProp);
+  const annotations = withRectanglesAsPolygons(
+    getSurfaceDetectionAnnotations(annotationsProp)
+  );
 
   // Step 1: Decompose everything into independent segments. We also collect the
   // source annotations' arc circles so the discretized contour can be collapsed
@@ -121,6 +124,20 @@ export default function detectPolygonFromAnnotations({
 // ---------------------------------------------------------------------------
 // Decompose annotations → independent segments
 // ---------------------------------------------------------------------------
+
+// A RECTANGLE is stored as bbox + rotation, without `points`: it bounds a
+// surface by its four sides, so it is read here as the closed contour of its
+// corners (a hole-less POLYGON). Returns the input array itself when it holds
+// no rectangle.
+function withRectanglesAsPolygons(annotations) {
+  if (!annotations.some((a) => a?.type === "RECTANGLE")) return annotations;
+  return annotations.map((a) => {
+    if (a?.type !== "RECTANGLE") return a;
+    const corners = getRectangleCorners(a);
+    if (!corners) return a;
+    return { ...a, type: "POLYGON", points: corners, cuts: undefined };
+  });
+}
 
 // Physical stroke width of a POLYLINE in image pixels (CM converted via
 // meterByPx). 0 when unknown, and 0 for a PX width: it is a fixed on-screen
