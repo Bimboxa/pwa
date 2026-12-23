@@ -1,0 +1,53 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "pointsM": [
+        [-2.5, -1.5],
+        [-0.3, -1.5],
+        [-0.3, 1.5],
+        [-2.5, 1.5]
+      ],
+      "fillColor": "#7C4DFF",
+      "strokeColor": "#7C4DFF"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "pointsM": [
+        [0.3, -1.5],
+        [2.5, -1.5],
+        [2.5, 0.2],
+        [1.4, 0.2],
+        [1.4, 1.5],
+        [0.3, 1.5]
+      ],
+      "fillColor": "#26A69A",
+      "strokeColor": "#00796B",
+      "fillOpacity": 0.5
+    }
+  ]
+}

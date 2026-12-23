@@ -2,7 +2,7 @@ import { DefaultLoadingManager } from "three";
 
 import ThreedEditor from "Features/threedEditor/js/ThreedEditor";
 
-import sceneToEditorInputs from "./sceneToEditorInputs";
+import sceneToEditorInputs from "../shared/sceneToEditorInputs";
 
 // Standalone page that renders a declarative scene with the REAL 3D editor
 // classes (ThreedEditor / SceneManager and its managers), without the app:
@@ -155,13 +155,14 @@ function toPngDataUrl({ pixelRatio, background }) {
 }
 
 window.__harness = {
-  // scene (plain object) → PNG data URL
+  // scene (plain object) → { dataUrl } (PNG), see harness/render.mjs
   async render(scene) {
     const size = await loadScene(scene);
-    return toPngDataUrl({
+    const dataUrl = toPngDataUrl({
       pixelRatio: size.pixelRatio,
       background: scene.background ?? DEFAULT_BACKGROUND,
     });
+    return { dataUrl };
   },
 };
 

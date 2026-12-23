@@ -1,0 +1,39 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POINT",
+      "pointM": [-1.5, 0.8],
+      "fillColor": "#f44336"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "LABEL",
+      "targetPointM": [-1.5, 0.8],
+      "labelPointM": [0.6, -0.8],
+      "label": "Étiquette"
+    }
+  ]
+}

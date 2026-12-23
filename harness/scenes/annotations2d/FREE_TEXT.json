@@ -1,0 +1,45 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "FREE_TEXT",
+      "targetPointM": [-2, -0.6],
+      "labelPointM": [-2, -0.6],
+      "textContent": "Texte libre sur le plan",
+      "fontSize": 16
+    },
+    {
+      "baseMapId": "plan",
+      "type": "FREE_TEXT",
+      "targetPointM": [-2, 0.4],
+      "labelPointM": [-2, 0.4],
+      "textContent": "Avec bordure et fond",
+      "fontSize": 16,
+      "hasBorder": true,
+      "fillColor": "#FFF9C4",
+      "fontWeight": "bold"
+    }
+  ]
+}

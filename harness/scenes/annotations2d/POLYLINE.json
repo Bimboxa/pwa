@@ -1,0 +1,60 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2.5, -1.2],
+        [2.5, -1.2]
+      ],
+      "strokeColor": "#314788",
+      "strokeWidth": 3
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2.5, -0.4],
+        [2.5, -0.4]
+      ],
+      "strokeColor": "#E53935",
+      "strokeWidth": 3,
+      "strokeType": "DASHED"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "pointsM": [
+        [-2.5, 0.6],
+        [-0.5, 0.6],
+        [-0.5, 1.5],
+        [2.5, 1.5]
+      ],
+      "strokeColor": "#37474F",
+      "strokeWidth": 20,
+      "strokeWidthUnit": "CM"
+    }
+  ]
+}
