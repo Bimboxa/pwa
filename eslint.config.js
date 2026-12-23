@@ -37,5 +37,31 @@ export default [
         {allowConstantExport: true},
       ],
     },
+  },  // harness/ (dev-only rendering tools, see harness/README.md) depends on
+  // src/, never the reverse: the app must not load it.
+  {
+    files: ["src/**/*.{js,jsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/harness/**", "/harness/**"],
+              message: "src/ must not import the dev-only harness/ folder.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["harness/**/*.mjs"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.node,
+    },
+    rules: js.configs.recommended.rules,
   },
 ];
