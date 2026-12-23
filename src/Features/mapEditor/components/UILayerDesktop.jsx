@@ -91,7 +91,10 @@ export default function UILayerDesktop({
             >
                 <ButtonToggleCursorAltitude />
                 <SelectorOrthoSnap />
-                <ButtonEditScaleVariantFirst size="small" />
+                <ButtonEditScaleVariantFirst
+                    size="small"
+                    isActiveViewer={isActiveViewer}
+                />
             </Box>}
 
             {/* <Box
