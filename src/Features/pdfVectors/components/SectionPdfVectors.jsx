@@ -23,6 +23,7 @@ import {
 } from "@mui/material";
 
 import {
+  DEFAULT_MAX_HATCH_SPACING,
   NO_MAX_LINE_WIDTH,
   PDF_VECTOR_PRESETS,
   POINTS_PER_MM,
@@ -45,6 +46,8 @@ const MAX_COLORS = 30;
 // sliders, in millimetres on the sheet
 const WIDTH_SLIDER_MAX = 1;
 const SIZE_SLIDER_MAX = 20;
+const HATCH_SPACING_SLIDER_MIN = 0.2;
+const HATCH_SPACING_SLIDER_MAX = 5;
 
 const formatMm = (value) =>
   `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} mm`;
@@ -132,6 +135,10 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
   const darkOnlyS = "Noir et gris foncé uniquement";
   const widthS = "Épaisseur de trait";
   const minSizeS = "Taille minimale";
+  const cleaningS = "Nettoyage";
+  const excludeHatchesS = "Retirer les hachures";
+  const excludeDiagonalsS = "Retirer les traits à ±45°";
+  const hatchSpacingS = "Espacement maximal des hachures";
   const colorsS = "Couleurs";
   const layersS = "Calques du PDF";
   const imageOpacityS = "Opacité de l'image";
@@ -140,6 +147,8 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
   const exclusionS = {
     layer: "sur des calques décochés",
     size: "plus petits que la taille minimale",
+    hatch: "traits de hachure (case « Retirer les hachures » cochée)",
+    diagonal: "traits à ±45° (case « Retirer les traits à ±45° » cochée)",
     strokesOff: "traits (case « Traits » décochée)",
     fillsOff: "remplissages (case « Remplissages » décochée)",
     lineWidth: "hors de la plage d'épaisseur de trait",
@@ -171,6 +180,18 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
     ? Math.min(WIDTH_SLIDER_MAX, filters.maxLineWidth / POINTS_PER_MM)
     : WIDTH_SLIDER_MAX;
   const minSizeMm = (filters?.minSize ?? 0) / POINTS_PER_MM;
+  const maxHatchSpacing = filters?.maxHatchSpacing ?? DEFAULT_MAX_HATCH_SPACING;
+  const maxHatchSpacingMm = maxHatchSpacing / POINTS_PER_MM;
+  // strokes of the page the two cleaning filters are about
+  const cleaningCounts = useMemo(() => {
+    const counts = { excludeHatches: 0, excludeDiagonals: 0 };
+    for (const path of vectors?.paths ?? []) {
+      if (path.hatchSpacing > 0 && path.hatchSpacing <= maxHatchSpacing)
+        counts.excludeHatches++;
+      if (path.isDiagonal) counts.excludeDiagonals++;
+    }
+    return counts;
+  }, [vectors, maxHatchSpacing]);
   const colors = (vectors?.colors ?? []).slice(0, MAX_COLORS);
   const layers = vectors?.hasLayers ? vectors.layers : [];
   const allColors = (vectors?.colors ?? []).map(({ color }) => color);
@@ -392,6 +413,46 @@ export default function SectionPdfVectors({ selection, controlled = null }) {
               onChange={(_event, value) =>
                 update({ minSize: value * POINTS_PER_MM })
               }
+            />
+          </Box>
+        </Box>
+
+        <Box>
+          <Typography variant="caption" color="text.secondary">
+            {cleaningS}
+          </Typography>
+          {[
+            ["excludeHatches", excludeHatchesS],
+            ["excludeDiagonals", excludeDiagonalsS],
+          ].map(([key, label]) => (
+            <Row
+              key={key}
+              count={cleaningCounts[key]}
+              checked={Boolean(filters[key])}
+              disabled={!filters.includeStrokes}
+              onToggle={() => update({ [key]: !filters[key] })}
+            >
+              <Typography variant="body2">{label}</Typography>
+            </Row>
+          ))}
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block", mt: 0.5 }}
+          >
+            {`${hatchSpacingS} : ${formatMm(maxHatchSpacingMm)}`}
+          </Typography>
+          <Box sx={{ px: 1 }}>
+            <Slider
+              size="small"
+              min={HATCH_SPACING_SLIDER_MIN}
+              max={HATCH_SPACING_SLIDER_MAX}
+              step={0.1}
+              value={Math.min(maxHatchSpacingMm, HATCH_SPACING_SLIDER_MAX)}
+              onChange={(_event, value) =>
+                update({ maxHatchSpacing: value * POINTS_PER_MM })
+              }
+              disabled={!filters.includeStrokes || !filters.excludeHatches}
             />
           </Box>
         </Box>
