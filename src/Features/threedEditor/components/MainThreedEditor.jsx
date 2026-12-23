@@ -129,6 +129,7 @@ import ThreedBaseMapFileDrop from "./ThreedBaseMapFileDrop";
 import LocalScansGate from "Features/localScans/components/LocalScansGate";
 import BaseMapSelectionOutlineThreed from "./BaseMapSelectionOutlineThreed";
 import ThreedSelectionDimmer from "./ThreedSelectionDimmer";
+import PanelWebglUnavailable from "./PanelWebglUnavailable";
 
 import { Box } from "@mui/material";
 
@@ -462,6 +463,8 @@ export default function MainThreedEditor() {
   // state
 
   const [containerElExists, setContainerElExists] = useState(false);
+  // The browser refused the WebGL context: no editor, a panel instead.
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [rendererIsReady, setRendererIsReady] = useState(false); // to trigger the effect load shapes with an existing loadShapes func.
 
   const dispatch = useDispatch();
@@ -1349,11 +1352,27 @@ export default function MainThreedEditor() {
 
   useEffect(() => {
     if (containerElExists) {
-      const threedEditor = new ThreedEditor({
-        containerEl: containerRef.current,
-        onRendererIsReady: () => setRendererIsReady(true),
-      });
-      threedEditor.init();
+      // new WebGLRenderer() throws when the browser has no WebGL context to
+      // give (GPU process crash limit reached, acceleration disabled…). This
+      // editor is mounted in 2D too: uncaught, the error takes the whole app
+      // down.
+      let threedEditor;
+      try {
+        threedEditor = new ThreedEditor({
+          containerEl: containerRef.current,
+          onRendererIsReady: () => setRendererIsReady(true),
+        });
+        threedEditor.init();
+      } catch (e) {
+        console.error("[MainThreedEditor] WebGL unavailable", e);
+        try {
+          threedEditor?.dispose?.();
+        } catch {
+          // half-built editor: nothing more to release
+        }
+        setWebglUnavailable(true);
+        return;
+      }
       threedEditorRef.current = threedEditor;
       setActiveThreedEditor(threedEditor);
 
@@ -4226,6 +4245,7 @@ export default function MainThreedEditor() {
       }}
     >
       <Box sx={{ width: 1, height: 1 }} ref={containerRef} />
+      {webglUnavailable && isThreedViewer && <PanelWebglUnavailable />}
       {/* Mounted in 2D too: the editor stays alive off-screen and so does
           a loaded scan (inactive = no inspection, projection or overlay). */}
       {rendererIsReady && (
