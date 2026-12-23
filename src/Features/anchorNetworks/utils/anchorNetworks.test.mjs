@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import {
+  getAnchorNetworkPath,
+  getAnchorNetworkSegments,
+} from "./anchorNetworkGraph.js";
 import computeAnchorNetworkMove, {
+  getAnchorNetworkMoveSetup,
   getAnchorNetworkMovingIndexes,
-  getAnchorNetworkMovingSide,
 } from "./computeAnchorNetworkMove.js";
+import mergeAnchorNetworkDraw, {
+  buildAnchorNetworkDraw,
+} from "./mergeAnchorNetworkDraw.js";
 import getAnchorNetworkConnections, {
   getConnectedAnnotationIds,
   getConnectedPointMoves,
@@ -133,7 +140,10 @@ test("locked point after: the points before follow, the ones after stay", () => 
   // a was 10 further from c along the arm
   near(next[0].x, 20);
   near(next[0].y, -20);
-  assert.equal(getAnchorNetworkMovingSide(points, 1), "BEFORE");
+  assert.deepEqual(
+    [...getAnchorNetworkMovingIndexes(points, 1)].sort(),
+    [0, 1]
+  );
 });
 
 test("locked points on both sides: the dragged point moves alone", () => {
@@ -154,10 +164,16 @@ test("locked points on both sides: the dragged point moves alone", () => {
 
 test("locked point before (or none): the points after follow", () => {
   const points = chain.map((p, i) => (i === 0 ? { ...p, locked: true } : p));
-  assert.equal(getAnchorNetworkMovingSide(points, 2), "AFTER");
-  assert.equal(getAnchorNetworkMovingSide(chain, 2), "AFTER");
+  const sorted = (set) => [...set].sort();
+  assert.deepEqual(sorted(getAnchorNetworkMovingIndexes(points, 2)), [2, 3]);
+  assert.deepEqual(sorted(getAnchorNetworkMovingIndexes(chain, 2)), [2, 3]);
   // the lock of the dragged point itself is not read
-  assert.equal(getAnchorNetworkMovingSide(points, 0), "AFTER");
+  assert.deepEqual(
+    sorted(getAnchorNetworkMovingIndexes(points, 0)),
+    [0, 1, 2, 3]
+  );
+  // last point of a chain without lock: it moves alone
+  assert.deepEqual(sorted(getAnchorNetworkMovingIndexes(chain, 3)), [3]);
 });
 
 test("moves: connected vertices land on their network point", () => {
@@ -181,4 +197,187 @@ test("moves: connected vertices land on their network point", () => {
 test("names", () => {
   assert.equal(getNextAnchorNetworkName([]), "Réseau 1");
   assert.equal(getNextAnchorNetworkName(["Réseau 2", "Façade"]), "Réseau 3");
+});
+
+// --- graph -----------------------------------------------------------------
+
+test("segments: a stored chain has its consecutive pairs", () => {
+  assert.deepEqual(getAnchorNetworkSegments({ points: chain }), [
+    { a: "a", b: "b" },
+    { a: "b", b: "c" },
+    { a: "c", b: "d" },
+  ]);
+});
+
+test("graph move: a locked branch stays, the free branches follow", () => {
+  // T: a — b — c, and b — e ; a locked
+  const points = [
+    { id: "a", x: 0, y: 0, locked: true },
+    { id: "b", x: 10, y: 0 },
+    { id: "c", x: 20, y: 0 },
+    { id: "e", x: 10, y: 10 },
+  ];
+  const segments = [
+    { a: "a", b: "b" },
+    { a: "b", b: "c" },
+    { a: "b", b: "e" },
+  ];
+  const setup = getAnchorNetworkMoveSetup(points, 1, segments);
+  assert.deepEqual([...setup.moving].sort(), [1, 2, 3]);
+  assert.equal(setup.pivot, 0);
+  // quarter turn of b around a
+  const next = computeAnchorNetworkMove({
+    points,
+    segments,
+    index: 1,
+    target: { x: 0, y: 10 },
+  });
+  assert.equal(next[0], points[0]);
+  near(next[2].x, 0);
+  near(next[2].y, 20);
+  near(next[3].x, -10);
+  near(next[3].y, 10);
+});
+
+test("graph move: a point of a closed loop with a lock moves alone", () => {
+  const draw = buildAnchorNetworkDraw(
+    [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ],
+    { closed: true }
+  );
+  assert.equal(draw.segments.length, 4);
+  const points = draw.points.map((p, i) => ({
+    ...p,
+    id: `p${i}`,
+    locked: i === 0,
+  }));
+  const segments = draw.segments.map((s) => ({ a: `p${s.a}`, b: `p${s.b}` }));
+  assert.deepEqual(
+    [...getAnchorNetworkMovingIndexes(points, 2, segments)],
+    [2]
+  );
+});
+
+test("draw: a circle is two arcs", () => {
+  const draw = buildAnchorNetworkDraw(
+    [
+      { x: 10, y: 0, type: "square" },
+      { x: 0, y: 10, type: "circle" },
+      { x: -10, y: 0, type: "square" },
+      { x: 0, y: -10, type: "circle" },
+    ],
+    { closed: true }
+  );
+  assert.deepEqual(draw.segments, [
+    { a: 0, b: 2, via: 1 },
+    { a: 2, b: 0, via: 3 },
+  ]);
+  const points = draw.points.map((p, i) => ({ ...p, id: i }));
+  assert.equal(
+    getAnchorNetworkPath(points, draw.segments),
+    "M 10 0 A 10 10 0 0 1 -10 0 A 10 10 0 0 1 10 0"
+  );
+});
+
+// --- merge -----------------------------------------------------------------
+
+const makeIds = () => {
+  let n = 0;
+  return () => `n${(n += 1)}`;
+};
+const network = (id, points) => ({
+  id,
+  points,
+  segments: getAnchorNetworkSegments({ points }),
+});
+const drawOf = (...xy) =>
+  buildAnchorNetworkDraw(xy.map(([x, y]) => ({ x, y })));
+const hasSegment = (segments, a, b) =>
+  segments.some((s) => (s.a === a && s.b === b) || (s.a === b && s.b === a));
+
+test("merge: a line meeting no network is a new network", () => {
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain)],
+    draw: drawOf([0, 50], [10, 50]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, []);
+  assert.equal(merged.points.length, 2);
+  assert.deepEqual(merged.segments, [{ a: "n1", b: "n2" }]);
+});
+
+test("merge: a line starting on a network point joins the network", () => {
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain)],
+    draw: drawOf([10, 0], [10, -20]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, ["N1"]);
+  assert.equal(merged.points.length, 5);
+  assert.equal(merged.points[1], chain[1]);
+  assert.equal(merged.segments.length, 4);
+  assert.ok(hasSegment(merged.segments, "b", "n1"));
+});
+
+test("merge: a line ending on a segment cuts it there", () => {
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain)],
+    draw: drawOf([5, 30], [5, 0]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, ["N1"]);
+  assert.ok(!hasSegment(merged.segments, "a", "b"));
+  assert.ok(hasSegment(merged.segments, "a", "n2"));
+  assert.ok(hasSegment(merged.segments, "n2", "b"));
+  assert.ok(hasSegment(merged.segments, "n1", "n2"));
+});
+
+test("merge: crossing lines are cut at the crossing", () => {
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain)],
+    draw: drawOf([5, -5], [5, 5]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, ["N1"]);
+  const cross = merged.points.find((p) => p.isNew && p.y === 0);
+  assert.equal(cross.x, 5);
+  assert.ok(hasSegment(merged.segments, "a", cross.id));
+  assert.ok(hasSegment(merged.segments, cross.id, "b"));
+  // 3 of the chain + 1 cut + 2 halves of the drawn line
+  assert.equal(merged.segments.length, 6);
+});
+
+test("merge: a line meeting two networks makes them one", () => {
+  const other = [
+    { id: "x", x: 0, y: 40 },
+    { id: "y", x: 30, y: 40 },
+  ];
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain), network("N2", other)],
+    draw: drawOf([20, 10], [20, 40]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, ["N1", "N2"]);
+  // d is shared, (20, 40) cuts x — y
+  assert.equal(merged.points.filter((p) => p.isNew).length, 1);
+  assert.ok(hasSegment(merged.segments, "d", "n1"));
+  assert.ok(hasSegment(merged.segments, "x", "n1"));
+  assert.ok(hasSegment(merged.segments, "n1", "y"));
+});
+
+test("merge: a network point lying on the drawn line is shared", () => {
+  const merged = mergeAnchorNetworkDraw({
+    networks: [network("N1", chain)],
+    draw: drawOf([20, 30], [20, -10]),
+    createId: makeIds(),
+  });
+  assert.deepEqual(merged.networkIds, ["N1"]);
+  assert.ok(hasSegment(merged.segments, "n1", "d"));
+  assert.ok(hasSegment(merged.segments, "c", "n2"));
+  // c — d already exists: 3 of the chain + the 2 new ends
+  assert.equal(merged.segments.length, 5);
 });

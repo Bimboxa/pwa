@@ -6,17 +6,18 @@ import {
 import { setAnchorNetworksVisible } from "../anchorNetworksSlice";
 
 import { ANCHOR_NETWORK_STYLE } from "../constants/anchorNetworks";
+import { isAnchorNetworkDraft } from "./anchorNetworkTools";
 
-// Drawing of an anchor network: it rides the click-by-click polyline draw of
-// the 2D editor (same snaps, axis locks, Shift, Backspace, double click /
-// Enter to end) with a draft flagged `isAnchorNetwork`. MainMapEditorV3
-// routes the commit of that draft to useCommitAnchorNetwork2d — no
-// annotation is created.
+// Drawing of an anchor network: it rides the polyline draws of the 2D
+// editor (same snaps, axis locks, Shift, Backspace, double click / Enter to
+// end) with a draft flagged `isAnchorNetwork`. Its tools — click by click,
+// rectangle, segment, circles — are DRAWING_TOOLS_BY_TYPE.ANCHOR_NETWORK,
+// offered by the draft toolbar (see anchorNetworkTools.js); it starts click
+// by click. MainMapEditorV3 routes the commit of that draft to
+// useCommitAnchorNetwork2d — no annotation is created.
 const DRAWING_MODE = "POLYLINE_CLICK";
 
-export function isAnchorNetworkDraft(newAnnotation) {
-  return Boolean(newAnnotation?.isAnchorNetwork);
-}
+export { isAnchorNetworkDraft };
 
 export function buildAnchorNetworkDraft() {
   return {

@@ -9,11 +9,13 @@ import { DRAW_IN_PROGRESS_REASON } from "../../utils/drawToolCommandState";
 
 // « Dessiner un réseau de points d'ancrage » (2D — Features/anchorNetworks):
 // arms the click-by-click draw of an anchor network, exactly like a polyline
-// (same snaps and axis locks; double click / Enter ends it). The network
-// belongs to the scope and to the displayed base map. Moving one of its
-// points later carries the points of the side without locked point
-// (translation + rotation) and the vertices of the displayed annotations
-// lying on the points that move; the side of the locked point stays.
+// (same snaps and axis locks; double click / Enter ends it) — the draft
+// toolbar then offers the other tools (rectangle, segment, circles). The
+// network belongs to the scope and to the displayed base map; a line drawn
+// onto an existing network joins it. Moving one of its points later carries
+// the branches without locked point (translation + rotation) and the
+// vertices of the displayed annotations lying on the points that move; the
+// branches holding a locked point stay.
 // A second click on the armed button disarms it.
 //
 // Not gated by getDrawToolsGate: no template, no listing needed.

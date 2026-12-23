@@ -478,6 +478,50 @@ const DRAWING_TOOLS = [
     behavior: "CLICK",
     drawingMode: "POLYLINE_CLICK",
   },
+  // ANCHOR_NETWORK tools (« Dessiner un réseau de points d'ancrage » — 2D
+  // editor, Features/anchorNetworks): the lines of a network draw like a
+  // POLYLINE (interaction borrowed through `drawingMode`), the draft being
+  // flagged `isAnchorNetwork`.
+  {
+    key: "ANCHOR_NETWORK_CLICK",
+    label: "Polyligne clic",
+    Icon: IconPolylineClick,
+    annotationType: "POLYLINE",
+    behavior: "CLICK",
+    drawingMode: "POLYLINE_CLICK",
+  },
+  {
+    key: "ANCHOR_NETWORK_RECTANGLE",
+    label: "Rectangle",
+    Icon: IconPolylineRectangle,
+    annotationType: "POLYLINE",
+    behavior: "RECTANGLE",
+    drawingMode: "POLYLINE_RECTANGLE",
+  },
+  {
+    key: "ANCHOR_NETWORK_SEGMENT",
+    label: "Segment (2 clics)",
+    Icon: IconPolylineSegment,
+    annotationType: "POLYLINE",
+    behavior: "SEGMENT",
+    drawingMode: "POLYLINE_SEGMENT",
+  },
+  {
+    key: "ANCHOR_NETWORK_CIRCLE_RADIUS",
+    label: "Cercle centre/rayon",
+    Icon: IconPolylineCircleRadius,
+    annotationType: "POLYLINE",
+    behavior: "CIRCLE_RADIUS",
+    drawingMode: "POLYLINE_CIRCLE_RADIUS",
+  },
+  {
+    key: "ANCHOR_NETWORK_CIRCLE",
+    label: "Cercle 3 points",
+    Icon: IconPolylineCircle,
+    annotationType: "POLYLINE",
+    behavior: "CIRCLE",
+    drawingMode: "POLYLINE_CIRCLE",
+  },
   // SPLIT_POLYLINE tool (Couper polyligne — two clicks)
   {
     key: "SPLIT_POLYLINE",
@@ -824,6 +868,13 @@ export const DRAWING_TOOLS_BY_TYPE = {
     "FACE_CUT_VERTICAL",
   ],
   SURFACE_CUT: ["SURFACE_CUT_SEGMENT", "SURFACE_CUT_POLYLINE"],
+  ANCHOR_NETWORK: [
+    "ANCHOR_NETWORK_CLICK",
+    "ANCHOR_NETWORK_RECTANGLE",
+    "ANCHOR_NETWORK_SEGMENT",
+    "ANCHOR_NETWORK_CIRCLE_RADIUS",
+    "ANCHOR_NETWORK_CIRCLE",
+  ],
   SPLIT_SURFACE: ["SPLIT_CLICK"],
   TECHNICAL_RETURN: ["TECHNICAL_RETURN"],
   COMPLETE_ANNOTATION: ["COMPLETE_ANNOTATION"],

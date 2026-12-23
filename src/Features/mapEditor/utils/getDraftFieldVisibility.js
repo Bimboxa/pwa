@@ -5,6 +5,10 @@ import {
   SURFACE_CUT_TOOL_TYPE,
   isSurfaceCutDraft,
 } from "Features/surfaceCut/utils/surfaceCutTools";
+import {
+  ANCHOR_NETWORK_TOOL_TYPE,
+  isAnchorNetworkDraft,
+} from "Features/anchorNetworks/utils/anchorNetworkTools";
 
 // Which draft fields (thickness / offset / height / width) the drawing toolbar
 // exposes for the current draft + active tool. Extracted from ToolbarDrawingDraft
@@ -36,14 +40,21 @@ export default function getDraftFieldVisibility(
   // modes too: recognized via the draft type.
   const isSurfaceCut = isSurfaceCutDraft(newAnnotation);
 
-  const isToolGroup = isCuttingTool || isOpeningBand || isSurfaceCut;
+  // « Dessiner un réseau de points d'ancrage » borrows the POLYLINE_* modes
+  // as well: recognized via the draft's isAnchorNetwork flag.
+  const isAnchorNetwork = isAnchorNetworkDraft(newAnnotation);
+
+  const isToolGroup =
+    isCuttingTool || isOpeningBand || isSurfaceCut || isAnchorNetwork;
   const toolGroupType = isCuttingTool
     ? toolType
     : isOpeningBand
       ? "CUT"
       : isSurfaceCut
         ? SURFACE_CUT_TOOL_TYPE
-        : null;
+        : isAnchorNetwork
+          ? ANCHOR_NETWORK_TOOL_TYPE
+          : null;
 
   // The Rampe tool drives its own geometry from two transient meter fields and
   // hides the generic height / offset / thickness fields.
