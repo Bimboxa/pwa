@@ -133,7 +133,7 @@ construction helpers. An entry is a `map2d` scene plus:
 | Field       | Meaning                                                                                                                                                                                                        |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `doc`       | `{ group, title, description, keyFields, measuredId?, notes?, theory?, pieces? }` — texts of the document, in French like the app.                                                                             |
-| `theory`    | `{ <qty>: { value, formula } }` expected quantities (`length`, `surface`, `surfaceDeveloped`, `surfaceVpp`, `count`, `carvedSurface`), or `{ enabled: false }`.                                                |
+| `theory`    | `{ <qty>: { value, formula } }` expected quantities (`length`, `surface`, `surfaceDeveloped`, `surfaceVpp`, `count`, `subtractedSurface`), or `{ enabled: false }`.                                            |
 | `threed`    | `false`, or `{ camera?, renderMode? }` for the 3D twin of the entry.                                                                                                                                           |
 | `operation` | A command of the app run on the scene before it is drawn and measured (below). `doc.pieces: [{ label, theory }]` then gives the theory of each annotation it leaves, from the largest surface to the smallest. |
 

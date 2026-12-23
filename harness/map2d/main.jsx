@@ -90,9 +90,9 @@ window.__harness = {
   // scene → [{ id, type, annotation, qties, carved }]: the quantities the
   // app computes for each annotation (getAnnotationQties), on the same
   // resolved annotations as the ones drawn. `carved`: for an annotation with
-  // subtraction targets, the surface of its carved 3D mesh
-  // ({ carvedM2, removedM2 }, what useAnnotationsV2 reads the quantities of
-  // a carved surface from).
+  // subtraction targets, the result of its 3D carve ({ carvedM2, removedM2 }:
+  // useAnnotationsV2 takes removedM2 off the surface of a carved sheet or
+  // revolution).
   measure(scene) {
     const { baseMaps, annotations } = sceneToEditorInputs(scene);
     const baseMapsById = Object.fromEntries(baseMaps.map((b) => [b.id, b]));

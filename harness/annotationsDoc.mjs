@@ -35,7 +35,7 @@ const QTY_LABELS = {
   surface: "Surface (m²)",
   surfaceDeveloped: "Surface développée (m²)",
   surfaceVpp: "Surface vide pour plein (m²)",
-  carvedSurface: "Surface du maillage creusé (m²)",
+  subtractedSurface: "Surface après soustraction (m²)",
 };
 
 const escapeHtml = (value) =>
@@ -316,8 +316,14 @@ async function main() {
 
       const measures = (await session.measure(entry)).map((measure) => ({
         ...measure,
+        // same rule as useAnnotationsV2: the surface removed by the 3D
+        // carve comes off the analytic surface
         qties: measure.carved
-          ? { ...measure.qties, carvedSurface: measure.carved.carvedM2 }
+          ? {
+              ...measure.qties,
+              subtractedSurface:
+                measure.qties.surface - measure.carved.removedM2,
+            }
           : measure.qties,
       }));
       let checks;

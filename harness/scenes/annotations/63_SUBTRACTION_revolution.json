@@ -76,19 +76,19 @@
   "doc": {
     "group": "7. Découpes par volumes",
     "title": "Soustraction dans une révolution",
-    "description": "Un voile cylindrique (rayon 1,5 m, hauteur 2 m) traversé de part en part par un volume 0,8 × 0,6 m : deux percements. La surface de l'hôte est celle de son maillage creusé.",
+    "description": "Un voile cylindrique (rayon 1,5 m, hauteur 2 m) traversé de part en part par un volume 0,8 × 0,6 m : deux percements. La surface de l'hôte est sa surface analytique moins l'aire percée.",
     "keyFields": ["type", "shape3D", "subtractionTargets"],
     "theory": {
       "surface": {
         "value": 18.8496,
         "formula": "2 π × 1,5 × 2 (avant soustraction)"
       },
-      "carvedSurface": {
+      "subtractedSurface": {
         "value": 17.8778,
         "formula": "2 π × 1,5 × 2 − 2 × [1,5 × 2 asin(0,4 / 1,5)] × 0,6"
       }
     },
-    "notes": "La surface vérifiée est celle du maillage creusé (computeSubtractedSurfaceM2Async), que l'application substitue à la surface analytique d'une révolution soustraite. L'écart résiduel vient de la discrétisation du cylindre. Les cibles sont normalement lues depuis la table des relations de soustraction ; elles sont fournies ici directement."
+    "notes": "L'application garde la surface analytique de la révolution et en retire l'aire enlevée par le creusement 3D (computeSubtractedSurfaceM2Async). L'écart résiduel vient de la discrétisation du cylindre au droit des percements. Les cibles sont normalement lues depuis la table des relations de soustraction ; elles sont fournies ici directement."
   },
   "threed": {
     "camera": {
