@@ -33,10 +33,8 @@
       "type": "POLYLINE",
       "id": "m",
       "pointsM": [
-        [0, 1],
         [1.5, 1],
-        [1.5, -0.5],
-        [1, -1]
+        [0.5, -1]
       ],
       "strokeColor": "#00897B",
       "strokeWidth": 3,
@@ -46,24 +44,29 @@
       "revolutionAxisPointsM": [
         [0, -2.5],
         [0, 2.5]
-      ]
+      ],
+      "revolutionPhi": {
+        "phiStart": 0,
+        "phiLength": 1.570796
+      }
     }
   ],
   "doc": {
-    "group": "3. Surfaces",
-    "title": "Surface de révolution (réservoir)",
-    "description": "Profil en trois segments : radier (disque), voile (cylindre) et ceinture inclinée.",
-    "keyFields": ["type", "shape3D", "revolutionAxisPoints"],
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Révolution partielle (quart de tour)",
+    "description": "L'axe de révolution peut limiter la révolution à un secteur (ici 90°). La 3D ne construit que ce secteur.",
+    "keyFields": ["type", "shape3D", "revolutionPhi"],
     "theory": {
       "length": {
-        "value": 3.7071,
-        "formula": "1,5 + 1,5 + √0,5"
+        "value": 2.2361,
+        "formula": "√(1² + 2²) (génératrice)"
       },
       "surface": {
-        "value": 26.7594,
-        "formula": "π 1,5² + 2 π × 1,5 × 1,5 + π × 2,5 × √0,5"
+        "value": 3.5124,
+        "formula": "π × (1,5 + 0,5) × √5 × 90 / 360"
       }
-    }
+    },
+    "notes": "Constat : la surface calculée par l'application reste celle du tour complet, quel que soit le secteur construit en 3D. À confirmer : la quantité doit-elle suivre le secteur ?"
   },
   "threed": {
     "camera": {

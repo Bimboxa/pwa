@@ -9,8 +9,16 @@
 //
 // A catalogue entry is a map2d scene (see harness/README.md) plus:
 //   doc: { group, title, description, keyFields, measuredId?, notes?,
-//          theory?: { <qty>: { value, formula } } | { enabled: false } }
+//          theory?: { <qty>: { value, formula } } | { enabled: false },
+//          pieces?: [{ label, theory }] }
 //   threed: false | { camera?, renderMode? }
+//   operation?: a command of the app run on the scene before it is drawn
+//     and measured (see harness/scene3d/runOperation.js). `doc.pieces` then
+//     gives the theory of each annotation the command leaves, the cutter
+//     aside, from the largest surface to the smallest.
+//
+// The theory values are written by hand in the entries: they must stay
+// independent of the app code they check.
 
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -27,6 +35,7 @@ const QTY_LABELS = {
   surface: "Surface (m²)",
   surfaceDeveloped: "Surface développée (m²)",
   surfaceVpp: "Surface vide pour plein (m²)",
+  carvedSurface: "Surface du maillage creusé (m²)",
 };
 
 const escapeHtml = (value) =>
@@ -58,6 +67,7 @@ function toScene3d(entry) {
     renderMode: entry.threed.renderMode ?? "STANDARD",
     baseMaps: entry.baseMaps,
     annotations: entry.annotations,
+    resolvedAnnotations: entry.resolvedAnnotations,
     grid: entry.grid,
     camera: entry.threed.camera ?? {
       position: [
@@ -72,7 +82,9 @@ function toScene3d(entry) {
 
 // Value of a key field: what the entry declares (metres for the geometry),
 // else what the app resolved (defaults of the drawing shape).
-function getFieldValue(key, spec, resolved) {
+function getFieldValue(key, spec, resolved, entry) {
+  if (key === "@operation") return JSON.stringify(entry.operation);
+  if (key === "@result") return JSON.stringify(entry.operationResult);
   const listMatch = key.match(/^(\w+)\[\]\.(\w+)$/);
   if (listMatch) {
     const [, listKey, itemKey] = listMatch;
@@ -124,9 +136,7 @@ const VERDICTS = {
   null: ["na", "sans quantité"],
 };
 
-function renderEntryHtml(result) {
-  const { entry, name, images, fields, qties, comparison } = result;
-  const [verdictClass, verdictLabel] = VERDICTS[comparison.ok];
+function renderCheckHtml({ label, qties, comparison }) {
   const qtyRows = comparison.rows
     .map(
       (row) => `<tr>
@@ -143,15 +153,41 @@ function renderEntryHtml(result) {
       </tr>`
     )
     .join("");
-  let qtiesHtml = `<table class="qties"><thead><tr><th>Quantité</th><th>Appli</th>
+  const title = label ? `<h4>${escapeHtml(label)}</h4>` : "";
+  if (comparison.expectsNoQties) {
+    return `${title}<p>Aucune quantité attendue (objet de dessin). Appli :
+      ${qties?.enabled ? "quantités activées ✗" : "aucune quantité ✓"}</p>`;
+  }
+  if (!comparison.rows.length) {
+    return `${title}<p>Pas de longueur ni de surface pour ce type. Appli :
+      <code>${escapeHtml(JSON.stringify(qties))}</code></p>`;
+  }
+  return `${title}<table class="qties"><thead><tr><th>Quantité</th><th>Appli</th>
     <th>Théorie</th><th>Formule</th><th>Écart</th><th></th></tr></thead>
     <tbody>${qtyRows}</tbody></table>`;
-  if (comparison.expectsNoQties) {
-    qtiesHtml = `<p>Aucune quantité attendue (objet de dessin). Appli :
-      ${qties?.enabled ? "quantités activées ✗" : "aucune quantité ✓"}</p>`;
-  } else if (!comparison.rows.length) {
-    qtiesHtml = `<p>Pas de longueur ni de surface pour ce type. Appli :
-      <code>${escapeHtml(JSON.stringify(qties))}</code></p>`;
+}
+
+function renderEntryHtml(result) {
+  const { entry, name, images, fields, checks, comparison } = result;
+  const [verdictClass, verdictLabel] = VERDICTS[comparison.ok];
+  const isOperation = Boolean(entry.operation);
+  const figures = [
+    images.before3d && [images.before3d, "Avant l'opération (3D)"],
+    [images.map2d, isOperation ? "Après (2D)" : "Éditeur 2D"],
+    images.scene3d && [
+      images.scene3d,
+      isOperation ? "Après (3D)" : "Éditeur 3D",
+    ],
+  ]
+    .filter(Boolean)
+    .map(
+      ([src, caption]) =>
+        `<figure><img src="${src}" /><figcaption>${caption}</figcaption></figure>`
+    );
+  if (!images.scene3d) {
+    figures.push(
+      `<figure class="none"><div>Pas de représentation 3D dans ce document</div></figure>`
+    );
   }
   return `<section class="entry">
     <div class="group">${escapeHtml(entry.doc.group)}</div>
@@ -159,23 +195,16 @@ function renderEntryHtml(result) {
       <span class="badge ${verdictClass}">${verdictLabel}</span></h2>
     <div class="name">${escapeHtml(name)}</div>
     <p>${escapeHtml(entry.doc.description)}</p>
-    <div class="images">
-      <figure><img src="${images.map2d}" /><figcaption>Éditeur 2D</figcaption></figure>
-      ${
-        images.scene3d
-          ? `<figure><img src="${images.scene3d}" /><figcaption>Éditeur 3D</figcaption></figure>`
-          : `<figure class="none"><div>Pas de représentation 3D dans ce document</div></figure>`
-      }
-    </div>
+    <div class="images">${figures.join("")}</div>
     <h3>Champs clés</h3>
     <table class="fields"><tbody>${fields
       .map(
         ([key, value]) =>
-          `<tr><td><code>${escapeHtml(key)}</code></td><td>${escapeHtml(value)}</td></tr>`
+          `<tr><td><code>${escapeHtml(key.replace(/^@/, ""))}</code></td><td>${escapeHtml(value)}</td></tr>`
       )
       .join("")}</tbody></table>
     <h3>Quantités — appli vs théorie</h3>
-    ${qtiesHtml}
+    ${checks.map(renderCheckHtml).join("")}
     ${entry.doc.notes ? `<p class="notes">${escapeHtml(entry.doc.notes)}</p>` : ""}
   </section>`;
 }
@@ -198,6 +227,7 @@ function renderHtml(results) {
   h1 { font-size: 22pt; margin: 0 0 4mm; }
   h2 { font-size: 15pt; margin: 0 0 1mm; }
   h3 { font-size: 10.5pt; margin: 5mm 0 1.5mm; text-transform: uppercase; letter-spacing: .04em; color: #5b6473; }
+  h4 { font-size: 10pt; margin: 3mm 0 1mm; }
   section { break-after: page; }
   section:last-child { break-after: auto; }
   .group { color: #5b6473; font-size: 9pt; }
@@ -257,39 +287,91 @@ async function main() {
       const entry = JSON.parse(
         await readFile(path.join(catalogueDir, file), "utf8")
       );
-      const images = { map2d: `images/${name}_2d.png` };
-      await writeFile(
-        path.join(outDir, images.map2d),
-        await session.render(entry)
-      );
-      if (entry.threed) {
-        images.scene3d = `images/${name}_3d.png`;
+      const images = {};
+      const writeImage = async (key, suffix, scene) => {
+        images[key] = `images/${name}_${suffix}.png`;
         await writeFile(
-          path.join(outDir, images.scene3d),
-          await session.render(toScene3d(entry))
+          path.join(outDir, images[key]),
+          await session.render(scene)
+        );
+      };
+
+      // an operation is run by the app on the 3D scene: what is drawn and
+      // measured below is what it leaves
+      if (entry.operation) {
+        await writeImage("before3d", "before", toScene3d(entry));
+        const { result, annotations } = await session.operate({
+          ...toScene3d(entry),
+          operation: entry.operation,
+        });
+        entry.operationResult = result;
+        // the cutter is shown in the "before" image only: it would hide the
+        // cut it made
+        entry.resolvedAnnotations = annotations.filter(
+          ({ id }) => id !== entry.operation.cutterId
         );
       }
+      await writeImage("map2d", "2d", entry);
+      if (entry.threed) await writeImage("scene3d", "3d", toScene3d(entry));
 
-      const measures = await session.measure(entry);
-      const measuredIndex = entry.doc.measuredId
-        ? measures.findIndex((m) => m.id === entry.doc.measuredId)
-        : 0;
-      const { annotation: resolved, qties } = measures[measuredIndex];
-      const spec = entry.annotations[measuredIndex];
-      const comparison = compareQties(entry.doc.theory, qties);
+      const measures = (await session.measure(entry)).map((measure) => ({
+        ...measure,
+        qties: measure.carved
+          ? { ...measure.qties, carvedSurface: measure.carved.carvedM2 }
+          : measure.qties,
+      }));
+      let checks;
+      let measured;
+      if (entry.doc.pieces) {
+        const pieces = measures.sort(
+          (a, b) => (b.qties?.surface ?? 0) - (a.qties?.surface ?? 0)
+        );
+        [measured] = pieces;
+        checks = entry.doc.pieces.map(({ label, theory }, index) => ({
+          label,
+          qties: pieces[index]?.qties ?? null,
+          comparison: compareQties(theory, pieces[index]?.qties),
+        }));
+        if (pieces.length !== entry.doc.pieces.length) {
+          checks.push({
+            label: `${pieces.length} annotation(s) après l'opération, ${entry.doc.pieces.length} attendue(s)`,
+            qties: null,
+            comparison: { rows: [], ok: false },
+          });
+        }
+      } else {
+        measured = entry.doc.measuredId
+          ? measures.find((m) => m.id === entry.doc.measuredId)
+          : measures[0];
+        checks = [
+          {
+            qties: measured.qties,
+            comparison: compareQties(entry.doc.theory, measured.qties),
+          },
+        ];
+      }
+      const oks = checks.map((check) => check.comparison.ok);
+      const comparison = {
+        ok: oks.includes(false) ? false : oks.includes(true) ? true : null,
+      };
+      const spec =
+        entry.annotations.find(({ id }) => id && id === measured.id) ??
+        entry.annotations[0];
       results.push({
         name,
         entry,
         images,
-        qties,
+        checks,
         comparison,
         fields: entry.doc.keyFields.map((key) => [
           key,
-          getFieldValue(key, spec, resolved),
+          getFieldValue(key, spec, measured.annotation, entry),
         ]),
       });
       console.log(
-        `${name}: ${VERDICTS[comparison.ok][1]} ${JSON.stringify(qties)}`
+        `${name}: ${VERDICTS[comparison.ok][1]} ${checks
+          .map((check) => JSON.stringify(check.qties))
+          .join(" ")}`
       );
     }
 
@@ -298,10 +380,10 @@ async function main() {
     await writeFile(
       path.join(outDir, "report.json"),
       JSON.stringify(
-        results.map(({ name, qties, comparison }) => ({
+        results.map(({ name, checks, comparison }) => ({
           name,
-          qties,
-          ...comparison,
+          ok: comparison.ok,
+          checks,
         })),
         null,
         2

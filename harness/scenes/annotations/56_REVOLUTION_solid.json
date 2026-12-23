@@ -39,7 +39,8 @@
       "strokeColor": "#00897B",
       "strokeWidth": 3,
       "shape3D": {
-        "key": "REVOLUTION"
+        "key": "REVOLUTION",
+        "solid": true
       },
       "revolutionAxisPointsM": [
         [0, -2.5],
@@ -48,9 +49,9 @@
     }
   ],
   "doc": {
-    "group": "3. Surfaces",
-    "title": "Surface de révolution (tronc de cône)",
-    "description": "Sur un fond de plan vertical (élévation), une ligne en forme 3D « REVOLUTION » tourne autour d'un axe de révolution : rayon 1,5 m en pied, 0,5 m en tête, hauteur 2 m.",
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Révolution — solide",
+    "description": "Option « Solide » (shape3D.solid) : le profil est refermé vers l'axe, la révolution devient un volume plein utilisable dans les soustractions. La quantité reste la surface latérale.",
     "keyFields": ["type", "shape3D", "revolutionAxisPoints"],
     "theory": {
       "length": {
@@ -59,10 +60,9 @@
       },
       "surface": {
         "value": 14.0496,
-        "formula": "π × (1,5 + 0,5) × √5 (Pappus)"
+        "formula": "π × (1,5 + 0,5) × √5 (surface latérale)"
       }
-    },
-    "notes": "L'axe est normalement résolu par l'application depuis l'annotation « axe de révolution » référencée (shape3D.axisAnnotationId) ; il est fourni ici directement."
+    }
   },
   "threed": {
     "camera": {

@@ -1,0 +1,97 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ],
+      "height": 2.5,
+      "fillColor": "#90A4AE"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "c",
+      "pointsM": [
+        [-1, -2],
+        [-1, 2]
+      ],
+      "height": 4,
+      "offsetZ": -0.5,
+      "strokeColor": "#E53935",
+      "strokeWidth": 2
+    }
+  ],
+  "doc": {
+    "group": "7. Découpes par volumes",
+    "title": "Couper — par un plan",
+    "description": "Commande « Couper » : une paroi fine (plane) qui traverse un volume 4 × 2 × 2,5 m le coupe en deux annotations, de part et d'autre du plan.",
+    "keyFields": ["type", "isMesh3d", "@operation", "@result"],
+    "notes": "L'opération est exécutée par le service de l'application sur une base locale ; chaque pièce devient une annotation maillage (isMesh3d). Ses quantités sont lues sur le maillage : surface = somme des faces, longueur = somme des arêtes.",
+    "pieces": [
+      {
+        "label": "Pièce 1 — 3 × 2 × 2,5 m",
+        "theory": {
+          "surface": {
+            "value": 37.0,
+            "formula": "2 × (3 × 2 + 3 × 2,5 + 2 × 2,5)"
+          },
+          "length": {
+            "value": 30.0,
+            "formula": "4 × (3 + 2 + 2,5) (arêtes)"
+          }
+        }
+      },
+      {
+        "label": "Pièce 2 — 1 × 2 × 2,5 m",
+        "theory": {
+          "surface": {
+            "value": 19.0,
+            "formula": "2 × (1 × 2 + 1 × 2,5 + 2 × 2,5)"
+          },
+          "length": {
+            "value": 22.0,
+            "formula": "4 × (1 + 2 + 2,5) (arêtes)"
+          }
+        }
+      }
+    ]
+  },
+  "threed": {
+    "camera": {
+      "position": [3.4, 4.6, 5.6],
+      "target": [0, 1.1, 0]
+    }
+  },
+  "operation": {
+    "type": "CUT_BY_ANNOTATION",
+    "cutterId": "c"
+  }
+}

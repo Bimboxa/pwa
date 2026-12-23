@@ -114,6 +114,15 @@ export async function openSession() {
       );
     },
 
+    // scene3d scene with an `operation` → { result, annotations }: a command
+    // of the app run on the scene (see harness/scene3d/runOperation.js)
+    operate(scene) {
+      const size = { ...DEFAULT_SIZE, ...scene.size };
+      return withPage("scene3d", size, (page) =>
+        page.evaluate((s) => window.__harness.operate(s), scene)
+      );
+    },
+
     // HTML file → PDF file (A4)
     async printPdf(htmlPath, pdfPath) {
       const page = await browser.newPage();

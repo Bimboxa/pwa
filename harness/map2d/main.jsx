@@ -15,6 +15,8 @@ import store from "App/store";
 import getAppConfigDefault from "Features/appConfig/services/getAppConfigDefault";
 import resolveAppConfig from "Features/appConfig/utils/resolveAppConfig";
 import getAnnotationQties from "Features/annotations/utils/getAnnotationQties";
+import computeSubtractedSurfaceM2Async from "Features/threedEditor/js/utilsAnnotationsManager/computeSubtractedSurfaceM2Async";
+import getBaseMapForRender from "Features/threedEditor/js/utilsAnnotationsManager/getBaseMapForRender";
 
 import Map2d from "./Map2d";
 import sceneToEditorInputs from "../shared/sceneToEditorInputs";
@@ -85,21 +87,39 @@ window.__harness = {
     return { selector: "#scene" };
   },
 
-  // scene → [{ id, type, annotation, qties }]: the quantities the app
-  // computes for each annotation, on the same resolved annotations as the
-  // ones drawn
+  // scene → [{ id, type, annotation, qties, carved }]: the quantities the
+  // app computes for each annotation (getAnnotationQties), on the same
+  // resolved annotations as the ones drawn. `carved`: for an annotation with
+  // subtraction targets, the surface of its carved 3D mesh
+  // ({ carvedM2, removedM2 }, what useAnnotationsV2 reads the quantities of
+  // a carved surface from).
   measure(scene) {
     const { baseMaps, annotations } = sceneToEditorInputs(scene);
     const baseMapsById = Object.fromEntries(baseMaps.map((b) => [b.id, b]));
-    return annotations.map((annotation) => {
-      const baseMap = baseMapsById[annotation.baseMapId];
-      const qties = getAnnotationQties({
-        annotation,
-        meterByPx: baseMap.meterByPx,
-        imageSize: baseMap.getImageSize(),
-      });
-      return { id: annotation.id, type: annotation.type, annotation, qties };
-    });
+    return Promise.all(
+      annotations.map(async (annotation) => {
+        const baseMap = baseMapsById[annotation.baseMapId];
+        const qties = getAnnotationQties({
+          annotation,
+          meterByPx: baseMap.meterByPx,
+          imageSize: baseMap.getImageSize(),
+        });
+        const carved = annotation.subtractionTargets?.length
+          ? await computeSubtractedSurfaceM2Async(
+              annotation,
+              getBaseMapForRender(baseMap),
+              annotation.subtractionTargets
+            )
+          : null;
+        return {
+          id: annotation.id,
+          type: annotation.type,
+          annotation,
+          qties,
+          carved,
+        };
+      })
+    );
   },
 };
 

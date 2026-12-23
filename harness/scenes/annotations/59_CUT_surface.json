@@ -1,0 +1,98 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ],
+      "height": 2.5,
+      "fillColor": "#90A4AE"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "c",
+      "pointsM": [
+        [-1, -2],
+        [-1, 0],
+        [0.5, 2]
+      ],
+      "height": 4,
+      "offsetZ": -0.5,
+      "strokeColor": "#E53935",
+      "strokeWidth": 2
+    }
+  ],
+  "doc": {
+    "group": "7. Découpes par volumes",
+    "title": "Couper — par une surface pliée",
+    "description": "La lame peut être une surface ouverte non plane (ici une paroi fine à deux pans) : le volume est coupé le long de la surface.",
+    "keyFields": ["type", "isMesh3d", "@operation", "@result"],
+    "notes": "L'opération est exécutée par le service de l'application sur une base locale ; chaque pièce devient une annotation maillage (isMesh3d). Ses quantités sont lues sur le maillage : surface = somme des faces, longueur = somme des arêtes.",
+    "pieces": [
+      {
+        "label": "Pièce 1 — côté droit",
+        "theory": {
+          "surface": {
+            "value": 35.0,
+            "formula": "2 × aire + périmètre × 2,5 (aire 5,625 m², périmètre 9,500 m)"
+          },
+          "length": {
+            "value": 31.5,
+            "formula": "2 × périmètre + 5 × 2,5 (arêtes)"
+          }
+        }
+      },
+      {
+        "label": "Pièce 2 — côté gauche",
+        "theory": {
+          "surface": {
+            "value": 22.25,
+            "formula": "2 × aire + périmètre × 2,5 (aire 2,375 m², périmètre 7,000 m)"
+          },
+          "length": {
+            "value": 26.5,
+            "formula": "2 × périmètre + 5 × 2,5 (arêtes)"
+          }
+        }
+      }
+    ]
+  },
+  "threed": {
+    "camera": {
+      "position": [3.4, 4.6, 5.6],
+      "target": [0, 1.1, 0]
+    }
+  },
+  "operation": {
+    "type": "CUT_BY_ANNOTATION",
+    "cutterId": "c"
+  }
+}

@@ -130,11 +130,30 @@ handles: points, lines (walls, openings, circulation), surfaces (polygons,
 rectangles, discs, strips, layouts, revolutions), dimensions and texts,
 construction helpers. An entry is a `map2d` scene plus:
 
-| Field    | Meaning                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doc`    | `{ group, title, description, keyFields, measuredId?, notes?, theory? }` — texts of the document, in French like the app.                      |
-| `theory` | `{ <qty>: { value, formula } }` expected quantities (`length`, `surface`, `surfaceDeveloped`, `surfaceVpp`, `count`), or `{ enabled: false }`. |
-| `threed` | `false`, or `{ camera?, renderMode? }` for the 3D twin of the entry.                                                                           |
+| Field       | Meaning                                                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doc`       | `{ group, title, description, keyFields, measuredId?, notes?, theory?, pieces? }` — texts of the document, in French like the app.                                                                             |
+| `theory`    | `{ <qty>: { value, formula } }` expected quantities (`length`, `surface`, `surfaceDeveloped`, `surfaceVpp`, `count`, `carvedSurface`), or `{ enabled: false }`.                                                |
+| `threed`    | `false`, or `{ camera?, renderMode? }` for the 3D twin of the entry.                                                                                                                                           |
+| `operation` | A command of the app run on the scene before it is drawn and measured (below). `doc.pieces: [{ label, theory }]` then gives the theory of each annotation it leaves, from the largest surface to the smallest. |
+
+### Operations
+
+The cut commands of the app are services working on the database: the
+harness stores the scene in the page's own IndexedDB the way the app does
+(`db.points` normalized, annotations holding references), runs the real
+service on the loaded 3D editor, and reads the rows back
+(`scene3d/runOperation.js`).
+
+| `operation`                                                                                | Command                                                                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `{ type: "CUT_BY_ANNOTATION", cutterId }`                                                  | « Couper »: the cutter (a plane, an open surface or a volume) cuts its hosts |
+| `{ type: "RECT_OPENING", position, normal, viewDirection, width, height, depth, anchor? }` | « Ouverture rectangulaire » (world coordinates, metres, +Y up)               |
+
+What the app derives from relations at read time is given directly on the
+annotation instead: `subtractionTargets` (live subtraction), `openings`
+(openings glued on a wall), `revolutionAxisPointsM` / `revolutionPhi` (axis
+of a revolution), `profileLinesM` (section swept along a line).
 
 Build the document — 2D image, 3D image, key fields, and the quantities the
 app computes (`getAnnotationQties`) next to the expected ones:
@@ -153,8 +172,9 @@ real site photo.
 
 Not covered: OBJECT_3D (needs a 3D model file), BLOCK_INSTANCE (reads its
 block from the database), and what the app derives from other rows at read
-time (openings glued on walls, subtractions, profiles, stairs, iso height
-lines, mesh 3D).
+time and that the harness does not rebuild: the quantity deductions of
+glued openings and of planar subtractions, shells, stairs, iso height lines,
+surface cuts (H / V), intersections.
 
 ## Limits
 

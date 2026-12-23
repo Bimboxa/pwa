@@ -1,0 +1,70 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "pointsM": [
+        [-2, 0],
+        [2, 0],
+        [2, 2]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "profileLinesM": [
+        {
+          "pointsM": [
+            [0, 0, 0],
+            [0, 0.5, 0],
+            [0, 0.5, 0.3]
+          ]
+        }
+      ]
+    }
+  ],
+  "doc": {
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Profil extrudé — ligne avec angle",
+    "description": "Même profil sur une ligne à angle droit, dessiné côté intérieur de l'angle : les bandes sont raccordées en onglet et raccourcies d'autant.",
+    "keyFields": ["type", "profileLines[].points", "closeLine"],
+    "theory": {
+      "length": {
+        "value": 6,
+        "formula": "4 + 2"
+      },
+      "surface": {
+        "value": 4.25,
+        "formula": "0,5 × (6 − 2 × 0,25) + 0,3 × (6 − 2 × 0,5)"
+      }
+    },
+    "notes": "Théorie : une bande à la distance d du guide, côté intérieur d'un angle droit, mesure L − 2 d. La partie à plat est prise à sa distance moyenne (0,25 m), le relevé à 0,5 m."
+  },
+  "threed": {
+    "camera": {
+      "position": [2.6, 3.2, 4.2],
+      "target": [0, 0.2, 0.3]
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYLINE",
+      "id": "m",
+      "closeLine": true,
+      "pointsM": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ],
+      "strokeColor": "#00897B",
+      "strokeWidth": 3,
+      "profileLinesM": [
+        {
+          "pointsM": [
+            [0, -1, 0],
+            [0, -1, 0.6],
+            [0, -0.7, 0.6]
+          ]
+        }
+      ]
+    }
+  ],
+  "doc": {
+    "group": "6. Profils extrudés et révolutions",
+    "title": "Profil extrudé — ligne fermée (acrotère)",
+    "description": "Sur une ligne fermée (rectangle 4 × 2 m), un relevé de 0,6 m à l'aplomb de la ligne puis une couvertine de 0,3 m vers l'intérieur.",
+    "keyFields": ["type", "profileLines[].points", "closeLine"],
+    "theory": {
+      "length": {
+        "value": 12,
+        "formula": "périmètre 2 × (4 + 2)"
+      },
+      "surface": {
+        "value": 10.44,
+        "formula": "0,6 × 12 + 0,3 × (12 − 8 × 0,15)"
+      }
+    },
+    "notes": "Théorie : un contour décalé de d vers l'intérieur d'un rectangle a pour périmètre P − 8 d ; la couvertine est prise à sa distance moyenne (0,15 m)."
+  },
+  "threed": {
+    "camera": {
+      "position": [2.8, 3.6, 4.6],
+      "target": [0, 0.3, 0]
+    }
+  }
+}

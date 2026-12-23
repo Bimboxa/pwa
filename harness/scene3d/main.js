@@ -4,6 +4,8 @@ import ThreedEditor from "Features/threedEditor/js/ThreedEditor";
 
 import sceneToEditorInputs from "../shared/sceneToEditorInputs";
 
+import runOperation from "./runOperation";
+
 // Standalone page that renders a declarative scene with the REAL 3D editor
 // classes (ThreedEditor / SceneManager and its managers), without the app:
 // no React, no redux store, no database, no sign-in.
@@ -36,15 +38,21 @@ DefaultLoadingManager.itemEnd = (url) => {
   itemEnd(url);
 };
 
-async function waitForLoads() {
+// Loaded = no pending asset and no annotation still awaiting its CSG carve
+// (subtractions and glued openings are carved after the first build).
+async function waitForLoads(annotationIds = []) {
   const deadline = performance.now() + LOADS_TIMEOUT_MS;
+  const manager = editor.sceneManager.annotationsManager;
   let quietFrames = 0;
   while (quietFrames < SETTLE_FRAMES) {
     if (performance.now() > deadline) {
       throw new Error("[harness] timed out waiting for the scene assets");
     }
     await nextFrame();
-    quietFrames = pendingLoads === 0 ? quietFrames + 1 : 0;
+    const isQuiet =
+      pendingLoads === 0 &&
+      !annotationIds.some((id) => manager.isCarvePending(id));
+    quietFrames = isQuiet ? quietFrames + 1 : 0;
   }
 }
 
@@ -122,7 +130,7 @@ async function loadScene(scene) {
     editor.fitToAnnotations();
   }
 
-  await waitForLoads();
+  await waitForLoads(annotations.map(({ id }) => id));
   sceneManager.controlsManager.syncCameraNow();
   editor.renderScene();
   return size;
@@ -163,6 +171,14 @@ window.__harness = {
       background: scene.background ?? DEFAULT_BACKGROUND,
     });
     return { dataUrl };
+  },
+
+  // scene with an `operation` → { result, annotations }: runs a command of
+  // the app on the loaded scene and returns the resolved annotations it
+  // leaves, see harness/scene3d/runOperation.js
+  async operate(scene) {
+    await loadScene(scene);
+    return runOperation({ scene, editor });
   },
 };
 

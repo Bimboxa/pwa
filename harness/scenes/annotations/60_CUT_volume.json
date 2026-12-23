@@ -1,0 +1,99 @@
+{
+  "kind": "map2d",
+  "size": {
+    "width": 900,
+    "height": 600,
+    "pixelRatio": 2
+  },
+  "baseMaps": [
+    {
+      "id": "plan",
+      "widthM": 21,
+      "heightM": 14.85,
+      "meterByPx": 0.01
+    }
+  ],
+  "view": {
+    "centerM": [0, 0],
+    "widthM": 6.3
+  },
+  "grid": {
+    "enabled": true,
+    "stepM": 1
+  },
+  "annotations": [
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "m",
+      "pointsM": [
+        [-2, -1],
+        [2, -1],
+        [2, 1],
+        [-2, 1]
+      ],
+      "height": 2.5,
+      "fillColor": "#90A4AE"
+    },
+    {
+      "baseMapId": "plan",
+      "type": "POLYGON",
+      "id": "c",
+      "pointsM": [
+        [0, -0.5],
+        [3, -0.5],
+        [3, 0.5],
+        [0, 0.5]
+      ],
+      "height": 1,
+      "offsetZ": 1,
+      "fillColor": "#E53935",
+      "fillOpacity": 0.5
+    }
+  ],
+  "doc": {
+    "group": "7. Découpes par volumes",
+    "title": "Couper — par un volume",
+    "description": "Avec un volume fermé comme outil (ici 3 × 1 × 1 m qui dépasse du volume hôte), chaque hôte donne deux annotations : la partie dans le volume et la partie hors du volume.",
+    "keyFields": ["type", "isMesh3d", "@operation", "@result"],
+    "notes": "L'opération est exécutée par le service de l'application sur une base locale ; chaque pièce devient une annotation maillage (isMesh3d). Ses quantités sont lues sur le maillage : surface = somme des faces, longueur = somme des arêtes.",
+    "pieces": [
+      {
+        "label": "Pièce 1 — hors du volume (hôte creusé)",
+        "theory": {
+          "surface": {
+            "value": 54,
+            "formula": "46 − 1 (face percée) + 4 × 2 × 1 + 1 (cavité)"
+          },
+          "length": {
+            "value": 50,
+            "formula": "34 + 4 (percement) + 4 × 2 + 4 (cavité)"
+          }
+        }
+      },
+      {
+        "label": "Pièce 2 — dans le volume (2 × 1 × 1 m)",
+        "theory": {
+          "surface": {
+            "value": 10,
+            "formula": "2 × (2 × 1 + 2 × 1 + 1 × 1)"
+          },
+          "length": {
+            "value": 16,
+            "formula": "4 × (2 + 1 + 1) (arêtes)"
+          }
+        }
+      }
+    ]
+  },
+  "threed": {
+    "camera": {
+      "position": [3.4, 4.6, 5.6],
+      "target": [0, 1.1, 0]
+    }
+  },
+  "operation": {
+    "type": "CUT_BY_ANNOTATION",
+    "cutterId": "c"
+  }
+}

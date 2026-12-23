@@ -51,11 +51,30 @@ function toBaseMap(spec) {
 //   revolutionAxisPointsM: [[x, y], [x, y]] → revolutionAxisPoints, the axis
 //     line a REVOLUTION shape turns around (resolved by the app from the
 //     axis annotation)
+//   profileLinesM: [{ pointsM: [[x, y, height], …] }] → profileLines, the
+//     section a POLYLINE sweeps along itself (height in metres)
+//   mesh3dM: { vertices: [[x, y, z], …], faces: [{ loop, holes }] }
+//     → mesh3d + isMesh3d (z in metres above offsetZ)
+//   subtractionTargets / openings: [annotation spec, …] → the resolved
+//     annotations carved out of this one in 3D (the app reads them from the
+//     subtraction and opening relations)
 // Every other field is passed through as is: it is the app's own annotation
 // model (type, height, strokeColor, fillColor, shape3D…), on top of the
 // defaults of its drawing shape (DRAWING_SHAPE_CONFIG, what a new template
 // of the app starts from).
 const POINT_FIELDS = ["targetPoint", "labelPoint", "elbowPoint", "textPoint"];
+
+// What useAnnotationsV2 adds to a resolved annotation from its base map
+// (name, image size, sizes given in page points).
+export function getBaseMapAnnotationProps(baseMap) {
+  const { width, height } = baseMap.getImageSize();
+  return {
+    baseMapName: baseMap.name,
+    imageSize: { width, height },
+    imageLongSidePx: Math.max(width, height),
+    pagePxPerPt: getPrintZonePxPerPt(baseMap.getPrintZone()),
+  };
+}
 
 function toAnnotation(spec, index, baseMapsById) {
   const baseMap = baseMapsById[spec.baseMapId];
@@ -91,11 +110,7 @@ function toAnnotation(spec, index, baseMapsById) {
     drawingShape,
     ...fields,
     id,
-    // what useAnnotationsV2 adds for the sizes given in page points
-    baseMapName: baseMap.name,
-    imageSize: { width, height },
-    imageLongSidePx: Math.max(width, height),
-    pagePxPerPt: getPrintZonePxPerPt(baseMap.getPrintZone()),
+    ...getBaseMapAnnotationProps(baseMap),
   };
   if (pointsM) annotation.points = toRing(pointsM, `${id}-p`);
   if (cutsM) {
@@ -119,6 +134,43 @@ function toAnnotation(spec, index, baseMapsById) {
     );
     delete annotation.revolutionAxisPointsM;
   }
+  if (fields.profileLinesM) {
+    annotation.profileLines = fields.profileLinesM.map((line, i) => ({
+      id: line.id ?? `${id}-profile${i}`,
+      ...line,
+      pointsM: undefined,
+      points: line.pointsM.map(([x, y, pointHeight], j) => ({
+        id: `${id}-profile${i}-p${j}`,
+        ...toPx(x, y),
+        height: pointHeight ?? 0,
+      })),
+    }));
+    delete annotation.profileLinesM;
+  }
+  if (fields.mesh3dM) {
+    annotation.isMesh3d = true;
+    annotation.mesh3d = {
+      vertices: fields.mesh3dM.vertices.map(([x, y, z]) => {
+        const px = toPx(x, y);
+        return [px.x / width, px.y / height, z ?? 0];
+      }),
+      faces: fields.mesh3dM.faces.map((face) => ({
+        loop: face.loop,
+        holes: face.holes ?? [],
+      })),
+    };
+    delete annotation.mesh3dM;
+  }
+  ["subtractionTargets", "openings"].forEach((field) => {
+    if (!fields[field]) return;
+    annotation[field] = fields[field].map((targetSpec, i) =>
+      toAnnotation(
+        { id: `${id}-${field}${i}`, ...targetSpec },
+        `${index}.${field}${i}`,
+        baseMapsById
+      )
+    );
+  });
   POINT_FIELDS.forEach((field) => {
     const valueM = fields[`${field}M`];
     if (!valueM) return;
@@ -131,8 +183,12 @@ function toAnnotation(spec, index, baseMapsById) {
 export default function sceneToEditorInputs(scene) {
   const baseMaps = (scene.baseMaps ?? []).map(toBaseMap);
   const baseMapsById = Object.fromEntries(baseMaps.map((b) => [b.id, b]));
-  const annotations = (scene.annotations ?? []).map((spec, index) =>
-    toAnnotation(spec, index, baseMapsById)
-  );
+  // `resolvedAnnotations`: annotations already in the app's resolved form
+  // (the result of an operation, see harness/scene3d), used as they are.
+  const annotations =
+    scene.resolvedAnnotations ??
+    (scene.annotations ?? []).map((spec, index) =>
+      toAnnotation(spec, index, baseMapsById)
+    );
   return { baseMaps, annotations };
 }
