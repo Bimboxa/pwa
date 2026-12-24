@@ -14,6 +14,7 @@ import {
   Satellite as SatelliteIcon,
   ViewQuilt,
   DataObject,
+  Extension,
 } from "@mui/icons-material";
 
 import IconCatStarEyes from "Features/icons/IconCatStarEyes";
@@ -111,6 +112,15 @@ export default function NavConfigurationList({
             <DataObject fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Référentiels" />
+        </ListItemButton>
+        <ListItemButton
+          selected={isSelected("GENERAL", "PLUGINS")}
+          onClick={() => onSelect({ type: "GENERAL", key: "PLUGINS" })}
+        >
+          <ListItemIcon sx={{ minWidth: 36 }}>
+            <Extension fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Plugins" />
         </ListItemButton>
         {showChatConnection && (
           <ListItemButton

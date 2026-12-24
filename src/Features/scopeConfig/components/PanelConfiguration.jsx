@@ -25,6 +25,7 @@ import PageSatelliteMap from "./PageSatelliteMap";
 import PageChatConnection from "./PageChatConnection";
 import PageDrawnTitleBlocks from "Features/drawnTitleBlocks/components/PageDrawnTitleBlocks";
 import PageReferentials from "Features/drawnTitleBlocks/components/PageReferentials";
+import PagePlugins from "Features/plugins/components/PagePlugins";
 
 const DEFAULT_SELECTION = { type: "GENERAL", key: "MODULES_TOOLS" };
 const FALLBACK_SELECTION = { type: "GENERAL", key: "DATA_PREFS" };
@@ -121,6 +122,8 @@ export default function PanelConfiguration({ onClose }) {
           effectiveSelection.key === "TITLE_BLOCKS" && <PageDrawnTitleBlocks />}
         {effectiveSelection.type === "GENERAL" &&
           effectiveSelection.key === "REFERENTIALS" && <PageReferentials />}
+        {effectiveSelection.type === "GENERAL" &&
+          effectiveSelection.key === "PLUGINS" && <PagePlugins />}
         {effectiveSelection.type === "GENERAL" &&
           effectiveSelection.key === "MODULES_TOOLS" && (
             <PageModulesTools

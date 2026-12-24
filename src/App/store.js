@@ -20,6 +20,7 @@ import masterProjectPicturesReducer from "Features/masterProjectPictures/masterP
 import projectsReducer from "Features/projects/projectsSlice";
 import scopesReducer from "Features/scopes/scopesSlice";
 import scopeConfigReducer from "Features/scopeConfig/scopeConfigSlice";
+import pluginsReducer from "Features/plugins/pluginsSlice";
 import versionsReducer from "Features/versions/versionsSlice";
 import scopeCreatorReducer from "Features/scopeCreator/scopeCreatorSlice";
 import scopeSelectorReducer from "Features/scopeSelector/scopeSelectorSlice";
@@ -133,6 +134,7 @@ const store = configureStore({
     projects: projectsReducer,
     scopes: scopesReducer,
     scopeConfig: scopeConfigReducer,
+    plugins: pluginsReducer,
     versions: versionsReducer,
     scopeCreator: scopeCreatorReducer,
     scopeSelector: scopeSelectorReducer,

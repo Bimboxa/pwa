@@ -5,8 +5,9 @@ import { useSelector } from "react-redux";
 import sanitizePluginManifest from "../utils/sanitizePluginManifest";
 import { getPluginOrigin, selectPluginItems } from "../utils/selectPlugins";
 
-// manifestUrl -> Promise<manifest | null>. One fetch per page load: the
-// plugin author publishes a new manifest, the next reload of Krto reads it.
+// manifestUrl (+ install date) -> Promise<manifest | null>. One fetch per
+// page load: the plugin author publishes a new manifest, the next reload of
+// Krto reads it.
 const cache = new Map();
 
 function loadManifest(plugin) {
@@ -21,18 +22,28 @@ function loadManifest(plugin) {
   if (!origin || new URL(manifestUrl).origin !== origin)
     return Promise.resolve(null);
 
-  if (!cache.has(manifestUrl)) {
+  // A plugin installed from a manifest file keeps that manifest: it is used
+  // when the published one cannot be read (offline, no CORS header). The
+  // published one wins, so the author stays free to change his screens.
+  const getStored = () =>
+    plugin.manifest
+      ? sanitizePluginManifest(plugin.manifest, { manifestUrl, origin })
+      : null;
+
+  const cacheKey = `${manifestUrl}|${plugin.installedAt ?? ""}`;
+  if (!cache.has(cacheKey)) {
     cache.set(
-      manifestUrl,
+      cacheKey,
       fetch(manifestUrl, { credentials: "omit", cache: "no-cache" })
         .then((response) => (response.ok ? response.json() : null))
         .then((raw) =>
           raw ? sanitizePluginManifest(raw, { manifestUrl, origin }) : null
         )
         .catch(() => null)
+        .then((manifest) => manifest ?? getStored())
     );
   }
-  return cache.get(manifestUrl);
+  return cache.get(cacheKey);
 }
 
 // Manifests of the declared plugins, by plugin key. A plugin without

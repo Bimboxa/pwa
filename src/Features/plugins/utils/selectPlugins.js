@@ -3,12 +3,15 @@ import { createSelector } from "@reduxjs/toolkit";
 import { selectPluginUrlsByKey } from "Features/scopeConfig/utils/scopeConfigSelectors";
 
 import { getPluginKeyFromModuleKey } from "./pluginKeys";
+import {
+  PLUGIN_MANIFEST_PATH,
+  getDefaultPluginManifestUrl,
+  normalizePluginUrl,
+} from "./pluginUrls";
+
+export { PLUGIN_MANIFEST_PATH, normalizePluginUrl };
 
 const EMPTY = [];
-
-// Where a plugin's manifest sits when only the address of its page is known
-// (per-scope address, see below): next to the page, in its krto/ folder.
-export const PLUGIN_MANIFEST_PATH = "krto/krto-plugin.json";
 
 // Plugins declared by the org appConfig:
 //
@@ -27,21 +30,32 @@ export const PLUGIN_MANIFEST_PATH = "krto/krto-plugin.json";
 // it ships with the PWA. Everything else (screens, business logic, the
 // permissions the plugin actually asks for) is read at runtime from the
 // plugin's own URL.
-export function selectDeclaredPluginItems(s) {
+export function selectOrgPluginItems(s) {
   return s.appConfig.value?.features?.plugins?.items ?? EMPTY;
 }
 
-// A usable http(s) address, normalized — or null.
-export function normalizePluginUrl(raw) {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return url.href;
-  } catch {
-    return null;
-  }
+// Plugins installed on this device from a manifest file (Configuration >
+// Plugins, pluginsSlice): same item shape, plus `isInstalled` and the
+// `manifest` of the file. There the trust decision is the user's, taken
+// when he reviews the address and the permissions at install time.
+export function selectInstalledPluginItems(s) {
+  return s.plugins?.installedItems ?? EMPTY;
 }
+
+// Every plugin the app knows. A plugin of the org keeps its key: an
+// installed one with the same key is ignored.
+export const selectDeclaredPluginItems = createSelector(
+  [selectOrgPluginItems, selectInstalledPluginItems],
+  (orgItems, installedItems) =>
+    installedItems.length
+      ? [
+          ...orgItems,
+          ...installedItems.filter(
+            (item) => !orgItems.some((orgItem) => orgItem.key === item.key)
+          ),
+        ]
+      : orgItems
+);
 
 // True when the PWA itself is served from a developer's machine (vite dev
 // server, local preview) — never the case for a deployed PWA.
@@ -74,7 +88,7 @@ export function applyPluginUrlOverride(item, rawUrl) {
   return {
     ...item,
     url,
-    manifestUrl: new URL(PLUGIN_MANIFEST_PATH, url).href,
+    manifestUrl: getDefaultPluginManifestUrl(url),
     declaredUrl: item.url,
   };
 }
