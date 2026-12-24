@@ -8,7 +8,7 @@ import { COMMENTS_MODULE_KEY } from "../constants/commentEntityModel";
 
 // Infos are written from the Infos module and, while that module is enabled
 // in the scope, from every other module but the Viewer (buttons of the infos
-// strip, "add an info" commands of the toolbar); in the Viewer module, a
+// strip); in the Viewer module, a
 // shared `?mode=viewer` link or a read-only scope they are read.
 // `canLocate`: the module displays the shared 2D / 3D editors, where the
 // location of a located info is picked.

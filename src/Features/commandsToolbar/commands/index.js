@@ -3,8 +3,6 @@ import createAnnotationTemplateCommand from "./createAnnotationTemplate/createAn
 import createBusinessObjectCommand from "./createBusinessObject/createBusinessObjectCommand";
 import { COMMAND_TAGS } from "../constants/commandTags";
 
-import addCommentCommand from "./addComment/addCommentCommand";
-import addLocatedCommentCommand from "./addLocatedComment/addLocatedCommentCommand";
 import drawPencilCommand from "./drawPencil/drawPencilCommand";
 import drawPolylineCommand from "./drawPolyline/drawPolylineCommand";
 import drawPolygonCommand from "./drawPolygon/drawPolygonCommand";
@@ -56,6 +54,7 @@ import reentrantAnglesCommand from "./reentrantAngles/reentrantAnglesCommand";
 import detectDuplicatesCommand from "./detectDuplicates/detectDuplicatesCommand";
 import toggleStripTypeCommand from "./toggleStripType/toggleStripTypeCommand";
 import toggleCloseLineCommand from "./toggleCloseLine/toggleCloseLineCommand";
+import toggleCommentsBarCommand from "./toggleCommentsBar/toggleCommentsBarCommand";
 import flipStripCommand from "./flipStrip/flipStripCommand";
 import anchorCommand from "./anchor/anchorCommand";
 import detectSimilarStripsCommand from "./detectSimilarStrips/detectSimilarStripsCommand";
@@ -303,9 +302,8 @@ export const COMMANDS = [
   deleteAllMeshesCommand,
   // AI session on the selected listing (Dessin module)
   autoDetectionCommand,
-  // comments (Commentaires module)
-  addLocatedCommentCommand,
-  addCommentCommand,
+  // infos (Features/comments)
+  toggleCommentsBarCommand,
 ];
 
 export const COMMANDS_BY_KEY = Object.fromEntries(

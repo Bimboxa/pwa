@@ -127,7 +127,7 @@ export default function StripCommentPills({
     dispatch(setSelectedCommentListingId(listingId));
   }
 
-  // armed: a second click disarms the pick (like the toolbar command)
+  // armed: a second click disarms the pick
   function handleAddLocated() {
     if (isLocating) {
       dispatch(setIsLocatingComment(false));

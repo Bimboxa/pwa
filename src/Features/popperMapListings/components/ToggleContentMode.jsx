@@ -14,7 +14,8 @@ import { ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 // module — "Ouvrages", "Quantités"…) |
 // "Quantités" (`showQuantities`, the read-only quantities lists of the SCOPE
 // module, labelled after the quantities module) | "Photos" (Viewer module
-// with photos, `showPhotos`). The
+// with photos, `showPhotos`) | "Infos" (`showInfos`, the infos management
+// of the Infos module, last side). The
 // mode lives in redux (popperMapListings.viewerContentMode) so both
 // surfaces agree.
 // ---------------------------------------------------------------------------
@@ -28,6 +29,7 @@ export default function ToggleContentMode({
   showQuantities = false,
   quantitiesLabel = "Quantités",
   showPhotos = false,
+  showInfos = false,
   showBaseMaps = true,
   annotationsLabel = "Annotations",
 }) {
@@ -38,6 +40,7 @@ export default function ToggleContentMode({
   const meshesS = "Maillage";
   const contentS = "Contenu";
   const photosS = "Photos";
+  const infosS = "Infos";
   const baseMapsS = "Fonds de plan";
 
   // data
@@ -57,6 +60,7 @@ export default function ToggleContentMode({
       ? [{ value: "QUANTITIES", label: quantitiesLabel }]
       : []),
     ...(showPhotos ? [{ value: "PHOTOS", label: photosS }] : []),
+    ...(showInfos ? [{ value: "INFOS", label: infosS }] : []),
   ];
   // "PHOTOS" stored from the Viewer module while this surface has no Photos
   // side: the body shows the annotations, so does the toggle.

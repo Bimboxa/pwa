@@ -179,6 +179,7 @@ import getLocationTemplateListingIds from "Features/businessObjects/utils/getLoc
 import useBusinessObjectsModuleLabel from "Features/businessObjects/hooks/useBusinessObjectsModuleLabel";
 import { isComponentShape } from "Features/annotationComponents/utils/isComponentTemplate";
 import SectionPopperBusinessObjects from "Features/popperMapListings/components/SectionPopperBusinessObjects";
+import SectionPopperComments from "Features/popperMapListings/components/SectionPopperComments";
 import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // Drawing shapes the Maillage module arms from their template row (they ride
@@ -2229,11 +2230,16 @@ export default function PopperMapListings() {
     !leftPanelDocked &&
     !isBaseMapsLegend &&
     !isLocateBusinessObjectMode;
+  // "Infos" side (Infos module, last of the toggle): the infos listings and
+  // the infos of the displayed one (drag and drop reorder).
+  const showInfosToggle =
+    isCommentsModule && !isLegendPopper && !isLocateBusinessObjectMode;
   const showContentToggle =
     !isLocateBusinessObjectMode &&
     !isBaseMapsListOnly &&
     (!baseMapsListDetached ||
       showPhotosToggle ||
+      showInfosToggle ||
       showObjectsToggle ||
       showMeshesToggle ||
       showQuantitiesToggle ||
@@ -2249,6 +2255,8 @@ export default function PopperMapListings() {
     showContentToggle &&
     popperContentMode === "QUANTITIES";
   const showPhotosBody = showPhotosToggle && popperContentMode === "PHOTOS";
+  const showInfosBody =
+    showInfosToggle && showContentToggle && popperContentMode === "INFOS";
   const showBaseMapsBody =
     isBaseMapsListOnly ||
     (showContentToggle &&
@@ -2261,6 +2269,7 @@ export default function PopperMapListings() {
     !showScopeContentBody &&
     !showScopeQuantitiesBody &&
     !showObjectsBody &&
+    !showInfosBody &&
     !showMeshesBody;
   // "..." menu of the "Listes d'annotations" header (cleanup commands on the
   // listings): not in the Viewer / SCOPE modules nor the BaseMaps module
@@ -2796,6 +2805,7 @@ export default function PopperMapListings() {
             showQuantities={showQuantitiesToggle}
             quantitiesLabel={quantitiesLabel}
             showPhotos={showPhotosToggle}
+            showInfos={showInfosToggle}
             showBaseMaps={!baseMapsListDetached}
             annotationsLabel="Annotations"
           />
@@ -2930,6 +2940,22 @@ export default function PopperMapListings() {
               narrowed to them), same line of chips as the standard body. */}
           <BandQuantitiesBaseMaps baseMaps={quantitiesBaseMaps} />
           <SectionPopperBusinessObjects typeKey={moduleTypeKey} />
+        </Box>
+      )}
+
+      {/* "Infos" side (Infos module): the infos listings and the infos of
+          the displayed one replace the whole body. */}
+      {!collapsed && showInfosBody && (
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+            flex: 1,
+            minHeight: 0,
+          }}
+        >
+          <SectionPopperComments />
         </Box>
       )}
 
@@ -3337,6 +3363,7 @@ export default function PopperMapListings() {
         !showScopeContentBody &&
         !showScopeQuantitiesBody &&
         !showObjectsBody &&
+        !showInfosBody &&
         !showMeshesBody && (
           <Box
             sx={{

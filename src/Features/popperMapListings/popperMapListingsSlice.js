@@ -15,7 +15,8 @@ const initialListingsDisplayMode = loadListingsDisplayModeFromLocalStorage();
 // "CONTENT" (scope content, SCOPE module only) | "QUANTITIES" (read-only
 // quantities lists of the scope, SCOPE module only) | "ANNOTATIONS" | "PHOTOS"
 // (Viewer module with photos) | "BASE_MAPS" (base maps list, every popper
-// and the docked Dessin panel). The drawing commands live in the
+// and the docked Dessin panel) | "INFOS" (the infos listings and infos of
+// the Infos module, popper only). The drawing commands live in the
 // unified commands toolbar (Features/commandsToolbar). The annotation
 // listings of the Dessin module are managed from the expandable panel under
 // the active listing band (BandActiveListing), not from a toggle side.
@@ -27,6 +28,7 @@ const CONTENT_MODES = [
   "ANNOTATIONS",
   "PHOTOS",
   "BASE_MAPS",
+  "INFOS",
 ];
 
 const popperMapListingsSlice = createSlice({
@@ -184,6 +186,9 @@ const popperMapListingsSlice = createSlice({
       // the module is entered, and leaves it when the module is left.
       if (action.payload === "MESHES") state.viewerContentMode = "MESHES";
       else if (state.viewerContentMode === "MESHES")
+        state.viewerContentMode = "ANNOTATIONS";
+      // "Infos" side (Infos module only): left with the module.
+      if (action.payload !== "COMMENTS" && state.viewerContentMode === "INFOS")
         state.viewerContentMode = "ANNOTATIONS";
     });
   },
