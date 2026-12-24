@@ -23,7 +23,7 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
 
     // 2. On parcourt toutes les clés des props du template
     Object.keys(annotationTemplateProps).forEach((key) => {
-        if (key === "overrideFields" || key === "hidden" || key === "hideSlope" || key === "slopeFontSize" || key === "isProfile" || key === "subtractOnContact" || key === "isObject2D" || key === "material3d" || key === "color3D" || key === "opacity3D" || key === "color2DEnabled" || key === "color2D" || key === "deltaOffsetZ3d" || key === "colorChannel" || key === "componentDetectSurfacesWithSource") return;
+        if (key === "overrideFields" || key === "hidden" || key === "hideSlope" || key === "slopeFontSize" || key === "isProfile" || key === "subtractOnContact" || key === "isObject2D" || key === "material3d" || key === "color3D" || key === "opacity3D" || key === "color2DEnabled" || key === "color2D" || key === "deltaOffsetZ3d" || key === "colorChannel" || key === "componentDetectSurfacesWithSource" || key === "svgIcon") return;
 
         if (annotation?.isMesh3d && (key === "size" || key === "sizeUnit")) return;
 
@@ -174,8 +174,9 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
     // any stale copy the row may carry (older template switches used to stamp
     // them on the row), so the 3D really falls back to the 2D color/opacity.
     // color2DEnabled / color2D (OBJECT_3D « Représentation 2D » flat fill) follow
-    // the same template-owned rule.
-    for (const key of ["material3d", "color3D", "opacity3D", "deltaOffsetZ3d", "color2DEnabled", "color2D"]) {
+    // the same template-owned rule, and so does svgIcon (POINT « Contenu
+    // SVG » pictogram, see getAnnotationSvgIcon).
+    for (const key of ["material3d", "color3D", "opacity3D", "deltaOffsetZ3d", "color2DEnabled", "color2D", "svgIcon"]) {
         const value = annotationTemplateProps[key];
         if (value !== null && value !== undefined) {
             result[key] = value;

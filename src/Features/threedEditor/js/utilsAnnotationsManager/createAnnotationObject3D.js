@@ -79,6 +79,7 @@ import buildDiscObject3D from "./buildDiscObject3D";
 import buildBaseMapLinkObject3D from "./buildBaseMapLinkObject3D";
 import attachFatLineRaycast from "./attachFatLineRaycast";
 import createPointSprite from "./createPointSprite";
+import getAnnotationSvgIcon from "Features/annotations/utils/getAnnotationSvgIcon";
 import buildInlineExtrusionMesh from "./buildInlineExtrusionMesh";
 import buildInlineExtrusion3dMesh from "./buildInlineExtrusion3dMesh";
 import {
@@ -1547,6 +1548,7 @@ export default function createAnnotationObject3D(annotation, baseMap, options) {
           variant: annotation.variant,
           size: annotation.size,
           sizeUnit: annotation.sizeUnit,
+          svgIconDataUrl: getAnnotationSvgIcon(annotation)?.dataUrl,
         });
         marker.position.set(local.x, local.y, z0);
         pointGroup.add(marker);
