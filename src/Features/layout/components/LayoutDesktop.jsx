@@ -24,6 +24,7 @@ import useToggleThreedViewerHotkey from "Features/viewers/hooks/useToggleThreedV
 import useRightPanelToolHotkeys from "Features/rightPanel/hooks/useRightPanelToolHotkeys";
 import useInitViewerModuleOnScopeOpen from "Features/viewers/hooks/useInitViewerModuleOnScopeOpen";
 import useLandingViewerModuleOnScopeOpen from "Features/viewers/hooks/useLandingViewerModuleOnScopeOpen";
+import useResetViewTogglesOnEmptyScope from "Features/viewers/hooks/useResetViewTogglesOnEmptyScope";
 import useEnsureEnabledModule from "Features/viewers/hooks/useEnsureEnabledModule";
 import useAutoCompactLayout from "../hooks/useAutoCompactLayout";
 
@@ -57,6 +58,10 @@ export default function LayoutDesktop() {
   // context is restored, and on a top-bar scope switch, which keeps the
   // current module.
   useLandingViewerModuleOnScopeOpen();
+  // A scope started without any base map starts with every display toggle
+  // off (annotations panel, grid, figure...). After the landing: its effects
+  // seed the popper flag first.
+  useResetViewTogglesOnEmptyScope();
   // Falls back to an enabled module when the selected one gets disabled from
   // the Configuration dialog (or was restored disabled at boot).
   useEnsureEnabledModule();
