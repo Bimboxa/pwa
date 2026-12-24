@@ -16,7 +16,8 @@ import { parseCssColor, getStandardFontFamily } from "./freeTextVectorStyle";
 //   connector: {points, dot} | null }
 
 // Texts of a drawn title block (Features/drawnTitleBlocks) are left out:
-// they are no rows of the app db and stay in the page raster.
+// they are no rows of the app db — the title block is exported apart
+// (collectDrawnTitleBlockVector, `readTextFromDom`).
 export const FREE_TEXT_NODE_SELECTOR =
   '[data-annotation-type="FREE_TEXT"]:not([data-drawn-title-block] *)';
 
@@ -86,7 +87,13 @@ function getVisualLines(span, rectToPage) {
     }));
 }
 
-export default async function collectFreeTextVectorItems(svgEl) {
+// `selector`: the FREE_TEXT nodes to collect. `readTextFromDom`: the text is
+// the one rendered in the box (nodes that are no db rows, never edited) —
+// an empty box is skipped.
+export default async function collectFreeTextVectorItems(
+  svgEl,
+  { selector = FREE_TEXT_NODE_SELECTOR, readTextFromDom = false } = {}
+) {
   const screenCtm = svgEl?.getScreenCTM?.();
   if (!screenCtm) return [];
   const screenToPage = screenCtm.inverse();
@@ -110,7 +117,7 @@ export default async function collectFreeTextVectorItems(svgEl) {
   };
 
   const items = [];
-  const groups = Array.from(svgEl.querySelectorAll(FREE_TEXT_NODE_SELECTOR));
+  const groups = Array.from(svgEl.querySelectorAll(selector));
   for (const group of groups) {
     const box = group.querySelector('[data-part-type="LABEL_BOX"]');
     const span = box?.querySelector("span");
@@ -123,6 +130,9 @@ export default async function collectFreeTextVectorItems(svgEl) {
     let text;
     if (textarea) {
       text = textarea.value;
+    } else if (readTextFromDom) {
+      const textNode = span.firstChild;
+      text = textNode?.nodeType === Node.TEXT_NODE ? (textNode.data ?? "") : "";
     } else {
       const id = group.getAttribute("data-node-id");
       const record = id ? await db.annotations.get(id) : null;

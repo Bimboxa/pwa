@@ -1,4 +1,10 @@
-import { Box, ListSubheader, MenuItem, Select, Typography } from "@mui/material";
+import {
+  Box,
+  ListSubheader,
+  MenuItem,
+  Select,
+  Typography,
+} from "@mui/material";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 
