@@ -39,6 +39,13 @@ import NodeLegendStatic from "Features/mapEditorGeneric/components/NodeLegendSta
 import NodeClippingPlanStatic from "Features/mapEditorGeneric/components/NodeClippingPlanStatic";
 import MeshSelectionHighlight from "Features/mapEditor/components/MeshSelectionHighlight";
 import OverlayBaseMapsLayer from "Features/baseMapOverlays/components/OverlayBaseMapsLayer";
+import {
+  COMPARE_CLIP_MAIN_ID,
+  COMPARE_CLIP_MAIN_POLYGON_ID,
+  COMPARE_CLIP_OTHERS_ID,
+  COMPARE_CLIP_OTHERS_POLYGON_ID,
+  COMPARE_MAIN_GROUP_ATTRIBUTE,
+} from "Features/baseMapsCompare/constants/baseMapsCompareConstants";
 import OrthophotoOverlayLayer from "Features/orthophotos/components/OrthophotoOverlayLayer";
 
 import { useInteraction } from "Features/mapEditor/context/InteractionContext";
@@ -84,6 +91,10 @@ function StaticMapContent({
   versionCompareId,
   // other base maps overlaid (greyed) on this one — see useBaseMapOverlays
   baseMapOverlays,
+  // « Comparer les fonds de plan » on (Dessin module): the main base map is
+  // clipped to one side of the slider, the overlaid ones to the other side
+  // (polygons written by CompareBaseMapsSlider)
+  baseMapsCompareEnabled = false,
   // Viewer / Infos modules: the overlaid base maps keep their colors
   keepOverlayColors = false,
   // ... and their images follow the global image mode ({ hideImage, opacity,
@@ -248,6 +259,17 @@ function StaticMapContent({
     return affectedIds;
   }, [selectedPointId, annotations]);
 
+  // « Comparer les fonds de plan »: clip of the two sides of the slider
+  const mainCompareClipProps = baseMapsCompareEnabled
+    ? { clipPath: `url(#${COMPARE_CLIP_MAIN_ID})` }
+    : null;
+  const mainCompareGroupProps = baseMapsCompareEnabled
+    ? { ...mainCompareClipProps, [COMPARE_MAIN_GROUP_ATTRIBUTE]: "" }
+    : null;
+  const othersCompareClipProps = baseMapsCompareEnabled
+    ? { clipPath: `url(#${COMPARE_CLIP_OTHERS_ID})` }
+    : null;
+
   return (
     <>
       {/* --- BG LAYER  --- */}
@@ -268,205 +290,220 @@ function StaticMapContent({
         transform={`translate(${basePose.x}, ${basePose.y}) scale(${basePose.k})`}
         style={{ pointerEvents: "auto" }}
       >
-        {/* Multi-version rendering for BASE_MAPS viewer */}
-        {!hideBaseMapImage &&
-          (isBaseMapsViewer && versions?.length > 0 ? (
-            <>
-              {/* SVG clipPath definition for version compare */}
-              {versionCompareEnabled && versionCompareId && (
-                <defs>
-                  <clipPath id="version-compare-clip">
-                    <rect
-                      id="version-compare-clip-rect"
-                      x={0}
-                      y={0}
-                      width={0}
-                      height={0}
-                    />
-                  </clipPath>
-                </defs>
-              )}
+        {baseMapsCompareEnabled && (
+          <defs>
+            <clipPath id={COMPARE_CLIP_MAIN_ID}>
+              <polygon id={COMPARE_CLIP_MAIN_POLYGON_ID} />
+            </clipPath>
+            <clipPath id={COMPARE_CLIP_OTHERS_ID}>
+              <polygon id={COMPARE_CLIP_OTHERS_POLYGON_ID} />
+            </clipPath>
+          </defs>
+        )}
+        {/* Main base map image: a permanent group (no remount of the image
+            when the comparison is toggled), clipped to its side of the
+            slider while « Comparer les fonds de plan » is on. */}
+        <g {...mainCompareGroupProps}>
+          {/* Multi-version rendering for BASE_MAPS viewer */}
+          {!hideBaseMapImage &&
+            (isBaseMapsViewer && versions?.length > 0 ? (
+              <>
+                {/* SVG clipPath definition for version compare */}
+                {versionCompareEnabled && versionCompareId && (
+                  <defs>
+                    <clipPath id="version-compare-clip">
+                      <rect
+                        id="version-compare-clip-rect"
+                        x={0}
+                        y={0}
+                        width={0}
+                        height={0}
+                      />
+                    </clipPath>
+                  </defs>
+                )}
 
-              {/* Compare mode: render compared version (bottom, full) then active (top, clipped) */}
-              {versionCompareEnabled &&
-                versionCompareId &&
-                (() => {
-                  const comparedVersion = versions.find(
-                    (v) => v.id === versionCompareId
-                  );
-                  const activeVersion =
-                    versions.find((v) => v.isActive) || versions[0];
-                  if (!comparedVersion || !activeVersion) return null;
+                {/* Compare mode: render compared version (bottom, full) then active (top, clipped) */}
+                {versionCompareEnabled &&
+                  versionCompareId &&
+                  (() => {
+                    const comparedVersion = versions.find(
+                      (v) => v.id === versionCompareId
+                    );
+                    const activeVersion =
+                      versions.find((v) => v.isActive) || versions[0];
+                    if (!comparedVersion || !activeVersion) return null;
 
-                  const cUrl =
-                    comparedVersion.image?.imageUrlClient ??
-                    comparedVersion.image?.imageUrlRemote;
-                  const cSize = comparedVersion.image?.imageSize;
-                  const cT = comparedVersion.transform || {
-                    x: 0,
-                    y: 0,
-                    rotation: 0,
-                    scale: 1,
-                  };
-
-                  const aUrl =
-                    activeVersion.image?.imageUrlClient ??
-                    activeVersion.image?.imageUrlRemote;
-                  const aSize = activeVersion.image?.imageSize;
-                  const aT = activeVersion.transform || {
-                    x: 0,
-                    y: 0,
-                    rotation: 0,
-                    scale: 1,
-                  };
-
-                  return (
-                    <>
-                      {/* Compared version — bottom, full, no clip */}
-                      {cUrl && cSize && (
-                        <g
-                          transform={`translate(${cT.x}, ${cT.y}) scale(${cT.scale}) rotate(${cT.rotation || 0})`}
-                        >
-                          <NodeSvgImage
-                            src={cUrl}
-                            dataNodeType="BASE_MAP_VERSION"
-                            dataNodeId={comparedVersion.id}
-                            width={cSize.width}
-                            height={cSize.height}
-                            opacity={opacity}
-                            grayScale={grayScale}
-                            grayLevelThreshold={grayLevelThreshold}
-                          />
-                        </g>
-                      )}
-                      {/* Active version — top, clipped via outer wrapper */}
-                      {aUrl && aSize && (
-                        <g clipPath="url(#version-compare-clip)">
-                          {/* Opaque background to hide compared version underneath */}
-                          <rect
-                            x={-99999}
-                            y={-99999}
-                            width={199998}
-                            height={199998}
-                            fill="white"
-                          />
-                          <g
-                            transform={`translate(${aT.x}, ${aT.y}) scale(${aT.scale}) rotate(${aT.rotation || 0})`}
-                          >
-                            <NodeSvgImage
-                              src={aUrl}
-                              dataNodeType="BASE_MAP_VERSION"
-                              dataNodeId={activeVersion.id}
-                              width={aSize.width}
-                              height={aSize.height}
-                              opacity={opacity}
-                              grayScale={grayScale}
-                              grayLevelThreshold={grayLevelThreshold}
-                            />
-                          </g>
-                        </g>
-                      )}
-                    </>
-                  );
-                })()}
-
-              {/* Normal multi-version rendering (when compare is off) */}
-              {!versionCompareEnabled &&
-                versions
-                  .filter((v) => !hiddenVersionIds?.includes(v.id))
-                  .sort((a, b) =>
-                    (b.fractionalIndex || "").localeCompare(
-                      a.fractionalIndex || ""
-                    )
-                  )
-                  .map((version) => {
-                    if (isEditingVersion && selectedVersionId === version.id)
-                      return null;
-                    const vUrl =
-                      version.image?.imageUrlClient ??
-                      version.image?.imageUrlRemote;
-                    const vSize = version.image?.imageSize;
-                    if (!vUrl || !vSize) return null;
-                    const t = version.transform || {
+                    const cUrl =
+                      comparedVersion.image?.imageUrlClient ??
+                      comparedVersion.image?.imageUrlRemote;
+                    const cSize = comparedVersion.image?.imageSize;
+                    const cT = comparedVersion.transform || {
                       x: 0,
                       y: 0,
                       rotation: 0,
                       scale: 1,
                     };
-                    const isSelected = selectedVersionId === version.id;
+
+                    const aUrl =
+                      activeVersion.image?.imageUrlClient ??
+                      activeVersion.image?.imageUrlRemote;
+                    const aSize = activeVersion.image?.imageSize;
+                    const aT = activeVersion.transform || {
+                      x: 0,
+                      y: 0,
+                      rotation: 0,
+                      scale: 1,
+                    };
+
                     return (
-                      <g
-                        key={version.id}
-                        transform={`translate(${t.x}, ${t.y}) scale(${t.scale}) rotate(${t.rotation || 0})`}
-                      >
-                        <NodeSvgImage
-                          src={vUrl}
-                          dataNodeType="BASE_MAP_VERSION"
-                          dataNodeId={version.id}
-                          width={vSize.width}
-                          height={vSize.height}
-                          hovered={hoveredNode?.nodeId === version.id}
-                          selected={isSelected}
-                          opacity={version.isActive ? opacity : 0.5}
-                          grayScale={grayScale}
-                          grayLevelThreshold={grayLevelThreshold}
-                        />
-                      </g>
+                      <>
+                        {/* Compared version — bottom, full, no clip */}
+                        {cUrl && cSize && (
+                          <g
+                            transform={`translate(${cT.x}, ${cT.y}) scale(${cT.scale}) rotate(${cT.rotation || 0})`}
+                          >
+                            <NodeSvgImage
+                              src={cUrl}
+                              dataNodeType="BASE_MAP_VERSION"
+                              dataNodeId={comparedVersion.id}
+                              width={cSize.width}
+                              height={cSize.height}
+                              opacity={opacity}
+                              grayScale={grayScale}
+                              grayLevelThreshold={grayLevelThreshold}
+                            />
+                          </g>
+                        )}
+                        {/* Active version — top, clipped via outer wrapper */}
+                        {aUrl && aSize && (
+                          <g clipPath="url(#version-compare-clip)">
+                            {/* Opaque background to hide compared version underneath */}
+                            <rect
+                              x={-99999}
+                              y={-99999}
+                              width={199998}
+                              height={199998}
+                              fill="white"
+                            />
+                            <g
+                              transform={`translate(${aT.x}, ${aT.y}) scale(${aT.scale}) rotate(${aT.rotation || 0})`}
+                            >
+                              <NodeSvgImage
+                                src={aUrl}
+                                dataNodeType="BASE_MAP_VERSION"
+                                dataNodeId={activeVersion.id}
+                                width={aSize.width}
+                                height={aSize.height}
+                                opacity={opacity}
+                                grayScale={grayScale}
+                                grayLevelThreshold={grayLevelThreshold}
+                              />
+                            </g>
+                          </g>
+                        )}
+                      </>
                     );
-                  })}
-            </>
-          ) : versions?.length > 0 ? (
-            // MAP viewer with versions: render active version at actual size with transform
-            (() => {
-              const activeVersion =
-                versions.find((v) => v.isActive) || versions[0];
-              if (!activeVersion || isEditingBaseMap) return null;
-              const vUrl =
-                activeVersion.image?.imageUrlClient ??
-                activeVersion.image?.imageUrlRemote;
-              const vSize = activeVersion.image?.imageSize;
-              if (!vUrl || !vSize) return null;
-              const t = activeVersion.transform || {
-                x: 0,
-                y: 0,
-                rotation: 0,
-                scale: 1,
-              };
-              return (
-                <g
-                  transform={`translate(${t.x}, ${t.y}) scale(${t.scale}) rotate(${t.rotation || 0})`}
-                >
-                  <NodeSvgImage
-                    src={vUrl}
-                    dataNodeType="BASE_MAP"
-                    dataNodeId={vUrl}
-                    width={vSize.width}
-                    height={vSize.height}
-                    hovered={baseMapIsHovered}
-                    selected={baseMapIsSelected}
-                    opacity={opacity}
-                    grayScale={grayScale}
-                    grayLevelThreshold={grayLevelThreshold}
-                  />
-                </g>
-              );
-            })()
-          ) : (
-            !isEditingBaseMap && (
-              <NodeSvgImage
-                src={baseMapImageUrl}
-                dataNodeType="BASE_MAP"
-                dataNodeId={baseMapImageUrl}
-                width={baseMapImageSize?.width}
-                height={baseMapImageSize?.height}
-                hovered={baseMapIsHovered}
-                selected={baseMapIsSelected}
-                opacity={opacity}
-                grayScale={grayScale}
-                grayLevelThreshold={grayLevelThreshold}
-              />
-            )
-          ))}
+                  })()}
+
+                {/* Normal multi-version rendering (when compare is off) */}
+                {!versionCompareEnabled &&
+                  versions
+                    .filter((v) => !hiddenVersionIds?.includes(v.id))
+                    .sort((a, b) =>
+                      (b.fractionalIndex || "").localeCompare(
+                        a.fractionalIndex || ""
+                      )
+                    )
+                    .map((version) => {
+                      if (isEditingVersion && selectedVersionId === version.id)
+                        return null;
+                      const vUrl =
+                        version.image?.imageUrlClient ??
+                        version.image?.imageUrlRemote;
+                      const vSize = version.image?.imageSize;
+                      if (!vUrl || !vSize) return null;
+                      const t = version.transform || {
+                        x: 0,
+                        y: 0,
+                        rotation: 0,
+                        scale: 1,
+                      };
+                      const isSelected = selectedVersionId === version.id;
+                      return (
+                        <g
+                          key={version.id}
+                          transform={`translate(${t.x}, ${t.y}) scale(${t.scale}) rotate(${t.rotation || 0})`}
+                        >
+                          <NodeSvgImage
+                            src={vUrl}
+                            dataNodeType="BASE_MAP_VERSION"
+                            dataNodeId={version.id}
+                            width={vSize.width}
+                            height={vSize.height}
+                            hovered={hoveredNode?.nodeId === version.id}
+                            selected={isSelected}
+                            opacity={version.isActive ? opacity : 0.5}
+                            grayScale={grayScale}
+                            grayLevelThreshold={grayLevelThreshold}
+                          />
+                        </g>
+                      );
+                    })}
+              </>
+            ) : versions?.length > 0 ? (
+              // MAP viewer with versions: render active version at actual size with transform
+              (() => {
+                const activeVersion =
+                  versions.find((v) => v.isActive) || versions[0];
+                if (!activeVersion || isEditingBaseMap) return null;
+                const vUrl =
+                  activeVersion.image?.imageUrlClient ??
+                  activeVersion.image?.imageUrlRemote;
+                const vSize = activeVersion.image?.imageSize;
+                if (!vUrl || !vSize) return null;
+                const t = activeVersion.transform || {
+                  x: 0,
+                  y: 0,
+                  rotation: 0,
+                  scale: 1,
+                };
+                return (
+                  <g
+                    transform={`translate(${t.x}, ${t.y}) scale(${t.scale}) rotate(${t.rotation || 0})`}
+                  >
+                    <NodeSvgImage
+                      src={vUrl}
+                      dataNodeType="BASE_MAP"
+                      dataNodeId={vUrl}
+                      width={vSize.width}
+                      height={vSize.height}
+                      hovered={baseMapIsHovered}
+                      selected={baseMapIsSelected}
+                      opacity={opacity}
+                      grayScale={grayScale}
+                      grayLevelThreshold={grayLevelThreshold}
+                    />
+                  </g>
+                );
+              })()
+            ) : (
+              !isEditingBaseMap && (
+                <NodeSvgImage
+                  src={baseMapImageUrl}
+                  dataNodeType="BASE_MAP"
+                  dataNodeId={baseMapImageUrl}
+                  width={baseMapImageSize?.width}
+                  height={baseMapImageSize?.height}
+                  hovered={baseMapIsHovered}
+                  selected={baseMapIsSelected}
+                  opacity={opacity}
+                  grayScale={grayScale}
+                  grayLevelThreshold={grayLevelThreshold}
+                />
+              )
+            ))}
+        </g>
 
         {/* --- EDITOR GRID (« Grille » command) ---
             Base-map local px: above the image, under the annotations. */}
@@ -479,36 +516,41 @@ function StaticMapContent({
         {/* --- IMPORTED VECTORS OF THE BASE MAP (DXF / SVG…) ---
             Read-only reference data, batched: above the image, under the
             annotations. */}
-        {vectorsBaseMap && (
-          <LayerBaseMapVectors
-            baseMap={vectorsBaseMap}
-            imageSize={baseMapImageSize}
-            meterByPx={baseMapMeterByPx}
-            containerK={basePose.k}
-          />
-        )}
+        <g {...mainCompareClipProps}>
+          {vectorsBaseMap && (
+            <LayerBaseMapVectors
+              baseMap={vectorsBaseMap}
+              imageSize={baseMapImageSize}
+              meterByPx={baseMapMeterByPx}
+              containerK={basePose.k}
+            />
+          )}
 
-        {/* --- SELECTED UNIT ORTHOPHOTO (orthomosaic base maps) ---
+          {/* --- SELECTED UNIT ORTHOPHOTO (orthomosaic base maps) ---
             Above the main image, under the annotations. */}
-        {orthophotoBaseMapId && (
-          <OrthophotoOverlayLayer
-            baseMapId={orthophotoBaseMapId}
-            baseMapImageSize={baseMapImageSize}
-          />
-        )}
+          {orthophotoBaseMapId && (
+            <OrthophotoOverlayLayer
+              baseMapId={orthophotoBaseMapId}
+              baseMapImageSize={baseMapImageSize}
+            />
+          )}
+        </g>
 
         {/* --- OVERLAID BASE MAPS (greyed, read-only) ---
-            Above the main image, under the main annotations. */}
-        <OverlayBaseMapsLayer
-          overlays={baseMapOverlays}
-          hostContainerK={basePose.k}
-          visibleViewBox={visibleViewBox}
-          spriteImage={spriteImage}
-          sizeVariant={sizeVariant}
-          keepOriginalColors={keepOverlayColors}
-          imageDisplay={overlayImageDisplay}
-          selectableAnnotations={overlayAnnotationsSelectable}
-        />
+            Above the main image, under the main annotations. Clipped to
+            their side of the slider while the comparison is on. */}
+        <g {...othersCompareClipProps}>
+          <OverlayBaseMapsLayer
+            overlays={baseMapOverlays}
+            hostContainerK={basePose.k}
+            visibleViewBox={visibleViewBox}
+            spriteImage={spriteImage}
+            sizeVariant={sizeVariant}
+            keepOriginalColors={keepOverlayColors}
+            imageDisplay={overlayImageDisplay}
+            selectableAnnotations={overlayAnnotationsSelectable}
+          />
+        </g>
 
         {/* --- SOLO GHOSTS ---
             Annotations left out of the solo, under the solo's annotations.
@@ -588,7 +630,9 @@ function StaticMapContent({
               // nodes carry the id of the component (click = the component),
               // the hover tooltip reads the child's own id here.
               data-element-annotation-id={
-                annotation.componentSourceAnnotationId ? annotation.id : undefined
+                annotation.componentSourceAnnotationId
+                  ? annotation.id
+                  : undefined
               }
               style={{
                 ...(hasPendingMove && { opacity: 0 }),

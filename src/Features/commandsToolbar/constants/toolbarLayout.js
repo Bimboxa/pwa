@@ -73,6 +73,15 @@ const BASE_MAP_SECTION = {
   ],
 };
 
+// « Comparer les fonds de plan » (2D editor of the Dessin module,
+// Features/baseMapsCompare): a slider line — vertical or horizontal —
+// reveals the main base map on one side, the overlaid ones on the other.
+const BASE_MAPS_COMPARE_SECTION = {
+  key: "BASE_MAPS_COMPARE",
+  label: "Comparer les fonds de plan",
+  entries: ["COMPARE_BASE_MAPS_VERTICAL", "COMPARE_BASE_MAPS_HORIZONTAL"],
+};
+
 // Section marks ("traits de coupe", Features/baseMapLinks): drawn on a
 // horizontal plan of the « Fonds de plan » and « Dessin » modules (2D and 3D
 // editors), then « + fond de plan » creates / poses the vertical base map of
@@ -136,6 +145,7 @@ const DEFAULT_SECTIONS = [
   GRID_SECTION,
   AXES_SECTION,
   BASE_MAP_SECTION,
+  BASE_MAPS_COMPARE_SECTION,
   SECTION_LINES_SECTION,
   OFFSET_ZONES_SECTION,
   ANCHOR_NETWORKS_SECTION,

@@ -254,6 +254,24 @@ inside the blinking fluo green frame of `createSectionBaseMapPreview`.
   maps are untouched. Escape, the X of the helper or a second click on the
   button cancel.
 
+« Comparer les fonds de plan » (`COMPARE_BASE_MAPS_VERTICAL` /
+`COMPARE_BASE_MAPS_HORIZONTAL`, 2D editor of the Dessin module, section
+« Comparer les fonds de plan » — `Features/baseMapsCompare`, both built by
+`utils/createCompareBaseMapsCommand`): toggles a slider line across the
+editor — vertical (dragged left / right) or horizontal (dragged up / down),
+the two exclude each other (`viewers.baseMapsCompareAxis`, session state).
+The main base map (image, imported vectors, orthophoto) is clipped to the
+left / top side, the base maps overlaid on it (`Features/baseMapOverlays`,
+shown in their own colors while comparing) to the other side; the annotations
+of the main base map stay on both sides. Enabled only while at least one
+other base map is displayed over the main one (count published by
+`MainMapEditorV3` through `displayedBaseMapOverlaysStore`). Same imperative
+pattern as the version slider of the Fonds de plan module
+(`CompareVersionSlider`): `CompareBaseMapsSlider` rewrites the two clip
+polygons of `StaticMapContent` on drag and on camera change, taking the
+screen halves back to the base map user space through the screen matrix of
+the clipped group. Not a `DRAWING_COMMAND`.
+
 « Grille » (`TOGGLE_GRID`, 2D editor, section « Grille ») is always the
 **first** command of the default and Fonds de plan layouts: it toggles the
 editor grid (metric grid over the current base map, snap target while drawing

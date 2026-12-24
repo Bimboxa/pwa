@@ -11,6 +11,7 @@ import {
   isBaseMapsImageMode,
 } from "Features/baseMaps/constants/baseMapsImageMode";
 import { isBaseMapsScanMode } from "Features/baseMaps/constants/baseMapsScanMode";
+import { isCompareAxis } from "Features/baseMapsCompare/constants/baseMapsCompareConstants";
 import {
   BASE_MAPS_VECTOR_MODE,
   isBaseMapsVectorMode,
@@ -52,6 +53,11 @@ const viewersInitialState = {
   // (threedEditor.visibleBaseMapIdsIn3d).
   visibleBaseMapIdsIn2d: [],
   annotationsBaseMapIdsIn2d: [],
+  // « Comparer les fonds de plan » (2D editor of the Dessin module,
+  // Features/baseMapsCompare): direction of the slider line splitting the
+  // main base map and the overlaid ones ("VERTICAL" / "HORIZONTAL"), null
+  // while off. Session state, never persisted.
+  baseMapsCompareAxis: null,
   // Global display of the base map images (hidden / light grey / as is),
   // layered over the eyes and opacities above: read by the 2D map editors,
   // the base maps grid and the 3D scene. Per-scope local state, same
@@ -160,6 +166,11 @@ export const viewersSlice = createSlice({
     setAnnotationsBaseMapIdsIn2d: (state, action) => {
       state.annotationsBaseMapIdsIn2d = action.payload ?? [];
     },
+    setBaseMapsCompareAxis: (state, action) => {
+      state.baseMapsCompareAxis = isCompareAxis(action.payload)
+        ? action.payload
+        : null;
+    },
     setBaseMapsImageMode: (state, action) => {
       state.baseMapsImageMode = isBaseMapsImageMode(action.payload)
         ? action.payload
@@ -246,6 +257,7 @@ export const {
   toggleBaseMapAnnotationsIn2d,
   setVisibleBaseMapIdsIn2d,
   setAnnotationsBaseMapIdsIn2d,
+  setBaseMapsCompareAxis,
   setBaseMapsImageMode,
   setBaseMapsScanMode,
   setBaseMapsVectorMode,
