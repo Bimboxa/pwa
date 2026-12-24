@@ -56,6 +56,12 @@ export default function usePushRemoteScopeConfiguration() {
         );
       if (!scope) throw new Error("Aucun scope sélectionné");
       if (!project) throw new Error("Aucun projet sélectionné");
+      // Temporary editing project of a drawn title block
+      // (Features/drawnTitleBlocks): device-local, never saved remotely.
+      if (project.isTitleBlockEditor)
+        throw new Error(
+          "Projet temporaire d'édition de cartouche : pas d'enregistrement distant"
+        );
 
       const fetchParams = pushConfig.fetchParams;
       if (!fetchParams)

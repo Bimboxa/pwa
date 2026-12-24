@@ -52,7 +52,10 @@ function nextKey(last) {
  * The base map keeps the 3D position / orientation of the source one.
  *
  * @param {Object} params
- * @param {string} params.favoriteId
+ * @param {string} [params.favoriteId] - favorite read from the favorites db
+ * @param {Object} [params.snapshot] - snapshot passed directly instead (drawn
+ *   title blocks, Features/drawnTitleBlocks); may carry `annotationFiles`,
+ *   the db.files rows of its IMAGE annotations, copied along
  * @param {string} [params.name] - defaults to the name of the source base map
  * @param {string} params.projectId - target project
  * @param {string} params.scopeId - target scope (owner of the new listings)
@@ -62,6 +65,7 @@ function nextKey(last) {
  */
 export default async function createBaseMapFromFavoriteService({
   favoriteId,
+  snapshot: snapshotArg,
   name,
   projectId,
   scopeId,
@@ -70,7 +74,8 @@ export default async function createBaseMapFromFavoriteService({
 }) {
   if (!projectId || !scopeId || !baseMapsListing?.id) return null;
 
-  const snapshot = await getBaseMapFavoriteSnapshot(favoriteId);
+  const snapshot =
+    snapshotArg ?? (await getBaseMapFavoriteSnapshot(favoriteId));
   if (!snapshot?.baseMap) return null;
 
   const source = snapshot.baseMap;
@@ -122,6 +127,12 @@ export default async function createBaseMapFromFavoriteService({
       entityId: newBaseMapId,
       listingId: baseMapsListing.id,
     });
+  });
+  // IMAGE annotations: new file name per source file
+  const annotationFileNameMap = {};
+  (snapshot.annotationFiles ?? []).forEach((file) => {
+    const ext = file.fileName.split(".").pop() || "png";
+    annotationFileNameMap[file.fileName] = `annotation_${nanoid()}.${ext}`;
   });
   const copyImage = (image) =>
     image?.fileName && fileNameMap[image.fileName]
@@ -255,7 +266,36 @@ export default async function createBaseMapFromFavoriteService({
       copy.systemTemplateId = remapTemplateId(a.systemTemplateId);
     if (a.systemSourceTemplateId)
       copy.systemSourceTemplateId = remapTemplateId(a.systemSourceTemplateId);
+    // picture of an IMAGE annotation: its file is copied along (below)
+    if (a.image?.fileName && annotationFileNameMap[a.image.fileName]) {
+      copy.image = {
+        ...a.image,
+        fileName: annotationFileNameMap[a.image.fileName],
+        fileUpdatedAt: now,
+      };
+    }
     return copy;
+  });
+
+  // files of the IMAGE annotations (snapshot.annotationFiles): one copy per
+  // annotation using the file, owned by the new annotation
+  const sourceAnnotationFilesByName = {};
+  (snapshot.annotationFiles ?? []).forEach(
+    (file) => (sourceAnnotationFilesByName[file.fileName] = file)
+  );
+  (snapshot.annotations ?? []).forEach((a) => {
+    const file = sourceAnnotationFilesByName[a.image?.fileName];
+    const newFileName = annotationFileNameMap[a.image?.fileName];
+    if (!file || !newFileName) return;
+    if (newFiles.some((f) => f.fileName === newFileName)) return;
+    newFiles.push(
+      retarget({
+        ...prepareCopy(file),
+        fileName: newFileName,
+        entityId: annotationIdMap[a.id],
+        listingId: listingIdMap[a.listingId] ?? null,
+      })
+    );
   });
 
   // rels: only when both endpoints followed

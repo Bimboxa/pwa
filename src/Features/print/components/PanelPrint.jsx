@@ -40,6 +40,8 @@ import SectionMeshes3dExport from "Features/threedMesh/components/SectionMeshes3
 import useMeshes3dRows from "Features/threedMesh/hooks/useMeshes3dRows";
 import SectionPortfolioPdfExport from "Features/portfolioEditor/components/SectionPortfolioPdfExport";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import useSelectedProject from "Features/projects/hooks/useSelectedProject";
+import SectionTitleBlockExport from "Features/drawnTitleBlocks/components/SectionTitleBlockExport";
 import createSheetAnnotations from "Features/excel/utils/createSheetAnnotations";
 import createSheetAnnotationsAggregated from "Features/excel/utils/createSheetAnnotationsAggregated";
 import downloadBlob from "Features/files/utils/downloadBlob";
@@ -54,6 +56,10 @@ export default function PanelPrint() {
   // data
 
   const projectId = useSelector((s) => s.projects.selectedProjectId);
+  // Temporary editing project of a drawn title block
+  // (Features/drawnTitleBlocks): the « Cartouche » card saves it back.
+  const { value: selectedProject } = useSelectedProject();
+  const isTitleBlockEditor = Boolean(selectedProject?.isTitleBlockEditor);
 
   // Per-module export sections follow the editor actually displayed: DXF only
   // makes sense over the 2D map (module Dessin), the 3D scene download only
@@ -212,6 +218,13 @@ export default function PanelPrint() {
       <BoxFlexVStretch sx={{ overflow: "auto", gap: 1, p: 1 }}>
         {/* Card 0 — module Carnet de plans: PDF download of the displayed
             portfolio (moved here from the portfolio properties panel) */}
+        {isTitleBlockEditor && showDxfExport && (
+          <SectionTitleBlockExport
+            project={selectedProject}
+            baseMap={baseMap}
+            annotations={dxfAnnotations}
+          />
+        )}
         {showPortfolioExport && <SectionPortfolioPdfExport />}
 
         {/* Card 1 (Maillage module) — mailles table, in place of the
