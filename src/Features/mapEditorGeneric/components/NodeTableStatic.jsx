@@ -1,23 +1,39 @@
 import { useRef, useLayoutEffect, useState, useMemo, useEffect } from "react";
 import { useDispatch } from "react-redux";
 
-import { setEditedTableAnnotationId } from "Features/tableAnnotations/tableAnnotationsSlice";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 
 import db from "App/db/db";
 
 import usePxSizing from "../hooks/usePxSizing";
+import usePendingAnnotationUpdates, {
+  setPendingAnnotationUpdates,
+  markPendingAnnotationUpdatesCommitted,
+  clearPendingAnnotationUpdates,
+} from "Features/annotations/hooks/usePendingAnnotationUpdates";
 
 import TableContent from "Features/tableAnnotations/components/TableContent";
 
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
 import normalizeTable from "Features/tableAnnotations/utils/normalizeTable";
+import readClipboardTable from "Features/tableAnnotations/utils/readClipboardTable";
+import {
+  pasteGrid,
+  patchColumn,
+  setCellText,
+} from "Features/tableAnnotations/utils/tableEditOps";
 import {
   TABLE_MAX_COLUMN_WIDTH,
   TABLE_MIN_COLUMN_WIDTH,
 } from "Features/tableAnnotations/constants/tableConstants";
 
 const SELECTION_COLOR = "#2196f3";
+
+const isSameCell = (a, b) =>
+  Boolean(a) &&
+  Boolean(b) &&
+  a.columnId === b.columnId &&
+  (a.rowId ?? null) === (b.rowId ?? null);
 
 // TABLE — a table (Features/tableAnnotations), FIXED relative to the base map
 // like a FREE_TEXT: it zooms with the plan and every size of `annotation.table`
@@ -30,13 +46,21 @@ const SELECTION_COLOR = "#2196f3";
 // The block carries the LABEL_BOX part type: the whole LABEL drag pipeline
 // applies unchanged.
 //
-// The content is edited in a dialog (double-click on the selected table, or
-// the « Modifier le tableau » button of the properties panel).
+// Edited in place on the selected table:
+// - a double-click on a cell (or a column title) edits its text; while a
+//   cell is edited a click on another cell moves there, Tab / Shift+Tab and
+//   Enter walk the cells, Shift+Enter breaks the line, Escape cancels;
+// - pasting several cells copied from a spreadsheet fills the table from the
+//   edited cell, with their formatting (readClipboardTable);
+// - one handle on the right border of each column drags its width. The row
+//   heights are never stored — the browser lays the rows out from their
+//   content, so they follow the text typed and the width dragged.
+// The structure and the style are edited in the dialog (« Modifier le
+// tableau » in the properties panel).
 //
-// Column widths are also dragged on the map: a selected table shows one
-// handle on the right border of each column. The row heights are never
-// stored — the browser lays the rows out from their content, so they follow
-// the width being dragged.
+// Every write goes through saveTable: the table just written is merged over
+// the DB prop (usePendingAnnotationUpdates) until the liveQuery catches up,
+// so the fresh instance mounted by a deselection never shows the old table.
 export default function NodeTableStatic({
   annotation,
   annotationOverride,
@@ -55,19 +79,52 @@ export default function NodeTableStatic({
     id,
     targetPoint = { x: 0, y: 0 },
     labelPoint = targetPoint,
-    table: rawTable,
+    table: dbTable,
     pageFormat = "A4",
     imageLongSidePx,
     pagePxPerPt,
     hidden,
   } = data;
 
-  const storedTable = useMemo(() => normalizeTable(rawTable), [rawTable]);
+  // --- pending write merged over the DB table ---
+
+  const pending = usePendingAnnotationUpdates(id);
+  const pendingTable = pending?.updates?.table;
+  const storedTable = useMemo(
+    () => normalizeTable(pendingTable ?? dbTable),
+    [pendingTable, dbTable]
+  );
+
+  // Landed: the DB table now equals what was written.
+  useEffect(() => {
+    if (!pendingTable) return;
+    const landed =
+      JSON.stringify(normalizeTable(dbTable)) ===
+      JSON.stringify(normalizeTable(pendingTable));
+    if (landed) clearPendingAnnotationUpdates(id, pending);
+  }, [pending, pendingTable, dbTable]);
+
+  // Latest table for the handlers that run from refs / cleanups; updated
+  // synchronously by saveTable so two writes in a row chain correctly.
+  const tableRef = useRef(storedTable);
+  tableRef.current = storedTable;
+
+  async function saveTable(nextTable) {
+    const table = normalizeTable(nextTable);
+    tableRef.current = table;
+    const entry = setPendingAnnotationUpdates(id, { table });
+    try {
+      await db.annotations.update(id, { table });
+      markPendingAnnotationUpdatesCommitted(entry);
+      dispatch(triggerAnnotationsUpdate());
+    } catch (err) {
+      console.error("[NodeTableStatic] table not saved", err);
+      clearPendingAnnotationUpdates(id, entry);
+    }
+  }
 
   // --- column widths being dragged ---
-  // { [columnId]: width } (page pt), kept after the drop until the stored
-  // widths have caught up (DB write → liveQuery → new prop), so the old
-  // width never flashes back.
+  // { [columnId]: width } (page pt) during the drag only.
   const [liveWidths, setLiveWidths] = useState(null);
 
   const table = useMemo(() => {
@@ -82,18 +139,98 @@ export default function NodeTableStatic({
     };
   }, [storedTable, liveWidths]);
 
-  useEffect(() => {
-    if (!liveWidths) return;
-    const landed = storedTable.columns.every(
-      (column) =>
-        liveWidths[column.id] === undefined ||
-        liveWidths[column.id] === column.width
-    );
-    if (landed) setLiveWidths(null);
-  }, [storedTable, liveWidths]);
+  // --- cell edited in place ---
+  // { rowId, columnId, value } (rowId null = a column title). The ref is the
+  // synchronous truth: handlers of the same event read what the previous one
+  // just set.
+  const [editing, setEditingState] = useState(null);
+  const editingRef = useRef(null);
+  const textareaRef = useRef(null);
 
-  const latestRef = useRef(null);
-  latestRef.current = { storedTable };
+  const setEditing = (next) => {
+    editingRef.current = next;
+    setEditingState(next);
+  };
+
+  const getCellText = (cell) => {
+    const current = tableRef.current;
+    if (cell.rowId == null) {
+      return current.columns.find((c) => c.id === cell.columnId)?.label ?? "";
+    }
+    return (
+      current.rows.find((r) => r.id === cell.rowId)?.cells[cell.columnId] ?? ""
+    );
+  };
+
+  // Writes the text being typed when it differs from the stored one.
+  const commitEditing = () => {
+    const edited = editingRef.current;
+    if (!edited) return;
+    if (edited.value === getCellText(edited)) return;
+    saveTable(
+      edited.rowId == null
+        ? patchColumn(tableRef.current, edited.columnId, { label: edited.value })
+        : setCellText(
+            tableRef.current,
+            edited.rowId,
+            edited.columnId,
+            edited.value
+          )
+    );
+  };
+
+  const startEditing = (cell) => {
+    commitEditing();
+    setEditing({
+      rowId: cell.rowId ?? null,
+      columnId: cell.columnId,
+      value: getCellText(cell),
+    });
+  };
+
+  const stopEditing = () => {
+    commitEditing();
+    setEditing(null);
+  };
+
+  // Cells in reading order: the column titles (when shown), then the rows.
+  const getNeighbourCell = (cell, { dRow = 0, dColumn = 0 }) => {
+    const current = tableRef.current;
+    const rowIds = [
+      ...(current.hasHeader ? [null] : []),
+      ...current.rows.map((r) => r.id),
+    ];
+    const columnIds = current.columns.map((c) => c.id);
+    let rowIndex = rowIds.indexOf(cell.rowId ?? null) + dRow;
+    let columnIndex = columnIds.indexOf(cell.columnId) + dColumn;
+    if (columnIndex >= columnIds.length) {
+      columnIndex = 0;
+      rowIndex += 1;
+    } else if (columnIndex < 0) {
+      columnIndex = columnIds.length - 1;
+      rowIndex -= 1;
+    }
+    if (rowIndex < 0 || rowIndex >= rowIds.length) return null;
+    return { rowId: rowIds[rowIndex], columnId: columnIds[columnIndex] };
+  };
+
+  // Deselection (the node then unmounts: no blur event) saves the text
+  // being typed and ends the edition.
+  useEffect(() => {
+    if (!selected) return;
+    return () => {
+      commitEditing();
+      setEditing(null);
+    };
+  }, [selected]);
+
+  // Focus the field of the cell that has just been opened, caret at the end.
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!editing || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [editing?.rowId, editing?.columnId]);
 
   // page pt → image px (print zone of the base map, legacy A4 / A3 fallback);
   // one pt = one screen px in "SCREEN" px sizing.
@@ -150,25 +287,7 @@ export default function NodeTableStatic({
     return () => ro.disconnect();
   }, [table, onSizeChange]);
 
-  // handlers
-
-  async function saveColumnWidth(columnId, width) {
-    const { storedTable } = latestRef.current;
-    try {
-      await db.annotations.update(id, {
-        table: {
-          ...storedTable,
-          columns: storedTable.columns.map((column) =>
-            column.id === columnId ? { ...column, width } : column
-          ),
-        },
-      });
-      dispatch(triggerAnnotationsUpdate());
-    } catch (err) {
-      console.error("[NodeTableStatic] column width not saved", err);
-      setLiveWidths(null);
-    }
-  }
+  // handlers — column width
 
   // The screen drag delta is converted to page pt through the real
   // on-screen scale of the block (bounding rect / layout width), which
@@ -206,21 +325,93 @@ export default function NodeTableStatic({
       window.removeEventListener("pointercancel", onUp);
       const finalWidth = lastWidth ?? computeWidth(ev.clientX);
       if (finalWidth !== startWidth) {
-        setLiveWidths({ [column.id]: finalWidth });
-        saveColumnWidth(column.id, finalWidth);
-      } else {
-        setLiveWidths(null);
+        // The pending table takes over from the live width in the same
+        // render: nothing flashes back.
+        saveTable(patchColumn(tableRef.current, column.id, { width: finalWidth }));
       }
+      setLiveWidths(null);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
   }
 
-  function handleDoubleClick(e) {
+  // handlers — cell edition
+
+  function handleCellDoubleClick(cell, e) {
     if (!selected) return;
     e.stopPropagation();
-    dispatch(setEditedTableAnnotationId(id));
+    if (isSameCell(cell, editingRef.current)) return;
+    startEditing(cell);
+  }
+
+  // While a cell is edited, a press on another cell moves the edition there
+  // (the press never reaches the map: the block is then a "ui-overlay").
+  function handleCellMouseDown(cell, e) {
+    if (!editingRef.current || isSameCell(cell, editingRef.current)) return;
+    e.preventDefault();
+    startEditing(cell);
+  }
+
+  function handleEditorChange(e) {
+    const edited = editingRef.current;
+    if (!edited) return;
+    setEditing({ ...edited, value: e.target.value });
+  }
+
+  function handleEditorKeyDown(e) {
+    // The app hotkeys (Suppr, letters…) must not see what is typed.
+    e.stopPropagation();
+    const edited = editingRef.current;
+    if (!edited) return;
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setEditing(null);
+      return;
+    }
+
+    let move = null;
+    if (e.key === "Tab") move = { dColumn: e.shiftKey ? -1 : 1 };
+    else if (e.key === "Enter" && !e.shiftKey) move = { dRow: 1 };
+    if (!move) return;
+
+    e.preventDefault();
+    const next = getNeighbourCell(edited, move);
+    if (next) startEditing(next);
+    else stopEditing();
+  }
+
+  // Focus lost to something else than another cell (a panel field…): save
+  // and leave. A blur of a field already replaced by the next cell's one is
+  // ignored.
+  function handleEditorBlur(cell) {
+    if (!isSameCell(cell, editingRef.current)) return;
+    stopEditing();
+  }
+
+  // Several cells copied from a spreadsheet: fill the table from the edited
+  // cell (texts + formatting). A single text stays the native paste.
+  function handleEditorPaste(e) {
+    const edited = editingRef.current;
+    if (!edited) return;
+    const pasted = readClipboardTable(e.clipboardData);
+    if (!pasted) return;
+    e.preventDefault();
+
+    const current = tableRef.current;
+    const rowIndex =
+      edited.rowId == null
+        ? -1
+        : current.rows.findIndex((r) => r.id === edited.rowId);
+    const columnIndex = current.columns.findIndex(
+      (c) => c.id === edited.columnId
+    );
+    saveTable(
+      pasteGrid(current, rowIndex, columnIndex, pasted.grid, pasted.styles)
+    );
+    // The edited cell now shows what was pasted into it.
+    setEditing({ ...edited, value: getCellText(edited) });
   }
 
   // render
@@ -231,6 +422,10 @@ export default function NodeTableStatic({
     edgeX += column.width;
     return { column, x: edgeX };
   });
+
+  const editedCell = editing
+    ? { rowId: editing.rowId, columnId: editing.columnId }
+    : null;
 
   const dataProps = {
     "data-node-id": id,
@@ -256,8 +451,14 @@ export default function NodeTableStatic({
             <div
               ref={boxRef}
               data-part-type="LABEL_BOX"
-              onDoubleClick={handleDoubleClick}
-              title={selected ? "Double-clic : modifier le tableau" : undefined}
+              // A cell is edited: every press in the block belongs to the
+              // edition, not to a drag of the table.
+              data-interaction={editing ? "ui-overlay" : undefined}
+              title={
+                selected && !editing
+                  ? "Double-clic sur une cellule : modifier son texte"
+                  : undefined
+              }
               style={{
                 position: "relative",
                 width: "max-content",
@@ -265,11 +466,37 @@ export default function NodeTableStatic({
                 pointerEvents: "auto",
                 userSelect: "none",
                 opacity: hidden ? 0.5 : 1,
-                cursor: dragged ? "grabbing" : selected ? "move" : "pointer",
+                cursor: dragged
+                  ? "grabbing"
+                  : editing
+                    ? "cell"
+                    : selected
+                      ? "move"
+                      : "pointer",
                 ...outlineStyles,
               }}
             >
-              <TableContent table={table} />
+              <TableContent
+                table={table}
+                selectedCell={editedCell}
+                onCellDoubleClick={handleCellDoubleClick}
+                onCellMouseDown={handleCellMouseDown}
+                cellEditor={
+                  editing
+                    ? {
+                        ...editedCell,
+                        value: editing.value,
+                        textareaProps: {
+                          ref: textareaRef,
+                          onChange: handleEditorChange,
+                          onKeyDown: handleEditorKeyDown,
+                          onBlur: () => handleEditorBlur(editedCell),
+                          onPaste: handleEditorPaste,
+                        },
+                      }
+                    : null
+                }
+              />
 
               {/* Column width handles (selection only): one per column, on
                   its right border, constant SCREEN width. "ui-overlay": the
@@ -306,7 +533,8 @@ export default function NodeTableStatic({
                         width: "2px",
                         height: "100%",
                         backgroundColor: SELECTION_COLOR,
-                        opacity: liveWidths?.[column.id] !== undefined ? 1 : 0.45,
+                        opacity:
+                          liveWidths?.[column.id] !== undefined ? 1 : 0.45,
                       }}
                     />
                   </div>
