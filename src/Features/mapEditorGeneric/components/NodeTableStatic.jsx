@@ -1,7 +1,10 @@
-import { useRef, useLayoutEffect, useState, useMemo } from "react";
+import { useRef, useLayoutEffect, useState, useMemo, useEffect } from "react";
 import { useDispatch } from "react-redux";
 
 import { setEditedTableAnnotationId } from "Features/tableAnnotations/tableAnnotationsSlice";
+import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
+
+import db from "App/db/db";
 
 import usePxSizing from "../hooks/usePxSizing";
 
@@ -9,6 +12,10 @@ import TableContent from "Features/tableAnnotations/components/TableContent";
 
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
 import normalizeTable from "Features/tableAnnotations/utils/normalizeTable";
+import {
+  TABLE_MAX_COLUMN_WIDTH,
+  TABLE_MIN_COLUMN_WIDTH,
+} from "Features/tableAnnotations/constants/tableConstants";
 
 const SELECTION_COLOR = "#2196f3";
 
@@ -25,6 +32,11 @@ const SELECTION_COLOR = "#2196f3";
 //
 // The content is edited in a dialog (double-click on the selected table, or
 // the « Modifier le tableau » button of the properties panel).
+//
+// Column widths are also dragged on the map: a selected table shows one
+// handle on the right border of each column. The row heights are never
+// stored — the browser lays the rows out from their content, so they follow
+// the width being dragged.
 export default function NodeTableStatic({
   annotation,
   annotationOverride,
@@ -50,7 +62,38 @@ export default function NodeTableStatic({
     hidden,
   } = data;
 
-  const table = useMemo(() => normalizeTable(rawTable), [rawTable]);
+  const storedTable = useMemo(() => normalizeTable(rawTable), [rawTable]);
+
+  // --- column widths being dragged ---
+  // { [columnId]: width } (page pt), kept after the drop until the stored
+  // widths have caught up (DB write → liveQuery → new prop), so the old
+  // width never flashes back.
+  const [liveWidths, setLiveWidths] = useState(null);
+
+  const table = useMemo(() => {
+    if (!liveWidths) return storedTable;
+    return {
+      ...storedTable,
+      columns: storedTable.columns.map((column) =>
+        liveWidths[column.id] === undefined
+          ? column
+          : { ...column, width: liveWidths[column.id] }
+      ),
+    };
+  }, [storedTable, liveWidths]);
+
+  useEffect(() => {
+    if (!liveWidths) return;
+    const landed = storedTable.columns.every(
+      (column) =>
+        liveWidths[column.id] === undefined ||
+        liveWidths[column.id] === column.width
+    );
+    if (landed) setLiveWidths(null);
+  }, [storedTable, liveWidths]);
+
+  const latestRef = useRef(null);
+  latestRef.current = { storedTable };
 
   // page pt → image px (print zone of the base map, legacy A4 / A3 fallback);
   // one pt = one screen px in "SCREEN" px sizing.
@@ -109,6 +152,71 @@ export default function NodeTableStatic({
 
   // handlers
 
+  async function saveColumnWidth(columnId, width) {
+    const { storedTable } = latestRef.current;
+    try {
+      await db.annotations.update(id, {
+        table: {
+          ...storedTable,
+          columns: storedTable.columns.map((column) =>
+            column.id === columnId ? { ...column, width } : column
+          ),
+        },
+      });
+      dispatch(triggerAnnotationsUpdate());
+    } catch (err) {
+      console.error("[NodeTableStatic] column width not saved", err);
+      setLiveWidths(null);
+    }
+  }
+
+  // The screen drag delta is converted to page pt through the real
+  // on-screen scale of the block (bounding rect / layout width), which
+  // absorbs the map zoom, containerK, the page scale and the browser zoom.
+  function handleColumnResizePointerDown(e, column) {
+    e.stopPropagation();
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = column.width;
+    const rect = boxRef.current?.getBoundingClientRect();
+    const screenScale =
+      rect?.width && boxRef.current?.offsetWidth
+        ? rect.width / boxRef.current.offsetWidth
+        : 1;
+    let lastWidth = null;
+
+    const computeWidth = (clientX) =>
+      Math.round(
+        Math.min(
+          TABLE_MAX_COLUMN_WIDTH,
+          Math.max(
+            TABLE_MIN_COLUMN_WIDTH,
+            startWidth + (clientX - startX) / screenScale
+          )
+        )
+      );
+
+    const onMove = (ev) => {
+      lastWidth = computeWidth(ev.clientX);
+      setLiveWidths({ [column.id]: lastWidth });
+    };
+    const onUp = (ev) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      const finalWidth = lastWidth ?? computeWidth(ev.clientX);
+      if (finalWidth !== startWidth) {
+        setLiveWidths({ [column.id]: finalWidth });
+        saveColumnWidth(column.id, finalWidth);
+      } else {
+        setLiveWidths(null);
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
   function handleDoubleClick(e) {
     if (!selected) return;
     e.stopPropagation();
@@ -116,6 +224,13 @@ export default function NodeTableStatic({
   }
 
   // render
+
+  // Right border of each column, in page pt from the left of the table.
+  let edgeX = 0;
+  const columnRightEdges = table.columns.map((column) => {
+    edgeX += column.width;
+    return { column, x: edgeX };
+  });
 
   const dataProps = {
     "data-node-id": id,
@@ -144,6 +259,7 @@ export default function NodeTableStatic({
               onDoubleClick={handleDoubleClick}
               title={selected ? "Double-clic : modifier le tableau" : undefined}
               style={{
+                position: "relative",
                 width: "max-content",
                 boxSizing: "border-box",
                 pointerEvents: "auto",
@@ -154,6 +270,47 @@ export default function NodeTableStatic({
               }}
             >
               <TableContent table={table} />
+
+              {/* Column width handles (selection only): one per column, on
+                  its right border, constant SCREEN width. "ui-overlay": the
+                  press is the handle's, not a drag of the table. */}
+              {selected &&
+                columnRightEdges.map(({ column, x }) => (
+                  <div
+                    key={column.id}
+                    data-interaction="ui-overlay"
+                    onPointerDown={(e) =>
+                      handleColumnResizePointerDown(e, column)
+                    }
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    title="Largeur de la colonne"
+                    style={{
+                      position: "absolute",
+                      left: `${x}px`,
+                      top: 0,
+                      bottom: 0,
+                      width: "10px",
+                      marginLeft: "-5px",
+                      transform: `scaleX(${uiScaleInBoxExpr})`,
+                      transformOrigin: "center",
+                      cursor: "col-resize",
+                      pointerEvents: "auto",
+                      touchAction: "none",
+                      display: "flex",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "2px",
+                        height: "100%",
+                        backgroundColor: SELECTION_COLOR,
+                        opacity: liveWidths?.[column.id] !== undefined ? 1 : 0.45,
+                      }}
+                    />
+                  </div>
+                ))}
             </div>
           </foreignObject>
         </g>
