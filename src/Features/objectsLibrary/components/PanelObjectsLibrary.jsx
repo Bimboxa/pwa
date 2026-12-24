@@ -40,7 +40,7 @@ import DialogObjectAlreadyExists from "./DialogObjectAlreadyExists";
 import findObjectTemplateInListing from "../services/findObjectTemplateInListing";
 import { deleteUserObject3d } from "../services/userObjects3dDb";
 
-// « Bibliothèque 3D »: the 3D objects (.glb) of the org library, preceded by
+// « Objets 3D »: the 3D objects (.glb) of the org library, preceded by
 // the models the user added on this device (« + » button). Pick a target
 // listing, click an object, then click on the plan / in the 3D scene to place it.
 export default function PanelObjectsLibrary() {
@@ -48,7 +48,7 @@ export default function PanelObjectsLibrary() {
 
   // strings
 
-  const titleS = "Bibliothèque 3D";
+  const titleS = "Objets 3D";
   const subtitleS = "Objets 3D à positionner";
   const searchS = "Rechercher un objet…";
   const emptyS = "Aucun objet 3D dans la bibliothèque.";

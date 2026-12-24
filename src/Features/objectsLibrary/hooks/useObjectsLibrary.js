@@ -5,7 +5,7 @@ import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import isObject3DEntry from "../utils/isObject3DEntry";
 
 // Lazy loaders for the per-org object library. Nothing loads until this hook
-// mounts (i.e. until the « Bibliothèque 3D » panel is opened). The glob is
+// mounts (i.e. until the « Objets 3D » panel is opened). The glob is
 // wildcarded on the org segment and only ever looked up by a
 // `Data/${configCode}/...` runtime key — never a literal static import into an
 // org folder (that invariant is what broke CI before).
