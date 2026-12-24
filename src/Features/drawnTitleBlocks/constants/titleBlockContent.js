@@ -22,6 +22,8 @@ export function getTextContentType(key) {
 
 // Referentials read from the current project / scope / user (the organisation
 // ones are free rows of the drawn title blocks db, key `org:<id>`).
+// Labels below are the neutral defaults: the project ones are reworded with
+// the organisation vocabulary (getBuiltInReferentialLabels).
 export const REFERENTIAL_GROUP_ORGANISATION = "Organisation";
 export const REFERENTIAL_GROUP_PROJECT = "Projet";
 export const REFERENTIAL_GROUP_USER = "Utilisateur";
