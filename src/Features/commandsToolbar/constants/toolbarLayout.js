@@ -128,6 +128,19 @@ const LEVEL_PLANES_SECTION = {
   entries: ["DRAW_LEVEL_PLANE", "MANAGE_LEVEL_PLANES", "TOGGLE_LEVEL_PLANES"],
 };
 
+// Nomenclatures (Features/annotationNomenclatures, 2D editor): a table
+// listing numbered items, and the numbered discs pointing at the annotations
+// — create a nomenclature, add an item, show / hide.
+const NOMENCLATURES_SECTION = {
+  key: "NOMENCLATURES",
+  label: "Nomenclatures",
+  entries: [
+    "CREATE_NOMENCLATURE",
+    "ADD_NOMENCLATURE_ITEM",
+    "TOGGLE_NOMENCLATURES",
+  ],
+};
+
 // « Nouveau gabarit » — head of the toolbar, glued to the templates popper
 // toggle (no divider in between, see CommandsToolbar)
 export const CREATE_ANNOTATION_TEMPLATE_KEY = "CREATE_ANNOTATION_TEMPLATE";
@@ -187,6 +200,8 @@ const DEFAULT_SECTIONS = [
       "PLACE_REVOLUTION_AXIS",
     ],
   },
+  // nomenclatures, right after the draw commands (a nomenclature is a table)
+  NOMENCLATURES_SECTION,
   // line / strip edition and walls — right after the draw commands, before
   // every selection-dependent section: with the irrelevant commands hidden,
   // the buttons before a slot come and go with the selected annotation type,

@@ -131,6 +131,8 @@ import SectionProcedureSourceDrawingHelper from "Features/annotationsAuto/compon
 import SectionComponentDrawingHelper from "Features/annotationComponents/components/SectionComponentDrawingHelper";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import SectionNomenclatureItemHelper from "Features/annotationNomenclatures/components/SectionNomenclatureItemHelper";
+import { NOMENCLATURE_ITEM_MODE } from "Features/annotationNomenclatures/constants/nomenclatureConstants";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
 import SectionCopyAnnotationStyleHelper from "Features/annotations/components/SectionCopyAnnotationStyleHelper";
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
@@ -763,6 +765,12 @@ export default function SectionDrawingHelperContent() {
   // the hint + the count of hidden items, no loupe / smart detect.
   if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return <SectionHideAnnotationHelper />;
+  }
+
+  // « Ajouter un item » of a nomenclature armed from the commands toolbar
+  // (2D): the two clicks.
+  if (enabledDrawingMode === NOMENCLATURE_ITEM_MODE) {
+    return <SectionNomenclatureItemHelper />;
   }
 
   // « Ligne auto » armed from the commands toolbar (2D): the options of the

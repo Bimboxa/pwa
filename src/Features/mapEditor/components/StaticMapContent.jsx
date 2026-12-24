@@ -29,6 +29,7 @@ import NodeAnnotationStatic from "Features/mapEditorGeneric/components/NodeAnnot
 import LayerBaseMapVectors from "Features/vectorImport/components/LayerBaseMapVectors";
 import LayerBaseMapVectorBrushHover from "Features/vectorImport/components/LayerBaseMapVectorBrushHover";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
+import NomenclatureItemLayer from "Features/annotationNomenclatures/components/NomenclatureItemLayer";
 import BusinessObjectPartLinksLayer2d from "Features/businessObjects/components/BusinessObjectPartLinksLayer2d";
 import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
 import NodeLabelStatic from "Features/mapEditorGeneric/components/NodeLabelStatic";
@@ -751,6 +752,13 @@ function StaticMapContent({
         <HostPartBrushHoverLayer
           annotations={annotations}
           meterByPx={baseMapMeterByPx}
+        />
+
+        {/* nomenclature items: annotation under « Ajouter un item », disc
+            being placed, crosshair of a placed / dragged disc */}
+        <NomenclatureItemLayer
+          annotations={annotations}
+          containerK={basePose.k}
         />
 
         {/* imported vector of the base map under the 2D brush */}

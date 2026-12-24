@@ -82,6 +82,8 @@ import { SOLO_DIM_STYLE } from "Features/annotations/constants/soloDimStyle";
 import useMeshCellRelations from "Features/annotations/hooks/useMeshCellRelations";
 import useUserHiddenAnnotations from "Features/hiddenAnnotations/hooks/useUserHiddenAnnotations";
 import filterUserHiddenAnnotations from "Features/hiddenAnnotations/utils/filterUserHiddenAnnotations";
+import { selectShowNomenclatures } from "Features/annotationNomenclatures/annotationNomenclaturesSlice";
+import applyNomenclatureDisplay from "Features/annotationNomenclatures/utils/applyNomenclatureDisplay";
 import filterForeignFootprintsByBaseMapDisplay from "Features/annotations/utils/filterForeignFootprintsByBaseMapDisplay";
 import usePhaseHiddenAnnotationIdSet from "Features/phasing/hooks/usePhaseHiddenAnnotationIdSet";
 import filterPhaseHiddenAnnotations from "Features/phasing/utils/filterPhaseHiddenAnnotations";
@@ -797,6 +799,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   // ghosts, print, hover / click, lasso and snapping. Display only: the
   // quantities and the listings read their own useAnnotationsV2.
   const { hiddenIdSet: userHiddenIdSet } = useUserHiddenAnnotations();
+  const showNomenclatures = useSelector(selectShowNomenclatures);
   // Phases strip (Features/phasing): the annotations present in none of the
   // displayed phases leave the same way. Display only too.
   const phaseHiddenIdSet = usePhaseHiddenAnnotationIdSet();
@@ -845,7 +848,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
             dimPhaseOldAnnotations(
               filterPhaseHiddenAnnotations(
                 filterUserHiddenAnnotations(
-                  footprintFilteredAnnotations,
+                  // nomenclatures: show / hide + the live number of the items
+                  applyNomenclatureDisplay(footprintFilteredAnnotations, {
+                    show: showNomenclatures,
+                  }),
                   userHiddenIdSet
                 ),
                 phaseHiddenIdSet
@@ -864,6 +870,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
       ),
     [
       footprintFilteredAnnotations,
+      showNomenclatures,
       userHiddenIdSet,
       phaseHiddenIdSet,
       phaseNewIdSet,

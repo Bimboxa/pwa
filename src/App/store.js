@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 
 import appConfigReducer from "Features/appConfig/appConfigSlice";
 import tableAnnotationsReducer from "Features/tableAnnotations/tableAnnotationsSlice";
+import annotationNomenclaturesReducer from "Features/annotationNomenclatures/annotationNomenclaturesSlice";
 import authReducer from "Features/auth/authSlice";
 import initReducer from "Features/init/initSlice";
 import servicesCredentialsReducer from "Features/servicesCredentials/servicesCredentialsSlice";
@@ -163,6 +164,7 @@ const store = configureStore({
     phasing: phasingReducer,
     mapEditor: mapEditorReducer,
     tableAnnotations: tableAnnotationsReducer,
+    annotationNomenclatures: annotationNomenclaturesReducer,
     smartDetect: smartDetectReducer,
     reports: reportsReducer,
     resources: resourcesReducer,

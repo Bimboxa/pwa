@@ -259,6 +259,13 @@ import pasteAnnotationService from 'Features/mapEditor/services/pasteAnnotationS
 import getAnnotationLabelPropsFromAnnotation from 'Features/annotations/utils/getAnnotationLabelPropsFromAnnotation';
 import { isAnnotationLabelNodeId, getAnnotationIdFromLabelNodeId, buildAnnotationLabelSelectionItem } from 'Features/annotations/utils/annotationLabelSelection';
 import { hideAnnotations } from 'Features/hiddenAnnotations/hiddenAnnotationsSlice';
+import { AXIS_SNAP_SCREEN_PX, NOMENCLATURE_ITEM_MODE } from 'Features/annotationNomenclatures/constants/nomenclatureConstants';
+import { isNomenclatureItem } from 'Features/annotationNomenclatures/utils/nomenclaturePredicates';
+import {
+  cancelNomenclatureItemStep,
+  createNomenclatureItemDragConstraint,
+  fireNomenclatureItemClick,
+} from 'Features/annotationNomenclatures/utils/nomenclatureItemStore';
 import { HIDE_ANNOTATION_MODE } from 'Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode';
 import { AUTO_LINE_MODE } from 'Features/commandsToolbar/commands/autoLine/autoLineMode';
 import { AUTO_OUTLINE_MODE, isAutoWallMode } from 'Features/commandsToolbar/commands/autoOutline/autoOutlineMode';
@@ -3069,8 +3076,11 @@ const InteractionLayer = forwardRef(({
   // the template.
   // HIDE_ANNOTATION: « Masquer l'annotation » armed from the commands toolbar
   // — a click hides the annotation for the session (Features/hiddenAnnotations).
-  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE];
-  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, POLYLINE_FREEHAND_MODE, POLYGON_FREEHAND_MODE, HIDE_ANNOTATION_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE, ...TRANSFORM_TOOL_MODES];
+  // NOMENCLATURE_ITEM: « Ajouter un item » armed from the commands toolbar —
+  // two clicks, the annotation to point at then the place of the disc
+  // (Features/annotationNomenclatures, NomenclatureItemLayer).
+  const POINTER_CLICK_MODES = [...SEGMENT_SELECT_MODES, "REASSIGN_TEMPLATE", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, HIDE_ANNOTATION_MODE, NOMENCLATURE_ITEM_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE];
+  const NO_SMART_DETECT_MODES = [...SEGMENT_SELECT_MODES, "SPLIT_POLYLINE", "SPLIT_POLYLINE_CLICK", "COMPLETE_ANNOTATION", "JOIN_ANNOTATIONS", "CHAT_REPAIR", "MESH_BRUSH", "CHANGE_STYLE", OFFSET_MODE, "ROOM_CLICK", COLOR_DETECT_MODE, BOUNDARY_DETECT_MODE, HIGHLIGHT_VECTORIZE_MODE, POLYLINE_FREEHAND_MODE, POLYGON_FREEHAND_MODE, HIDE_ANNOTATION_MODE, NOMENCLATURE_ITEM_MODE, COPY_ANNOTATION_STYLE_MODE, AUTO_LINE_MODE, AUTO_OUTLINE_MODE, ...TRANSFORM_TOOL_MODES];
 
   const [showSmartDetect, setShowSmartDetect] = useState(false);
   const showSmartDetectRef = useRef(showSmartDetect);
@@ -6525,6 +6535,16 @@ const InteractionLayer = forwardRef(({
             return;
           }
 
+          // NOMENCLATURE_ITEM: Escape first drops the pending 1st click
+          // (the annotation to point at), then leaves the mode.
+          if (enabledDrawingMode === NOMENCLATURE_ITEM_MODE) {
+            if (!cancelNomenclatureItemStep()) {
+              dispatch(setEnabledDrawingMode(null));
+            }
+            e.stopPropagation();
+            return;
+          }
+
           // AUTO_LINE (« Ligne auto »): Escape first drops the flashing
           // candidates, then leaves the mode.
           if (isAutoWallMode(enabledDrawingMode)) {
@@ -7966,6 +7986,15 @@ const InteractionLayer = forwardRef(({
     // --- AUTO_LINE (« Ligne auto »): the detection is launched from the
     // drawing helper, a click on the plan does nothing.
     if (isAutoWallMode(enabledDrawingMode)) return;
+    // --- NOMENCLATURE_ITEM (« Ajouter un item » armed from the commands
+    // toolbar): the 1st click picks the annotation glowing under the cursor,
+    // the 2nd one places the disc — both resolved by NomenclatureItemLayer.
+    // Draggable nodes never reach here: handleMouseUp's pending-click path
+    // fires the same click (clickOnly in this mode).
+    if (enabledDrawingMode === NOMENCLATURE_ITEM_MODE) {
+      fireNomenclatureItemClick();
+      return;
+    }
     if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
       const nativeTarget = event.nativeEvent?.target || event.target;
       const hit = nativeTarget.closest?.('[data-node-type="ANNOTATION"]');
@@ -10003,6 +10032,28 @@ const InteractionLayer = forwardRef(({
           }
         }
       }
+      // Nomenclature item, disc drag (the pointer stays): the axes of the
+      // disc snap on the discs already placed, a crosshair shows them
+      // (NomenclatureItemLayer). Shift bypasses the snap.
+      if (
+        dragAnnotationState?.active &&
+        dragAnnotationState.partType === "LABEL_BOX" &&
+        !dragAnnotationState.isWrapper
+      ) {
+        const draggedItem = annotations?.find(
+          (a) => a.id === dragAnnotationState.selectedAnnotationId
+        );
+        if (isNomenclatureItem(draggedItem) && draggedItem.labelPoint) {
+          const scale = getTargetScale() * (viewportRef.current?.getZoom() || 1);
+          const snapDisabled = Boolean(event.shiftKey || event.evt?.shiftKey);
+          constrainDelta = createNomenclatureItemDragConstraint({
+            item: draggedItem,
+            annotations,
+            tolerance: AXIS_SNAP_SCREEN_PX / scale,
+            getDisabled: () => snapDisabled,
+          });
+        }
+      }
       const consumed = handleAnnotationDragMove(event, dragSnapTarget, constrainDelta);
       if (consumed) return;
     }
@@ -10982,6 +11033,16 @@ const InteractionLayer = forwardRef(({
         return;
       }
 
+      // « Ajouter un item » armed: a click on a draggable node is the
+      // command's click too (pick the annotation / place the disc), never a
+      // selection.
+      if (enabledDrawingMode === NOMENCLATURE_ITEM_MODE) {
+        fireNomenclatureItemClick();
+        if (tooltipData) setTooltipData(null);
+        handleAnnotationDragEnd();
+        return;
+      }
+
       // « Masquer l'annotation » armed: the click hides the annotation (a
       // label chip hides its annotation) instead of selecting it.
       if (enabledDrawingMode === HIDE_ANNOTATION_MODE) {
@@ -11281,6 +11342,7 @@ const InteractionLayer = forwardRef(({
       enabledDrawingModeRef.current === "CHANGE_STYLE" ||
       enabledDrawingModeRef.current === OFFSET_MODE ||
       enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+      enabledDrawingModeRef.current === NOMENCLATURE_ITEM_MODE ||
       isAutoWallMode(enabledDrawingModeRef.current) ||
       enabledDrawingModeRef.current === COPY_ANNOTATION_STYLE_MODE
     ) {
@@ -11593,6 +11655,8 @@ const InteractionLayer = forwardRef(({
         enabledDrawingModeRef.current === OFFSET_MODE ||
         // « Masquer l'annotation »: the click hides, never moves
         enabledDrawingModeRef.current === HIDE_ANNOTATION_MODE ||
+        // « Ajouter un item »: the click picks / places, never moves
+        enabledDrawingModeRef.current === NOMENCLATURE_ITEM_MODE ||
         // « Ligne auto »: nothing moves while the detection is armed
         isAutoWallMode(enabledDrawingModeRef.current) ||
         // « Copier le style »: the click applies the style, never moves
