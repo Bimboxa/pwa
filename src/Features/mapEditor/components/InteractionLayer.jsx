@@ -431,7 +431,7 @@ import { resolveSystemSelectionIds } from "Features/systems/utils/applySystemDis
 
 const PAN_STEP = 30;
 
-const PASTE_SUPPORTED_TYPES = ["POLYGON", "POLYLINE", "STRIP", "POINT", "MARKER", "RULER", "DETAIL", "RECTANGLE"];
+const PASTE_SUPPORTED_TYPES = ["POLYGON", "POLYLINE", "STRIP", "POINT", "MARKER", "RULER", "DETAIL", "RECTANGLE", "FREE_TEXT"];
 
 // Node-merge tolerance for the annotation-geometry polygon detection
 // (POLYGON_CLICK hover + SURFACE_DROP "utiliser les contours"). Endpoints of
@@ -5622,8 +5622,18 @@ const InteractionLayer = forwardRef(({
           store.getState().threedEditor.walkMode?.active)
       )
         return;
+      // Ctrl/Cmd+C from the text field of a selected FREE_TEXT with no text
+      // selected: nothing to copy natively, so it copies the annotation
+      // itself (NodeFreeTextStatic lets the event through in that case).
+      const freeTextCopyAnnotationId =
+        (e.ctrlKey || e.metaKey) &&
+        (e.key === "c" || e.key === "C") &&
+        e.target.tagName === "TEXTAREA" &&
+        e.target.selectionStart === e.target.selectionEnd
+          ? e.target.dataset?.freeTextAnnotationId
+          : null;
       // Ignorer si l'utilisateur écrit dans un input texte
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) {
+      if (!freeTextCopyAnnotationId && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)) {
         console.log("Action: Key Pressed while typing");
         return;
       }
@@ -5808,9 +5818,16 @@ const InteractionLayer = forwardRef(({
         // A read-only footprint (annotation of another base map shown on
         // this one, projection…) is copied as a plain annotation of this
         // base map: its markers must never reach the pasted row.
-        const anns = (selectedAnnotationsForCopyRef.current || []).map((a) =>
-          prepareFootprintCloneSource(a, { baseMapId: a?.baseMapId }),
-        );
+        const anns = (selectedAnnotationsForCopyRef.current || []).map((a) => {
+          const source = prepareFootprintCloneSource(a, {
+            baseMapId: a?.baseMapId,
+          });
+          // Text being typed (not saved yet): the copy takes what is on
+          // screen, not the last saved value.
+          return freeTextCopyAnnotationId && a?.id === freeTextCopyAnnotationId
+            ? { ...source, textContent: e.target.value }
+            : source;
+        });
         if (!anns.length) return;
         const supportedAnns = anns.filter((a) =>
           PASTE_SUPPORTED_TYPES.includes(a?.type),
