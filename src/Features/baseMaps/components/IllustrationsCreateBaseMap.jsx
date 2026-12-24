@@ -173,6 +173,34 @@ export function IllustrationBlankPage() {
   );
 }
 
+// « Plan de repérage »: a sheet carrying its own drawing (surface, line,
+// numbered discs) and its table.
+export function IllustrationReperagePlan() {
+  return (
+    <SvgFrame>
+      <GridLines step={14} />
+      <rect x="22" y="52" width="74" height="26" fill={LIGHT} stroke={STROKE} />
+      <rect x="22" y="30" width="22" height="22" fill={LIGHT} stroke={STROKE} />
+      <path
+        d="M 44 44 H 96"
+        fill="none"
+        stroke="#f4a72b"
+        strokeWidth="4"
+        strokeDasharray="6 3"
+      />
+      <g fill="#ffffff" stroke={STROKE}>
+        <circle cx="58" cy="22" r="6" />
+        <circle cx="76" cy="22" r="6" />
+      </g>
+      <path d="M 58 28 L 62 44 M 76 28 L 80 62" stroke={STROKE} fill="none" />
+      <g fill="#ffffff" stroke={STROKE}>
+        <rect x="112" y="30" width="44" height="48" />
+        <path d="M 112 42 H 156 M 112 54 H 156 M 112 66 H 156 M 124 30 V 78" />
+      </g>
+    </SvgFrame>
+  );
+}
+
 export function IllustrationOrthophoto() {
   return (
     <SvgFrame bgcolor="#d9d4cf">

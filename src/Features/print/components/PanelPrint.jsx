@@ -35,6 +35,7 @@ import usePdfReportName from "Features/pdfReport/hooks/usePdfReportName";
 import SliderBaseMapOpacity from "Features/mapEditor/components/SliderBaseMapOpacity";
 import SwitchBaseMapGrayScale from "Features/mapEditor/components/SwitchBaseMapGrayScale";
 import SectionDxfExport from "Features/print/components/SectionDxfExport";
+import SectionReperagePlanExport from "Features/baseMapShare/components/SectionReperagePlanExport";
 import SectionDownloadThreed from "Features/threedEditor/components/SectionDownloadThreed";
 import SectionMeshes3dExport from "Features/threedMesh/components/SectionMeshes3dExport";
 import useMeshes3dRows from "Features/threedMesh/hooks/useMeshes3dRows";
@@ -293,6 +294,14 @@ export default function PanelPrint() {
             3D scene download while a 3D editor is displayed */}
         {showDxfExport && (
           <SectionDxfExport annotations={dxfAnnotations} baseMap={baseMap} />
+        )}
+        {/* « Plan de repérage »: the active base map with its annotations,
+            one file to load back as a new base map */}
+        {showDxfExport && (
+          <SectionReperagePlanExport
+            annotations={dxfAnnotations}
+            baseMap={baseMap}
+          />
         )}
         {isThreed && <SectionDownloadThreed />}
 

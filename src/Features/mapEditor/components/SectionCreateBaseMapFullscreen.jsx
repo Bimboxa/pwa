@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import {
   setSelectedBaseMapsListingId,
+  setSelectedMainBaseMapId,
   setNewBaseMapListingName,
 } from "../mapEditorSlice";
 import {
@@ -16,6 +17,7 @@ import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings";
 import useDefaultBaseMapsListingProps from "Features/baseMaps/hooks/useDefaultBaseMapsListingProps";
 import useCreateBaseMapFromImage from "Features/baseMaps/hooks/useCreateBaseMapFromImage";
+import useEnsureBaseMapListing from "Features/baseMaps/hooks/useEnsureBaseMapListing";
 import useOpenBaseMapCreatorFromResource from "Features/baseMapCreator/hooks/useOpenBaseMapCreatorFromResource";
 import useCreateResourcesFromFiles from "Features/resources/hooks/useCreateResourcesFromFiles";
 import useIsMobile from "Features/layout/hooks/useIsMobile";
@@ -50,6 +52,7 @@ import {
   IllustrationPhoto,
   IllustrationImportFile,
   IllustrationOrthophoto,
+  IllustrationReperagePlan,
   IllustrationReconstruction3d,
   IllustrationSatellite,
   IllustrationScene3d,
@@ -77,6 +80,9 @@ import {
   takePendingBaseMapDropOptions,
 } from "Features/mapEditor/services/pendingBaseMapDropFiles";
 import setBaseMapPositionService from "Features/referencePoints/services/setBaseMapPositionService";
+import loadBaseMapShareZip, {
+  BASE_MAP_SHARE_ERROR,
+} from "Features/baseMapShare/services/loadBaseMapShareZip";
 
 // files taken by the drop zone: every file-based source, DWG excepted (not
 // supported yet)
@@ -88,6 +94,7 @@ const DROP_ACCEPT = [
 ].join(",");
 const DROP_FORMATS = DROP_FILE_SOURCES.flatMap((source) => source.formats);
 const SCENE_3D_FILE_REGEX = /\.(ply|laz|las|glb)$/i;
+const REPERAGE_PLAN_FILE_REGEX = /\.zip$/i;
 
 const DialogCreateBaseMapFromDxf = lazy(
   () => import("Features/dxf/components/DialogCreateBaseMapFromDxf")
@@ -136,6 +143,14 @@ export default function SectionCreateBaseMapFullscreen({
   const imageSubtitleS = "JPG, PNG ou capture";
   const blankTitleS = "Page blanche";
   const blankSubtitleS = "Format à l'échelle";
+  const reperagePlanTitleS = "Plan de repérage";
+  const reperagePlanSubtitleS = "Fond de plan et ses annotations (.zip)";
+  const reperagePlanLoadingS = "Chargement…";
+  const reperagePlanNoScopeS =
+    "Ouvrez un plan de repérage avant de charger ce fichier.";
+  const reperagePlanInvalidS =
+    "Ce fichier ne contient pas de fond de plan avec ses annotations.";
+  const reperagePlanErrorS = "Le fichier n'a pas pu être chargé.";
   const orthophotoTitleS = "Orthophoto";
   const orthophotoSubtitleS = "Assemblage de photos vues de dessus";
   const orthophotoNameS = "Orthophoto";
@@ -171,6 +186,7 @@ export default function SectionCreateBaseMapFullscreen({
   const importInputRef = useRef();
   const dxfInputRef = useRef();
   const svgInputRef = useRef();
+  const reperagePlanInputRef = useRef();
   const syncedListingPropRef = useRef(false);
   // world position asked for the base map created from a dropped model
   // (pendingBaseMapDropFiles options)
@@ -194,6 +210,7 @@ export default function SectionCreateBaseMapFullscreen({
   const [openScanResource, setOpenScanResource] = useState(false);
   const [openPdfResource, setOpenPdfResource] = useState(false);
   const [openOtherMethods, setOpenOtherMethods] = useState(false);
+  const [loadingReperagePlan, setLoadingReperagePlan] = useState(false);
 
   // data
 
@@ -202,6 +219,9 @@ export default function SectionCreateBaseMapFullscreen({
   const defaultListingName =
     useDefaultBaseMapsListingProps().name ?? "Fonds de plan";
   const createBaseMapFromImage = useCreateBaseMapFromImage();
+  const ensureBaseMapListing = useEnsureBaseMapListing();
+  const projectId = useSelector((s) => s.projects.selectedProjectId);
+  const scopeId = useSelector((s) => s.scopes.selectedScopeId);
   const openBaseMapCreatorFromResource = useOpenBaseMapCreatorFromResource();
   const createResourcesFromFiles = useCreateResourcesFromFiles();
   // « Ressources » of the Scène 3D card: only with a scan 3D resource
@@ -312,7 +332,9 @@ export default function SectionCreateBaseMapFullscreen({
     }
     const file = droppedFiles[0];
     if (!file) return;
-    if (/\.dxf$/i.test(file.name)) {
+    if (REPERAGE_PLAN_FILE_REGEX.test(file.name)) {
+      handleReperagePlanFile(file);
+    } else if (/\.dxf$/i.test(file.name)) {
       setDxfFile(file);
     } else if (/\.svg$/i.test(file.name)) {
       // before the image test: an SVG is a vector import, not a picture
@@ -326,6 +348,52 @@ export default function SectionCreateBaseMapFullscreen({
     } else {
       dispatch(setToaster({ message: unsupportedS, severity: "warning" }));
     }
+  }
+
+  // « Plan de repérage » file: a base map with its annotations (zip written
+  // by the Export tool). The base map lands in the target folder, its
+  // annotations in the opened scope, and it becomes the displayed base map.
+  async function handleReperagePlanFile(file) {
+    if (loadingReperagePlan) return;
+    if (!projectId || !scopeId) {
+      dispatch(setToaster({ message: reperagePlanNoScopeS, severity: "info" }));
+      return;
+    }
+    setLoadingReperagePlan(true);
+    try {
+      const targetListing = await ensureBaseMapListing({ listing });
+      const { baseMapId } = await loadBaseMapShareZip(file, {
+        projectId,
+        scopeId,
+        baseMapsListingId: targetListing?.id,
+      });
+      const baseMap = baseMapId ? await db.baseMaps.get(baseMapId) : null;
+      if (!baseMap) throw new Error("Base map not imported");
+      if (baseMap.listingId) {
+        dispatch(setSelectedBaseMapsListingId(baseMap.listingId));
+      }
+      dispatch(setSelectedMainBaseMapId(baseMap.id));
+      dispatch(triggerBaseMapsUpdate());
+      onCreated?.(baseMap);
+      onClose?.();
+    } catch (error) {
+      console.error("[SectionCreateBaseMapFullscreen] plan file", error);
+      const isInvalid = error?.code === BASE_MAP_SHARE_ERROR.INVALID_FILE;
+      dispatch(
+        setToaster({
+          message: isInvalid ? reperagePlanInvalidS : reperagePlanErrorS,
+          severity: isInvalid ? "warning" : "error",
+        })
+      );
+    } finally {
+      setLoadingReperagePlan(false);
+    }
+  }
+
+  function handleReperagePlanInputChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) handleReperagePlanFile(file);
   }
 
   function handlePdfInputChange(e) {
@@ -857,6 +925,23 @@ export default function SectionCreateBaseMapFullscreen({
                   </>
                 }
               />
+              <CardCreateBaseMapOption
+                fullWidth={isMobile}
+                title={reperagePlanTitleS}
+                subtitle={reperagePlanSubtitleS}
+                illustration={<IllustrationReperagePlan />}
+                actions={
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    size="small"
+                    disabled={loadingReperagePlan}
+                    onClick={() => reperagePlanInputRef.current?.click()}
+                  >
+                    {loadingReperagePlan ? reperagePlanLoadingS : deviceS}
+                  </Button>
+                }
+              />
               {/* Favorite base maps of the device (none: no card) */}
               <CardCreateBaseMapFromFavorites
                 fullWidth={isMobile}
@@ -1046,6 +1131,14 @@ export default function SectionCreateBaseMapFullscreen({
             event.target.value = "";
             if (file) setSvgFile(file);
           }}
+        />
+
+        <input
+          ref={reperagePlanInputRef}
+          type="file"
+          accept=".zip"
+          style={{ display: "none" }}
+          onChange={handleReperagePlanInputChange}
         />
 
         <input

@@ -19,10 +19,40 @@ function walkFileNames(obj, cb, seen = new WeakSet()) {
   }
 }
 
+// Every string found in a row, at any depth: the ids it refers to (points of
+// the contour, of the cuts, of the inner lines, centre of a disc…) and the
+// names of the files it embeds (picture of an IMAGE annotation, vector pack
+// of a base map).
+function collectStrings(obj, out, seen = new WeakSet()) {
+  if (typeof obj === "string") {
+    out.add(obj);
+    return;
+  }
+  if (!obj || typeof obj !== "object") return;
+  if (seen.has(obj)) return;
+  seen.add(obj);
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === "fileArrayBuffer") continue;
+    collectStrings(v, out, seen);
+  }
+}
+
+// Longest string tried as a point id (nanoid: 21 characters).
+const MAX_ID_LENGTH = 64;
+
+// Annotation to annotation relations carried with the annotations, when
+// both ends are exported: [table, key of one end, key of the other end].
+const ANNOTATION_REL_TABLES = [
+  ["relAnnotationSubtractions", "sourceAnnotationId", "targetAnnotationId"],
+  ["relAnnotationMeshCells", "parentAnnotationId", "meshCellAnnotationId"],
+  ["relAnnotationOpenings", "hostAnnotationId", "openingAnnotationId"],
+];
+
 export default async function createBaseMapShareZip({
   baseMapId,
   annotationIds,
   includeAllVersions = false,
+  filePrefix = "basemap",
 }) {
   if (!baseMapId) throw new Error("baseMapId missing");
 
@@ -44,19 +74,33 @@ export default async function createBaseMapShareZip({
     : [];
   const keptAnnotationIds = new Set(annotations.map((a) => a.id));
 
-  const pointIds = new Set();
-  for (const a of annotations) {
-    for (const p of a.points || []) if (p?.id) pointIds.add(p.id);
-    for (const cut of a.cuts || []) {
-      for (const p of cut?.points || []) if (p?.id) pointIds.add(p.id);
-    }
-  }
-  const points = pointIds.size
+  // Points: every point of the base map an annotation refers to, wherever
+  // the reference sits in the row (contour, cuts, inner lines, disc centre…).
+  const annotationStrings = new Set();
+  for (const a of annotations) collectStrings(a, annotationStrings);
+  const pointIdCandidates = [...annotationStrings].filter(
+    (value) => value.length <= MAX_ID_LENGTH
+  );
+  const points = pointIdCandidates.length
     ? (
-        await db.points.where("id").anyOf([...pointIds]).toArray()
+        await db.points.where("id").anyOf(pointIdCandidates).toArray()
       ).filter((r) => !r.deletedAt)
     : [];
   const keptPointIds = new Set(points.map((p) => p.id));
+
+  const keptRelIdsByTable = {};
+  for (const [table, keyA, keyB] of ANNOTATION_REL_TABLES) {
+    if (!db[table] || !annotations.length) continue;
+    const rows = await db[table]
+      .where(keyA)
+      .anyOf([...keptAnnotationIds])
+      .toArray();
+    keptRelIdsByTable[table] = new Set(
+      rows
+        .filter((r) => !r.deletedAt && keptAnnotationIds.has(r[keyB]))
+        .map((r) => r.id)
+    );
+  }
 
   const templateIds = new Set(
     annotations.map((a) => a.annotationTemplateId).filter(Boolean)
@@ -103,6 +147,11 @@ export default async function createBaseMapShareZip({
   for (const v of baseMapVersions) {
     if (v.image?.fileName) allowedFileNames.add(v.image.fileName);
   }
+  // Files embedded in the base map itself (vector pack) and in the
+  // annotations (picture of an IMAGE annotation): matched by name against
+  // db.files in the export filter below.
+  collectStrings(baseMap, allowedFileNames);
+  for (const name of annotationStrings) allowedFileNames.add(name);
 
   for (const [table, ids] of Object.entries(entityIdsByTable)) {
     const rows = await db[table].where("id").anyOf([...ids]).toArray();
@@ -123,6 +172,9 @@ export default async function createBaseMapShareZip({
       if (table === "listings") return keptListingIds.has(value.id);
       if (table === "layers") return keptLayerIds.has(value.id);
       if (table === "files") return allowedFileNames.has(value.fileName);
+      if (keptRelIdsByTable[table]) {
+        return keptRelIdsByTable[table].has(value.id);
+      }
       if (entityIdsByTable[table]) return entityIdsByTable[table].has(value.id);
       return false;
     },
@@ -145,7 +197,7 @@ export default async function createBaseMapShareZip({
   zip.file("project_data.json", JSON.stringify(jsonData));
 
   const baseName = sanitizeName(baseMap.name || "basemap");
-  const filename = `basemap_${baseName}.zip`;
+  const filename = `${filePrefix}_${baseName}.zip`;
 
   const zipBlob = await zip.generateAsync({
     type: "blob",
