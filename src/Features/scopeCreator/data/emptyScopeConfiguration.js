@@ -6,10 +6,9 @@ import { DEFAULT_DISABLED_TOOL_KEYS } from "Features/scopeConfig/utils/scopeConf
  * item, minus key / card fields — it never shows in the card selector.
  *
  * - no annotation listing at all (no library);
- * - baseMap listing "Fonds de plan" created as a fallback only when the
- *   project has no baseMap listing yet; otherwise the scope works with the
- *   project's existing listings (all kept visible — hiding them would leave
- *   the scope without any listing to receive a baseMap);
+ * - void configuration (`isVoid`, see utils/isVoidKrtoConfiguration): the
+ *   project's existing baseMap listings are all hidden for the scope, which
+ *   gets its own "Fonds de plan" listing;
  * - only the two core modules (Fonds de plan, Dessin) enabled, app default
  *   tools.
  */
@@ -18,9 +17,10 @@ import { DEFAULT_DISABLED_TOOL_KEYS } from "Features/scopeConfig/utils/scopeConf
 export const EMPTY_SCOPE_USAGE_KEYWORD = "Générique";
 
 const EMPTY_SCOPE_CONFIGURATION = {
+  isVoid: true,
   baseMaps: {
-    disableExistingListings: false,
-    listings: [{ name: "Fonds de plan", fallback: true, items: [] }],
+    disableExistingListings: true,
+    listings: [{ name: "Fonds de plan", items: [] }],
   },
   annotations: { libraryKeys: [] },
   scopeConfig: {
