@@ -157,6 +157,8 @@ import useSectionFootprintAnnotations from "Features/baseMapOverlays/hooks/useSe
 import getOverlayFootprintAnnotations from "Features/baseMapOverlays/utils/getOverlayFootprintAnnotations";
 import { setOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
 import useHiddenForeignFootprintBaseMapIdSet from "Features/baseMapOverlays/hooks/useHiddenForeignFootprintBaseMapIdSet";
+import CompareBaseMapsSlider from "Features/baseMapsCompare/components/CompareBaseMapsSlider";
+import { setDisplayedBaseMapOverlaysCount } from "Features/baseMapsCompare/services/displayedBaseMapOverlaysStore";
 import useBaseMapTraces from "Features/baseMapTraces/hooks/useBaseMapTraces";
 import useBaseMapTracePreviewEntries from "Features/baseMapTraces/hooks/useBaseMapTracePreviewEntries";
 import getBaseMapTraceAnnotations from "Features/baseMapTraces/utils/getBaseMapTraceAnnotations";
@@ -910,6 +912,22 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const overlayAnnotationsSelectable = useSelector(
     (s) => forViewerKey === "MAP" && selectIsDessinModule(s)
   );
+  // « Comparer les fonds de plan » (COMPARE_BASE_MAPS_* commands, Dessin
+  // module): the number of overlaid base maps is published for the commands
+  // toolbar (enabled only while several base maps are displayed); the slider
+  // itself is resolved further down (`baseMapsCompareAxis`).
+  const publishesOverlaysCount =
+    isActiveViewer && overlayAnnotationsSelectable;
+  useEffect(() => {
+    if (!publishesOverlaysCount) return undefined;
+    setDisplayedBaseMapOverlaysCount(baseMapOverlays.length);
+    return () => setDisplayedBaseMapOverlaysCount(0);
+  }, [publishesOverlaysCount, baseMapOverlays.length]);
+  const baseMapsCompareAxisSetting = useSelector(
+    (s) => s.viewers.baseMapsCompareAxis
+  );
+  const baseMapsCompareSliderRef = useRef(null);
+  const otherBaseMapsS = "Autres fonds de plan";
   const overlaidAnnotationFootprints = useMemo(
     () =>
       overlayAnnotationsSelectable
@@ -1304,6 +1322,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const imageModeActive =
     (isMapViewer && imageModeEnabled) ||
     ((povFramingActive || captureToolActive) && isActiveViewer);
+  // « Comparer les fonds de plan »: slider axis actually applied — Dessin
+  // module, at least one overlaid base map, never under capture framing.
+  const baseMapsCompareAxis =
+    publishesOverlaysCount && baseMapOverlays.length > 0 && !imageModeActive
+      ? baseMapsCompareAxisSetting
+      : null;
   // Same hook as Portfolio's LegendBlockSvg so the capture legend items
   // (shape, ordering, groupings) match exactly.
   // includeHiddenInLegend: the capture legend editor lists the templates
@@ -3750,6 +3774,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               onLegendFormatChange={handleLegendFormatChange}
               onCameraChangeExternal={() => {
                 compareSliderRef.current?.updateClipRect?.();
+                baseMapsCompareSliderRef.current?.updateClip?.();
                 notifyCameraChange();
                 notifyMapEditorCameraChange();
               }}
@@ -3811,7 +3836,13 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                     versionCompareEnabled={versionCompareEnabled}
                     versionCompareId={versionCompareId}
                     baseMapOverlays={baseMapOverlays}
-                    keepOverlayColors={keepOverlayColors || overlaysNotGreyed}
+                    baseMapsCompareEnabled={Boolean(baseMapsCompareAxis)}
+                    // compared base maps are content to read: not greyed
+                    keepOverlayColors={
+                      keepOverlayColors ||
+                      overlaysNotGreyed ||
+                      Boolean(baseMapsCompareAxis)
+                    }
                     overlayImageDisplay={overlayImageDisplay}
                     overlayAnnotationsSelectable={overlayAnnotationsSelectable}
                   />
@@ -4044,6 +4075,22 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
               activeVersionLabel={baseMap?.getActiveVersion?.()?.label}
               comparedVersionLabel={
                 baseMap?.versions?.find((v) => v.id === versionCompareId)?.label
+              }
+            />
+          )}
+
+          {/* « Comparer les fonds de plan » slider overlay (Dessin module) */}
+          {baseMapsCompareAxis && (
+            <CompareBaseMapsSlider
+              // the line / handle positions are written imperatively
+              key={baseMapsCompareAxis}
+              ref={baseMapsCompareSliderRef}
+              axis={baseMapsCompareAxis}
+              mainLabel={baseMap?.name}
+              othersLabel={
+                baseMapOverlays.length === 1
+                  ? baseMapOverlays[0].baseMap?.name
+                  : otherBaseMapsS
               }
             />
           )}

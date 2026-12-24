@@ -41,6 +41,7 @@ import { LEVEL_PLANES_TEMPLATE_ID } from "Features/annotations/utils/templateles
 
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import { useOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
+import { useDisplayedBaseMapOverlaysCount } from "Features/baseMapsCompare/services/displayedBaseMapOverlaysStore";
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
 import { resolveSelectedAnnotationPart } from "Features/annotations/hooks/useSelectedAnnotationPart";
 import useAnnotationPermissions from "Features/mapEditor/hooks/useAnnotationPermissions";
@@ -158,6 +159,12 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const moveAnnotationModeActive = useSelector(
     (s) => s.threedEditor.moveAnnotationMode.active
   );
+  // « Comparer les fonds de plan » (COMPARE_BASE_MAPS_*): slider axis, and
+  // the number of base maps overlaid on the main one in the 2D editor.
+  const baseMapsCompareAxis = useSelector(
+    (s) => s.viewers.baseMapsCompareAxis
+  );
+  const displayedBaseMapOverlaysCount = useDisplayedBaseMapOverlaysCount();
   // « Afficher les traits de coupe » (TOGGLE_SECTION_LINES).
   const showSectionMarks = useSelector(selectShowSectionMarks);
   // « Afficher les zones décalées » (TOGGLE_OFFSET_ZONES).
@@ -421,6 +428,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       showSectionMarks,
+      baseMapsCompareAxis,
+      displayedBaseMapOverlaysCount,
       showOffsetZones,
       showLevelPlanes,
       blankBaseMapPlacementActive,
@@ -511,6 +520,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       moveBaseMapNormalOnly,
       sectionBaseMapPlacementActive,
       showSectionMarks,
+      baseMapsCompareAxis,
+      displayedBaseMapOverlaysCount,
       showOffsetZones,
       showLevelPlanes,
       blankBaseMapPlacementActive,

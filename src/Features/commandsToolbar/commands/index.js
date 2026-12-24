@@ -96,6 +96,8 @@ import favoriteBaseMapCommand from "./favoriteBaseMap/favoriteBaseMapCommand";
 import placeAxesCommand from "./placeAxes/placeAxesCommand";
 import toggleAxesCommand from "./toggleAxes/toggleAxesCommand";
 import toggleGridCommand from "./toggleGrid/toggleGridCommand";
+import compareBaseMapsVerticalCommand from "./compareBaseMapsVertical/compareBaseMapsVerticalCommand";
+import compareBaseMapsHorizontalCommand from "./compareBaseMapsHorizontal/compareBaseMapsHorizontalCommand";
 import toggleScaleFigureCommand from "./toggleScaleFigure/toggleScaleFigureCommand";
 import toggleElevationViewCommand from "./toggleElevationView/toggleElevationViewCommand";
 import placeReferencePointCommand from "./placeReferencePoint/placeReferencePointCommand";
@@ -259,6 +261,9 @@ export const COMMANDS = [
   createBlankBaseMapCommand,
   // base map favorites (2D + 3D)
   favoriteBaseMapCommand,
+  // base maps comparison slider (2D, Dessin module)
+  compareBaseMapsVerticalCommand,
+  compareBaseMapsHorizontalCommand,
   // user frame (3D)
   placeAxesCommand,
   toggleAxesCommand,
