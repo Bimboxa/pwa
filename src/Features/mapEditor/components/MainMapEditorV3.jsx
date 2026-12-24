@@ -3813,6 +3813,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
                   }
                 >
                   <StaticMapContent
+                    pagePxPerPt={getPrintZonePxPerPt(resolvedPrintZone)}
                     selectedNode={selectedNode}
                     selectedNodes={selectedNodes}
                     imageDisplayIndexById={imageDisplayIndexById}

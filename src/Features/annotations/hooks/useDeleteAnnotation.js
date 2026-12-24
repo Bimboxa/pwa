@@ -7,7 +7,10 @@ import collectBaseMapLinkCloneIds from "Features/baseMapLinks/services/collectBa
 import collectPathArrayChildren from "Features/pathArray/services/collectPathArrayChildren";
 import collectSystemChildren from "Features/systems/services/collectSystemChildren";
 import collectComponentChildren from "Features/annotationComponents/services/collectComponentChildren";
-import { collectNomenclatureItemsToDelete } from "Features/annotationNomenclatures/services/nomenclatureRows";
+import {
+  collectNomenclatureItemsToDelete,
+  collectNomenclatureRowRemovals,
+} from "Features/annotationNomenclatures/services/nomenclatureRows";
 
 export default function useDeleteAnnotation() {
   const dispatch = useDispatch();
@@ -128,6 +131,12 @@ export default function useDeleteAnnotation() {
         const items = await collectNomenclatureItemsToDelete({
           annotations: [annotation],
         });
+        // a row of a nomenclature goes with its last item
+        const rowRemovals = await collectNomenclatureRowRemovals({
+          annotations: [annotation, ...items],
+        });
+        for (const u of rowRemovals)
+          await db.annotations.update(u.id, u.changes);
         if (items.length > 0)
           await db.annotations.bulkDelete(items.map((item) => item.id));
       }
