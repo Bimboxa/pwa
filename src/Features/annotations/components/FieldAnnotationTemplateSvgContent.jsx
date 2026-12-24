@@ -6,6 +6,10 @@ import { Delete } from "@mui/icons-material";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import ToggleSingleSelectorGeneric from "Features/layout/components/ToggleSingleSelectorGeneric";
 
+import {
+  getPointCornerRadius,
+  isSquarePointVariant,
+} from "Features/annotations/constants/pointVariants";
 import getAnnotationSvgIcon, {
   DEFAULT_SVG_ICON_COLOR_MODE,
   SVG_ICON_SIZE_RATIO,
@@ -53,7 +57,9 @@ export default function FieldAnnotationTemplateSvgContent({
   const hasSvg = Boolean(svgIcon);
   const colorMode = svgIcon?.colorMode ?? DEFAULT_SVG_ICON_COLOR_MODE;
   const fillColor = annotationTemplate?.fillColor || "#2196f3";
-  const isSquare = annotationTemplate?.variant === "SQUARE";
+  const variant = annotationTemplate?.variant;
+  const isSquare = isSquarePointVariant(variant);
+  const cornerRadiusPx = getPointCornerRadius(variant, PREVIEW_PX);
   const iconPx = PREVIEW_PX * SVG_ICON_SIZE_RATIO;
 
   // handlers
@@ -147,7 +153,7 @@ export default function FieldAnnotationTemplateSvgContent({
                   width: PREVIEW_PX,
                   height: PREVIEW_PX,
                   flexShrink: 0,
-                  borderRadius: isSquare ? 0.5 : "50%",
+                  borderRadius: isSquare ? `${cornerRadiusPx}px` : "50%",
                   bgcolor: fillColor,
                   display: "flex",
                   alignItems: "center",

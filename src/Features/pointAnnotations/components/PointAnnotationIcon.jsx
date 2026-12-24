@@ -1,5 +1,5 @@
 import { Box } from "@mui/material";
-import { Circle, Square } from "@mui/icons-material";
+import { Circle, Square, SquareRounded } from "@mui/icons-material";
 
 export default function PointAnnotationIcon({
     fillColor,    // Use this for the secondary (lighter) tone
@@ -34,6 +34,7 @@ export default function PointAnnotationIcon({
             >
                 {(variant || "CIRCLE") === "CIRCLE" && <Circle sx={{ color: fillColor, fontSize: iconSize, }} />}
                 {variant === "SQUARE" && <Square sx={{ color: fillColor, fontSize: iconSize, }} />}
+                {variant === "ROUNDED_SQUARE" && <SquareRounded sx={{ color: fillColor, fontSize: iconSize, }} />}
 
             </Box>
         </Box>

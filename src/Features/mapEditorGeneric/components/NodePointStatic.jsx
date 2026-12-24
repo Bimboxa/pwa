@@ -4,6 +4,7 @@ import { darken } from "@mui/material/styles";
 import { usePxSizingMode } from "../hooks/usePxSizing";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import { getPointCornerRadius, isSquarePointVariant } from "Features/annotations/constants/pointVariants";
 import getAnnotationSvgIcon, { SVG_ICON_SIZE_RATIO } from "Features/annotations/utils/getAnnotationSvgIcon";
 import getTerminationGeometry from "Features/geometry/utils/getTerminationGeometry";
 import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
@@ -177,10 +178,11 @@ function NodePointStatic({
                             />
                         ))}
                     </g>
-                ) : variant === "SQUARE" ? (
+                ) : isSquarePointVariant(variant) ? (
                     <rect
                         x={-halfSize}
                         y={-halfSize}
+                        rx={getPointCornerRadius(variant, sizeInLocalUnits)}
                         width={sizeInLocalUnits}
                         height={sizeInLocalUnits}
                         fill={displayFillColor}

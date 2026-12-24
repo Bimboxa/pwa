@@ -53,7 +53,7 @@ import FieldMappingCategories from "./FieldMappingCategories";
 import FieldProcedure from "./FieldProcedure";
 import OverrideToggle from "./OverrideToggle";
 
-import { Circle, Square } from "@mui/icons-material";
+import { Circle, Square, SquareRounded } from "@mui/icons-material";
 
 import getImageAnnotationPropsFromFileName from "../utils/getImageAnnotationPropsFromFileName";
 import {
@@ -153,6 +153,11 @@ export default function FormAnnotationTemplateVariantBlock({
 
   const pointVariants = [
     { key: "SQUARE", icon: <Square fontSize="small" />, label: "Carré" },
+    {
+      key: "ROUNDED_SQUARE",
+      icon: <SquareRounded fontSize="small" />,
+      label: "Carré arrondi",
+    },
     { key: "CIRCLE", icon: <Circle fontSize="small" />, label: "Cercle" },
   ];
 

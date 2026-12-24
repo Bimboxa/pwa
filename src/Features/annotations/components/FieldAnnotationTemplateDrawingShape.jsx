@@ -8,11 +8,11 @@ import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 
 import DRAWING_SHAPES from "Features/annotations/constants/drawingShapes.jsx";
 
-// Design "3a": the two priority shapes (Ligne / Surface) stay visible as a
+// Design "3a": the three priority shapes (Point / Ligne / Surface) stay visible as a
 // segmented control, the remaining shapes live behind an "Autre" popover.
 // Every button carries its name next to its icon (« Ligne », « Surface »,
 // « Autre ») so the choice reads without hovering.
-const PRIMARY_KEYS = ["POLYLINE", "POLYGON"];
+const PRIMARY_KEYS = ["POINT", "POLYLINE", "POLYGON"];
 
 export default function FieldAnnotationTemplateDrawingShape({
   value: valueProp,
@@ -71,7 +71,7 @@ export default function FieldAnnotationTemplateDrawingShape({
           Forme 2D
         </Typography>
 
-        {/* Segmented control — the two priority shapes, always visible */}
+        {/* Segmented control — the priority shapes, always visible */}
         <Box
           sx={{
             display: "flex",

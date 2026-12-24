@@ -12,6 +12,10 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 import useObject3DTopView from "Features/object3D/hooks/useObject3DTopView";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import {
+  getPointCornerRadius,
+  isSquarePointVariant,
+} from "Features/annotations/constants/pointVariants";
 import getAnnotationSvgIcon, {
   SVG_ICON_SIZE_RATIO,
 } from "Features/annotations/utils/getAnnotationSvgIcon";
@@ -633,13 +637,13 @@ export default function AnnotationTemplateIcon({
         {shapeType === "circle" &&
           !isTermination &&
           shape === "POINT" &&
-          template.variant === "SQUARE" && (
+          isSquarePointVariant(template.variant) && (
             <rect
               x="3"
               y="3"
               width="14"
               height="14"
-              rx="1"
+              rx={getPointCornerRadius(template.variant, 14) || 1}
               fill={color}
               opacity={opacity}
               stroke={isLightColor ? "#bbb" : "none"}
@@ -648,7 +652,7 @@ export default function AnnotationTemplateIcon({
           )}
         {shapeType === "circle" &&
           !isTermination &&
-          !(shape === "POINT" && template.variant === "SQUARE") && (
+          !(shape === "POINT" && isSquarePointVariant(template.variant)) && (
             <circle
               cx="10"
               cy="10"
