@@ -42,6 +42,7 @@ import FormatColorFill from "@mui/icons-material/FormatColorFill";
 import { Check, Close } from "@mui/icons-material";
 
 import useMainBaseMap from "Features/mapEditor/hooks/useMainBaseMap";
+import useHasNoBaseMap from "Features/baseMaps/hooks/useHasNoBaseMap";
 import useDisplayedAnnotationsBaseMapIds from "Features/popperMapListings/hooks/useDisplayedAnnotationsBaseMapIds";
 import SectionBaseMapSectionLines from "Features/baseMapLinks/components/SectionBaseMapSectionLines";
 import { isLegacyStyleRevolutionHelper } from "Features/annotations/constants/drawingShapeConfig";
@@ -1828,6 +1829,9 @@ export default function PopperMapListings() {
   // business-objects module without an active object forces EDIT.
   const effectiveInteractionMode = useSelector(selectEffectiveInteractionMode);
   const popperHidden = useSelector((s) => s.popperMapListings.hidden);
+  // Scope without any base map: no popper, the "no base map" hint of the
+  // editors is the only way forward (see the render gates).
+  const hasNoBaseMap = useHasNoBaseMap();
   // Phone layout: no keyboard helper (it would cover the whole screen) — the
   // drawing is driven by ToolbarDrawingTouch — and the panel is a sheet over
   // the editor (bottom sheet in portrait, right panel in landscape) closed
@@ -2665,6 +2669,13 @@ export default function PopperMapListings() {
   // « Gabarits » toggle of the commands toolbar off: no popper — the helpers
   // above (drawing helper included) keep showing.
   if (popperHidden) {
+    return null;
+  }
+
+  // Scope without any base map: nothing to list nor to draw on. The SCOPE
+  // module keeps its popper — its « Contenu » side is where the hidden base
+  // map folders are shown again.
+  if (hasNoBaseMap && !isScopeModule) {
     return null;
   }
 

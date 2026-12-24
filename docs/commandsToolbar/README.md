@@ -365,6 +365,16 @@ catalog) still lists it. A new command working on annotations MUST carry the
 tag; a new tag must be declared in `COMMAND_TAGS` (dev assertion of
 `commands/index.js`).
 
+Since 2026-12-24 the desktop toolbar itself renders nothing while
+`ctx.hasNoBaseMap` (the hotkeys of the untagged commands stay — « F » =
+blank page in the 3D editor), and so do the templates popper
+(`PopperMapListings`, except in the SCOPE module) and the base map selector
+of the top bar (`useShowMainBaseMapControls`): the "no base map" hint is the
+only way forward. Shared test: `baseMaps/hooks/useHasNoBaseMap`. A scope
+opened empty also gets every display toggle turned off once
+(`viewers/hooks/useResetViewTogglesOnEmptyScope`), and an empty base map
+without annotations panel shows `mapEditor/components/StartDrawingHint`.
+
 ## Selection filter (`usesSelection`)
 
 Every command definition carries a required boolean tag, written in its own

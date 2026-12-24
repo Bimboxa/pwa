@@ -44,6 +44,7 @@ import ToolbarStartDrawTemplate from "Features/panelDrawing/components/ToolbarSt
 import AssistantRelayRuntime from "Features/assistantRelay/components/AssistantRelayRuntime";
 import AiSessionsRuntime from "Features/aiSessions/components/AiSessionsRuntime";
 import LayerCreateBaseMap from "Features/mapEditor/components/LayerCreateBaseMap";
+import StartDrawingHint from "Features/mapEditor/components/StartDrawingHint";
 import LayerPdfEditor from "Features/pdfEditor/components/LayerPdfEditor";
 import CommandsToolbar from "Features/commandsToolbar/components/CommandsToolbar";
 import useShowCommandsToolbar from "Features/commandsToolbar/hooks/useShowCommandsToolbar";
@@ -435,6 +436,11 @@ export default function SectionViewer() {
           so it shows over the displayed editor, 2D or 3D (the 2D editors
           slide off-screen in 3D). Hosts both triggers (see the component). */}
           <LayerCreateBaseMap />
+          {/* Empty base map without any annotations panel: invitation to
+          pick a drawing command (desktop toolbar only). */}
+          {showCommandsToolbar && !isMobile && !compactLayout && (
+            <StartDrawingHint />
+          )}
           {toolbarPhone && <CommandsToolbarPhone />}
           {toolbarFloating && (
             <CommandsToolbar

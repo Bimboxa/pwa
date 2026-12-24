@@ -68,6 +68,9 @@ const FLOATING_MAX_WIDTH = 640;
 // `smallScreen` (compact layout of a narrow window): only the move / rotate /
 // hide commands, buttons AND hotkeys — no « Commandes » dialog, no right-click
 // shortcuts menu.
+// Scope without any base map (`ctx.hasNoBaseMap`): nothing is rendered — the
+// "no base map" hint of the editors is the only way forward — but the hotkeys
+// stay (« F » = blank page in the 3D editor).
 // ---------------------------------------------------------------------------
 export default function CommandsToolbar({
   dock,
@@ -227,6 +230,8 @@ export default function CommandsToolbar({
     });
     return nodes;
   }
+
+  if (ctx.hasNoBaseMap) return null;
 
   const entryNodes = renderEntries();
   // « Nouveau gabarit » (« Nouvel objet » in the business-objects modules)
