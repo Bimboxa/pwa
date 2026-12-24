@@ -14,12 +14,15 @@ import useAnnotationTemplates from "../hooks/useAnnotationTemplates";
 import useAnnotationTemplateGroups from "../hooks/useAnnotationTemplateGroups";
 import useAnnotationTemplatesQuickText from "../hooks/useAnnotationTemplatesQuickText";
 import useApplyAnnotationTemplatesQuickText from "../hooks/useApplyAnnotationTemplatesQuickText";
+import useAnnotationTemplatesFromLibrary from "../hooks/useAnnotationTemplatesFromLibrary";
+import useCreateAnnotationTemplatesFromLibrary from "../hooks/useCreateAnnotationTemplatesFromLibrary";
 import useCreateAnnotationListing from "Features/listings/hooks/useCreateAnnotationListing";
 import useLogAppEvent from "Features/appLog/hooks/useLogAppEvent";
 
 import FormAnnotationTemplateVariantBlock from "./FormAnnotationTemplateVariantBlock";
 import SelectorAnnotationTemplateGroup from "./SelectorAnnotationTemplateGroup";
 import SectionQuickTextAnnotationTemplates from "./SectionQuickTextAnnotationTemplates";
+import SectionLibraryAnnotationTemplates from "./SectionLibraryAnnotationTemplates";
 import SectionTargetListingInDialogCreateAnnotationTemplate from "./SectionTargetListingInDialogCreateAnnotationTemplate";
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import DialogGeneric from "Features/layout/components/DialogGeneric";
@@ -40,10 +43,12 @@ import { getDefaultsForShape } from "Features/annotations/constants/drawingShape
 
 import normalizeGroupLabel from "../utils/normalizeGroupLabel";
 
-// "Gabarit" / "Saisie rapide" toggle at the top (opens on `initialKind`,
-// "Gabarit" by default). On "Saisie rapide" the dialog creates / updates
-// several templates at once from a multi-line text
-// (SectionQuickTextAnnotationTemplates), in a wider dialog.
+// "Gabarit" / "Saisie rapide" / "Bibliothèque" toggle at the top (opens on
+// `initialKind`, "Gabarit" by default). On "Saisie rapide" the dialog creates
+// / updates several templates at once from a multi-line text
+// (SectionQuickTextAnnotationTemplates), in a wider dialog. On "Bibliothèque"
+// templates of the org's libraries are ticked one by one
+// (SectionLibraryAnnotationTemplates) and appended to the listing.
 // Empty group: on "Gabarit", a new group picked in the "Groupe" row while the
 // label is left empty turns the button into « Créer le groupe » — the group
 // is added to the listing without any template.
@@ -52,7 +57,8 @@ import normalizeGroupLabel from "../utils/normalizeGroupLabel";
 // templateDefaults: optional props merged into the initial draft (e.g. the
 // isBusinessObjectAnnotation flag of a business-objects listing's templates,
 // or the whole draft of « Annotation → Modèle »).
-// onCreated: optional, called with the saved template (not for a group).
+// onCreated: optional, called with the saved template (not for a group, nor
+// for templates added from a library).
 // withListingPicker (« Nouveau gabarit » command of the toolbar): a « À grouper dans »
 // band on top tells where the template goes — `listingId` (the selected
 // listing) with a selector to pick another annotation listing of the scope,
@@ -82,6 +88,8 @@ export default function DialogCreateAnnotationTemplate({
   const createGroupS = "Créer le groupe";
   const saveS = "Enregistrer";
   const quickTextS = "Saisie rapide";
+  const libraryS = "Bibliothèque";
+  const addS = "Ajouter";
   const templateS = "Gabarit";
   const groupS = "Groupe";
 
@@ -93,6 +101,7 @@ export default function DialogCreateAnnotationTemplate({
   const createAnnotationListing = useCreateAnnotationListing();
   const targetListings = useAnnotationTemplateTargetListings();
   const selectedListingId = useSelector((s) => s.listings.selectedListingId);
+  const projectId = useSelector((s) => s.projects.selectedProjectId);
   const panelContentMode = useSelector(
     (s) => s.popperMapListings.viewerContentMode
   );
@@ -114,11 +123,16 @@ export default function DialogCreateAnnotationTemplate({
     initialAnnotationTemplate
   );
 
-  // kind: "TEMPLATE" | "QUICK_TEXT"
+  // kind: "TEMPLATE" | "QUICK_TEXT" | "LIBRARY"
   const [kind, setKind] = useState(
     initialKind === "QUICK_TEXT" ? "QUICK_TEXT" : "TEMPLATE"
   );
   const isQuickText = kind === "QUICK_TEXT";
+  const isLibrary = kind === "LIBRARY";
+
+  // "Bibliothèque": shown library + ticked library templates (ids)
+  const [libraryName, setLibraryName] = useState(null);
+  const [librarySelection, setLibrarySelection] = useState([]);
 
   // withListingPicker: the picked listing — null = a new listing is created
   // (`listingIdProp` is not a listing a template can be added to).
@@ -136,6 +150,10 @@ export default function DialogCreateAnnotationTemplate({
   });
   const applyQuickText = useApplyAnnotationTemplatesQuickText();
 
+  const libraryTemplates = useAnnotationTemplatesFromLibrary({ addId: true });
+  const createAnnotationTemplatesFromLibrary =
+    useCreateAnnotationTemplatesFromLibrary();
+
   // groups of the target listing: its templates' groups + its empty groups
   const listingTemplates = useAnnotationTemplates(
     listingId ? { filterByListingId: listingId } : undefined
@@ -144,10 +162,14 @@ export default function DialogCreateAnnotationTemplate({
 
   // helpers
 
-  const title = isQuickText ? "Gabarits : saisie rapide" : "Nouveau gabarit";
+  const title = isQuickText
+    ? "Gabarits : saisie rapide"
+    : isLibrary
+      ? "Gabarits : bibliothèque"
+      : "Nouveau gabarit";
 
-  // The quick text needs a listing, or the one created with the templates
-  // (withListingPicker).
+  // The quick text and the library need a listing, or the one created with
+  // the templates (withListingPicker).
   const showKindToggle = Boolean(listingId) || withListingPicker;
 
   // Empty group: only a new group is filled in (no template label) — the
@@ -161,19 +183,27 @@ export default function DialogCreateAnnotationTemplate({
       ...(listingTemplates ?? []).map((template) => template?.groupLabel),
       ...(listingGroups ?? []).map((group) => group?.label),
     ].some((label) => normalizeGroupLabel(label) === groupKey);
-  const isGroupOnly = !isQuickText && !hasLabel && isNewGroup;
+  const isGroupOnly = !isQuickText && !isLibrary && !hasLabel && isNewGroup;
 
-  const createDisabled = isQuickText
-    ? !quickText.ready ||
-      !quickText.diff.hasChanges ||
-      quickText.diff.errors.length > 0
-    : !hasLabel && !isGroupOnly;
+  const selectedLibraryTemplates = libraryTemplates.filter((template) =>
+    librarySelection.includes(template.id)
+  );
 
-  const createLabel = isQuickText
-    ? saveS
-    : isGroupOnly
-      ? createGroupS
-      : createS;
+  const createDisabled = isLibrary
+    ? selectedLibraryTemplates.length === 0
+    : isQuickText
+      ? !quickText.ready ||
+        !quickText.diff.hasChanges ||
+        quickText.diff.errors.length > 0
+      : !hasLabel && !isGroupOnly;
+
+  const createLabel = isLibrary
+    ? `${addS} (${selectedLibraryTemplates.length})`
+    : isQuickText
+      ? saveS
+      : isGroupOnly
+        ? createGroupS
+        : createS;
 
   // "Groupe" row under the label: an existing group of the listing, or a new
   // one (created with the template, which is its first member).
@@ -256,6 +286,27 @@ export default function DialogCreateAnnotationTemplate({
       onClose();
       return;
     }
+    if (isLibrary) {
+      // appended after the listing's templates, in the libraries' order
+      const lastOrderIndex = (listingTemplates ?? [])
+        .filter((template) => template?.listingId === targetListingId)
+        .map((template) => template?.orderIndex)
+        .filter(Boolean)
+        .sort()
+        .at(-1);
+      // the ids of the list are only selection keys: the hook mints its own
+      const templates = selectedLibraryTemplates;
+      await createAnnotationTemplatesFromLibrary(templates, {
+        listingId: targetListingId,
+        projectId,
+        afterOrderIndex: lastOrderIndex ?? null,
+      });
+      templates.forEach((template) =>
+        logAppEvent("ANNOTATION_TEMPLATE_CREATED", { name: template.label })
+      );
+      onClose();
+      return;
+    }
     const createdTemplate = await createAnnotationTemplate(
       tempAnnotationTemplate,
       { listingId: targetListingId }
@@ -271,7 +322,7 @@ export default function DialogCreateAnnotationTemplate({
     <DialogGeneric
       open={open}
       onClose={onClose}
-      width={isQuickText ? "790px" : "350px"}
+      width={isQuickText ? "790px" : isLibrary ? "420px" : "350px"}
     >
       <DialogTitle>{title}</DialogTitle>
       {withListingPicker && (
@@ -285,7 +336,7 @@ export default function DialogCreateAnnotationTemplate({
         />
       )}
       <Box sx={{ bgcolor: "background.default", width: 1 }}>
-        {/* Gabarit / Saisie rapide */}
+        {/* Gabarit / Saisie rapide / Bibliothèque */}
         {showKindToggle && (
           <Box sx={{ px: 1, pt: 1 }}>
             <ToggleButtonGroup
@@ -301,10 +352,19 @@ export default function DialogCreateAnnotationTemplate({
             >
               <ToggleButton value="TEMPLATE">{templateS}</ToggleButton>
               <ToggleButton value="QUICK_TEXT">{quickTextS}</ToggleButton>
+              <ToggleButton value="LIBRARY">{libraryS}</ToggleButton>
             </ToggleButtonGroup>
           </Box>
         )}
-        {isQuickText ? (
+        {isLibrary ? (
+          <SectionLibraryAnnotationTemplates
+            annotationTemplates={libraryTemplates}
+            libraryName={libraryName}
+            onLibraryNameChange={setLibraryName}
+            selection={librarySelection}
+            onSelectionChange={setLibrarySelection}
+          />
+        ) : isQuickText ? (
           <SectionQuickTextAnnotationTemplates
             quickText={quickText}
             hasExistingTemplates={quickText.templates.length > 0}
