@@ -11,6 +11,8 @@ import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewer
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import useObject3DTopView from "Features/object3D/hooks/useObject3DTopView";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
+import FillPatternLayers from "Features/fillPatterns/components/FillPatternLayers";
+import { getAnnotationFillPattern } from "Features/fillPatterns/utils/getFillPatternMetrics";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
 import {
   getPointCornerRadius,
@@ -99,6 +101,10 @@ export default function AnnotationTemplateIcon({
 
   const isHatching = fillType === "HATCHING" || fillType === "HATCHING_LEFT";
   const hatchingAngle = fillType === "HATCHING_LEFT" ? -45 : 45;
+
+  // « Motif » (fillType PATTERN): the pattern itself, 1 mm = 1 unit of the
+  // 20 × 20 view box.
+  const fillPatternDef = getAnnotationFillPattern(template);
 
   const patternId = useMemo(() => {
     if (!isHatching) return null;
@@ -739,7 +745,29 @@ export default function AnnotationTemplateIcon({
             opacity={opacity}
           />
         )}
-        {shapeType === "rectangle" && !isHatching && (
+        {shapeType === "rectangle" && fillPatternDef && (
+          <g opacity={opacity}>
+            <FillPatternLayers
+              d="M2 3H18V17H2Z"
+              fillPattern={fillPatternDef}
+              unitPx={1}
+              lineWidthPx={0.8}
+              color={color}
+              origin={{ x: 2, y: 17 }}
+            />
+            <rect
+              x="2"
+              y="3"
+              width="16"
+              height="14"
+              rx="2"
+              fill="none"
+              stroke={color}
+              strokeWidth="1"
+            />
+          </g>
+        )}
+        {shapeType === "rectangle" && !isHatching && !fillPatternDef && (
           <rect
             x="2"
             y="3"

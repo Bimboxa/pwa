@@ -5,6 +5,10 @@ import getRectangleSizeLocks from "Features/rectangles/utils/getRectangleSizeLoc
 import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/getAnnotationLabelPropsFromAnnotation";
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import FillPatternLayers from "Features/fillPatterns/components/FillPatternLayers";
+import getFillPatternMetrics, {
+    getAnnotationFillPattern,
+} from "Features/fillPatterns/utils/getFillPatternMetrics";
 import { usePxSizingMode } from "../hooks/usePxSizing";
 import getStrokeDasharray from "Features/mapEditorGeneric/utils/getStrokeDasharray";
 
@@ -78,6 +82,10 @@ export default memo(function NodeRectangleStatic({
     if (fillType === "HATCHING" || fillType === "HATCHING_LEFT") {
         finalFill = `url(#${patternIdRef.current})`;
     }
+    // « Motif » (fillType PATTERN): drawn by FillPatternLayers in the frame
+    // of the rectangle (it turns with it); the rect stays as the hit area.
+    const fillPatternDef = getAnnotationFillPattern(annotation);
+    const fillPatternMetrics = fillPatternDef ? getFillPatternMetrics(annotation) : null;
 
     // --- 3. HELPERS RENDU POIGNÉES ---
 
@@ -208,12 +216,12 @@ export default memo(function NodeRectangleStatic({
                     width={width}
                     height={height}
                     fill={finalFill}
-                    //fillOpacity={0.5}
+                    fillOpacity={fillPatternDef ? 0 : undefined}
                     style={{
                         cursor: selected && !transformLocked ? "move" : (hovered ? "pointer" : "default"),
                         transition: "fill 0.2s"
                     }}
-                    {...((selected || fillType === "HATCHING" || fillType === "HATCHING_LEFT") && {
+                    {...((selected || fillPatternDef || fillType === "HATCHING" || fillType === "HATCHING_LEFT") && {
                         stroke: fillColor,
                         strokeWidth: 1,
                         vectorEffect: "non-scaling-stroke",
@@ -228,6 +236,16 @@ export default memo(function NodeRectangleStatic({
                     })}
                 />
             </g>
+
+            {fillPatternDef && width > 0 && height > 0 && (
+                <FillPatternLayers
+                    d={`M0 0H${width}V${height}H0Z`}
+                    fillPattern={fillPatternDef}
+                    unitPx={fillPatternMetrics.unitPx}
+                    lineWidthPx={fillPatternMetrics.lineWidthPx}
+                    color={fillColor}
+                />
+            )}
 
             {/* Poignées (Uniquement si sélectionné et pas en cours de déplacement global) */}
             {selected && !dragged && !transformLocked && (

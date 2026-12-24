@@ -80,6 +80,16 @@ export default function getNewAnnotationPropsFromAnnotationTemplate(
     }
   }
 
+  // « Motif » (fillType PATTERN): the embedded pattern and its scale travel
+  // with the fill type.
+  if (configurableProps.includes("fillType")) {
+    for (const key of ["fillPattern", "fillPatternScale"]) {
+      if (annotationTemplate[key] !== null && annotationTemplate[key] !== undefined) {
+        props[key] = annotationTemplate[key];
+      }
+    }
+  }
+
   // IMAGE: the template comes hydrated (db.files row + blob: URL inside
   // `image`); the draft must only carry the persistent reference.
   if (props.image !== undefined) {

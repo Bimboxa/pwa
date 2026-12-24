@@ -14,6 +14,8 @@ export default function FieldAnnotationFill({ annotation, overrideFields }) {
     fillColor: annotation?.fillColor ?? "#ffffff",
     fillType: annotation?.fillType ?? "SOLID",
     fillOpacity: annotation?.fillOpacity ?? 1,
+    fillPattern: annotation?.fillPattern ?? null,
+    fillPatternScale: annotation?.fillPatternScale,
   };
 
   // handlers
@@ -24,6 +26,13 @@ export default function FieldAnnotationFill({ annotation, overrideFields }) {
       fillColor: newValue.fillColor,
       fillType: newValue.fillType,
       fillOpacity: newValue.fillOpacity,
+      // « Motif » (fillType PATTERN): the pattern is embedded in the row.
+      ...(newValue.fillPattern !== undefined && {
+        fillPattern: newValue.fillPattern,
+      }),
+      ...(newValue.fillPatternScale !== undefined && {
+        fillPatternScale: newValue.fillPatternScale,
+      }),
     });
     dispatch(triggerAnnotationsUpdate());
   }

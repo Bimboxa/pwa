@@ -148,6 +148,8 @@ export default function useTraceInteriorContours() {
           annotationTemplateId: annotationTemplate.id,
           fillColor: templateProps.fillColor,
           fillType: templateProps.fillType ?? "SOLID",
+          fillPattern: templateProps.fillPattern,
+          fillPatternScale: templateProps.fillPatternScale,
           fillOpacity: templateProps.fillOpacity ?? 0.8,
           strokeColor: templateProps.strokeColor,
           strokeType: templateProps.strokeType ?? "SOLID",

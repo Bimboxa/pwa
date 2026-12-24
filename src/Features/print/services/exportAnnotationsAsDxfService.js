@@ -6,6 +6,10 @@ import {
   LWPolylineFlags,
   TrueColor,
   TextHorizontalAlignment,
+  HatchBoundaryPaths,
+  HatchPolylineBoundary,
+  pattern as hatchPattern,
+  vertex as hatchVertex,
 } from "@tarikjabiri/dxf";
 
 import getStripBandPattern from "Features/geometry/utils/getStripBandPattern";
@@ -34,6 +38,10 @@ import normalizeTable from "Features/tableAnnotations/utils/normalizeTable";
 import getTableLayout from "Features/tableAnnotations/utils/getTableLayout";
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
 import measureTextWidth from "Features/vectorImport/utils/measureTextWidth";
+import getFillPatternMetrics, {
+  getAnnotationExportFillPattern,
+} from "Features/fillPatterns/utils/getFillPatternMetrics";
+import getFillPatternHatchLines from "Features/fillPatterns/utils/getFillPatternHatchLines";
 
 // Exports the active base map's annotations as a DXF file (model space).
 // Coordinates: resolved pixel space (useAnnotationsV2 output — never raw db
@@ -246,6 +254,48 @@ function addRasterImage(dxf, { path, width, height, modelWidth, layerName }) {
   };
 }
 
+// HATCH entity filled with a custom pattern. The lib only knows its own
+// predefined patterns, so two of its writers are replaced on the instance:
+// - the pattern data: our definition lines, already in drawing units (scale 1,
+//   angle 0 — the lib would otherwise write nothing for an unknown name);
+// - the boundary paths: the lib flags every loop "external"; here the first
+//   ring is the outer loop (external + polyline = 3), the others are holes
+//   (polyline = 2).
+// rings: [[{x, y}]] in drawing units — contour first, then the holes.
+// lines: getFillPatternHatchLines output.
+function addPatternHatch(dxf, { rings, name, lines, options }) {
+  const boundary = new HatchBoundaryPaths();
+  rings.forEach((ring) =>
+    boundary.addPolylineBoundary(
+      new HatchPolylineBoundary(ring.map((p) => hatchVertex(p.x, p.y)))
+    )
+  );
+  boundary.dxfy = (dx) => {
+    boundary.polylineBoundaries.forEach((polyline, index) => {
+      dx.push(92, index === 0 ? 3 : 2);
+      polyline.dxfy(dx);
+    });
+  };
+
+  const hatch = dxf.addHatch(boundary, hatchPattern({ name }), options);
+  hatch.pattern = (dx) => {
+    dx.push(52, 0); // pattern angle
+    dx.push(41, 1); // pattern scale
+    dx.push(77, 0); // not double
+    dx.push(78, lines.length);
+    lines.forEach((line) => {
+      dx.push(53, line.angle);
+      dx.push(43, line.x);
+      dx.push(44, line.y);
+      dx.push(45, line.offsetX);
+      dx.push(46, line.offsetY);
+      dx.push(79, line.dashes.length);
+      line.dashes.forEach((dash) => dx.push(49, dash));
+    });
+  };
+  return hatch;
+}
+
 // "Terminaison" POINT: bar + pattern placed on the point, in image pixels
 // (size in CM follows the plan scale, like NodePointStatic). Null when the
 // point is a regular one.
@@ -368,6 +418,34 @@ export default async function exportAnnotationsAsDxf({
       (cuts ?? []).forEach((cut) => addRing(cut.points, true));
     };
 
+    // Pattern-filled surface → HATCH. The pattern origin is the top-left
+    // corner of the image (px (0, 0) → model (0, H·k)), as in the editor.
+    const addFillPatternHatch = (annotation) => {
+      const fillPattern = getAnnotationExportFillPattern(annotation);
+      if (!fillPattern) return;
+      const rings = [
+        annotation.points,
+        ...(annotation.cuts ?? []).map((c) => c.points),
+      ]
+        .map((pts) => (pts ?? []).filter(isResolvedPoint))
+        .filter((pts) => pts.length >= 3)
+        .map((pts) => pts.map((p) => ({ x: p.x * k, y: (H - p.y) * k })));
+      if (!rings.length) return;
+      const { unitPx } = getFillPatternMetrics({
+        imageLongSidePx: Math.max(imageSize.width, imageSize.height),
+        ...annotation,
+      });
+      addPatternHatch(dxf, {
+        rings,
+        name: fillPattern.key,
+        lines: getFillPatternHatchLines(fillPattern, {
+          unit: unitPx * k,
+          origin: { x: 0, y: H * k },
+        }),
+        options: opts,
+      });
+    };
+
     const addText = (point, value) => {
       if (!isResolvedPoint(point) || !value) return false;
       dxf.addText(toPoint3d(point), textHeight, String(value), opts);
@@ -378,9 +456,12 @@ export default async function exportAnnotationsAsDxf({
     switch (a.type) {
       case "POLYGON": {
         done = addRing(a.points, true);
-        // Holes exported as extra closed rings on the same layer (no HATCH
-        // subtraction in v1).
+        // Holes exported as extra closed rings on the same layer.
         if (done) addCutRings(a.cuts);
+        // « Motif » fill (and the historical hatchings) → HATCH with the
+        // pattern definition, at the size drawn in the editor, the holes as
+        // inner loops.
+        if (done) addFillPatternHatch(a);
         // Height cuts: outline + delta of every face out of the main level.
         if (done) {
           (a.heightFaces ?? [])

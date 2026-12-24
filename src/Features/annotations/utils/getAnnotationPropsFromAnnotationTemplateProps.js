@@ -50,6 +50,18 @@ export default function getAnnotationPropsFromAnnotationTemplateProps(annotation
 
     });
 
+    // « Motif » (fillType PATTERN): the pattern and its scale have no padlock
+    // of their own, they follow the fill type one — a locked PATTERN type
+    // without its pattern would draw nothing.
+    if (
+        Array.isArray(overrideFields) &&
+        overrideFields.includes("fillType") &&
+        annotationTemplateProps.fillType === "PATTERN"
+    ) {
+        result.fillPattern = annotationTemplateProps.fillPattern ?? null;
+        result.fillPatternScale = annotationTemplateProps.fillPatternScale ?? null;
+    }
+
     // edge case
 
     // An annotation mesh (`isMesh3d`) is its stored faces: a template size
