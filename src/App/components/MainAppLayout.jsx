@@ -44,6 +44,7 @@ import PathArraySync from "Features/pathArray/components/PathArraySync";
 import SystemsSync from "Features/systems/components/SystemsSync";
 import ComponentsSync from "Features/annotationComponents/components/ComponentsSync";
 import HostPartsSync from "Features/hostParts/components/HostPartsSync";
+import NomenclaturesSync from "Features/annotationNomenclatures/components/NomenclaturesSync";
 
 export default function MainAppLayout() {
   const dispatch = useDispatch();
@@ -147,6 +148,7 @@ export default function MainAppLayout() {
       <SystemsSync />
       <ComponentsSync />
       <HostPartsSync />
+      <NomenclaturesSync />
     </DndContext>
   );
 }

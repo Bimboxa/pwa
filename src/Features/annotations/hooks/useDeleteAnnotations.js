@@ -12,6 +12,7 @@ import collectPathArrayChildren from "Features/pathArray/services/collectPathArr
 import collectSystemChildren from "Features/systems/services/collectSystemChildren";
 import collectComponentChildren from "Features/annotationComponents/services/collectComponentChildren";
 import { collectHostPartDescendants } from "Features/hostParts/services/hostPartRows";
+import { collectNomenclatureItemsToDelete } from "Features/annotationNomenclatures/services/nomenclatureRows";
 
 export default function useDeleteAnnotations() {
   const dispatch = useDispatch();
@@ -134,6 +135,19 @@ export default function useDeleteAnnotations() {
       })
     ).filter((a) => !idsToDeleteSet.has(a.id));
     for (const c of hostPartChildren) {
+      validAnnotations.push(c);
+      idsToDelete.push(c.id);
+      idsToDeleteSet.add(c.id);
+    }
+
+    // 1a-octies. Cascade to the nomenclature items (numbered discs,
+    // Features/annotationNomenclatures): the items of a deleted nomenclature
+    // and the items pointing at a deleted annotation go with it — same undo
+    // group. After every other cascade: an item can point at a child.
+    const nomenclatureItems = await collectNomenclatureItemsToDelete({
+      annotations: validAnnotations,
+    });
+    for (const c of nomenclatureItems) {
       validAnnotations.push(c);
       idsToDelete.push(c.id);
       idsToDeleteSet.add(c.id);
