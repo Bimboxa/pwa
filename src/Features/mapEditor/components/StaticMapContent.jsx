@@ -30,6 +30,7 @@ import LayerBaseMapVectors from "Features/vectorImport/components/LayerBaseMapVe
 import LayerBaseMapVectorBrushHover from "Features/vectorImport/components/LayerBaseMapVectorBrushHover";
 import HostPartBrushHoverLayer from "Features/hostParts/components/HostPartBrushHoverLayer";
 import NomenclatureItemLayer from "Features/annotationNomenclatures/components/NomenclatureItemLayer";
+import TableDraftGhostLayer from "Features/tableAnnotations/components/TableDraftGhostLayer";
 import BusinessObjectPartLinksLayer2d from "Features/businessObjects/components/BusinessObjectPartLinksLayer2d";
 import OffsetLayer2d from "Features/offset/components/OffsetLayer2d";
 import NodeLabelStatic from "Features/mapEditorGeneric/components/NodeLabelStatic";
@@ -61,6 +62,8 @@ function StaticMapContent({
   basePose,
   baseMapImageUrl,
   baseMapImageSize,
+  // image px per page pt of the print zone (sizes authored in page pt)
+  pagePxPerPt,
   baseMapMeterByPx,
   baseMapImageScale = 1,
   annotations,
@@ -759,6 +762,14 @@ function StaticMapContent({
         <NomenclatureItemLayer
           annotations={annotations}
           containerK={basePose.k}
+        />
+
+        {/* table about to be placed (« Tableau », « Créer une nomenclature »),
+            following the cursor */}
+        <TableDraftGhostLayer
+          containerK={basePose.k}
+          imageSize={baseMapImageSize}
+          pagePxPerPt={pagePxPerPt}
         />
 
         {/* imported vector of the base map under the 2D brush */}

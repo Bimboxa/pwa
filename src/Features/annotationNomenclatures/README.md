@@ -68,6 +68,12 @@ is edited in the properties panel (`FieldAnnotationNomenclatureItem`).
 Sizes are page points of the print zone, like the table
 (`constants/nomenclatureConstants.js`).
 
+## Placement preview
+
+While « Créer une nomenclature » is armed, the table follows the cursor at
+its real size, top-left corner on the cursor (`TableDraftGhostLayer` of
+Features/tableAnnotations — shared with the plain « Tableau » command).
+
 ## Links kept in sync
 
 - **Designation ← source label.** `useNomenclaturesSync` (mounted once in
