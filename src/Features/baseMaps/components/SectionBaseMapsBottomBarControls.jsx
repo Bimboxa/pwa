@@ -21,6 +21,7 @@ import {
 import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys";
 import useHasScanBaseMaps from "Features/baseMaps/hooks/useHasScanBaseMaps";
 import useHasVectorBaseMaps from "Features/baseMaps/hooks/useHasVectorBaseMaps";
+import useMainBaseMapHasVectors from "Features/baseMaps/hooks/useMainBaseMapHasVectors";
 import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloActive";
 
 // Bottom bar controls of the displayed editor: the look of the annotations
@@ -29,8 +30,8 @@ import selectIsAnySoloActive from "Features/annotations/utils/selectIsAnySoloAct
 // colors / styles of a business objects listing, SelectorLegendMode — only
 // when the scope has such a listing), the base map image display
 // mode (hidden / faded / as is), the display mode of the vectors of the
-// base maps (project with imported vectors: hidden / translucent / as
-// imported), the « other base maps greyed / as is »
+// base maps (2D: active base map with imported vectors, 3D: project with
+// such a base map — hidden / translucent / as imported), the « other base maps greyed / as is »
 // toggle (Dessin module only), the scans display mode (3D editor, project
 // with scan base maps: hidden / points / realistic), the « Séparer les surfaces en contact »
 // and « Caméra ortho » toggles (3D editor only) and the base maps grid button (2D grid layer, or
@@ -50,6 +51,7 @@ export default function SectionBaseMapsBottomBarControls() {
   const captureFramingActive = useSelector(selectCaptureFramingActive);
   const hasScanBaseMaps = useHasScanBaseMaps();
   const hasVectorBaseMaps = useHasVectorBaseMaps();
+  const mainBaseMapHasVectors = useMainBaseMapHasVectors();
   const isAnySoloActive = useSelector(selectIsAnySoloActive);
   // an active legend dims the annotations it does not cover the same way
   const isLegendActive = useSelector((s) => Boolean(s.viewers.legendListingId));
@@ -61,6 +63,9 @@ export default function SectionBaseMapsBottomBarControls() {
   const is3dEditor = isThreedFamilyViewerKey(effectiveViewerKey) && !disable3D;
   const isMeshesViewer = viewerKey === "MESHES";
   const isDessinModule = viewerKey === "MAP";
+  // 2D: only the vectors of the active base map show; 3D: those of every
+  // base map of the scene
+  const showVectorMode = is3dEditor ? hasVectorBaseMaps : mainBaseMapHasVectors;
 
   // render
 
@@ -85,7 +90,7 @@ export default function SectionBaseMapsBottomBarControls() {
       {(isAnySoloActive || isLegendActive) && <ButtonSoloDimStyle />}
       <SelectorLegendMode />
       <SelectorBaseMapsImageMode />
-      {hasVectorBaseMaps && <SelectorBaseMapsVectorMode />}
+      {showVectorMode && <SelectorBaseMapsVectorMode />}
       {isDessinModule && <ButtonToggleOtherBaseMapsGreyed />}
       {is3dEditor && hasScanBaseMaps && <SelectorBaseMapsScanMode />}
       {is3dEditor && <ButtonToggleAntiAliasingShrink />}

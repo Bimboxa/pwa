@@ -131,6 +131,7 @@ import LayerValueMaps2d from "Features/valueMaps/components/LayerValueMaps2d";
 import PopperReferencePoint from "Features/referencePoints/components/PopperReferencePoint";
 import PopperEditBaseMap from "Features/baseMaps/components/PopperEditBaseMap";
 import useReferencePointsOnBaseMap from "Features/referencePoints/hooks/useReferencePointsOnBaseMap";
+import getReferencePointPxOnBaseMap from "Features/referencePoints/utils/getReferencePointPxOnBaseMap";
 import useCommitReferencePoint2d from "Features/referencePoints/hooks/useCommitReferencePoint2d";
 import { REFERENCE_POINT_DRAWING_MODE } from "Features/referencePoints/constants/referencePoints";
 import LayerAnchorNetworks2d from "Features/anchorNetworks/components/LayerAnchorNetworks2d";
@@ -388,6 +389,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
   const registersCamera = useSelector(selectActive2dEditorKey) === forViewerKey;
   // Pose of the main base map in the SVG world, for the camera handle.
   const basePoseRef = useRef(null);
+  // Main base map, for the camera handle.
+  const mainBaseMapRef = useRef(null);
   useEffect(() => {
     if (!registersCamera) return;
     const handle = {
@@ -425,6 +428,12 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
         layer.setCameraMatrix({ ...cam, x, y });
         return true;
+      },
+      // Same, for a world point ({ x, y, z }, metres): centred on its
+      // orthogonal projection on the main base map.
+      centerOnWorldPoint: (point) => {
+        const px = getReferencePointPxOnBaseMap(point, mainBaseMapRef.current);
+        return px ? handle.centerOnImagePx(px) : false;
       },
     };
     setActiveMapEditor(handle);
@@ -579,6 +588,7 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
 
   // baseMap
   const baseMap = useMainBaseMap();
+  mainBaseMapRef.current = baseMap;
   // Last toolbar edits of the "Dessin" IMAGE draft, reused by image file drops.
   const templatelessImageDraftProps = useSelector(
     (s) =>

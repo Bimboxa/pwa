@@ -33,6 +33,7 @@ import { matchesActiveViewerKey } from "Features/viewers/utils/threedViewerKeys"
 
 import IconButtonLocateScaleFigure from "Features/scaleFigure/components/IconButtonLocateScaleFigure";
 
+import IconButtonFocusReferencePoint from "./IconButtonFocusReferencePoint";
 import IconButtonReferencePointLock from "./IconButtonReferencePointLock";
 
 import useReferencePoints from "../hooks/useReferencePoints";
@@ -60,7 +61,8 @@ function isTypingTarget(target) {
 // selected annotation stands (PopperEditAnnotation): its name (editable)
 // and, below, its absolute coordinates X / Y / Z in metres — user frame, Z
 // up — each editable (commit on Enter / blur: the point moves) unless its
-// position is locked (lock toggle of the header). « Localiser le
+// position is locked (lock toggle of the header). The focus button centres
+// the view on the point (2D + 3D). « Localiser le
 // personnage » brings the scale figure to the point. Delete key or the bin
 // removes it (undoable). One instance per editor (`viewerKey`), only
 // the one of the displayed editor renders.
@@ -232,6 +234,13 @@ export default function PopperReferencePoint({ viewerKey = null }) {
               }}
             />
           </Box>
+          <IconButtonFocusReferencePoint
+            point={point}
+            sx={{
+              color: "text.secondary",
+              "&:hover": { bgcolor: "action.hover", color: "text.primary" },
+            }}
+          />
           <IconButtonLocateScaleFigure
             point={point}
             sx={{
