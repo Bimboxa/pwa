@@ -41,6 +41,7 @@ import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 import InputBaseBand from "Features/layout/components/InputBaseBand";
 import hatchedIllustrationSx from "../utils/hatchedIllustrationSx";
 import getPageLabel from "../utils/getPageLabel";
+import isVoidKrtoConfiguration from "../utils/isVoidKrtoConfiguration";
 import resolveCarnetDetailLibraryKeys from "../services/resolveCarnetDetailLibraryKeys";
 import resolveBaseMapPages, {
   matchExistingListing,
@@ -55,6 +56,11 @@ import { GENERIC_BASE_MAP_LISTING_NAME } from "../utils/genericBaseMapListing";
  * with a target dossier select — the
  * optional modules and the create button. Right: the annotation templates
  * panel and the configuration's illustration (loaded lazily).
+ *
+ * Void configuration (`isVoid` tag, or the built-in "vide" card — see
+ * utils/isVoidKrtoConfiguration): a narrow dialog with the name and the
+ * optional modules only. The project's dossiers are all hidden for the
+ * scope, which gets its own dossier (resolved by useCreateScopeFromPreset).
  */
 export default function DialogKrtoRecap({
   open,
@@ -209,6 +215,9 @@ export default function DialogKrtoRecap({
   // module options of the card do not apply.
   const isKrtoZip = isPromptIa && promptIaOutput?.kind === "KRTO";
 
+  // void configuration: simplified recap (name + modules)
+  const isVoid = !isPromptIa && isVoidKrtoConfiguration(configuration);
+
   // helpers — annotation libraries (+ the Carnet de détail option's library,
   // DIVERS, unless the configuration already provides a DETAIL template)
 
@@ -259,15 +268,15 @@ export default function DialogKrtoRecap({
   // the eyes init below), so the generic dossier is always proposed
   const configListingRows = configuration?.baseMaps?.listings?.length
     ? configuration.baseMaps.listings
-    : !configuration
+    : isVoid
       ? [{ name: GENERIC_BASE_MAP_LISTING_NAME, items: [] }]
       : [];
 
-  // disableExistingListings: the configuration brings its own dossiers,
-  // never matched with a project listing of the same name
-  const neverReuseExisting = Boolean(
-    configuration?.baseMaps?.disableExistingListings
-  );
+  // disableExistingListings (always on for a void configuration): the
+  // configuration brings its own dossiers, never matched with a project
+  // listing of the same name
+  const neverReuseExisting =
+    isVoid || Boolean(configuration?.baseMaps?.disableExistingListings);
   function findExistingListing(listingConfig) {
     if (neverReuseExisting) return null;
     return matchExistingListing(listingConfig, existingListings);
@@ -279,8 +288,9 @@ export default function DialogKrtoRecap({
   const extraListings = extraBaseMapListings ?? [];
 
   // visibility eyes init — the configuration's disableExistingListings flag
-  // (always on for the generic "vide" scope) hides the existing listings it
-  // does not reuse; the user then toggles.
+  // (always on for a void configuration, whose recap shows no eyes: the
+  // creation hook then hides every project listing) hides the existing
+  // listings it does not reuse; the user then toggles.
   // Reads the unfiltered configListingRows on purpose (removed dossiers are
   // unmatched by construction, so they never count as reused).
   useEffect(() => {
@@ -291,9 +301,7 @@ export default function DialogKrtoRecap({
         configListingRows.find((c) => findExistingListing(c) === l)
       )
       .map((l) => l.id);
-    const hideExisting = configuration
-      ? Boolean(configuration.baseMaps?.disableExistingListings)
-      : true;
+    const hideExisting = neverReuseExisting;
     const initial = hideExisting
       ? existingListings
           .filter((l) => !reusedIds.includes(l.id))
@@ -739,11 +747,13 @@ export default function DialogKrtoRecap({
     <Dialog
       open={open}
       onClose={isCreating ? undefined : onClose}
-      maxWidth="lg"
+      maxWidth={isVoid ? "sm" : "lg"}
       fullWidth
       fullScreen={isMobile}
       PaperProps={{
-        sx: isMobile ? undefined : { borderRadius: 4, height: "85vh" },
+        sx: isMobile
+          ? undefined
+          : { borderRadius: 4, ...(!isVoid && { height: "85vh" }) },
       }}
     >
       {/* header */}
@@ -819,13 +829,15 @@ export default function DialogKrtoRecap({
         {/* left — form on a "background" surface, with the create band */}
         <Box
           sx={{
-            width: stacked ? 1 : 400,
+            width: stacked || isVoid ? 1 : 400,
             flexShrink: 0,
             display: "flex",
             flexDirection: "column",
             minHeight: 0,
             bgcolor: "background.default",
-            borderRight: (theme) => `1px solid ${theme.palette.divider}`,
+            ...(!isVoid && {
+              borderRight: (theme) => `1px solid ${theme.palette.divider}`,
+            }),
           }}
         >
           <Box
@@ -880,7 +892,7 @@ export default function DialogKrtoRecap({
                 disabled={isCreating}
                 onOutputChange={onPromptIaOutputChange}
               />
-            ) : (
+            ) : isVoid ? null : (
               <>
                 {sourceSectionNode}
 
@@ -952,7 +964,7 @@ export default function DialogKrtoRecap({
 
         {/* right — templates panel + configuration illustration (left out
             on a phone in portrait: the form takes the whole width) */}
-        {!stacked && (
+        {!stacked && !isVoid && (
         <SectionKrtoPreview
           libraries={previewLibraries}
           sourceLibraries={hasSourceSection ? sourceLibraries : undefined}

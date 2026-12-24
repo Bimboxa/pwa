@@ -74,6 +74,7 @@ import {
 } from "Features/promptIaProject/utils/promptIaImportTasks";
 
 import EMPTY_SCOPE_CONFIGURATION from "../data/emptyScopeConfiguration";
+import isVoidKrtoConfiguration from "../utils/isVoidKrtoConfiguration";
 
 export default function useCreateScopeFromPreset({ projectId }) {
   const dispatch = useDispatch();
@@ -146,8 +147,8 @@ export default function useCreateScopeFromPreset({ projectId }) {
     sourceScope,
     // empty: create a bare scope from the built-in EMPTY_SCOPE_CONFIGURATION
     // ("Krto vide" button / select entry): no annotation listing at all (no
-    // library), a fallback "Fonds de plan" baseMap listing when the project
-    // has none, core modules only.
+    // library), its own "Fonds de plan" baseMap listing (void configuration:
+    // the project's dossiers are hidden), core modules only.
     empty,
     // Prompt IA configuration (configuration.kind === "PROMPT_IA"):
     // { output } = the zip returned by the AI chat, read by
@@ -396,19 +397,38 @@ export default function useCreateScopeFromPreset({ projectId }) {
         ? [{ name: GENERIC_BASE_MAP_LISTING_NAME, items: [] }]
         : [];
 
+    // void configuration (tagged `isVoid`, or the built-in "vide" card of
+    // the recap flow — the compact dialog's generic entry passes no eyes and
+    // keeps working with the project's dossiers): every pre-existing dossier
+    // of the project is hidden for the scope, which gets its own dossier
+    // (the declared ones, else the generic one), always created.
+    const isVoid =
+      usesConfigurationFlow &&
+      !isPromptIa &&
+      isVoidKrtoConfiguration(configuration) &&
+      (Boolean(configuration) || hiddenExistingListingIds != null);
+    const declaredListings = configuration?.baseMaps?.listings;
+    const voidListings = declaredListings?.length
+      ? declaredListings
+      : [{ name: GENERIC_BASE_MAP_LISTING_NAME, items: [] }];
+    const disableExistingListings =
+      isVoid || Boolean(configuration?.baseMaps?.disableExistingListings);
+    const hiddenListingIds = isVoid
+      ? preExistingBaseMapListingIds
+      : hiddenExistingListingIds;
+
     const { folders, pages } = resolveBaseMapPages({
-      listingConfigs:
-        configuration?.baseMaps?.listings ?? genericDefaultListings,
+      listingConfigs: isVoid
+        ? voidListings
+        : (declaredListings ?? genericDefaultListings),
       existingListings: baseMapsListings,
       removedListingNames: removedBaseMapListingNames,
       removedPageKeys: removedBaseMapItemKeys,
       extraBaseMapListings,
-      hiddenExistingListingIds,
+      hiddenExistingListingIds: hiddenListingIds,
       pageTargets: baseMapPageTargets,
       renamedListingNames: renamedBaseMapListingNames,
-      disableExistingListings: Boolean(
-        configuration?.baseMaps?.disableExistingListings
-      ),
+      disableExistingListings,
     });
 
     // pages grouped by target dossier, as bare configuration items
@@ -467,8 +487,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
 
     if (usesConfigurationFlow && baseMapsListingConfigs.length > 0) {
       const baseMapsSection = {
-        disableExistingListings:
-          configuration?.baseMaps?.disableExistingListings ?? false,
+        disableExistingListings,
         listings: baseMapsListingConfigs,
       };
       const {
@@ -650,7 +669,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
     // existing listings hidden).
     if (usesConfigurationFlow) {
       const listingIdsToDisable =
-        hiddenExistingListingIds ??
+        hiddenListingIds ??
         (configuration?.baseMaps?.disableExistingListings
           ? preExistingBaseMapListingIds.filter(
               (id) => !configReusedListingIds.includes(id)

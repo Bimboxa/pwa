@@ -253,6 +253,15 @@ export default async function resolveAppConfig(appConfig) {
   //                                 // key, name, comments: [seed] }] } —
   //                                 // ids replaced by keys, see
   //                                 // Features/comments/utils/commentSeedRefs.js
+  //     isVoid,                     // true => "void" configuration (bare
+  //                                 // scope built freely): simplified recap
+  //                                 // (name + optional modules only) and
+  //                                 // every pre-existing BASE_MAP listing of
+  //                                 // the project hidden for the scope,
+  //                                 // which gets its own listing (the ones
+  //                                 // declared below, else "Fonds de plan")
+  //                                 // — see scopeCreator/utils/
+  //                                 // isVoidKrtoConfiguration.js
   //     code,                       // short monospace card label (e.g. "MET.TOIT")
   //     chipLabel,                  // card category chip (e.g. "Métré")
   //     optionalModules,            // creation options the user may toggle in
