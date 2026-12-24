@@ -1,7 +1,17 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useSelector } from "react-redux";
 
+import { usePxSizingMode } from "../hooks/usePxSizing";
+
 import getAnnotationStrokeWidthPx from "Features/geometry/utils/getAnnotationStrokeWidthPx";
+import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import getAnnotationSvgIcon, {
+  SVG_ICON_SIZE_RATIO,
+} from "Features/annotations/utils/getAnnotationSvgIcon";
+import {
+  getPointCornerRadius,
+  isSquarePointVariant,
+} from "Features/annotations/constants/pointVariants";
 
 import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
 
@@ -81,9 +91,91 @@ function getPolylineWidthRefPx(ann, meterByPx) {
     : Math.abs(sw);
 }
 
+// POINT ghost: the point at the size it will have once pasted, same sizing
+// rules as NodePointStatic — and as cheap:
+// - PX: constant on screen. The scale is a CSS calc() on the --map-zoom
+//   variable of the viewport, so a zoom costs no React render;
+// - CM: a physical size, static geometry in source px (the group's
+//   crossMapScale converts it to the target map).
+// `groupScale` / `rotationDeg` / `flipX` describe the parent group transform:
+// a point is neither scaled, turned nor mirrored by a paste, so they are
+// undone here.
+function PastePointGhost({
+  item,
+  meterByPx,
+  containerK,
+  groupScale,
+  rotationDeg,
+  flipX,
+}) {
+  const ann = item.annotation;
+  const { variant, sizeUnit } = ann;
+  const size = Number(ann.size) || 20;
+  const fillColor = ann.fillColor || "#2196f3";
+  const isCm = sizeUnit === "CM" && meterByPx > 0;
+
+  const isPagePx = usePxSizingMode() === "PAGE";
+
+  const sizeInLocalUnits = isCm ? size / 100 / meterByPx : size;
+  const half = sizeInLocalUnits / 2;
+
+  let scaleTransform;
+  if (isCm) scaleTransform = "scale(1)";
+  else if (isPagePx)
+    scaleTransform = `scale(${getCotePageScale(ann) / (groupScale || 1)})`;
+  else
+    scaleTransform = `scale(calc(1 / (var(--map-zoom, 1) * ${
+      (containerK || 1) * (groupScale || 1)
+    })))`;
+
+  const svgIcon = getAnnotationSvgIcon(ann);
+  const svgIconSize = sizeInLocalUnits * SVG_ICON_SIZE_RATIO;
+
+  return (
+    <g
+      transform={
+        `translate(${item.basePoint.x} ${item.basePoint.y}) ` +
+        `scale(${flipX ? -1 : 1} 1) rotate(${-rotationDeg})`
+      }
+      opacity={0.75}
+      style={{ pointerEvents: "none" }}
+    >
+      <g style={{ transform: scaleTransform }}>
+        {isSquarePointVariant(variant) ? (
+          <rect
+            x={-half}
+            y={-half}
+            width={sizeInLocalUnits}
+            height={sizeInLocalUnits}
+            rx={getPointCornerRadius(variant, sizeInLocalUnits)}
+            fill={fillColor}
+            fillOpacity={ann.fillOpacity ?? 1}
+          />
+        ) : (
+          <circle
+            r={half}
+            fill={fillColor}
+            fillOpacity={ann.fillOpacity ?? 1}
+          />
+        )}
+        {svgIcon && (
+          <image
+            href={svgIcon.dataUrl}
+            x={-svgIconSize / 2}
+            y={-svgIconSize / 2}
+            width={svgIconSize}
+            height={svgIconSize}
+            preserveAspectRatio="xMidYMid meet"
+          />
+        )}
+      </g>
+    </g>
+  );
+}
+
 // One ghost shape per clipboard item, drawn in absolute base-px coords. The
 // parent <g> carries the single rigid transform that places the whole group.
-function renderItem(item, key, meterByPx) {
+function renderItem(item, key, meterByPx, pointGhostProps) {
   const ann = item.annotation;
   const type = ann?.type;
   const strokeColor = ann?.strokeColor || "#2196f3";
@@ -227,10 +319,22 @@ function renderItem(item, key, meterByPx) {
     );
   }
 
+  // POINT previews at its real size (see PastePointGhost).
+  if (type === "POINT" && item.basePoint) {
+    return (
+      <PastePointGhost
+        key={key}
+        item={item}
+        meterByPx={meterByPx}
+        {...pointGhostProps}
+      />
+    );
+  }
+
   // DETAIL previews as a simple circle at its arrow tip — the bubble itself
   // is sized from its text and re-rendered once the paste lands.
   if (
-    (type === "POINT" || type === "MARKER" || type === "DETAIL") &&
+    (type === "MARKER" || type === "DETAIL") &&
     item.basePoint
   ) {
     return (
@@ -293,7 +397,7 @@ function renderItem(item, key, meterByPx) {
 }
 
 // eslint-disable-next-line react/prop-types
-const PasteAnnotationPreviewLayer = forwardRef(({ meterByPx = 0 }, ref) => {
+const PasteAnnotationPreviewLayer = forwardRef(({ meterByPx = 0, containerK = 1 }, ref) => {
   const pasteClipboard = useSelector((s) => s.mapEditor.pasteClipboard);
   const pasteTransform = useSelector((s) => s.mapEditor.pasteTransform);
 
@@ -356,7 +460,17 @@ const PasteAnnotationPreviewLayer = forwardRef(({ meterByPx = 0 }, ref) => {
       {/* Shapes live in source-px space: CM→px widths must use the SOURCE
           scale, the group crossMapScale converts them to target px. */}
       {items.map((item, idx) =>
-        renderItem(item, idx, sourceMeterByPx > 0 ? sourceMeterByPx : meterByPx)
+        renderItem(
+          item,
+          idx,
+          sourceMeterByPx > 0 ? sourceMeterByPx : meterByPx,
+          {
+            containerK,
+            groupScale: crossMapScale,
+            rotationDeg: pasteTransform?.rotationDeg ?? 0,
+            flipX: Boolean(pasteTransform?.flipX),
+          }
+        )
       )}
     </g>
   );

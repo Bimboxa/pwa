@@ -3726,6 +3726,13 @@ const InteractionLayer = forwardRef(({
   }, [imageModeLegendSelected]);
 
   const pasteClipboardRef = useRef(pasteClipboard);
+  // Paste of ONE point: the ScreenCursor crosshair is shown, in the colour of
+  // the point, to aim where it lands (the ghost is its real size).
+  const pastedPointAnnotation =
+    pasteClipboard?.items?.length === 1 &&
+    pasteClipboard.items[0].annotation?.type === "POINT"
+      ? pasteClipboard.items[0].annotation
+      : null;
   useEffect(() => {
     pasteClipboardRef.current = pasteClipboard;
   }, [pasteClipboard]);
@@ -9402,6 +9409,9 @@ const InteractionLayer = forwardRef(({
       const localPos = toLocalCoords(worldPos);
       lastPasteLocalPosRef.current = localPos;
       pastePreviewLayerRef.current?.updatePreview(localPos);
+      // Point paste: the crosshair shows where the point will land (mounted
+      // only then, see pastedPointAnnotation).
+      screenCursorRef.current?.move(viewportPos.x, viewportPos.y);
 
       // Invalidate an asynchronous result as soon as the cursor moves, even
       // if the next scan is still waiting for the throttle.
@@ -11896,8 +11906,8 @@ const InteractionLayer = forwardRef(({
         staticOverlay={
           <><ScreenCursorV2
             ref={screenCursorRef}
-            visible={(!!enabledDrawingMode && !POINTER_CLICK_MODES.includes(enabledDrawingMode)) || dragState?.active}
-            newAnnotation={newAnnotation}
+            visible={(!!enabledDrawingMode && !POINTER_CLICK_MODES.includes(enabledDrawingMode)) || dragState?.active || Boolean(pastedPointAnnotation)}
+            newAnnotation={pastedPointAnnotation ?? newAnnotation}
             rotationAngle={orthoSnapAngleOffset || 0}
             crosshairAxis={
               smartDetectEnabled &&
@@ -12324,6 +12334,7 @@ const InteractionLayer = forwardRef(({
             <PasteAnnotationPreviewLayer
               ref={pastePreviewLayerRef}
               meterByPx={baseMapMeterByPx || 0}
+              containerK={targetPose.k}
             />
           </g>
         )}
