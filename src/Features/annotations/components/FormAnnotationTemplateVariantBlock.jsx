@@ -105,6 +105,8 @@ export default function FormAnnotationTemplateVariantBlock({
     fillColor,
     fillType = "SOLID",
     fillOpacity = 1,
+    fillPattern,
+    fillPatternScale,
     strokeColor,
     strokeType = "SOLID",
     strokeOpacity = 1,
@@ -137,7 +139,13 @@ export default function FormAnnotationTemplateVariantBlock({
 
   // derived values for field components
 
-  const fill = { fillColor, fillType, fillOpacity };
+  const fill = {
+    fillColor,
+    fillType,
+    fillOpacity,
+    fillPattern,
+    fillPatternScale,
+  };
   // Stroke STYLE ("Contour") — the width has its own row + lock below.
   // strokeWidthUnit is passed read-only to label the dash band inputs.
   const stroke = {

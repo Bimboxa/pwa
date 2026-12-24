@@ -41,6 +41,10 @@ export default function getAnnotationTemplateProps(annotationTemplate) {
     fillColor: annotationTemplate?.fillColor,
     fillType: annotationTemplate?.fillType,
     fillOpacity: annotationTemplate?.fillOpacity,
+    // « Motif » (fillType PATTERN): embedded pattern + its scale. They follow
+    // the fillType padlock (getAnnotationPropsFromAnnotationTemplateProps).
+    fillPattern: annotationTemplate?.fillPattern,
+    fillPatternScale: annotationTemplate?.fillPatternScale,
 
     strokeColor: annotationTemplate?.strokeColor,
     strokeType: annotationTemplate?.strokeType,

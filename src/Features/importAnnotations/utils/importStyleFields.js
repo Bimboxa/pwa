@@ -1,3 +1,5 @@
+import sanitizeFillPattern from "Features/fillPatterns/utils/sanitizeFillPattern";
+
 // Style fields copied from an imported template onto each imported annotation,
 // so both the paste ghost and the placed annotation render correctly even
 // before the (newly created) template is resolved by the render layer.
@@ -18,6 +20,10 @@ export const STYLE_FIELDS = [
   "fillColor",
   "fillOpacity",
   "fillType",
+  // « Motif » (fillType PATTERN): { key, name, lines } in the PAT model +
+  // scale. The pattern is sanitized by pickStyle.
+  "fillPattern",
+  "fillPatternScale",
   "strokeColor",
   "strokeOpacity",
   "strokeWidth",
@@ -93,6 +99,12 @@ export function pickStyle(obj) {
   const out = {};
   for (const key of STYLE_FIELDS) {
     if (obj?.[key] !== undefined && obj[key] !== null) out[key] = obj[key];
+  }
+  // Free-form JSON (hand-written / AI): keep only a drawable pattern.
+  if (out.fillPattern !== undefined) {
+    const fillPattern = sanitizeFillPattern(out.fillPattern);
+    if (fillPattern) out.fillPattern = fillPattern;
+    else delete out.fillPattern;
   }
   return out;
 }

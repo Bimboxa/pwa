@@ -17,11 +17,11 @@ export default function FieldAnnotationFillAndStroke({ annotation, onChange }) {
 
   // helpers
 
-  const { fillColor, fillType, fillOpacity, strokeColor, closeLine, strokeWidth, strokeWidthUnit, type } = annotation ?? {};
+  const { fillColor, fillType, fillOpacity, fillPattern, fillPatternScale, strokeColor, closeLine, strokeWidth, strokeWidthUnit, type } = annotation ?? {};
 
   // helpers 
 
-  const fill = { fillColor, fillType, fillOpacity };
+  const fill = { fillColor, fillType, fillOpacity, fillPattern, fillPatternScale };
   const stroke = { strokeColor, strokeWidth, strokeWidthUnit, closeLine };
 
   // helper - show

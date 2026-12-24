@@ -12,12 +12,15 @@ import {
 import {
   Texture as HatchingIcon,
   Square as SolidIcon,
+  Grain as PatternIcon,
 } from "@mui/icons-material";
 
 import ColorPickerContent from "Features/colors/components/ColorPickerContent";
 import WhiteSectionGeneric from "./WhiteSectionGeneric";
 import StyleGroupLock from "./StyleGroupLock";
+import PopoverFillPattern from "Features/fillPatterns/components/PopoverFillPattern";
 import { FILL_FIELDS } from "Features/form/utils/styleFieldGroups";
+import { FILL_TYPE_PATTERN } from "Features/fillPatterns/constants/fillPatternConstants";
 
 const FILL_TYPES = [
   { value: "SOLID", title: "Plein" },
@@ -30,8 +33,14 @@ const FILL_TYPES = [
 // opacity). An optional global lock (shown when onOverrideFieldsChange is passed)
 // locks/unlocks colour + type + opacity together for the template.
 //
-//   value: { fillColor, fillType, fillOpacity }   (fillOpacity is 0..1)
-//   onChange(nextValue)                            — emits the full merged triad
+// The last type, « Motif » (fillType PATTERN), opens the pattern picker:
+// hatch patterns in the PAT model (built-in or imported .pat files), embedded
+// in the value as fillPattern + fillPatternScale. They follow the fillType
+// lock (no padlock of their own).
+//
+//   value: { fillColor, fillType, fillOpacity,    (fillOpacity is 0..1)
+//            fillPattern, fillPatternScale }
+//   onChange(nextValue)                            — emits the full merged value
 //   overrideFields / onOverrideFieldsChange        — optional template override lock
 //   disabledFields                                 — optional: grey out & disable fields
 export default function FieldFillCompact({
@@ -46,10 +55,13 @@ export default function FieldFillCompact({
     fillColor = "#ffffff",
     fillType = "SOLID",
     fillOpacity = 1,
+    fillPattern = null,
+    fillPatternScale,
   } = value ?? {};
 
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
+  const [patternAnchorEl, setPatternAnchorEl] = useState(null);
 
   const opacityPct = Math.round((fillOpacity ?? 1) * 100);
 
@@ -68,6 +80,18 @@ export default function FieldFillCompact({
   }
   function handleTypeChange(e, newType) {
     if (newType !== null) onChange({ ...value, fillType: newType });
+  }
+  // « Motif » button: always opens the picker (even when already selected);
+  // the type only switches once a pattern is known.
+  function handlePatternClick(e) {
+    e.preventDefault(); // the group must not toggle the type by itself
+    setPatternAnchorEl(e.currentTarget);
+    if (fillPattern && fillType !== FILL_TYPE_PATTERN) {
+      onChange({ ...value, fillType: FILL_TYPE_PATTERN });
+    }
+  }
+  function handlePatternChange(pattern) {
+    onChange({ ...value, ...pattern, fillType: FILL_TYPE_PATTERN });
   }
   function handleOpacityChange(pct) {
     const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
@@ -116,6 +140,17 @@ export default function FieldFillCompact({
               )}
             </ToggleButton>
           ))}
+          <ToggleButton
+            value={FILL_TYPE_PATTERN}
+            title={
+              fillType === FILL_TYPE_PATTERN && fillPattern?.name
+                ? `Motif : ${fillPattern.name}`
+                : "Motif (hachures croisées, béton, fichier .pat…)"
+            }
+            onClick={handlePatternClick}
+          >
+            <PatternIcon fontSize="small" />
+          </ToggleButton>
         </ToggleButtonGroup>
 
         {/* colour + opacity swatch → popover */}
@@ -165,6 +200,15 @@ export default function FieldFillCompact({
           lockTitle="Verrouiller couleur, motif et opacité pour le gabarit"
         />
       </Box>
+
+      <PopoverFillPattern
+        open={Boolean(patternAnchorEl)}
+        anchorEl={patternAnchorEl}
+        onClose={() => setPatternAnchorEl(null)}
+        value={{ fillPattern, fillPatternScale }}
+        onChange={handlePatternChange}
+        color={fillColor}
+      />
 
       {/* colour + opacity popover */}
       <Popover

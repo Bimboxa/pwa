@@ -62,6 +62,10 @@ import getAnnotationLabelPropsFromAnnotation from "Features/annotations/utils/ge
 import getAnnotationBorderConfig from "Features/annotations/utils/getAnnotationBorderConfig";
 import getPolygonSlope from "Features/annotations/utils/getPolygonSlope";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
+import FillPatternLayers from "Features/fillPatterns/components/FillPatternLayers";
+import getFillPatternMetrics, {
+  getAnnotationFillPattern,
+} from "Features/fillPatterns/utils/getFillPatternMetrics";
 import useMapZoom from "../hooks/useMapZoom";
 import { usePxSizingMode } from "../hooks/usePxSizing";
 import getCirculationArrowPath, {
@@ -2092,6 +2096,17 @@ function NodePolylineStatic({
   const legend = !isEraser && showFill ? mergedAnnotation._legend : null;
   const legendPatterns = legend?.patterns ?? [];
 
+  // « Motif » (fillType PATTERN): hatch pattern at its real size on the
+  // sheet (FillPatternLayers). The main fill path stays, fully transparent,
+  // as the hit area. A legend style replaces it, like any other fill.
+  const fillPatternDef =
+    showFill && !isEraser && !legend
+      ? getAnnotationFillPattern(mergedAnnotation)
+      : null;
+  const fillPatternMetrics = fillPatternDef
+    ? getFillPatternMetrics(mergedAnnotation)
+    : null;
+
   return (
     <g {...dataProps}>
       {/* HATCHING PATTERN */}
@@ -2190,7 +2205,9 @@ function NodePolylineStatic({
           fillOpacity={
             isEraser
               ? 1
-              : legend && !legend.hasSolid
+              : fillPatternDef
+                ? 0
+                : legend && !legend.hasSolid
                 ? LEGEND_TEXTURE_ONLY_FILL_OPACITY
                 : (mainFillStyle.fillOpacity ?? fillOpacity)
           } // Opacité pleine pour le motif eraser
@@ -2206,6 +2223,18 @@ function NodePolylineStatic({
           onMouseLeave={() => setHoveredPartId(null)}
           data-part-type="MAIN"
           {...dataProps}
+        />
+      )}
+
+      {/* PATTERN FILL (display only) */}
+      {fillPatternDef && (
+        <FillPatternLayers
+          d={fullFillD}
+          fillPattern={fillPatternDef}
+          unitPx={fillPatternMetrics.unitPx}
+          lineWidthPx={fillPatternMetrics.lineWidthPx}
+          color={hatchingStroke}
+          opacity={mainFillStyle.fillOpacity ?? fillOpacity}
         />
       )}
 
