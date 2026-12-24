@@ -11,6 +11,7 @@ import {
 import annotationToPluginShape from "../utils/annotationToPluginShape.js";
 import computePluginCalepinageLines from "../utils/computePluginCalepinageLines.js";
 import sanitizePluginOutputs from "../utils/sanitizePluginOutputs.js";
+import sanitizePluginPhasing from "../utils/sanitizePluginPhasing.js";
 import sanitizePluginResults from "../utils/sanitizePluginResults.js";
 import sanitizePluginTemplatesSpec, {
   coercePluginFieldValue,
@@ -649,3 +650,47 @@ console.log("createPluginBridge: ok");
 }
 
 console.log("plugins: host link, template options and calepinage coupling OK");
+
+// --- phasing.set: its own permission, bounded and normalized spec ----------
+{
+  const { sent, call } = setup(["annotations:write", "phasing:write"]);
+  await call("handshake", { permissions: ["annotations:write"] });
+  await call("phasing.set", { key: "montage" });
+  assert.equal(sent[1].error.code, "PERMISSION_DENIED");
+
+  const spec = sanitizePluginPhasing({
+    key: "montage",
+    label: "  Plan de montage ",
+    phases: [
+      { key: "p0", label: "Implantation" },
+      { key: "p1", label: "Niveau 1" },
+      { key: "p1", label: "duplicate" },
+      { key: "bad key", label: "refused" },
+      { key: "p2", label: "Niveau 2" },
+    ],
+    annotations: [
+      { group: "montage", key: "a", from: "p1" },
+      { group: "montage", key: "b", from: "p0", to: "p1" },
+      { group: "montage", key: "c", phases: ["p2", "p0", "p2", "unknown"] },
+      { group: "montage", key: "a", from: "p0" }, // duplicate output
+      { group: "montage", key: "d", from: "unknown" }, // no phase: dropped
+      { group: "montage", key: "e", phases: [] },
+      { key: "f", from: "p0" }, // no group
+    ],
+  });
+  assert.equal(spec.key, "montage");
+  assert.equal(spec.label, "Plan de montage");
+  assert.deepEqual(
+    spec.phases.map((p) => p.key),
+    ["p0", "p1", "p2"]
+  );
+  assert.deepEqual(spec.annotations, [
+    { group: "montage", key: "a", indexes: [1, 2] },
+    { group: "montage", key: "b", indexes: [0, 1] },
+    { group: "montage", key: "c", indexes: [0, 2] },
+  ]);
+  assert.equal(sanitizePluginPhasing(null).key, null);
+  assert.deepEqual(sanitizePluginPhasing({ phases: "x" }).phases, []);
+}
+
+console.log("phasing.set ok");

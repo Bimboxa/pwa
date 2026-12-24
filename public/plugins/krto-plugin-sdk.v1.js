@@ -194,6 +194,19 @@
         return request("valueMaps.set", { listing: listing, maps: maps });
       },
     },
+    phasing: {
+      // The phasing of what the plugin drew: a PHASING listing of Krto, its
+      // ordered phases, and the phases each output is present in. Each call
+      // carries the whole phasing: the phases are created, renamed,
+      // reordered or deleted to follow it. Call it after setOutputs.
+      // spec: { key, label, phases: [{ key, label }],
+      //   annotations: [{ group, key (an output of setOutputs),
+      //     phases: [phaseKey] | from: phaseKey, to?: phaseKey }] }
+      // -> { listingId, created, phases, assigned, skipped, changed }
+      set: function (spec) {
+        return request("phasing.set", spec);
+      },
+    },
     selection: {
       // { annotationIds: string[] } — also the payload of "selection.changed"
       get: function () {

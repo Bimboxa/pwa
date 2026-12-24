@@ -31,6 +31,7 @@ export const METHOD_PERMISSIONS = {
   "annotations.setHosted": "annotations:write",
   "annotations.setProps": "annotations:write",
   "valueMaps.set": "valueMaps:write",
+  "phasing.set": "phasing:write",
   "ui.showSurface": "ui",
   "ui.notify": "ui",
 };

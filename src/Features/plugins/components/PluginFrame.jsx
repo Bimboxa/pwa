@@ -7,7 +7,10 @@ import {
   triggerAnnotationsUpdate,
   triggerAnnotationTemplatesUpdate,
 } from "Features/annotations/annotationsSlice";
+import { triggerBusinessObjectsUpdate } from "Features/businessObjects/businessObjectsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
+import { triggerListingsUpdate } from "Features/listings/listingsSlice";
+import { triggerRelsPhaseAnnotationUpdate } from "Features/phasing/phasingSlice";
 import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 import { selectSelectedItems } from "Features/selection/selectionSlice";
 import {
@@ -32,6 +35,7 @@ import setPluginHostedAnnotationService, {
   PLUGIN_HOSTED_ACTION,
 } from "../services/setPluginHostedAnnotationService";
 import setPluginOutputsService from "../services/setPluginOutputsService";
+import setPluginPhasingService from "../services/setPluginPhasingService";
 import setPluginPropsService from "../services/setPluginPropsService";
 import setPluginResultsService from "../services/setPluginResultsService";
 import setPluginValueMapsService from "../services/setPluginValueMapsService";
@@ -315,6 +319,42 @@ export default function PluginFrame({ plugin, surface }) {
               severity: result.skipped ? "warning" : "success",
             })
           );
+        return result;
+      },
+
+      // phasing of the plugin's outputs: a PHASING listing, its phases and
+      // the phases each output is present in
+      "phasing.set": async (params) => {
+        let result;
+        try {
+          result = await setPluginPhasingService({
+            projectId,
+            scopeId,
+            pluginKey: plugin.key,
+            appConfig: dataRef.current.appConfig,
+            params,
+          });
+        } catch (e) {
+          // the user launched a procedure: never fail silently
+          dispatch(
+            setToaster({
+              message: `Phasage non enregistré : ${e?.message ?? e}`,
+              isError: true,
+            })
+          );
+          throw e;
+        }
+        if (result.changed) {
+          if (result.created) dispatch(triggerListingsUpdate());
+          dispatch(triggerBusinessObjectsUpdate());
+          dispatch(triggerRelsPhaseAnnotationUpdate());
+          dispatch(
+            setToaster({
+              message: `Phasage : ${result.phases} phase(s), ${result.assigned} annotation(s) phasée(s) par ${plugin.label ?? plugin.key}.`,
+              severity: result.skipped ? "warning" : "success",
+            })
+          );
+        }
         return result;
       },
 

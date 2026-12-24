@@ -9,6 +9,7 @@ export const PLUGIN_PERMISSIONS = [
   { key: "annotations:write", label: "Créer et modifier des annotations" },
   { key: "results:write", label: "Écrire des résultats sur les annotations" },
   { key: "valueMaps:write", label: "Créer des cartes de valeurs" },
+  { key: "phasing:write", label: "Créer un phasage de ses annotations" },
   { key: "storage", label: "Enregistrer ses propres données" },
   { key: "ui", label: "Ouvrir ses écrans et afficher des messages" },
 ];
