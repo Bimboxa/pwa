@@ -44,7 +44,7 @@ const text = (value, max) =>
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-// "échafaudages-v2" -> "ECHAFAUDAGES-V2". The key ends up in module keys
+// "métré-v2" -> "METRE-V2". The key ends up in module keys
 // ("PLUGIN:<key>") and tool keys ("PLUGIN_TOOL:<key>:<tool>"): no ":".
 export function getPluginKeyFromId(id) {
   if (typeof id !== "string") return null;
