@@ -49,6 +49,16 @@ const BASE_MAP_SOURCE_CATALOG = [
     key: "BLANK_PAGE",
     label: "Page blanche",
   },
+  // A base map with its own data, in one file: the base map (a white page,
+  // or its picture) and the annotations drawn on it. Written by the Export
+  // tool (« Plan de repérage » card), see docs/baseMaps/REPERAGE_PLAN_FILE.md.
+  {
+    key: "REPERAGE_PLAN",
+    label: "Plan de repérage",
+    fileBased: true,
+    extensions: [".zip"],
+    formats: ["ZIP"],
+  },
   // Empty orthomosaic (baseMap.isOrthophoto): the photos are added from the
   // Orthophotos tool, see docs/baseMaps/ORTHOPHOTOS.md.
   {

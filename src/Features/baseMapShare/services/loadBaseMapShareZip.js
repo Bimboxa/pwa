@@ -7,6 +7,22 @@ import store from "App/store";
 import getUserIdMaster from "Features/auth/utils/getUserIdMaster";
 import { stripTrailingCommas } from "Features/krtoFile/utils/parseDexieExportBlob";
 
+import remapIdReferences from "../utils/remapIdReferences";
+
+// Thrown when the zip is not a "base map + annotations" file: `code` lets
+// the caller word its own message.
+export const BASE_MAP_SHARE_ERROR = { INVALID_FILE: "INVALID_FILE" };
+
+function invalidFileError(message) {
+  const error = new Error(message);
+  error.code = BASE_MAP_SHARE_ERROR.INVALID_FILE;
+  return error;
+}
+
+// Tables a "base map + annotations" file never carries: a file holding one
+// is a whole project export (Krto zip), not to be poured into a scope.
+const FOREIGN_TABLES = ["projects", "scopes"];
+
 // Resolve the importing user's master id, normalized to a string like the
 // ownership layer expects (App/db/ownership.normalizeOwnerId).
 function getImportingUserIdMaster() {
@@ -45,10 +61,11 @@ export default async function loadBaseMapShareZip(
 
   const zip = await JSZip.loadAsync(file);
 
-  const jsonFile = Object.values(zip.files).find((f) =>
-    f.name.endsWith(".json")
-  );
-  if (!jsonFile) throw new Error("JSON introuvable dans le ZIP");
+  const zipEntries = Object.values(zip.files).filter((f) => !f.dir);
+  const jsonFile =
+    zipEntries.find((f) => /(^|\/)project_data\.json$/.test(f.name)) ??
+    zipEntries.find((f) => f.name.endsWith(".json"));
+  if (!jsonFile) throw invalidFileError("JSON introuvable dans le ZIP");
   const jsonContent = await jsonFile.async("text");
   let jsonData;
   try {
@@ -71,6 +88,13 @@ export default async function loadBaseMapShareZip(
 
   const tables = jsonData.data?.data || [];
   const listingsTable = tables.find((t) => t.tableName === "listings");
+
+  const hasRows = (tableName) =>
+    tables.some((t) => t.tableName === tableName && t.rows?.length > 0);
+  if (!hasRows("baseMaps")) throw invalidFileError("No base map in the file");
+  if (FOREIGN_TABLES.some(hasRows)) {
+    throw invalidFileError("The file is a project export");
+  }
 
   // Resolve the scope's current base-map listing so imported base maps are
   // added to it instead of spawning a duplicate "Fonds de plan" listing.
@@ -261,6 +285,20 @@ export default async function loadBaseMapShareZip(
         row.fileName = fileNameMap[row.fileName];
       }
     }
+  }
+
+  // Remaining references, wherever they sit in a row: links between
+  // annotations (nomenclature and its items, profile source…), point ids
+  // kept outside `points`, ends of the relation rows.
+  const idByOldId = new Map();
+  for (const map of Object.values(idMap)) {
+    for (const [oldId, newId] of Object.entries(map)) {
+      idByOldId.set(oldId, newId);
+    }
+  }
+  for (const t of tables) {
+    if (t.tableName === "files" || !t.rows) continue;
+    for (const row of t.rows) remapIdReferences(row, idByOldId);
   }
 
   // Rebuild image buffer map keyed by new fileName
