@@ -5,6 +5,7 @@ import {
   getDrawnTitleBlock,
   listDrawnTitleBlocks,
 } from "../services/drawnTitleBlocksDb";
+import isDrawnTitleBlockForPage from "../utils/isDrawnTitleBlockForPage";
 
 // Rows of the Configuration page (undefined while pending).
 export default function useDrawnTitleBlocks() {
@@ -15,9 +16,6 @@ export default function useDrawnTitleBlocks() {
 export function useDrawnTitleBlock(id) {
   return useLiveQuery(() => getDrawnTitleBlock(id), [id]);
 }
-
-// Tolerance on the sheet ratio: A formats are rounded to the point.
-const RATIO_TOLERANCE = 0.01;
 
 // The drawn title block to print on a sheet: the active one of this format +
 // orientation, with its `render` content — null when there is none (the
@@ -31,11 +29,6 @@ export function useActiveDrawnTitleBlock({ format, orientation, pageDims }) {
   if (!titleBlock) return null;
   const imageSize = titleBlock.render?.imageSize;
   if (!(imageSize?.width > 0) || !(imageSize?.height > 0)) return null;
-  if (pageDims) {
-    if (!(pageDims.width > 0) || !(pageDims.height > 0)) return null;
-    const pageRatio = pageDims.width / pageDims.height;
-    const sheetRatio = imageSize.width / imageSize.height;
-    if (Math.abs(pageRatio / sheetRatio - 1) > RATIO_TOLERANCE) return null;
-  }
+  if (pageDims && !isDrawnTitleBlockForPage(titleBlock, pageDims)) return null;
   return titleBlock;
 }

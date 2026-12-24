@@ -18,7 +18,7 @@ import sanitizeText from "Features/titleBlocks/utils/sanitizeWinAnsiText";
  * opts.logoImage = { url: string }     // logo du header
  * opts.title = string                  // titre au centre du header
  * opts.headerTitleSize?: number        // taille du titre du header
- * opts.titleBlock = { manifest, values, bindings, labelOverrides }
+ * opts.titleBlock = { manifest, values, bindings, labelOverrides, skipDraw? }
  *                                      // full title block header (cartouche)
  *
  * opts.spriteImage = { url, iconKeys, columns, rows, tile } // optionnel pour les icônes
@@ -163,14 +163,18 @@ export default async function generateItemsGridPdfVariantH(items, opts = {}) {
         bindings: titleBlock.bindings,
         labelOverrides: titleBlock.labelOverrides,
       });
-      // page number cell left empty — filled globally after merge
-      drawTitleBlockOnPdfPage(page, {
-        layoutData,
-        style: manifest.style,
-        fonts: { regular: fontRegular, bold: fontBold },
-        logoImage: logoImg,
-        skipPageNum: true,
-      });
+      // page number cell left empty — filled globally after merge.
+      // `skipDraw`: the caller draws its own title block over the page (drawn
+      // title block of the Carnet); the header band stays reserved.
+      if (!titleBlock.skipDraw) {
+        drawTitleBlockOnPdfPage(page, {
+          layoutData,
+          style: manifest.style,
+          fonts: { regular: fontRegular, bold: fontBold },
+          logoImage: logoImg,
+          skipPageNum: true,
+        });
+      }
 
       const bodyTopY = pageH - headerMargins.top - manifest.height - 20;
       return { page, bodyTopY };

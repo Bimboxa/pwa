@@ -18,6 +18,8 @@ import usePortfolioPageFrame from "Features/portfolios/hooks/usePortfolioPageFra
 import useFolioDetailBaseMap from "../hooks/useFolioDetailBaseMap";
 
 import PortfolioHeaderSvg from "./PortfolioHeaderSvg";
+import PortfolioDrawnTitleBlockSvg from "Features/drawnTitleBlocks/components/PortfolioDrawnTitleBlockSvg";
+import { useActiveDrawnTitleBlock } from "Features/drawnTitleBlocks/hooks/useDrawnTitleBlocks";
 import PortfolioTitleBarSvg from "./PortfolioTitleBarSvg";
 import PortfolioDetailRefSvg from "./PortfolioDetailRefSvg";
 import FolioAnnotationsSvg from "./FolioAnnotationsSvg";
@@ -126,6 +128,15 @@ export default function PortfolioFolioPageSvg({
     pageFrame
   );
 
+  // Drawn title block active for the sheet of the page
+  // (Features/drawnTitleBlocks), when the PDF page has its ratio: replaces
+  // the manifest cartouche, laid over the whole page.
+  const drawnTitleBlock = useActiveDrawnTitleBlock({
+    format: page.format,
+    orientation: page.orientation,
+    pageDims: dims,
+  });
+
   // handlers
 
   function handleClick(e) {
@@ -185,14 +196,26 @@ export default function PortfolioFolioPageSvg({
         {detailBaseMap && annotationsRect && (
           <FolioAnnotationsSvg baseMap={detailBaseMap} rect={annotationsRect} />
         )}
-        {cartouche && !portfolio?.metadata?.hideTitleBlock && (
-          <PortfolioHeaderSvg
+        {drawnTitleBlock && !portfolio?.metadata?.hideTitleBlock && (
+          <PortfolioDrawnTitleBlockSvg
+            titleBlock={drawnTitleBlock}
             page={page}
+            portfolio={portfolio}
+            pageDims={dims}
             pageIndex={pageIndex}
             totalPages={totalPages}
-            layout={{ variant: "BOTTOM_RIGHT", cartouche, titleBar: null }}
           />
         )}
+        {!drawnTitleBlock &&
+          cartouche &&
+          !portfolio?.metadata?.hideTitleBlock && (
+            <PortfolioHeaderSvg
+              page={page}
+              pageIndex={pageIndex}
+              totalPages={totalPages}
+              layout={{ variant: "BOTTOM_RIGHT", cartouche, titleBar: null }}
+            />
+          )}
         <PortfolioTitleBarSvg
           page={page}
           portfolio={portfolio}

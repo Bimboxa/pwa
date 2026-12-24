@@ -12,18 +12,24 @@ import resolveDrawnTitleBlockText from "../utils/resolveDrawnTitleBlockText";
 // annotations of a template print their resolved content (free field,
 // computed value or referential) instead of the drawn text.
 //
-// Tagged data-drawn-title-block: the Carnet PDF export leaves its texts in
-// the page raster (they are no rows of the app db).
+// Tagged data-drawn-title-block: the Carnet PDF export hides it from the
+// page raster and redraws it as vector content (collectDrawnTitleBlockVector).
 export default function DrawnTitleBlockSvg({
   titleBlock,
   pageDims,
   values,
   bindings,
+  referentialValues: referentialValuesProp,
+  spriteImage: spriteImageProp,
 }) {
   // data
 
-  const spriteImage = useAnnotationSpriteImage();
-  const { valuesByKey: referentialValues } = useReferentials();
+  // The PDF export renders the title block off screen and reads it back
+  // right away: it passes the values these (asynchronous) hooks resolve.
+  const hookSpriteImage = useAnnotationSpriteImage();
+  const { valuesByKey: hookReferentialValues } = useReferentials();
+  const spriteImage = spriteImageProp ?? hookSpriteImage;
+  const referentialValues = referentialValuesProp ?? hookReferentialValues;
 
   // helpers
 

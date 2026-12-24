@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   InputBase,
+  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -38,6 +39,7 @@ export default function FieldImageAnnotationDetails({ annotation }) {
     "La photo a été déplacée : elle revient sur sa pastille, le trait de liaison disparaît.";
   const numberS = "Numéro";
   const numberPlaceholderS = "Auto";
+  const frameS = "Cadre blanc";
 
   // data
   const updateAnnotation = useUpdateAnnotation();
@@ -109,6 +111,21 @@ export default function FieldImageAnnotationDetails({ annotation }) {
           </Box>
         </WhiteSectionGeneric>
       )}
+      <WhiteSectionGeneric>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
+            {frameS}
+          </Typography>
+          <Switch
+            size="small"
+            checked={!annotation.hideImageFrame}
+            onChange={(event) =>
+              patch({ hideImageFrame: !event.target.checked })
+            }
+            inputProps={{ "aria-label": frameS }}
+          />
+        </Box>
+      </WhiteSectionGeneric>
       <FieldTextV2
         label="Description de l’image"
         value={annotation.labelDescription ?? ""}

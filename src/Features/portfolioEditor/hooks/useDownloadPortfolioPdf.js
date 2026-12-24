@@ -39,6 +39,13 @@ import getFolioDetailRef from "../utils/getFolioDetailRef";
 import getPortfolioPageScaleLabel, {
   getLargestBaseMapContainer,
 } from "../utils/getPortfolioPageScaleLabel";
+import useReferentials from "Features/drawnTitleBlocks/hooks/useReferentials";
+import { getActiveDrawnTitleBlock } from "Features/drawnTitleBlocks/services/drawnTitleBlocksDb";
+import isDrawnTitleBlockForPage from "Features/drawnTitleBlocks/utils/isDrawnTitleBlockForPage";
+import collectDrawnTitleBlockVector from "Features/drawnTitleBlocks/utils/collectDrawnTitleBlockVector";
+import drawSvgVectorItemsOnPdfPage, {
+  createSvgImageProvider,
+} from "Features/drawnTitleBlocks/utils/drawSvgVectorItemsOnPdfPage";
 import collectFreeTextVectorItems, {
   FREE_TEXT_NODE_SELECTOR,
 } from "../utils/collectFreeTextVectorItems";
@@ -142,6 +149,7 @@ async function getPageScaleLabel(page) {
 export default function useDownloadPortfolioPdf() {
   const [loading, setLoading] = useState(false);
   const appConfig = useAppConfig();
+  const { valuesByKey: referentialValues } = useReferentials();
 
   async function download({
     portfolio,
@@ -163,6 +171,27 @@ export default function useDownloadPortfolioPdf() {
         "project.name": project?.name || "",
         "portfolio.name": portfolio?.name || "",
       };
+
+      // Drawn title blocks (Features/drawnTitleBlocks): the active one of a
+      // page sheet replaces the manifest cartouche, when the page has the
+      // ratio of the drawn sheet. Redrawn as vector content in the vector
+      // pass (it needs the global page number).
+      const drawnValues = metadata.drawnTitleBlockValues || {};
+      const drawnTitleBlocksBySheet = new Map();
+      async function getDrawnTitleBlock(format, orientation, pageDims) {
+        if (metadata.hideTitleBlock) return null;
+        const key = `${format}_${orientation}`;
+        if (!drawnTitleBlocksBySheet.has(key)) {
+          drawnTitleBlocksBySheet.set(
+            key,
+            await getActiveDrawnTitleBlock({ format, orientation })
+          );
+        }
+        const titleBlock = drawnTitleBlocksBySheet.get(key);
+        return isDrawnTitleBlockForPage(titleBlock, pageDims)
+          ? titleBlock
+          : null;
+      }
 
       const pagePdfs = [];
       // one entry per PDF page:
@@ -268,6 +297,16 @@ export default function useDownloadPortfolioPdf() {
               detailRefFormat,
               detailRefText,
             };
+            folioMeta.drawnTitleBlock = await getDrawnTitleBlock(
+              page.format,
+              page.orientation,
+              folioDims
+            );
+            folioMeta.drawnBindings = {
+              pageTitle: page.title || "",
+              format: page.format || "",
+              scale: "",
+            };
             const cartouche = getCartoucheRectBottomRight(
               folioDims,
               manifest.height,
@@ -329,13 +368,15 @@ export default function useDownloadPortfolioPdf() {
         // redrawn as vector text in the vector pass (never rasterized)
         const freeTexts = await collectFreeTextVectorItems(svgEl);
 
-        // hide the title block + title bar + page frame (+ FREE_TEXT boxes)
+        // hide the title block (manifest or drawn) + title bar + page frame
+        // (+ FREE_TEXT boxes)
         // before SVG capture: they are redrawn as vector content on the
         // pdf-lib page after merge
         const hiddenEls = [
           svgEl.querySelector("[data-portfolio-header]"),
           svgEl.querySelector("[data-portfolio-title-bar]"),
           svgEl.querySelector("[data-portfolio-frame]"),
+          svgEl.querySelector("[data-drawn-title-block]"),
           ...svgEl.querySelectorAll(FREE_TEXT_NODE_SELECTOR),
         ].filter(Boolean);
         hiddenEls.forEach((el) => (el.style.visibility = "hidden"));
@@ -368,16 +409,22 @@ export default function useDownloadPortfolioPdf() {
           pageDims: dims,
           pageFrame: pageFrameConfig,
         });
+        const pageScale = await getPageScaleLabel(page);
         pageMetas.push({
           type: "PLAN",
-          // drawn title block (Features/drawnTitleBlocks): part of the page
-          // raster, the manifest cartouche is not drawn over it
-          hasDrawnTitleBlock: Boolean(
-            svgEl.querySelector("[data-drawn-title-block]")
-          ),
           layout,
           pageTitle: page.title || "",
-          pageScale: await getPageScaleLabel(page),
+          pageScale,
+          drawnTitleBlock: await getDrawnTitleBlock(
+            page.format,
+            page.orientation,
+            dims
+          ),
+          drawnBindings: {
+            pageTitle: page.title || "",
+            format: page.format || "",
+            scale: pageScale || "",
+          },
           freeTexts,
           titleFormat,
           titleText: getPortfolioPageTitleText(titleFormat, {
@@ -391,6 +438,11 @@ export default function useDownloadPortfolioPdf() {
           page.id
         );
         if (annotationsWithDetails.length > 0) {
+          const summaryDrawnTitleBlock = await getDrawnTitleBlock(
+            "A4",
+            "portrait",
+            getPageDimensions("A4", "portrait")
+          );
           const summaryPdf = await createAnnotationsPdfReport(
             annotationsWithDetails,
             {
@@ -408,6 +460,8 @@ export default function useDownloadPortfolioPdf() {
                   ...baseBindings,
                   "page.title": page.title || "",
                 },
+                // drawn title block: drawn in the vector pass instead
+                skipDraw: Boolean(summaryDrawnTitleBlock),
               },
             }
           );
@@ -425,7 +479,16 @@ export default function useDownloadPortfolioPdf() {
           const summaryDoc = await PDFDocument.load(summaryBytes);
           const summaryPageCount = summaryDoc.getPageCount();
           for (let i = 0; i < summaryPageCount; i++) {
-            pageMetas.push({ type: "SUMMARY", layout: summaryLayout });
+            pageMetas.push({
+              type: "SUMMARY",
+              layout: summaryLayout,
+              drawnTitleBlock: summaryDrawnTitleBlock,
+              drawnBindings: {
+                pageTitle: page.title || "",
+                format: "A4",
+                scale: "",
+              },
+            });
           }
         }
       }
@@ -464,6 +527,39 @@ export default function useDownloadPortfolioPdf() {
       for (const meta of pageMetas) {
         await freeTextFonts.ensure(meta.freeTexts);
       }
+
+      // drawn title blocks: rendered off screen per page (global page
+      // number), read back as vector items; pictures and fonts embedded here
+      // (async), drawn below (sync)
+      const svgImages = createSvgImageProvider(pdfDoc);
+      for (let index = 0; index < allPages.length; index++) {
+        const meta = pageMetas[index];
+        if (!meta?.drawnTitleBlock) continue;
+        meta.drawnVector = await collectDrawnTitleBlockVector({
+          titleBlock: meta.drawnTitleBlock,
+          pageDims: allPages[index].getSize(),
+          values: drawnValues,
+          bindings: {
+            ...meta.drawnBindings,
+            pageNumber: `p. ${index + 1} / ${allPages.length}`,
+          },
+          referentialValues,
+          spriteImage,
+        });
+        await svgImages.ensure(meta.drawnVector.shapes);
+        await freeTextFonts.ensure(meta.drawnVector.freeTexts);
+      }
+      const drawDrawnTitleBlock = (pdfPage, meta) => {
+        drawSvgVectorItemsOnPdfPage(pdfPage, meta.drawnVector.shapes, {
+          imageProvider: svgImages,
+          fonts,
+        });
+        drawFreeTextItemsOnPdfPage(
+          pdfPage,
+          meta.drawnVector.freeTexts,
+          freeTextFonts
+        );
+      };
 
       allPages.forEach((pdfPage, index) => {
         const meta = pageMetas[index];
@@ -517,10 +613,15 @@ export default function useDownloadPortfolioPdf() {
               align: meta.detailRefFormat.align,
             });
           }
+          // drawn title block, over the whole page, in place of the
+          // manifest cartouche
+          if (meta.drawnVector) {
+            drawDrawnTitleBlock(pdfPage, meta);
+            return;
+          }
           if (!meta.layout) return; // FOLIO fallback: no cartouche
           // cartouche hidden on the portfolio (metadata.hideTitleBlock)
           if (metadata.hideTitleBlock) return;
-          if (meta.hasDrawnTitleBlock) return;
           const layoutData = computeTitleBlockLayout(
             manifest,
             meta.layout.cartouche,
@@ -545,6 +646,11 @@ export default function useDownloadPortfolioPdf() {
           return;
         }
 
+        // SUMMARY with a drawn title block: drawn whole, page number included
+        if (meta.drawnVector) {
+          drawDrawnTitleBlock(pdfPage, meta);
+          return;
+        }
         // SUMMARY: only stamp the global page number in the title block cell
         // (the cartouche itself was drawn with skipPageNum at generation)
         const layoutData = computeTitleBlockLayout(
