@@ -17,7 +17,7 @@ import useObjectsTargetListings from "../hooks/useObjectsTargetListings";
 const filter = createFilterOptions();
 
 const DEFAULT_SELECT_LISTING_TEXT =
-  "Choisissez une liste où sera enregistré la figure";
+  "Choisissez la liste où sera enregistré l'objet 3D";
 
 // Bottom "Sélectionnez une liste…" picker: a searchable, creatable MUI
 // Autocomplete over the listings of the current scope that can hold annotations

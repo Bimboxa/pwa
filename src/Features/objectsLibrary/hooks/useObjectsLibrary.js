@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 
+import isObject3DEntry from "../utils/isObject3DEntry";
+
 // Lazy loaders for the per-org object library. Nothing loads until this hook
-// mounts (i.e. until the "Banque d'objets" panel is opened). The glob is
+// mounts (i.e. until the « Bibliothèque 3D » panel is opened). The glob is
 // wildcarded on the org segment and only ever looked up by a
 // `Data/${configCode}/...` runtime key — never a literal static import into an
 // org folder (that invariant is what broke CI before).
@@ -15,14 +17,9 @@ const IMAGE_LOADERS = import.meta.glob(
   "../../../Data/*/objectsLibrary/assets/**/*.{png,jpg,jpeg,webp,svg}",
   { query: "?url", import: "default", eager: false }
 );
-const VIDEO_LOADERS = import.meta.glob(
-  "../../../Data/*/objectsLibrary/assets/**/*.{mp4,webm}",
-  { query: "?url", import: "default", eager: false }
-);
-
 // Resolve an asset path relative to the org's objectsLibrary folder to a bundled
-// URL (or undefined when the asset is missing). An absolute URL (external video
-// host such as Google Drive or YouTube) is passed through untouched.
+// URL (or undefined when the asset is missing). An absolute URL is passed
+// through untouched.
 async function resolveAssetUrl(loaders, configCode, relPath) {
   if (!relPath) return undefined;
   if (/^https?:\/\//.test(relPath)) return relPath;
@@ -77,9 +74,10 @@ export default function useObjectsLibrary() {
 
         const module = await loader();
         const manifest = module?.default ?? module;
-        const items = Array.isArray(manifest)
-          ? manifest
-          : (manifest?.objects ?? []);
+        // The library only exposes the 3D objects (.glb) of the manifest.
+        const items = (
+          Array.isArray(manifest) ? manifest : (manifest?.objects ?? [])
+        ).filter(isObject3DEntry);
 
         const file3dLoaders = objectsLibraryConfig?.file3dLoaders ?? {};
 
@@ -91,9 +89,6 @@ export default function useObjectsLibrary() {
               configCode,
               obj.thumbnail
             ),
-            videoUrl: obj.video
-              ? await resolveAssetUrl(VIDEO_LOADERS, configCode, obj.video)
-              : undefined,
             file3dUrl: await resolveFile3dUrl(file3dLoaders, obj.file3d),
           }))
         );

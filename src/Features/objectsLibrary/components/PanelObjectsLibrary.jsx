@@ -8,13 +8,11 @@ import {
   Box,
   Typography,
   IconButton,
-  Tabs,
-  Tab,
   TextField,
   InputAdornment,
-  Chip,
   ToggleButtonGroup,
   ToggleButton,
+  Tooltip,
   CircularProgress,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -22,57 +20,56 @@ import {
   Close,
   Category,
   Search,
+  Bolt,
+  Add,
   GridViewRounded,
   ViewListRounded,
-  Bolt,
 } from "@mui/icons-material";
 
 import BoxFlexVStretch from "Features/layout/components/BoxFlexVStretch";
-import SectionBlocksInLibrary from "Features/blocks/components/SectionBlocksInLibrary";
 
-import {
-  OBJECTS_LIBRARY_TABS,
-  DRAWING_SUBTABS,
-  BLOCKS_SUBTAB_KEY,
-} from "../constants/objectsLibraryTabs";
 import useObjectsLibrary from "../hooks/useObjectsLibrary";
 import usePlaceObjectFromLibrary from "../hooks/usePlaceObjectFromLibrary";
-import usePlaceSystemFromLibrary from "../hooks/usePlaceSystemFromLibrary";
 import useObjectsTargetListings from "../hooks/useObjectsTargetListings";
+import useUserObjects3d from "../hooks/useUserObjects3d";
 import GridObjects from "./GridObjects";
 import ListObjects from "./ListObjects";
-import SectionUnderConstruction from "./SectionUnderConstruction";
+import DialogAddObject3D from "./DialogAddObject3D";
 import SelectorListingForObjects from "./SelectorListingForObjects";
-import DialogObjectConfig from "./DialogObjectConfig";
-import DialogSystemConfig from "./DialogSystemConfig";
 import DialogObjectAlreadyExists from "./DialogObjectAlreadyExists";
 import findObjectTemplateInListing from "../services/findObjectTemplateInListing";
+import { deleteUserObject3d } from "../services/userObjects3dDb";
 
-// "Systèmes" library entries are procedures (a source annotation that generates
-// several others), configured through DialogSystemConfig rather than the plain
-// object dialog.
-function isSystemObject(object) {
-  return object?.tab === "SYSTEMS";
-}
-
+// « Bibliothèque 3D »: the 3D objects (.glb) of the org library, preceded by
+// the models the user added on this device (« + » button). Pick a target
+// listing, click an object, then click on the plan / in the 3D scene to place it.
 export default function PanelObjectsLibrary() {
   const dispatch = useDispatch();
 
+  // strings
+
+  const titleS = "Bibliothèque 3D";
+  const subtitleS = "Objets 3D à positionner";
+  const searchS = "Rechercher un objet…";
+  const emptyS = "Aucun objet 3D dans la bibliothèque.";
+  const noMatchS = "Aucun objet trouvé.";
+  const hintS = "Cliquez sur un objet pour le positionner.";
+  const addS = "Ajouter un modèle 3D (.glb)";
+  const noTargetS = "Sélectionnez d'abord une liste de destination.";
+
   // data
 
-  const { objects, loading } = useObjectsLibrary();
+  const { objects: orgObjects, loading } = useObjectsLibrary();
+  const userObjects = useUserObjects3d();
   const place = usePlaceObjectFromLibrary();
-  const placeSystem = usePlaceSystemFromLibrary();
   const candidateListings = useObjectsTargetListings();
   const selectedListingId = useSelector((s) => s.listings.selectedListingId);
 
   // state
 
-  const [activeTab, setActiveTab] = useState("DRAWING");
-  const [activeSubTab, setActiveSubTab] = useState("DRAWING_2D");
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState("grid");
-  const [dialogObject, setDialogObject] = useState(null);
+  const [openAdd, setOpenAdd] = useState(false);
   const [targetListingId, setTargetListingId] = useState(selectedListingId);
   // { object, existingTemplate, listingName, listingId } when the target listing
   // already holds a template for this model (modelIdMaster match).
@@ -80,39 +77,28 @@ export default function PanelObjectsLibrary() {
 
   // helpers
 
-  // Under "Dessin" the sub-chip drives the category; "Objets 3D" is its own
-  // category. Each maps to an object's `tab` value in the manifest.
-  const effectiveCategory =
-    activeTab === "DRAWING" ? activeSubTab : "OBJECT_3D";
-
-  // « Blocs »: the blocks of the scope (db.blocks), not manifest objects — no
-  // target listing either (a block instance belongs to no listing).
-  const isBlocksCategory = effectiveCategory === BLOCKS_SUBTAB_KEY;
-
-  // A category is populated when the manifest holds at least one object for it;
-  // empty categories show an "En cours de construction" placeholder.
-  const categoryHasObjects = objects.some((o) => o.tab === effectiveCategory);
+  const objects = useMemo(
+    () => [...userObjects, ...orgObjects],
+    [userObjects, orgObjects]
+  );
 
   // A valid target must be one of the candidate listings (the scope's listings
-  // that can hold annotations, incl. the system "Générique" one).
+  // that can hold annotations).
   const hasValidTarget = candidateListings.some(
     (l) => l.id === targetListingId
   );
 
   const filteredObjects = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return objects
-      .filter((o) => o.tab === effectiveCategory)
-      .filter((o) => {
-        if (!q) return true;
-        return (
-          o.label?.toLowerCase().includes(q) ||
-          o.labelVariant?.toLowerCase().includes(q) ||
-          o.description?.toLowerCase().includes(q) ||
-          o.category?.toLowerCase().includes(q)
-        );
-      });
-  }, [objects, effectiveCategory, search]);
+    if (!q) return objects;
+    return objects.filter(
+      (o) =>
+        o.label?.toLowerCase().includes(q) ||
+        o.labelVariant?.toLowerCase().includes(q) ||
+        o.description?.toLowerCase().includes(q) ||
+        o.category?.toLowerCase().includes(q)
+    );
+  }, [objects, search]);
 
   // handlers
 
@@ -120,51 +106,12 @@ export default function PanelObjectsLibrary() {
     dispatch(setSelectedMenuItemKey(null));
   }
 
-  async function handlePlace({ object, userEdits }) {
-    await place({ object, userEdits, listingId: targetListingId });
-    setDialogObject(null);
-    // Close the panel so the map (and the shape ghost under the cursor) is
-    // fully visible for placement.
-    dispatch(setSelectedMenuItemKey(null));
-  }
-
-  // "Dessiner" from the système dialog: create the source + generated templates
-  // (with the dialog edits) in the target listing, then arm drawing of the source.
-  async function handlePlaceSystem({
-    object,
-    mainDraft,
-    generatedDrafts,
-    listingProcedureKeys,
-  }) {
-    await placeSystem({
-      object,
-      mainTemplate: mainDraft,
-      generatedTemplates: generatedDrafts,
-      listingId: targetListingId,
-      listingProcedureKeys,
-    });
-    setDialogObject(null);
-    dispatch(setSelectedMenuItemKey(null));
-  }
-
-  // "Localiser" straight from a card/row: same placement as the dialog, with the
-  // object's default config. Requires a target listing first. Unlike the dialog
-  // "Positionner", this keeps the panel open. If the listing already holds a
-  // template for this model (modelIdMaster match), ask create-new vs reuse-existing.
-  async function handleLocate(object) {
-    // Systèmes are always configured through their dialog (they have no single
-    // template to quick-place), so route the card action to open it.
-    if (isSystemObject(object)) {
-      setDialogObject(object);
-      return;
-    }
+  // Click on a card: arm the placement of the object. Requires a target listing
+  // first. If the listing already holds a template for this model
+  // (modelIdMaster match), ask create-new vs reuse-existing.
+  async function handlePlace(object) {
     if (!hasValidTarget) {
-      dispatch(
-        setToaster({
-          message: "Choisissez d'abord la liste de destination.",
-          severity: "warning",
-        })
-      );
+      dispatch(setToaster({ message: noTargetS, severity: "warning" }));
       return;
     }
     const existingTemplate = await findObjectTemplateInListing(
@@ -182,15 +129,17 @@ export default function PanelObjectsLibrary() {
       });
       return;
     }
-    place({ object, userEdits: {}, listingId: targetListingId });
+    place({ object, listingId: targetListingId });
+  }
+
+  function handleDelete(object) {
+    deleteUserObject3d(object.id);
   }
 
   function handleCreateNewModel() {
     const d = existsDialog;
     setExistsDialog(null);
-    if (d?.object) {
-      place({ object: d.object, userEdits: {}, listingId: d.listingId });
-    }
+    if (d?.object) place({ object: d.object, listingId: d.listingId });
   }
 
   function handleUseExistingModel() {
@@ -238,10 +187,10 @@ export default function PanelObjectsLibrary() {
             variant="subtitle1"
             sx={{ fontWeight: "bold", lineHeight: 1.2 }}
           >
-            Bibliothèque
+            {titleS}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Gabarits configurés
+            {subtitleS}
           </Typography>
         </Box>
         <IconButton size="small" onClick={handleClose}>
@@ -249,23 +198,7 @@ export default function PanelObjectsLibrary() {
         </IconButton>
       </Box>
 
-      {/* tabs */}
-      <Tabs
-        value={activeTab}
-        onChange={(e, v) => setActiveTab(v)}
-        variant="fullWidth"
-        sx={{
-          minHeight: 40,
-          borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
-          "& .MuiTab-root": { minHeight: 40, textTransform: "none" },
-        }}
-      >
-        {OBJECTS_LIBRARY_TABS.map((tab) => (
-          <Tab key={tab.key} value={tab.key} label={tab.label} />
-        ))}
-      </Tabs>
-
-      {/* white content surface: search + filters + list + footer */}
+      {/* white content surface: search + objects + footer */}
       <Box
         sx={{
           flexGrow: 1,
@@ -275,16 +208,12 @@ export default function PanelObjectsLibrary() {
           bgcolor: "white",
         }}
       >
-        {/* search + view toggle */}
+        {/* search + view toggle + add a model */}
         <Box sx={{ display: "flex", gap: 1, p: 1.5, pb: 1 }}>
           <TextField
             size="small"
             fullWidth
-            placeholder={
-              isBlocksCategory
-                ? "Rechercher un bloc…"
-                : "Rechercher une figure…"
-            }
+            placeholder={searchS}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             InputProps={{
@@ -308,71 +237,47 @@ export default function PanelObjectsLibrary() {
               <ViewListRounded fontSize="small" />
             </ToggleButton>
           </ToggleButtonGroup>
+          <Tooltip title={addS}>
+            <IconButton
+              color="primary"
+              onClick={() => setOpenAdd(true)}
+              sx={{
+                borderRadius: 1,
+                border: (theme) => `1px solid ${theme.palette.divider}`,
+              }}
+            >
+              <Add fontSize="small" />
+            </IconButton>
+          </Tooltip>
         </Box>
 
-        {/* sub-category chips (only under the "Dessin" tab) */}
-        {activeTab === "DRAWING" && (
-          <Box sx={{ display: "flex", gap: 1, px: 1.5, pb: 1 }}>
-            {DRAWING_SUBTABS.map((sub) => {
-              const selected = activeSubTab === sub.key;
-              return (
-                <Chip
-                  key={sub.key}
-                  size="small"
-                  label={sub.label}
-                  color={selected ? "primary" : "default"}
-                  variant={selected ? "filled" : "outlined"}
-                  onClick={() => setActiveSubTab(sub.key)}
-                />
-              );
-            })}
-          </Box>
-        )}
-
-        {/* content */}
         <Box
           sx={{ flexGrow: 1, minHeight: 0, overflowY: "auto", px: 1.5, pb: 1 }}
         >
-          {isBlocksCategory ? (
-            <SectionBlocksInLibrary search={search} />
-          ) : loading ? (
+          {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
               <CircularProgress size={28} />
             </Box>
-          ) : !categoryHasObjects ? (
-            <SectionUnderConstruction />
           ) : filteredObjects.length === 0 ? (
             <Typography
               variant="body2"
               color="text.secondary"
               sx={{ textAlign: "center", p: 4 }}
             >
-              Aucune figure trouvée.
+              {objects.length === 0 ? emptyS : noMatchS}
             </Typography>
+          ) : viewMode === "grid" ? (
+            <GridObjects
+              objects={filteredObjects}
+              onPlace={handlePlace}
+              onDelete={handleDelete}
+            />
           ) : (
-            <>
-              <Typography
-                variant="overline"
-                color="text.secondary"
-                sx={{ display: "block", mb: 1 }}
-              >
-                {filteredObjects.length} figure
-                {filteredObjects.length > 1 ? "s" : ""}
-              </Typography>
-              {viewMode === "grid" ? (
-                <GridObjects
-                  objects={filteredObjects}
-                  onOpen={setDialogObject}
-                  onLocate={handleLocate}
-                />
-              ) : (
-                <ListObjects
-                  objects={filteredObjects}
-                  onOpen={setDialogObject}
-                  onLocate={handleLocate}
-                />
-              )}
-            </>
+            <ListObjects
+              objects={filteredObjects}
+              onPlace={handlePlace}
+              onDelete={handleDelete}
+            />
           )}
         </Box>
 
@@ -380,7 +285,6 @@ export default function PanelObjectsLibrary() {
             is selected, a warning band draws attention to the selector. */}
         <Box
           sx={{
-            display: isBlocksCategory ? "none" : "block",
             p: 1.5,
             borderTop: (theme) =>
               `1px solid ${
@@ -408,29 +312,13 @@ export default function PanelObjectsLibrary() {
               variant="caption"
               color={hasValidTarget ? "text.secondary" : "warning.main"}
             >
-              {hasValidTarget
-                ? "Ouvrez une figure puis cliquez sur « Dessiner »."
-                : "Sélectionnez d'abord une liste de destination."}
+              {hasValidTarget ? hintS : noTargetS}
             </Typography>
           </Box>
         </Box>
       </Box>
 
-      <DialogObjectConfig
-        open={Boolean(dialogObject) && !isSystemObject(dialogObject)}
-        object={isSystemObject(dialogObject) ? null : dialogObject}
-        canPlace={hasValidTarget}
-        onClose={() => setDialogObject(null)}
-        onPlace={handlePlace}
-      />
-
-      <DialogSystemConfig
-        open={Boolean(dialogObject) && isSystemObject(dialogObject)}
-        object={isSystemObject(dialogObject) ? dialogObject : null}
-        canPlace={hasValidTarget}
-        onClose={() => setDialogObject(null)}
-        onPlace={handlePlaceSystem}
-      />
+      <DialogAddObject3D open={openAdd} onClose={() => setOpenAdd(false)} />
 
       <DialogObjectAlreadyExists
         open={Boolean(existsDialog)}

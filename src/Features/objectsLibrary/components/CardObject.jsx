@@ -1,30 +1,14 @@
-import { useState } from "react";
-
-import { Box, Typography, ButtonBase } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Box, Typography } from "@mui/material";
 import { Category } from "@mui/icons-material";
 
-import getObjectActionButton from "../utils/getObjectActionButton";
+import ButtonDeleteUserObject from "./ButtonDeleteUserObject";
 
-// Grid card for one library object. Clicking the card opens the configuration
-// dialog; the action button — pinned at the bottom-right of the thumbnail —
-// launches the figure's drawing tool (or 3D placement) and reveals the action
-// name while the thumbnail is hovered.
-export default function CardObject({ object, onOpen, onLocate }) {
-  // data
-
-  const action = getObjectActionButton(object);
-  const ActionIcon = action.Icon;
-
-  // state
-
-  const [thumbnailHovered, setThumbnailHovered] = useState(false);
-
-  // render
-
+// Grid card for one 3D object of the library. Clicking the card arms the
+// placement of the object.
+export default function CardObject({ object, onPlace, onDelete }) {
   return (
     <Box
-      onClick={() => onOpen(object)}
+      onClick={() => onPlace(object)}
       sx={{
         border: (theme) => `1px solid ${theme.palette.divider}`,
         borderRadius: 2,
@@ -35,8 +19,6 @@ export default function CardObject({ object, onOpen, onLocate }) {
       }}
     >
       <Box
-        onMouseEnter={() => setThumbnailHovered(true)}
-        onMouseLeave={() => setThumbnailHovered(false)}
         sx={{
           position: "relative",
           aspectRatio: "1 / 1",
@@ -56,47 +38,24 @@ export default function CardObject({ object, onOpen, onLocate }) {
         ) : (
           <Category sx={{ fontSize: 48, color: "text.disabled" }} />
         )}
-
-        {action.placeable && (
-          <ButtonBase
-            onClick={(e) => {
-              e.stopPropagation();
-              onLocate(object);
-            }}
+        {object.isUserObject && (
+          <ButtonDeleteUserObject
+            object={object}
+            onDelete={onDelete}
             sx={{
               position: "absolute",
-              bottom: 4,
+              top: 4,
               right: 4,
-              maxWidth: "calc(100% - 8px)",
-              display: "flex",
-              alignItems: "center",
-              gap: 0.5,
-              py: 0.5,
-              px: 0.75,
-              borderRadius: 4,
               bgcolor: "background.paper",
-              border: (theme) => `1px solid ${theme.palette.divider}`,
               boxShadow: 1,
-              color: "primary.main",
-              "&:hover": {
-                color: "secondary.main",
-                bgcolor: (theme) => alpha(theme.palette.secondary.main, 0.12),
-              },
+              "&:hover": { bgcolor: "background.paper", color: "error.main" },
             }}
-          >
-            <ActionIcon fontSize="small" />
-            {thumbnailHovered && (
-              <Typography variant="caption" noWrap sx={{ lineHeight: 1 }}>
-                {action.label}
-              </Typography>
-            )}
-          </ButtonBase>
+          />
         )}
       </Box>
 
-      {/* label + variant, one line each: the variant carries the detail, so the
-          main label stays short. The variant line is always rendered (empty when
-          the object declares none) to keep card heights uniform. */}
+      {/* label + variant, one line each. The variant line is always rendered
+          (empty when the object declares none) to keep card heights uniform. */}
       <Box sx={{ p: 1, minWidth: 0 }}>
         <Typography
           variant="body2"
