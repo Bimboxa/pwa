@@ -432,14 +432,14 @@ const MESHES_SECTIONS = [
   MESHES_MEASURES_SECTION,
 ];
 
-// « Infos » (Features/comments): the two creation commands. The only
-// section of the Infos module, and the last one of every other module — the
-// commands are offered there while the Infos module is enabled in the scope
-// (getCommentCommandGate).
+// « Infos » (Features/comments): the show / hide toggle of the infos bar
+// (the infos are created from the bar's own buttons). The only section of
+// the Infos module, and the last one of every other module — the command is
+// shown there while the Infos module is enabled in the scope.
 const COMMENTS_SECTION = {
   key: "COMMENTS",
   label: "Infos",
-  entries: ["ADD_LOCATED_COMMENT", "ADD_COMMENT"],
+  entries: ["TOGGLE_COMMENTS_BAR"],
 };
 const COMMENTS_SECTIONS = [COMMENTS_SECTION];
 DEFAULT_SECTIONS.push(COMMENTS_SECTION);

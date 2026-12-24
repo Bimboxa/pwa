@@ -353,7 +353,7 @@ rotate / hide of an annotation and the 2D view toggles, the quality tools,
 « Détection auto », the section marks and offset zones, the cut lines and the
 mailles. NOT tagged: the grid, the scale figure, the elevation view, the
 reference points, the user frame, the base map commands (move / rotate /
-point height / blank page / section base map) and the Infos commands.
+point height / blank page / section base map) and the Infos bar toggle.
 
 Rule (`utils/getCommandState.js`): while the scope has no base map
 (`ctx.hasNoBaseMap` — same test as `NoBaseMapHint`: no base map visible
@@ -398,7 +398,7 @@ whole classification:
   target is the clicked annotation / face (« Joindre », « Extruder »,
   « Isoler une face »), the scene / base map / frame / grid commands, the
   scope-wide ones (« Nettoyer », « Détection des doublons »), the Maillage
-  and Infos module commands.
+  commands and the Infos bar toggle.
 
 Rule (`utils/isCommandShown.js`, called by `CommandsToolbar` only): one
 switch, « Masquer les commandes désactivées » (`hideDisabledCommands`).

@@ -62,6 +62,14 @@ function LayerCommentsContent({ withPins }) {
   // panel step aside (the drawing helper and its toolbar take the screen, and
   // a pin must not take a click of the drawing).
   const isDrawing = useSelector((s) => Boolean(s.mapEditor.enabledDrawingMode));
+  // « Barre d'infos » toggle of the commands toolbar: only where that toolbar
+  // is displayed — elsewhere nothing could show the bar again.
+  const barHidden = useSelector(
+    (s) =>
+      s.comments.barHidden &&
+      isCommandsToolbarModuleKey(s.viewers.selectedViewerKey)
+  );
+  const isHidden = isDrawing || barHidden;
   const editorPins = useEditorCommentPins(contextComments);
 
   // state
@@ -111,10 +119,10 @@ function LayerCommentsContent({ withPins }) {
             pointerEvents: "none",
           }}
         >
-          {withPins && !pinsHidden && !isDrawing && (
+          {withPins && !pinsHidden && !isHidden && (
             <LayerCommentPins pins={editorPins} />
           )}
-          {!isDrawing && (
+          {!isHidden && (
             <StripCommentPills
               comments={comments}
               commentListings={commentListings}
@@ -165,7 +173,7 @@ function LayerCommentsContent({ withPins }) {
           <PopperComment
             comments={comments}
             canEdit={canEdit}
-            hidden={isDrawing}
+            hidden={isHidden}
           />
         </PortalEditorFloatingPanels>
       </ThemeProvider>

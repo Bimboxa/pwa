@@ -103,9 +103,9 @@ export default function useCommandsContext({ enabled = true } = {}) {
   // Organisation configuration: what the commands gated by it are offered
   // from (command.isOffered — utils/getCommandState).
   const appConfig = useSelector((s) => s.appConfig.value);
-  // "+ Commentaire localisé" armed (Features/comments).
-  const isLocatingComment = useSelector((s) => s.comments.isLocating);
-  // Infos module enabled in the scope: its two creation commands are then
+  // Infos bar hidden by its toolbar toggle (Features/comments).
+  const commentsBarHidden = useSelector((s) => s.comments.barHidden);
+  // Infos module enabled in the scope: the toggle of the infos bar is then
   // offered in the other modules too.
   const commentsModuleEnabled = useSelector(
     (s) => !selectDisabledModuleKeys(s).includes("COMMENTS")
@@ -481,7 +481,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       readOnly,
       readOnlyReason: READ_ONLY_REASON,
       // comments module
-      isLocatingComment,
+      commentsBarHidden,
       commentsModuleEnabled,
     }),
     [
@@ -567,7 +567,7 @@ export default function useCommandsContext({ enabled = true } = {}) {
       canEditAnnotation,
       selectionEditable,
       readOnly,
-      isLocatingComment,
+      commentsBarHidden,
       commentsModuleEnabled,
     ]
   );

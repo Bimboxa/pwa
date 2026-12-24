@@ -15,6 +15,9 @@ const commentsInitialState = {
   // Pins of the located infos hidden in the editors (count chip of the
   // strip). Session state.
   pinsHidden: false,
+  // Infos bar (strip, pins, floating panel) hidden in the modules carrying
+  // the commands toolbar (TOGGLE_COMMENTS_BAR command). Session state.
+  barHidden: false,
 };
 
 export const commentsSlice = createSlice({
@@ -48,6 +51,11 @@ export const commentsSlice = createSlice({
     toggleCommentPinsHidden: (state) => {
       state.pinsHidden = !state.pinsHidden;
     },
+    toggleCommentsBarHidden: (state) => {
+      state.barHidden = !state.barHidden;
+      // hiding the bar cancels an armed location pick
+      if (state.barHidden) state.isLocating = false;
+    },
   },
 });
 
@@ -59,6 +67,7 @@ export const {
   setIsLocatingComment,
   setOpenDialogCreateCommentListing,
   toggleCommentPinsHidden,
+  toggleCommentsBarHidden,
 } = commentsSlice.actions;
 
 export default commentsSlice.reducer;
