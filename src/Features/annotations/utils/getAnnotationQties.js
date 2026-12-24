@@ -641,6 +641,8 @@ function computeAnnotationQties({ annotation, meterByPx, imageSize }) {
 
     // FREE_TEXT is a pure text box: it describes the drawing, no quantities.
     if (annotation.type === "FREE_TEXT") return { enabled: false };
+    // TABLE: a table of texts, no quantities either.
+    if (annotation.type === "TABLE") return { enabled: false };
 
     // RECTANGLE (rigid bbox + rotation, no points): surface = Lx × Ly,
     // length = its perimeter. The bbox is resolved in base map pixels.

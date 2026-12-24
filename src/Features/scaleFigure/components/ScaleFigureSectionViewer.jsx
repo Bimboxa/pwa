@@ -95,7 +95,10 @@ export default function ScaleFigureSectionViewer({
       (showAnnotations ? (rawAnnotations ?? []) : [])
         .filter(
           (a) =>
-            a.type !== "TEXT" && a.type !== "LABEL" && a.type !== "FREE_TEXT"
+            a.type !== "TEXT" &&
+            a.type !== "LABEL" &&
+            a.type !== "FREE_TEXT" &&
+            a.type !== "TABLE"
         )
         .map((annotation) => (
           <NodeAnnotationStatic

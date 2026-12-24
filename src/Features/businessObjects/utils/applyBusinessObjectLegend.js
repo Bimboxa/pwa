@@ -7,6 +7,7 @@ const UNTOUCHED_TYPES = new Set([
   "TEXT",
   "LABEL",
   "FREE_TEXT",
+  "TABLE",
   "PHOTO",
   "IMAGE",
   "DETAIL",

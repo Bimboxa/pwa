@@ -23,7 +23,7 @@ export default function getFreeTextMoveUpdates({
   const isPoint = (pt) => pt && Number.isFinite(pt.x) && Number.isFinite(pt.y);
 
   for (const ann of annotations ?? []) {
-    if (ann?.type !== "FREE_TEXT") continue;
+    if (ann?.type !== "FREE_TEXT" && ann?.type !== "TABLE") continue;
     // A row without its 2-point geometry is resolved at the image centre by
     // useAnnotationsV2; both points are always present here.
     const targetPoint = isPoint(ann.targetPoint)

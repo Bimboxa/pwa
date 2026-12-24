@@ -73,6 +73,7 @@ const TYPES_WITHOUT_LABEL = [
   "TEXT",
   "LABEL",
   "FREE_TEXT",
+  "TABLE",
   "DETAIL",
   "BASE_MAP_LINK",
 ];

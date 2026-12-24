@@ -1851,7 +1851,8 @@ export default function useAnnotationsV2(options) {
           // --- LABELS / FREE_TEXT (same inline normalized 2-point storage)
           else if (
             _annotation.type === "LABEL" ||
-            _annotation.type === "FREE_TEXT"
+            _annotation.type === "FREE_TEXT" ||
+            _annotation.type === "TABLE"
           ) {
             // A row without its 2-point geometry (and without point refs the
             // heal above could fall back on) is placed at the image centre

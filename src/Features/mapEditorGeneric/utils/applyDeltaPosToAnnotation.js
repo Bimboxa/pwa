@@ -340,9 +340,15 @@ export default function applyDeltaPosToAnnotation(annotation, deltaPos, partType
     // without connector: the box drag also carries the (hidden, coincident)
     // targetPoint so enabling the connector later anchors at the box, not at
     // the original placement click.
-    if (_annotation.type === "LABEL" || _annotation.type === "FREE_TEXT") {
+    // TABLE: same storage, never a connector — both points always ride.
+    if (
+        _annotation.type === "LABEL" ||
+        _annotation.type === "FREE_TEXT" ||
+        _annotation.type === "TABLE"
+    ) {
         const moveBothOnBox =
-            _annotation.type === "FREE_TEXT" && !_annotation.hasConnector;
+            _annotation.type === "TABLE" ||
+            (_annotation.type === "FREE_TEXT" && !_annotation.hasConnector);
         if (partType === 'LABEL_BOX' && moveBothOnBox) {
             _annotation.targetPoint = {
                 x: _annotation.targetPoint.x + deltaPos.x,

@@ -30,6 +30,7 @@ export const MOVE_2D_EXTRA_TYPES = [
   "COTE",
   "RULER",
   "FREE_TEXT",
+  "TABLE",
   "OBJECT_3D",
   "BLOCK_INSTANCE",
   "RECTANGLE",
@@ -68,8 +69,10 @@ export function isSinglePointType(type) {
   return type === "POINT";
 }
 
+// Types stored as inline normalized targetPoint / labelPoint (no db.points),
+// translated by getFreeTextMoveUpdates: FREE_TEXT and TABLE.
 export function isFreeTextType(type) {
-  return type === "FREE_TEXT";
+  return type === "FREE_TEXT" || type === "TABLE";
 }
 
 // Types written through the bbox branch of the commit

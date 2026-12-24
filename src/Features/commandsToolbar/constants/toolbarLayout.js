@@ -174,6 +174,7 @@ const DEFAULT_SECTIONS = [
         commandKeys: ["DRAW_POINT", "DRAW_MARKER", "DRAW_LABEL"],
       },
       "DRAW_FREE_TEXT",
+      "DRAW_TABLE",
       "DRAW_DETAIL",
       "DRAW_IMAGE",
       {

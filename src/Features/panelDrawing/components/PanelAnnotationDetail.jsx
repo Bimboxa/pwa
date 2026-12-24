@@ -58,7 +58,9 @@ export default function PanelAnnotationDetail({
   const prevAnnotation = annotations[annotationIndex - 1];
   const nextAnnotation = annotations[annotationIndex + 1];
   const isSolo = soloAnnotationId === annotation?.id;
-  const isFreeText = annotation?.type === "FREE_TEXT";
+  // FREE_TEXT / TABLE: textual blocks, no label field nor overview card.
+  const isFreeText =
+    annotation?.type === "FREE_TEXT" || annotation?.type === "TABLE";
 
   // handlers
 

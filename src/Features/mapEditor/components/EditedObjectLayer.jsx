@@ -200,6 +200,7 @@ export default function EditedObjectLayer({
           (annotation.type === "MARKER" ||
             annotation.type === "LABEL" ||
             annotation.type === "FREE_TEXT" ||
+            annotation.type === "TABLE" ||
             isOpeningAnnotation(annotation)) &&
           selectedNode?.nodeId === annotation.id;
 

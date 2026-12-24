@@ -26,6 +26,7 @@ export default function getAnnotationMainQtyLabel(annotation, qties) {
   } else if (
     type === "DETAIL" ||
     type === "FREE_TEXT" ||
+    type === "TABLE" ||
     type === "BASE_MAP_LINK"
   ) {
     variant = "COUNT";

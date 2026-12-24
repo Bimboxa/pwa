@@ -73,6 +73,7 @@ export default function getDraftFieldVisibility(
   const isAnnotativeShape =
     drawingShape === "DETAIL" ||
     drawingShape === "FREE_TEXT" ||
+    drawingShape === "TABLE" ||
     drawingShape === "BASE_MAP_LINK";
 
   const overrideFields = newAnnotation?.overrideFields;

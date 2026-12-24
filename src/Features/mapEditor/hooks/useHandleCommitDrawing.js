@@ -80,6 +80,9 @@ import getNextOffsetZoneLabel from "Features/offsetZones/utils/getNextOffsetZone
 import { isLevelPlane, isLevelPlaneDraft } from "Features/levelPlanes/utils/levelPlanePredicates";
 import getNextLevelPlaneLabelService from "Features/levelPlanes/services/getNextLevelPlaneLabelService";
 import resolveOffsetZoneId from "Features/offsetZones/utils/resolveOffsetZoneId";
+import createDefaultTable, {
+    cloneTableWithNewIds,
+} from "Features/tableAnnotations/utils/createDefaultTable";
 import { computeKeepScaleClonePoints } from "Features/baseMaps/js/computeBaseMapLinkCloneGeometry";
 import {
     HEIGHT_CUT_SIDE_BOTTOM,
@@ -629,19 +632,23 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
 
         // edge case
         if (
-            (newAnnotation.type === "LABEL" || newAnnotation.type === "FREE_TEXT") &&
+            (newAnnotation.type === "LABEL" ||
+                newAnnotation.type === "FREE_TEXT" ||
+                newAnnotation.type === "TABLE") &&
             rawPoints.length === 1
         ) {
             const { x: _x, y: _y } = rawPoints[0];
             // FREE_TEXT: the box is centered ON the click (targetPoint stays
             // coincident — it only matters once the connector is enabled).
             // LABEL keeps its historical 50px-left chip offset.
+            // TABLE: same storage, the click is the TOP-LEFT corner of the table.
             const isFreeText = newAnnotation.type === "FREE_TEXT";
+            const isTable = newAnnotation.type === "TABLE";
             _newAnnotation = {
                 ...newAnnotation,
                 id: nanoid(),
                 targetPoint: { x: _x / width, y: _y / height },
-                labelPoint: isFreeText
+                labelPoint: isFreeText || isTable
                     ? { x: _x / width, y: _y / height }
                     : { x: (_x - 50) / width, y: (_y + 0) / height },
                 baseMapId,
@@ -657,6 +664,13 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
             // `label`, which stays the annotation/entity label like any other
             // type). Start empty — the node shows the "Texte" placeholder.
             if (isFreeText) _newAnnotation.textContent = "";
+            // TABLE: the annotation owns its table — a fresh copy of the
+            // template's one (new row / column ids), else the default table.
+            if (isTable) {
+                _newAnnotation.table = newAnnotation.table
+                    ? cloneTableWithNewIds(newAnnotation.table)
+                    : createDefaultTable();
+            }
         }
 
         else {
@@ -1577,6 +1591,7 @@ export default function useHandleCommitDrawing({ annotations } = {}) {
         // the DB roundtrip would delay the field by one liveQuery cycle.
         if (
             (_newAnnotation?.type === "FREE_TEXT" ||
+                _newAnnotation?.type === "TABLE" ||
                 isZoneDraft ||
                 (isSectionMarkDraft && !isSectionMarkLocate)) &&
             !_updatedAnnotation
