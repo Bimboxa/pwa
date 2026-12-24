@@ -152,6 +152,17 @@ export function buildClipboardItem(ann, meterByPx) {
     const corners = getRectangleCorners(ann);
     if (!corners) return null;
     item.baseRectangleCorners = corners;
+  } else if (type === "FREE_TEXT") {
+    // LABEL geometry family: two inline anchors (resolved to pixels by
+    // useAnnotationsV2), no db.points rows. `labelPoint` is the CENTRE of the
+    // text box (NodeFreeTextStatic).
+    const label = ann.labelPoint ?? ann.targetPoint;
+    if (typeof label?.x !== "number" || typeof label?.y !== "number") {
+      return null;
+    }
+    const target = ann.targetPoint ?? label;
+    item.baseLabelPoint = { x: label.x, y: label.y };
+    item.baseTargetPoint = { x: target.x, y: target.y };
   } else {
     return null;
   }
@@ -199,6 +210,8 @@ export default function buildPasteClipboard(annotations, meterByPx) {
       it.baseLayoutLines.forEach((l) => l.points.forEach(acc));
     if (it.basePoint) acc(it.basePoint);
     if (it.baseRectangleCorners) it.baseRectangleCorners.forEach(acc);
+    if (it.baseLabelPoint) acc(it.baseLabelPoint);
+    if (it.baseTargetPoint) acc(it.baseTargetPoint);
   }
   const sourceCenter = Number.isFinite(minX)
     ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }

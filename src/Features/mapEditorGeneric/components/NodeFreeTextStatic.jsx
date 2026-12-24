@@ -270,6 +270,14 @@ export default function NodeFreeTextStatic({
   };
 
   const handleKeyDown = (e) => {
+    // Ctrl/Cmd+C with no text selected: nothing to copy natively, so the
+    // event reaches the editor, which copies the annotation itself.
+    const isAnnotationCopy =
+      (e.ctrlKey || e.metaKey) &&
+      (e.key === "c" || e.key === "C") &&
+      e.target.selectionStart === e.target.selectionEnd;
+    if (isAnnotationCopy) return;
+
     e.stopPropagation(); // Empêche les raccourcis globaux de l'app (ex: suppr)
 
     // Enter SANS Shift -> valide (blur). Shift+Enter -> saut de ligne
@@ -638,6 +646,7 @@ export default function NodeFreeTextStatic({
                 {selected && (
                   <textarea
                     ref={textareaRef}
+                    data-free-text-annotation-id={id}
                     value={localValue}
                     onChange={(e) => setLocalValue(e.target.value)}
                     onBlur={handleBlur}
