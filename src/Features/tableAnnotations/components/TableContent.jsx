@@ -1,13 +1,15 @@
 import { getFreeTextFontStack } from "Features/annotations/constants/freeTextConstants";
 
-import { getTableCellKey } from "../constants/tableConstants";
+import {
+  TABLE_LINE_HEIGHT,
+  TABLE_NOTE_FONT_RATIO,
+  TABLE_NOTE_LINE_HEIGHT,
+  TABLE_NOTE_MARGIN_TOP,
+  getTableCellKey,
+} from "../constants/tableConstants";
 
 const CSS_ALIGN = { LEFT: "left", CENTER: "center", RIGHT: "right" };
 const CSS_VERTICAL_ALIGN = { TOP: "top", MIDDLE: "middle", BOTTOM: "bottom" };
-const LINE_HEIGHT = 1.2;
-// Header note (small print under the column title), relative to the header
-// font size.
-const NOTE_FONT_RATIO = 0.5;
 
 // Pure HTML renderer of a NORMALIZED table (normalizeTable). Every size is
 // authored in CSS px = page points: the host scales the whole block (the map
@@ -32,7 +34,7 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
     padding: `${style.paddingY}px ${style.paddingX}px`,
     margin: 0,
     boxSizing: "border-box",
-    lineHeight: LINE_HEIGHT,
+    lineHeight: TABLE_LINE_HEIGHT,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     wordBreak: "break-word",
@@ -106,10 +108,10 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
                   {column.note && (
                     <div
                       style={{
-                        fontSize: `${header.fontSize * NOTE_FONT_RATIO}px`,
+                        fontSize: `${header.fontSize * TABLE_NOTE_FONT_RATIO}px`,
                         fontWeight: "normal",
-                        lineHeight: 1.1,
-                        marginTop: "1px",
+                        lineHeight: TABLE_NOTE_LINE_HEIGHT,
+                        marginTop: `${TABLE_NOTE_MARGIN_TOP}px`,
                       }}
                     >
                       {column.note}

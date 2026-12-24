@@ -5,6 +5,7 @@ import {
   Units,
   LWPolylineFlags,
   TrueColor,
+  TextHorizontalAlignment,
 } from "@tarikjabiri/dxf";
 
 import getStripBandPattern from "Features/geometry/utils/getStripBandPattern";
@@ -29,6 +30,10 @@ import {
 import JSZip from "jszip";
 import { formatHeightCutDelta } from "Features/heightCuts/constants/heightCutConstants";
 import getRectangleCorners from "Features/rectangles/utils/getRectangleCorners";
+import normalizeTable from "Features/tableAnnotations/utils/normalizeTable";
+import getTableLayout from "Features/tableAnnotations/utils/getTableLayout";
+import { getTextPageScale } from "Features/annotations/constants/freeTextConstants";
+import measureTextWidth from "Features/vectorImport/utils/measureTextWidth";
 
 // Exports the active base map's annotations as a DXF file (model space).
 // Coordinates: resolved pixel space (useAnnotationsV2 output — never raw db
@@ -57,6 +62,14 @@ const SKIPPED_TYPES = [
   "DISC",
   "CUT_LINE",
 ];
+
+// TABLE texts: a DXF text height is the height of a capital letter, about
+// this share of the font size.
+const CAP_HEIGHT_RATIO = 0.72;
+const TABLE_TEXT_ALIGNMENT = {
+  CENTER: TextHorizontalAlignment.Center,
+  RIGHT: TextHorizontalAlignment.Right,
+};
 
 const FALLBACK_LAYER_NAME = "Annotations";
 const BASE_MAP_LAYER_NAME = "Fond de plan";
@@ -121,6 +134,17 @@ function hexToTrueColor(hex) {
   const rgb = hexToRgb(hex);
   if (!rgb) return undefined;
   return TrueColor.fromRGB(rgb[0], rgb[1], rgb[2]);
+}
+
+// Entity colour of a table part: pure black stays "by layer" (the layer of
+// a table is the adaptive black / white colour, readable on a dark CAD
+// background); any other colour is written as is.
+function getTableColorOptions(layerName, hex) {
+  const rgb = hexToRgb(hex);
+  const isBlack = !rgb || rgb.every((channel) => channel === 0);
+  return isBlack
+    ? { layerName }
+    : { layerName, trueColor: hexToTrueColor(hex) };
 }
 
 function sanitizeLayerName(name) {
@@ -458,12 +482,67 @@ export default async function exportAnnotationsAsDxf({
         done = addText(a.labelPoint ?? a.targetPoint, getAnnotationOwnLabel(a));
         break;
       }
+      case "TABLE": {
+        // Grid as lines + one TEXT per laid-out line, at the real size of
+        // the table on the plan. The layout is recomputed without the DOM
+        // (getTableLayout), in page pt from the top-left corner (labelPoint).
+        const origin = a.labelPoint ?? a.targetPoint;
+        if (!isResolvedPoint(origin)) break;
+        const table = normalizeTable(a.table);
+        const layout = getTableLayout(table, measureTextWidth);
+        // page pt → image px
+        const pageScale = getTextPageScale({
+          pagePxPerPt: a.pagePxPerPt,
+          pageFormat: a.pageFormat,
+          imageLongSidePx:
+            a.imageLongSidePx ?? Math.max(imageSize.width, imageSize.height),
+        });
+        const toPx = (x, y) => ({
+          x: origin.x + x * pageScale,
+          y: origin.y + y * pageScale,
+        });
+
+        if (table.style.borderWidth > 0) {
+          const gridOpts = getTableColorOptions(
+            layerName,
+            table.style.borderColor
+          );
+          const addLine = (from, to) =>
+            dxf.addLWPolyline([toVertex(from), toVertex(to)], {
+              ...gridOpts,
+              flags: LWPolylineFlags.None,
+            });
+          layout.rowEdges.forEach((y) =>
+            addLine(toPx(0, y), toPx(layout.width, y))
+          );
+          layout.columnEdges.forEach((x) =>
+            addLine(toPx(x, 0), toPx(x, layout.height))
+          );
+        }
+
+        layout.texts.forEach((line) => {
+          const capHeight = line.fontSize * CAP_HEIGHT_RATIO;
+          // Baseline: the capital letters centred in the line box.
+          const baseline =
+            line.top + (line.fontSize * line.lineHeight + capHeight) / 2;
+          const anchor = toPoint3d(toPx(line.x, baseline));
+          const alignment = TABLE_TEXT_ALIGNMENT[line.align];
+          dxf.addText(anchor, capHeight * pageScale * k, line.text, {
+            ...getTableColorOptions(layerName, line.color),
+            ...(alignment !== undefined
+              ? { horizontalAlignment: alignment, secondAlignmentPoint: anchor }
+              : null),
+          });
+        });
+        done = true;
+        break;
+      }
       default:
         break;
     }
 
     // Visible label of a geometry annotation → TEXT on the same layer.
-    if (done && !["FREE_TEXT", "LABEL"].includes(a.type)) {
+    if (done && !["FREE_TEXT", "LABEL", "TABLE"].includes(a.type)) {
       const labelProps = getAnnotationLabelPropsFromAnnotation(a);
       if (labelProps && !labelProps.hidden) {
         // lines = [{kind, text}] (getAnnotationLabelTextLines)

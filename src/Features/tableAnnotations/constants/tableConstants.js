@@ -63,6 +63,14 @@ export const TABLE_DEFAULT_COLUMN = {
   bold: false,
 };
 
+// Text metrics shared by the HTML renderer (TableContent) and the DOM-free
+// layout (getTableLayout): line height of a cell, then the header note
+// (small print under a column title) relative to the header font size.
+export const TABLE_LINE_HEIGHT = 1.2;
+export const TABLE_NOTE_FONT_RATIO = 0.5;
+export const TABLE_NOTE_LINE_HEIGHT = 1.1;
+export const TABLE_NOTE_MARGIN_TOP = 1;
+
 // Separator of the `cellStyles` keys (ids are nanoids: no "|" inside).
 export const TABLE_CELL_KEY_SEPARATOR = "|";
 
