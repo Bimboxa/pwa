@@ -106,7 +106,12 @@ export function resolveNomenclatureRow({
 
   return {
     table,
-    nomenclature: { ...nomenclature, items: [...items, { rowId: row.id, key }] },
+    nomenclature: {
+      ...nomenclature,
+      // `label`: the designation written, compared to the source by the
+      // sync (planNomenclatureSync)
+      items: [...items, { rowId: row.id, key, label: designation }],
+    },
     rowId: row.id,
     number,
     created: true,
