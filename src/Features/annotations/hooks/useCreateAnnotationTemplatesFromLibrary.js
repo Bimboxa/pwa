@@ -119,7 +119,10 @@ export default function useCreateAnnotationTemplatesFromLibrary() {
         : rest;
     };
 
-    let lastIndex = null;
+    // `afterOrderIndex` (optional): the templates are appended after this
+    // order index (the last template of the listing) instead of starting the
+    // order from scratch.
+    let lastIndex = options?.afterOrderIndex ?? null;
     for (const { libraryTemplate, id } of batch) {
       const rawTemplate = resolveLibraryRefs(
         await resolveSystemListing(libraryTemplate)
