@@ -133,7 +133,11 @@ export default memo(function NodeImageStatic({
     24,
     Math.max(2, Math.min(displayWidth, displayHeight) * 0.03)
   );
-  const frameRadius = framePad;
+  // « Sans cadre » (imageAnnotation.hideImageFrame — logo of a title block,
+  // pictogram…): the bare picture, no white paper frame, no rounded
+  // corners, no shadow.
+  const hideFrame = Boolean(imageAnnotation.hideImageFrame);
+  const frameRadius = hideFrame ? 0 : framePad;
   const frameRect = {
     x: -framePad,
     y: -framePad,
@@ -144,7 +148,7 @@ export default memo(function NodeImageStatic({
   const screenPx = (px) =>
     `calc(${px}px / (var(--map-zoom, 1) * ${containerK || 1}))`;
   const paperShadow =
-    printMode || dragged
+    printMode || dragged || hideFrame
       ? "none"
       : hovered && !selected
         ? `drop-shadow(0 ${screenPx(2)} ${screenPx(3)} rgba(0,0,0,0.3)) drop-shadow(0 ${screenPx(10)} ${screenPx(20)} rgba(0,0,0,0.28))`
@@ -452,7 +456,7 @@ export default memo(function NodeImageStatic({
             </defs>
 
             {/* Paper frame */}
-            <rect {...frameRect} fill="#fff" />
+            {!hideFrame && <rect {...frameRect} fill="#fff" />}
 
             <g clipPath={`url("#${clipId}")`}>
               <image
