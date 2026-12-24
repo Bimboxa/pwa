@@ -1,14 +1,9 @@
-import {
-  Box,
-  ListSubheader,
-  MenuItem,
-  Select,
-  Typography,
-} from "@mui/material";
+import { Box, MenuItem, Select, Typography } from "@mui/material";
 
 import WhiteSectionGeneric from "Features/form/components/WhiteSectionGeneric";
 
-import useReferentials from "../hooks/useReferentials";
+import SelectReferential from "./SelectReferential";
+
 import {
   TEXT_CONTENT_TYPES,
   TEXT_CONTENT_REFERENTIAL,
@@ -33,17 +28,11 @@ export default function FieldAnnotationTemplateTextContent({
   const helperS =
     "Utilisé par les cartouches : valeur affichée à la place du texte.";
 
-  // data
-
-  const { items } = useReferentials();
-
   // helpers
 
   const contentType = getTextContentType(annotationTemplate?.textContentType);
   const contentKey = annotationTemplate?.textContentKey ?? "";
   const isReferential = contentType === TEXT_CONTENT_REFERENTIAL;
-  const hasKey = items.some((item) => item.key === contentKey);
-  const groups = [...new Set(items.map((item) => item.group))];
 
   // handlers
 
@@ -51,8 +40,8 @@ export default function FieldAnnotationTemplateTextContent({
     onChange({ ...annotationTemplate, textContentType: e.target.value });
   }
 
-  function handleKeyChange(e) {
-    onChange({ ...annotationTemplate, textContentKey: e.target.value });
+  function handleKeyChange(textContentKey) {
+    onChange({ ...annotationTemplate, textContentKey });
   }
 
   // render
@@ -82,24 +71,11 @@ export default function FieldAnnotationTemplateTextContent({
           <Typography variant="body2" sx={{ flex: 1 }}>
             {referentialS}
           </Typography>
-          <Select
-            size="small"
-            displayEmpty
-            value={hasKey ? contentKey : ""}
+          <SelectReferential
+            value={contentKey}
             onChange={handleKeyChange}
             sx={selectSx}
-          >
-            {groups.flatMap((group) => [
-              <ListSubheader key={`group-${group}`}>{group}</ListSubheader>,
-              ...items
-                .filter((item) => item.group === group)
-                .map((item) => (
-                  <MenuItem key={item.key} value={item.key}>
-                    {item.label}
-                  </MenuItem>
-                )),
-            ])}
-          </Select>
+          />
         </Box>
       )}
 

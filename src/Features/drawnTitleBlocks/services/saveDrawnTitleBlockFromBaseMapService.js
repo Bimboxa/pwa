@@ -3,10 +3,8 @@ import db from "App/db/db";
 import buildBaseMapFavoriteSnapshot from "Features/baseMapFavorites/services/buildBaseMapFavoriteSnapshot";
 
 import { saveDrawnTitleBlockContent } from "./drawnTitleBlocksDb";
-import {
-  TEXT_CONTENT_FREE,
-  getTextContentType,
-} from "../constants/titleBlockContent";
+import { TEXT_CONTENT_FREE } from "../constants/titleBlockContent";
+import getAnnotationTextContent from "../utils/getAnnotationTextContent";
 
 function arrayBufferToDataUrl(buffer, mime) {
   const bytes = new Uint8Array(buffer);
@@ -43,9 +41,10 @@ function toPlainAnnotation(annotation) {
  *   useAnnotationsV2 returns them) drawn on the documents, each text tagged
  *   with its content (`titleBlockContent`), and the list of free fields.
  *
- * Texts without a template are fixed; texts of a template follow the
- * « Contenu » of the template, « Libre » making them a field keyed by the
- * template name (texts of the same template share one value).
+ * A text follows its own « Contenu » when set, else the one of its template
+ * (a text without template is then fixed) — getAnnotationTextContent.
+ * « Libre » makes it a field keyed by its name (texts of the same name share
+ * one value).
  *
  * @param {Object} params
  * @param {string} params.titleBlockId
@@ -107,20 +106,16 @@ export default async function saveDrawnTitleBlockFromBaseMapService({
 
     if (plain.type === "FREE_TEXT") {
       const template = templatesById[annotation.annotationTemplateId];
-      if (template) {
-        const type = getTextContentType(template.textContentType);
-        const content = { type };
-        if (type === TEXT_CONTENT_FREE) {
-          const label = template.label?.trim() || "Texte";
-          content.fieldKey = label;
+      const content = getAnnotationTextContent(annotation, template);
+      if (content) {
+        if (content.type === TEXT_CONTENT_FREE) {
+          const label = content.fieldKey;
           if (!fieldsByKey[label])
             fieldsByKey[label] = {
               key: label,
               label,
               defaultValue: plain.textContent ?? "",
             };
-        } else if (template.textContentKey) {
-          content.key = template.textContentKey;
         }
         plain.titleBlockContent = content;
       }

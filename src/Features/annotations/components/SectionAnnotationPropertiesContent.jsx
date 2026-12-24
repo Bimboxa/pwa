@@ -46,6 +46,7 @@ import FieldAnnotationArrows from "./FieldAnnotationArrows";
 import FieldAnnotationFreeText from "./FieldAnnotationFreeText";
 import FieldAnnotationTextContent from "./FieldAnnotationTextContent";
 import FieldAnnotationImage from "./FieldAnnotationImage";
+import FieldAnnotationTextContentType from "Features/drawnTitleBlocks/components/FieldAnnotationTextContentType";
 import FieldImageAnnotationDetails from "Features/imageAnnotations/components/FieldImageAnnotationDetails";
 import FieldAnnotationOpacity from "./FieldAnnotationOpacity";
 import FieldAnnotationObject3DOpacity from "./FieldAnnotationObject3DOpacity";
@@ -204,6 +205,11 @@ export default function SectionAnnotationPropertiesContent({
           />
         )}
         {isFreeText && <FieldAnnotationTextContent annotation={annotation} />}
+        {/* « Contenu » read by the drawn title blocks (field, computed value
+            or referential). */}
+        {isFreeText && (
+          <FieldAnnotationTextContentType annotation={annotation} />
+        )}
         {isFreeText && <FieldAnnotationFreeText annotation={annotation} />}
         {/* Style (fill / stroke) before the dimensions. */}
         {showFill && (
