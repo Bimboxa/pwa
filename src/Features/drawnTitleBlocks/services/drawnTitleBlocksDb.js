@@ -13,7 +13,9 @@ import { nanoid } from "@reduxjs/toolkit";
 // payloads: heavy part, read on demand
 //   {id, snapshot (raw rows, re-opened by the editor project),
 //    render: {imageSize, annotations (resolved, pixel space), fields}}
-// referentials: organisation variables {id, label, value, sortIndex}
+// referentials: organisation variables {id, label, value, sortIndex}, and
+//   device-local overrides of built-in values that have no editable source
+//   (user name): {id: "builtIn:<key>", builtInKey, value}
 const titleBlocksDb = new Dexie("krto-drawn-title-blocks");
 
 titleBlocksDb.version(1).stores({
@@ -150,7 +152,26 @@ export function deleteDrawnTitleBlock(id) {
 
 export async function listReferentials() {
   const rows = await titleBlocksDb.referentials.toArray();
-  return rows.sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+  return rows
+    .filter((row) => !row.builtInKey)
+    .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+}
+
+// {[builtInKey]: value} of the overridden built-in referentials.
+export async function getBuiltInReferentialOverrides() {
+  const rows = await titleBlocksDb.referentials.toArray();
+  const overrides = {};
+  rows.forEach((row) => {
+    if (row.builtInKey) overrides[row.builtInKey] = row.value ?? "";
+  });
+  return overrides;
+}
+
+// An empty value removes the override (back to the source value).
+export function setBuiltInReferentialOverride(builtInKey, value) {
+  const id = `builtIn:${builtInKey}`;
+  if (!value) return titleBlocksDb.referentials.delete(id);
+  return titleBlocksDb.referentials.put({ id, builtInKey, value });
 }
 
 export async function createReferential({ label = "", value = "" } = {}) {
