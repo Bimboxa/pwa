@@ -47,6 +47,8 @@ import FieldAnnotationFreeText from "./FieldAnnotationFreeText";
 import FieldAnnotationTextContent from "./FieldAnnotationTextContent";
 import FieldAnnotationImage from "./FieldAnnotationImage";
 import FieldAnnotationTable from "Features/tableAnnotations/components/FieldAnnotationTable";
+import FieldAnnotationNomenclatureItem from "Features/annotationNomenclatures/components/FieldAnnotationNomenclatureItem";
+import { isNomenclatureItem } from "Features/annotationNomenclatures/utils/nomenclaturePredicates";
 import FieldAnnotationTextContentType from "Features/drawnTitleBlocks/components/FieldAnnotationTextContentType";
 import FieldImageAnnotationDetails from "Features/imageAnnotations/components/FieldImageAnnotationDetails";
 import FieldAnnotationOpacity from "./FieldAnnotationOpacity";
@@ -89,6 +91,9 @@ export default function SectionAnnotationPropertiesContent({
   // TABLE: a table of texts — same rule, its content and style are edited in
   // the table editor (FieldAnnotationTable).
   const isTable = type === "TABLE";
+  // Nomenclature item (a LABEL): its number is the one of its row, only the
+  // pointer style is its own.
+  const isItem = isNomenclatureItem(annotation);
   const isTextual = isFreeText || isTable;
   const showFill =
     !isTextual &&
@@ -176,18 +181,19 @@ export default function SectionAnnotationPropertiesContent({
           flexDirection: "column",
         }}
       >
-        {!hideOverview && !isTextual && (
+        {!hideOverview && !isTextual && !isItem && (
           <FieldAnnotationLabel annotation={annotation} />
         )}
+        {isItem && <FieldAnnotationNomenclatureItem annotation={annotation} />}
         {/* Standalone LABEL: no Etiquette tab, the leader stub lives here. */}
-        {type === "LABEL" && (
+        {type === "LABEL" && !isItem && (
           <FieldAnnotationLabelStub
             annotation={annotation}
             overrideFields={overrideFields}
           />
         )}
         {/* Standalone LABEL: "Taille fixe" (FREE_TEXT display rules). */}
-        {type === "LABEL" && (
+        {type === "LABEL" && !isItem && (
           <FieldAnnotationLabelSize
             annotation={annotation}
             overrideFields={overrideFields}

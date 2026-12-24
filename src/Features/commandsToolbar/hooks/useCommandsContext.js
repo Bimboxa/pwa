@@ -39,6 +39,10 @@ import {
 import { isAxesFrameDefault } from "Features/threedEditor/constants/axesDisplay";
 import { LEVEL_PLANES_TEMPLATE_ID } from "Features/annotations/utils/templatelessAnnotations";
 
+import {
+  selectActiveNomenclatureId,
+  selectShowNomenclatures,
+} from "Features/annotationNomenclatures/annotationNomenclaturesSlice";
 import useAnnotationsV2 from "Features/annotations/hooks/useAnnotationsV2";
 import { useOverlayFootprints } from "Features/baseMapOverlays/services/overlayFootprintsStore";
 import { useDisplayedBaseMapOverlaysCount } from "Features/baseMapsCompare/services/displayedBaseMapOverlaysStore";
@@ -169,6 +173,9 @@ export default function useCommandsContext({ enabled = true } = {}) {
   const showSectionMarks = useSelector(selectShowSectionMarks);
   // « Afficher les zones décalées » (TOGGLE_OFFSET_ZONES).
   const showOffsetZones = useSelector(selectShowOffsetZones);
+  // Nomenclatures (TOGGLE_NOMENCLATURES / ADD_NOMENCLATURE_ITEM).
+  const showNomenclatures = useSelector(selectShowNomenclatures);
+  const activeNomenclatureId = useSelector(selectActiveNomenclatureId);
   // Anchor networks (TOGGLE_ANCHOR_NETWORKS / MANAGE_ANCHOR_NETWORKS).
   const anchorNetworksVisible = useSelector(selectAnchorNetworksVisible);
   const showConnectedAnnotationsOnly = useSelector(
@@ -393,6 +400,10 @@ export default function useCommandsContext({ enabled = true } = {}) {
       ),
       // « Crayon » draft (DRAW_PENCIL), a templateless line draft too.
       isPencilDraft: Boolean(enabledDrawingMode && newAnnotation?.isPencil),
+      // Nomenclature draft (CREATE_NOMENCLATURE), a templateless table draft.
+      isNomenclatureDraft: Boolean(
+        enabledDrawingMode && newAnnotation?.nomenclature
+      ),
       // Level plane draft (DRAW_LEVEL_PLANE), a templateless surface draft.
       isLevelPlaneDraft: Boolean(
         enabledDrawingMode && newAnnotation?.isLevelPlane
@@ -431,6 +442,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       baseMapsCompareAxis,
       displayedBaseMapOverlaysCount,
       showOffsetZones,
+      showNomenclatures,
+      activeNomenclatureId,
       showLevelPlanes,
       blankBaseMapPlacementActive,
       revolveActive,
@@ -523,6 +536,8 @@ export default function useCommandsContext({ enabled = true } = {}) {
       baseMapsCompareAxis,
       displayedBaseMapOverlaysCount,
       showOffsetZones,
+      showNomenclatures,
+      activeNomenclatureId,
       showLevelPlanes,
       blankBaseMapPlacementActive,
       revolveActive,

@@ -4,6 +4,7 @@ import { selectIsBlockLocalFramePlacementActive } from "Features/blocks/utils/bl
 import selectTransformToolTitle from "Features/annotationTransform/utils/selectTransformToolTitle";
 import { CHANGE_STYLE_MODE } from "Features/commandsToolbar/commands/changeStyle/changeStyleMode";
 import { HIDE_ANNOTATION_MODE } from "Features/commandsToolbar/commands/hideAnnotation/hideAnnotationMode";
+import { NOMENCLATURE_ITEM_MODE } from "Features/annotationNomenclatures/constants/nomenclatureConstants";
 import { COPY_ANNOTATION_STYLE_MODE } from "Features/annotations/constants/copyAnnotationStyleMode";
 import { AUTO_LINE_MODE } from "Features/commandsToolbar/commands/autoLine/autoLineMode";
 import { AUTO_OUTLINE_MODE } from "Features/commandsToolbar/commands/autoOutline/autoOutlineMode";
@@ -52,6 +53,9 @@ export default function selectDrawingHelperTitle(s) {
   if (selectOffsetZoneMoveActive(s)) return "Déplacer la zone";
   if (s.mapEditor.enabledDrawingMode === CHANGE_STYLE_MODE) {
     return "Changer de style";
+  }
+  if (s.mapEditor.enabledDrawingMode === NOMENCLATURE_ITEM_MODE) {
+    return "Ajouter un item de nomenclature";
   }
   if (s.mapEditor.enabledDrawingMode === HIDE_ANNOTATION_MODE) {
     return "Masquer l'annotation";

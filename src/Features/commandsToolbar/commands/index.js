@@ -13,6 +13,9 @@ import drawPointCommand from "./drawPoint/drawPointCommand";
 import drawLabelCommand from "./drawLabel/drawLabelCommand";
 import drawFreeTextCommand from "./drawFreeText/drawFreeTextCommand";
 import drawTableCommand from "./drawTable/drawTableCommand";
+import createNomenclatureCommand from "./createNomenclature/createNomenclatureCommand";
+import addNomenclatureItemCommand from "./addNomenclatureItem/addNomenclatureItemCommand";
+import toggleNomenclaturesCommand from "./toggleNomenclatures/toggleNomenclaturesCommand";
 import drawDetailCommand from "./drawDetail/drawDetailCommand";
 import drawImageCommand from "./drawImage/drawImageCommand";
 import drawCoteCommand from "./drawCote/drawCoteCommand";
@@ -179,6 +182,10 @@ export const COMMANDS = [
   drawLabelCommand,
   drawFreeTextCommand,
   drawTableCommand,
+  // nomenclatures (2D — Features/annotationNomenclatures)
+  createNomenclatureCommand,
+  addNomenclatureItemCommand,
+  toggleNomenclaturesCommand,
   drawDetailCommand,
   drawImageCommand,
   drawCoteCommand,

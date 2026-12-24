@@ -15,6 +15,9 @@ import { triggerBusinessObjectsUpdate } from "Features/businessObjects/businessO
 
 import db from "App/db/db";
 
+import NodeNomenclatureItemStatic from "Features/annotationNomenclatures/components/NodeNomenclatureItemStatic";
+import { isNomenclatureItem } from "Features/annotationNomenclatures/utils/nomenclaturePredicates";
+
 // WebKit (Safari, every browser on iOS) misplaces the HTML of a
 // <foreignObject> that gets its own compositing layer — `position`,
 // `transform`, `overflow`... — : it is painted from the page origin, without
@@ -36,7 +39,17 @@ const PADDING_X = 8;
 const PADDING_Y = 4;
 const DEFAULT_FONT_SIZE = 14;
 
-export default function NodeLabelStatic({
+// A LABEL flagged `isNomenclatureItem` is a nomenclature item (numbered disc
+// + leader with a break point, Features/annotationNomenclatures): same
+// storage and drag parts, its own renderer — for every host of this node.
+export default function NodeLabelStatic(props) {
+    if (isNomenclatureItem({ ...props.annotation, ...props.annotationOverride })) {
+        return <NodeNomenclatureItemStatic {...props} />;
+    }
+    return <NodeLabelStaticBase {...props} />;
+}
+
+function NodeLabelStaticBase({
     annotation,
     annotationOverride,
     imageSize,
