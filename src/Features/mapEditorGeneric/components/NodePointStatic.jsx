@@ -4,6 +4,7 @@ import { darken } from "@mui/material/styles";
 import { usePxSizingMode } from "../hooks/usePxSizing";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import getAnnotationSvgIcon, { SVG_ICON_SIZE_RATIO } from "Features/annotations/utils/getAnnotationSvgIcon";
 import getTerminationGeometry from "Features/geometry/utils/getTerminationGeometry";
 import { DEFAULT_TERMINATION_ANGLE } from "Features/geometry/utils/getTerminationAngleByPointId";
 
@@ -115,6 +116,11 @@ function NodePointStatic({
     // Bar / hatch widths follow the symbol size (screen px in PX, plan in CM).
     const terminationBarWidth = Math.max(sizeInLocalUnits * 0.12, 0.0001);
 
+    // 9. « Contenu SVG »: pictogram centred in the circle / square (the shape
+    // stays the background). Not drawn over a termination symbol.
+    const svgIcon = terminationGeometry ? null : getAnnotationSvgIcon(mergedAnnotation);
+    const svgIconSize = sizeInLocalUnits * SVG_ICON_SIZE_RATIO;
+
     return (
         <g
             transform={`translate(${currentX}, ${currentY})`}
@@ -193,6 +199,18 @@ function NodePointStatic({
                         stroke={strokeColor}
                         strokeWidth={strokeWidth}
                         style={selected ? { filter: "drop-shadow(0px 2px 3px rgba(0,0,0,0.4))" } : {}}
+                    />
+                )}
+
+                {svgIcon && svgIconSize > 0 && (
+                    <image
+                        href={svgIcon.dataUrl}
+                        x={-svgIconSize / 2}
+                        y={-svgIconSize / 2}
+                        width={svgIconSize}
+                        height={svgIconSize}
+                        preserveAspectRatio="xMidYMid meet"
+                        style={{ pointerEvents: "none" }}
                     />
                 )}
 

@@ -13,6 +13,7 @@ import { getOffsetLineLegendProps } from "Features/annotations/utils/getAnnotati
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import getAnnotationSvgIcon from "Features/annotations/utils/getAnnotationSvgIcon";
 import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 export default function useLegendItems() {
@@ -81,6 +82,11 @@ export default function useLegendItems() {
             terminationStyle:
               type === "POINT" && getAnnotationTerminationConfig(annotation).enabled
                 ? getAnnotationTerminationConfig(annotation).style
+                : null,
+            // POINT « Contenu SVG »: the pictogram drawn over the glyph.
+            svgIconDataUrl:
+              type === "POINT"
+                ? (getAnnotationSvgIcon(template)?.dataUrl ?? null)
                 : null,
             label: (() => {
               const name = template?.labelLegend || (template?.label ?? "A définir");

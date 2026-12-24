@@ -9,6 +9,8 @@ import {
 
 import sizeSpriteInCssPx from "Features/threedAnnotationLabels/services/sizeSpriteInCssPx";
 
+import { SVG_ICON_SIZE_RATIO } from "Features/annotations/utils/getAnnotationSvgIcon";
+
 import { PICK_ANGULAR, PICK_MIN_M } from "./attachFatLineRaycast";
 
 // 3D marker of a POINT annotation: a filled dot (disc or square, like the 2D
@@ -23,12 +25,12 @@ const HALO_COLOR = "rgba(255,255,255,0.9)";
 // Above the annotation surfaces, below the interactive handles (1005).
 const POINT_SPRITE_RENDER_ORDER = 1000;
 
-// One texture per (color, variant): shared by every sprite, never disposed
-// with a single point (a plan can hold hundreds of them).
+// One texture per (color, variant, pictogram): shared by every sprite, never
+// disposed with a single point (a plan can hold hundreds of them).
 const textureCache = new Map();
 
-function getPointTexture(color, variant) {
-  const key = `${color}|${variant}`;
+function getPointTexture(color, variant, svgIconDataUrl) {
+  const key = `${color}|${variant}|${svgIconDataUrl ?? ""}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
@@ -71,6 +73,19 @@ function getPointTexture(color, variant) {
   texture.magFilter = LinearFilter;
   texture.needsUpdate = true;
   textureCache.set(key, texture);
+
+  // « Contenu SVG » pictogram (getAnnotationSvgIcon), centred in the dot like
+  // in 2D. An image decodes asynchronously: it is painted over the shared
+  // canvas once loaded, and the texture re-uploaded.
+  if (svgIconDataUrl) {
+    const image = new Image();
+    image.onload = () => {
+      const side = 2 * dotHalf * SVG_ICON_SIZE_RATIO;
+      ctx.drawImage(image, c - side / 2, c - side / 2, side, side);
+      texture.needsUpdate = true;
+    };
+    image.src = svgIconDataUrl;
+  }
   return texture;
 }
 
@@ -115,15 +130,26 @@ const _onRay = new Vector3();
  * @param {string} [params.variant] - "CIRCLE" | "SQUARE".
  * @param {number} [params.size] - dot diameter / side, in px or cm.
  * @param {string} [params.sizeUnit] - "PX" | "CM".
+ * @param {string} [params.svgIconDataUrl] - pictogram drawn centred in the dot.
  * @returns {Sprite}
  */
-export default function createPointSprite({ color, variant, size, sizeUnit }) {
+export default function createPointSprite({
+  color,
+  variant,
+  size,
+  sizeUnit,
+  svgIconDataUrl,
+}) {
   const dotSize = Math.max(MIN_SIZE, Number(size) || DEFAULT_SIZE);
   const ringSize = RING_TO_DOT_RATIO * dotSize;
   const isWorldSized = sizeUnit === "CM";
 
   const material = new SpriteMaterial({
-    map: getPointTexture(color || DEFAULT_COLOR, variant || "CIRCLE"),
+    map: getPointTexture(
+      color || DEFAULT_COLOR,
+      variant || "CIRCLE",
+      svgIconDataUrl
+    ),
     transparent: true,
     depthTest: true,
     depthWrite: false,

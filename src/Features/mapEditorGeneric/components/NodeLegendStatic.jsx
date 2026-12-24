@@ -123,7 +123,7 @@ export default memo(function NodeLegendStatic({
     } = spriteImage || {};
 
     // Helper Icon Component (Statique)
-    function LegendIcon({ type, iconKey, fillColor, strokeColor, fillType, strokeType, variant, topViewDataUrl, color2D, offsetLine, strokeWidth, strokeWidthUnit, circulation, bandStyle, terminationStyle }) {
+    function LegendIcon({ type, iconKey, fillColor, strokeColor, fillType, strokeType, variant, topViewDataUrl, color2D, offsetLine, strokeWidth, strokeWidthUnit, circulation, bandStyle, terminationStyle, svgIconDataUrl }) {
         const commonStyle = {
             width: `${ICON_PX}px`,
             height: `${ICON_PX}px`,
@@ -339,10 +339,25 @@ export default memo(function NodeLegendStatic({
             const resolvedVariant = variant || "CIRCLE";
             return (
                 <div style={{
-                    ...commonStyle, background: "white"
+                    ...commonStyle, background: "white", position: "relative"
                 }}>
                     {resolvedVariant === "CIRCLE" && <Circle style={{ ...muiIconStyle }} />}
                     {resolvedVariant === "SQUARE" && <Square style={{ ...muiIconStyle }} />}
+                    {/* « Contenu SVG » pictogram, centred in the glyph */}
+                    {svgIconDataUrl && (
+                        <img
+                            src={svgIconDataUrl}
+                            alt=""
+                            style={{
+                                position: "absolute",
+                                left: "50%",
+                                top: "50%",
+                                width: ICON_PX * 0.4,
+                                height: ICON_PX * 0.4,
+                                transform: "translate(-50%, -50%)",
+                            }}
+                        />
+                    )}
                 </div>
             );
         }
@@ -480,6 +495,7 @@ export default memo(function NodeLegendStatic({
                                             variant={it.variant}
                                             bandStyle={it.bandStyle}
                                             terminationStyle={it.terminationStyle}
+                                            svgIconDataUrl={it.svgIconDataUrl}
                                             iconKey={it.iconType ?? it.iconKey}
                                             fillColor={it.fillColor}
                                             strokeColor={it.strokeColor}

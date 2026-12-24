@@ -182,6 +182,9 @@ export default function getAnnotationTemplateProps(annotationTemplate) {
     // STRIP support symbol / POINT "Terminaison" (read-time fallbacks).
     band: annotationTemplate?.band,
     termination: annotationTemplate?.termination,
+    // POINT « Contenu SVG » pictogram (getAnnotationSvgIcon): template-owned,
+    // always re-derived at read time.
+    svgIcon: annotationTemplate?.svgIcon,
 
     // COMPONENT template (Features/annotationComponents): surface detection
     // reads the drawn line of the component instead of its generated

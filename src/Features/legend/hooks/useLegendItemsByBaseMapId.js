@@ -11,6 +11,7 @@ import filterAnnotationsByViewBox from "Features/annotations/utils/filterAnnotat
 import { getCirculationLegendProps } from "Features/annotations/utils/getCirculationArrowPath";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import getAnnotationSvgIcon from "Features/annotations/utils/getAnnotationSvgIcon";
 import getRectangleLockedSizeLabel from "Features/rectangles/utils/getRectangleLockedSizeLabel";
 
 // includeHiddenInLegend: keep the templates flagged `hiddenInLegend` (tagged
@@ -96,6 +97,11 @@ export default function useLegendItemsByBaseMapId(baseMapId, { viewBox, disabled
           terminationStyle:
             type === "POINT" && getAnnotationTerminationConfig(annotation).enabled
               ? getAnnotationTerminationConfig(annotation).style
+              : null,
+          // POINT « Contenu SVG »: the pictogram drawn over the glyph.
+          svgIconDataUrl:
+            type === "POINT"
+              ? (getAnnotationSvgIcon(template)?.dataUrl ?? null)
               : null,
           topViewDataUrl:
             template?.object3D?.topViewDataUrl ??

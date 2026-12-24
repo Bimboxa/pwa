@@ -36,6 +36,8 @@ import FieldAnnotationTemplateBand from "./FieldAnnotationTemplateBand";
 import { BAND_DRAWING_SHAPES } from "../utils/getAnnotationBandConfig";
 import FieldAnnotationTemplateTermination from "./FieldAnnotationTemplateTermination";
 import { TERMINATION_DRAWING_SHAPES } from "../utils/getAnnotationTerminationConfig";
+import FieldAnnotationTemplateSvgContent from "./FieldAnnotationTemplateSvgContent";
+import { SVG_ICON_DRAWING_SHAPES } from "../utils/getAnnotationSvgIcon";
 import FieldAnnotationTemplateDetailSize from "./FieldAnnotationTemplateDetailSize";
 import FieldAnnotationTemplateDrawingShape from "./FieldAnnotationTemplateDrawingShape";
 import FieldAnnotationTemplateDefaultTool from "./FieldAnnotationTemplateDefaultTool";
@@ -630,6 +632,15 @@ export default function FormAnnotationTemplateVariantBlock({
               overrideFields={overrideFields}
               onOverrideFieldsChange={handleOverrideFieldsChange}
               variantOptions={pointVariants}
+            />
+          )}
+
+          {/* "Contenu SVG" (POINT): pictogram centred in the circle / square.
+              Template-owned, shown in the creation dialog too. */}
+          {SVG_ICON_DRAWING_SHAPES.includes(drawingShape) && (
+            <FieldAnnotationTemplateSvgContent
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
             />
           )}
 

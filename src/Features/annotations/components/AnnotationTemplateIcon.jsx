@@ -12,6 +12,9 @@ import { isThreedFamilyViewerKey } from "Features/viewers/utils/threedViewerKeys
 import useObject3DTopView from "Features/object3D/hooks/useObject3DTopView";
 import getAnnotationBandConfig from "Features/annotations/utils/getAnnotationBandConfig";
 import getAnnotationTerminationConfig from "Features/annotations/utils/getAnnotationTerminationConfig";
+import getAnnotationSvgIcon, {
+  SVG_ICON_SIZE_RATIO,
+} from "Features/annotations/utils/getAnnotationSvgIcon";
 import {
   getCirculationArrowPathForSpan,
   getCirculationLegendProps,
@@ -71,6 +74,9 @@ export default function AnnotationTemplateIcon({
   const termination =
     shape === "POINT" ? getAnnotationTerminationConfig(template) : null;
   const isTermination = Boolean(termination?.enabled);
+  // POINT « Contenu SVG »: the glyph is 14 px wide in the 20 px viewBox.
+  const svgIcon = getAnnotationSvgIcon(template);
+  const svgIconPx = 14 * SVG_ICON_SIZE_RATIO;
 
   // helpers - light color detection
 
@@ -651,6 +657,21 @@ export default function AnnotationTemplateIcon({
               opacity={opacity}
               stroke={isLightColor ? "#bbb" : "none"}
               strokeWidth={isLightColor ? 1 : 0}
+            />
+          )}
+        {/* « Contenu SVG » pictogram, centred in the point */}
+        {shapeType === "circle" &&
+          !isTermination &&
+          shape === "POINT" &&
+          svgIcon && (
+            <image
+              href={svgIcon.dataUrl}
+              x={10 - svgIconPx / 2}
+              y={10 - svgIconPx / 2}
+              width={svgIconPx}
+              height={svgIconPx}
+              preserveAspectRatio="xMidYMid meet"
+              opacity={opacity}
             />
           )}
         {shapeType === "polyline" && !hasBandPattern && isLightColor && (
