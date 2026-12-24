@@ -26,6 +26,6 @@ export const REFERENCE_POINT_STYLE = Object.freeze({
   hitRadius: 10,
 });
 
-// Focus button of the « Points de repère » list (3D viewer): distance kept
-// between the camera and the point, in metres.
+// Focus button of a reference point, in the 3D viewer: distance kept between
+// the camera and the point, in metres.
 export const REFERENCE_POINT_FOCUS_DISTANCE_M = 2;

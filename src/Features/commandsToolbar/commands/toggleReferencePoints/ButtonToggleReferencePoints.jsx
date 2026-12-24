@@ -5,8 +5,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { setReferencePointsVisible } from "Features/referencePoints/referencePointsSlice";
 import { setSelectedItem } from "Features/selection/selectionSlice";
 
-import { selectEffectiveViewerKey } from "Features/viewers/utils/effectiveViewerKey";
-
 import {
   Box,
   IconButton,
@@ -18,19 +16,17 @@ import {
   Typography,
 } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 
 import CommandButton from "../../components/CommandButton";
 import { useCommandMenu } from "../../components/CommandMenuContext";
 
+import IconButtonFocusReferencePoint from "Features/referencePoints/components/IconButtonFocusReferencePoint";
 import IconButtonReferencePointLock from "Features/referencePoints/components/IconButtonReferencePointLock";
 import IconButtonLocateScaleFigure from "Features/scaleFigure/components/IconButtonLocateScaleFigure";
 
 import useReferencePoints from "Features/referencePoints/hooks/useReferencePoints";
 import deleteReferencePointService from "Features/referencePoints/services/deleteReferencePointService";
-import { getActiveThreedEditor } from "Features/threedEditor/services/threedEditorRegistry";
-import { REFERENCE_POINT_FOCUS_DISTANCE_M } from "Features/referencePoints/constants/referencePoints";
 import { formatReferencePointCoords } from "Features/referencePoints/utils/referencePointUserCoords";
 import {
   buildReferencePointSelectionItem,
@@ -44,8 +40,8 @@ import { COMMAND_ARROW_BUTTON_SX } from "../../constants/commandButtonSizes";
 // coordinates) and turns the display on; each row also carries the lock of
 // the point's position and its bin, a « Localiser le personnage » button
 // (the scale figure is brought to the point, when the organisation has one)
-// and — in the 3D viewer — a focus button bringing the camera 2 m away from
-// the point. Up to four actions per row: compact buttons (ROW_ACTION_SX).
+// and a focus button (3D viewer: the camera comes 2 m away from the point;
+// 2D editor: the plan is panned to centre it). Up to four actions per row: compact buttons (ROW_ACTION_SX).
 // In a menu (right-click shortcuts) only the toggle is offered.
 
 // Row actions: tighter than the default small IconButton.
@@ -67,7 +63,6 @@ export default function ButtonToggleReferencePoints({
   const titleS = "Points de repère";
   const emptyS = "Aucun point de repère dans ce plan de repérage";
   const deleteS = "Supprimer";
-  const focusS = "Centrer la vue sur le point (caméra à 2 m)";
 
   // state
 
@@ -78,7 +73,6 @@ export default function ButtonToggleReferencePoints({
 
   const visible = useSelector((s) => s.referencePoints.visible);
   const selectedId = useSelector(selectSelectedReferencePointId);
-  const isThreed = useSelector(selectEffectiveViewerKey) === "THREED";
   // Queried only while the list is open.
   const points = useReferencePoints({ enabled: open });
 
@@ -99,17 +93,6 @@ export default function ButtonToggleReferencePoints({
     // A selected point must be seen.
     if (!visible) dispatch(setReferencePointsVisible(true));
     dispatch(setSelectedItem(buildReferencePointSelectionItem(point.id)));
-    setOpen(false);
-  }
-
-  function handleFocus(event, point) {
-    event.stopPropagation();
-    // A focused point must be seen.
-    if (!visible) dispatch(setReferencePointsVisible(true));
-    getActiveThreedEditor()?.focusOnPoint?.({
-      point,
-      distance: REFERENCE_POINT_FOCUS_DISTANCE_M,
-    });
     setOpen(false);
   }
 
@@ -199,17 +182,12 @@ export default function ButtonToggleReferencePoints({
                     },
                   }}
                 />
-                {isThreed && (
-                  <Tooltip title={focusS}>
-                    <IconButton
-                      size="small"
-                      onClick={(e) => handleFocus(e, point)}
-                      sx={{ color: "text.disabled", ...ROW_ACTION_SX }}
-                    >
-                      <CenterFocusStrongIcon sx={{ fontSize: ROW_ICON_SIZE }} />
-                    </IconButton>
-                  </Tooltip>
-                )}
+                <IconButtonFocusReferencePoint
+                  point={point}
+                  iconSize={ROW_ICON_SIZE}
+                  onDone={() => setOpen(false)}
+                  sx={ROW_ACTION_SX}
+                />
                 <IconButtonLocateScaleFigure
                   point={point}
                   iconSize={ROW_ICON_SIZE}
