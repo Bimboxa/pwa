@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { BandHatchIcon, BandDotsIcon, TerminationHatchIcon, TerminationDotsIcon } from "Features/annotations/components/SupportSymbolIcons";
 import { lighten } from "@mui/material/styles";
-import { Polyline, Pentagon as Polygon, Rectangle, Square, Circle, Texture } from "@mui/icons-material";
+import { Polyline, Pentagon as Polygon, Rectangle, Square, SquareRounded, Circle, Texture } from "@mui/icons-material";
 
 import theme from "Styles/theme";
 
@@ -343,6 +343,7 @@ export default memo(function NodeLegendStatic({
                 }}>
                     {resolvedVariant === "CIRCLE" && <Circle style={{ ...muiIconStyle }} />}
                     {resolvedVariant === "SQUARE" && <Square style={{ ...muiIconStyle }} />}
+                    {resolvedVariant === "ROUNDED_SQUARE" && <SquareRounded style={{ ...muiIconStyle }} />}
                     {/* « Contenu SVG » pictogram, centred in the glyph */}
                     {svgIconDataUrl && (
                         <img

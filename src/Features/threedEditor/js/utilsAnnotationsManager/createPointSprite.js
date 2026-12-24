@@ -9,6 +9,10 @@ import {
 
 import sizeSpriteInCssPx from "Features/threedAnnotationLabels/services/sizeSpriteInCssPx";
 
+import {
+  getPointCornerRadius,
+  isSquarePointVariant,
+} from "Features/annotations/constants/pointVariants";
 import { SVG_ICON_SIZE_RATIO } from "Features/annotations/utils/getAnnotationSvgIcon";
 
 import { PICK_ANGULAR, PICK_MIN_M } from "./attachFatLineRaycast";
@@ -56,8 +60,14 @@ function getPointTexture(color, variant, svgIconDataUrl) {
 
   // Center dot (the 2D glyph): disc or square, same white outline.
   ctx.beginPath();
-  if (variant === "SQUARE") {
-    ctx.rect(c - dotHalf, c - dotHalf, 2 * dotHalf, 2 * dotHalf);
+  if (isSquarePointVariant(variant)) {
+    ctx.roundRect(
+      c - dotHalf,
+      c - dotHalf,
+      2 * dotHalf,
+      2 * dotHalf,
+      getPointCornerRadius(variant, 2 * dotHalf)
+    );
   } else {
     ctx.arc(c, c, dotHalf, 0, Math.PI * 2);
   }
@@ -127,7 +137,7 @@ const _onRay = new Vector3();
  *
  * @param {Object} params
  * @param {string} params.color - "#RRGGBB" (alpha already stripped).
- * @param {string} [params.variant] - "CIRCLE" | "SQUARE".
+ * @param {string} [params.variant] - "CIRCLE" | "SQUARE" | "ROUNDED_SQUARE".
  * @param {number} [params.size] - dot diameter / side, in px or cm.
  * @param {string} [params.sizeUnit] - "PX" | "CM".
  * @param {string} [params.svgIconDataUrl] - pictogram drawn centred in the dot.
