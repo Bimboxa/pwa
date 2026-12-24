@@ -61,7 +61,7 @@
   var PROTOCOL = 1;
   var KEY = "krto-test-host:v1";
   var METHODS = ["handshake", "context.get", "baseMaps.list", "annotations.query", "templates.ensure",
-    "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "annotations.setHosted", "annotations.setProps", "valueMaps.set", "ui.showSurface", "ui.notify"];
+    "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "annotations.setHosted", "annotations.setProps", "valueMaps.set", "phasing.set", "ui.showSurface", "ui.notify"];
   var EVENTS = ["selection.changed", "annotations.changed", "procedure.run"];
   var COLORS = { ok: "#2e7d32", warn: "#ed6c02", ko: "#d32f2f" };
   var $ = function (id) { return document.getElementById(id); };
@@ -164,6 +164,13 @@
           (m.triangles || []).length / 3 + " triangles, champs : " + Object.keys(m.values || {}).join(", "));
       });
       return { listingId: p.listing, stored: list.length, removed: 0, skipped: 0 };
+    },
+    // the phasing the plugin declared: only logged here
+    "phasing.set": function (p) {
+      var phases = p.phases || [], list = p.annotations || [];
+      log("   ⏱ [" + p.key + "] " + (p.label || "") + " — " + phases.length + " phases, " + list.length + " annotations phasées");
+      phases.forEach(function (phase, i) { log("      " + (i + 1) + ". " + phase.label); });
+      return { listingId: p.key, created: false, phases: phases.length, assigned: list.length, skipped: 0, changed: true };
     },
     "ui.notify": function (p) { log("   ✉ [" + (p.severity || "info") + "] " + p.message); return true; },
     "ui.showSurface": function (p) { showModule(p.surface === "main" ? "main" : "panel"); return true; },
