@@ -66,156 +66,168 @@ export default function FieldAnnotationTemplateDrawingShape({
 
   return (
     <WhiteSectionGeneric>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
+      {/* Two lines — the label, then the controls over the full width — so
+          the row never gets squeezed in a narrow container (creation dialog,
+          properties panel). */}
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+        <Typography variant="body2" sx={{ fontWeight: "bold" }}>
           Forme 2D
         </Typography>
 
-        {/* Segmented control — the priority shapes, always visible */}
-        <Box
-          sx={{
-            display: "flex",
-            gap: 0.4,
-            p: 0.4,
-            bgcolor: "grey.100",
-            borderRadius: 1,
-          }}
-        >
-          {primaryShapes.map((shape) => {
-            const selected = value === shape.key;
-            return (
-              <Tooltip key={shape.key} title={shape.label}>
-                <ButtonBase
-                  onClick={() => handleSelect(shape.key)}
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 0.5,
-                    height: 28,
-                    px: 0.75,
-                    borderRadius: 0.8,
-                    color: selected ? "secondary.main" : "text.secondary",
-                    bgcolor: selected ? "background.paper" : "transparent",
-                    boxShadow: selected ? 1 : "none",
-                  }}
-                >
-                  {shape.icon}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {/* Segmented control — the priority shapes, always visible */}
+          <Box
+            sx={{
+              display: "flex",
+              flex: 1,
+              minWidth: 0,
+              gap: 0.4,
+              p: 0.4,
+              bgcolor: "grey.100",
+              borderRadius: 1,
+            }}
+          >
+            {primaryShapes.map((shape) => {
+              const selected = value === shape.key;
+              return (
+                <Tooltip key={shape.key} title={shape.label}>
+                  <ButtonBase
+                    onClick={() => handleSelect(shape.key)}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flex: 1,
+                      minWidth: 0,
+                      gap: 0.5,
+                      height: 28,
+                      px: 0.75,
+                      borderRadius: 0.8,
+                      color: selected ? "secondary.main" : "text.secondary",
+                      bgcolor: selected ? "background.paper" : "transparent",
+                      boxShadow: selected ? 1 : "none",
+                    }}
+                  >
+                    {shape.icon}
+                    <Typography
+                      variant="caption"
+                      noWrap
+                      sx={{ fontWeight: 500, color: "inherit" }}
+                    >
+                      {shape.label}
+                    </Typography>
+                  </ButtonBase>
+                </Tooltip>
+              );
+            })}
+          </Box>
+
+          {/* "Autre" button — the remaining shapes behind a popover */}
+          <Tooltip
+            title={isOtherSelected ? selectedShape.label : "Autre forme"}
+          >
+            <ButtonBase
+              onClick={handleOpenOthers}
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexShrink: 0,
+                gap: 0.5,
+                height: 32,
+                px: 0.8,
+                borderRadius: 1,
+                border: 1,
+                borderColor: isOtherSelected ? "secondary.main" : "divider",
+                bgcolor: isOtherSelected
+                  ? (theme) => alpha(theme.palette.secondary.main, 0.12)
+                  : "background.paper",
+                color: isOtherSelected ? "secondary.main" : "text.secondary",
+              }}
+            >
+              {isOtherSelected ? (
+                <>
+                  {selectedShape.icon}
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 500, color: "secondary.main" }}
+                  >
+                    {selectedShape.label}
+                  </Typography>
+                </>
+              ) : (
+                <>
+                  <MoreHoriz fontSize="small" />
                   <Typography
                     variant="caption"
                     noWrap
                     sx={{ fontWeight: 500, color: "inherit" }}
                   >
-                    {shape.label}
+                    {otherS}
                   </Typography>
-                </ButtonBase>
-              </Tooltip>
-            );
-          })}
-        </Box>
+                </>
+              )}
+              <KeyboardArrowDown sx={{ fontSize: 16, opacity: 0.5 }} />
+            </ButtonBase>
+          </Tooltip>
 
-        {/* "Autre" button — the remaining shapes behind a popover */}
-        <Tooltip title={isOtherSelected ? selectedShape.label : "Autre forme"}>
-          <ButtonBase
-            onClick={handleOpenOthers}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.5,
-              height: 32,
-              px: 0.8,
-              borderRadius: 1,
-              border: 1,
-              borderColor: isOtherSelected ? "secondary.main" : "divider",
-              bgcolor: isOtherSelected
-                ? (theme) => alpha(theme.palette.secondary.main, 0.12)
-                : "background.paper",
-              color: isOtherSelected ? "secondary.main" : "text.secondary",
-            }}
+          <Popover
+            open={open}
+            anchorEl={anchorEl}
+            onClose={handleCloseOthers}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
           >
-            {isOtherSelected ? (
-              <>
-                {selectedShape.icon}
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 500, color: "secondary.main" }}
-                >
-                  {selectedShape.label}
-                </Typography>
-              </>
-            ) : (
-              <>
-                <MoreHoriz fontSize="small" />
-                <Typography
-                  variant="caption"
-                  noWrap
-                  sx={{ fontWeight: 500, color: "inherit" }}
-                >
-                  {otherS}
-                </Typography>
-              </>
-            )}
-            <KeyboardArrowDown sx={{ fontSize: 16, opacity: 0.5 }} />
-          </ButtonBase>
-        </Tooltip>
-
-        <Popover
-          open={open}
-          anchorEl={anchorEl}
-          onClose={handleCloseOthers}
-          anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-          transformOrigin={{ vertical: "top", horizontal: "right" }}
-        >
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, 1fr)",
-              gap: 0.5,
-              width: 220,
-              p: 1,
-            }}
-          >
-            {otherShapes.map((shape) => {
-              const selected = value === shape.key;
-              return (
-                <ButtonBase
-                  key={shape.key}
-                  onClick={() => handleSelect(shape.key)}
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 0.5,
-                    p: 1,
-                    borderRadius: 1,
-                    color: selected ? "secondary.main" : "text.secondary",
-                    bgcolor: selected
-                      ? (theme) => alpha(theme.palette.secondary.main, 0.12)
-                      : "transparent",
-                    "&:hover": {
-                      bgcolor: selected
-                        ? (theme) => alpha(theme.palette.secondary.main, 0.18)
-                        : "action.hover",
-                    },
-                  }}
-                >
-                  {shape.icon}
-                  <Typography
-                    variant="caption"
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: 0.5,
+                width: 220,
+                p: 1,
+              }}
+            >
+              {otherShapes.map((shape) => {
+                const selected = value === shape.key;
+                return (
+                  <ButtonBase
+                    key={shape.key}
+                    onClick={() => handleSelect(shape.key)}
                     sx={{
-                      fontSize: 10.5,
-                      lineHeight: 1.2,
-                      textAlign: "center",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 0.5,
+                      p: 1,
+                      borderRadius: 1,
                       color: selected ? "secondary.main" : "text.secondary",
+                      bgcolor: selected
+                        ? (theme) => alpha(theme.palette.secondary.main, 0.12)
+                        : "transparent",
+                      "&:hover": {
+                        bgcolor: selected
+                          ? (theme) => alpha(theme.palette.secondary.main, 0.18)
+                          : "action.hover",
+                      },
                     }}
                   >
-                    {shape.label}
-                  </Typography>
-                </ButtonBase>
-              );
-            })}
-          </Box>
-        </Popover>
+                    {shape.icon}
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontSize: 10.5,
+                        lineHeight: 1.2,
+                        textAlign: "center",
+                        color: selected ? "secondary.main" : "text.secondary",
+                      }}
+                    >
+                      {shape.label}
+                    </Typography>
+                  </ButtonBase>
+                );
+              })}
+            </Box>
+          </Popover>
+        </Box>
       </Box>
     </WhiteSectionGeneric>
   );
