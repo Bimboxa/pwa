@@ -131,6 +131,10 @@ export default function getAnnotationTemplateProps(annotationTemplate) {
     hasBorder: annotationTemplate?.hasBorder,
     hasPadding: annotationTemplate?.hasPadding,
     hasConnector: annotationTemplate?.hasConnector,
+    // Text content (Features/drawnTitleBlocks): template-owned, never
+    // merged onto the annotation — read from annotationTemplateProps.
+    textContentType: annotationTemplate?.textContentType,
+    textContentKey: annotationTemplate?.textContentKey,
 
     // CIRCULATION — arrows distributed along the line.
     arrowStep: annotationTemplate?.arrowStep,

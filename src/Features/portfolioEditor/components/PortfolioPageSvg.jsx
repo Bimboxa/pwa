@@ -42,6 +42,8 @@ import PovContainerSvg from "./PovContainerSvg";
 import EmptyContainerPlaceholder from "./EmptyContainerPlaceholder";
 import LegendBlockSvg from "./LegendBlockSvg";
 import BaseMapSelectorPopover from "./BaseMapSelectorPopover";
+import PortfolioDrawnTitleBlockSvg from "Features/drawnTitleBlocks/components/PortfolioDrawnTitleBlockSvg";
+import { useActiveDrawnTitleBlock } from "Features/drawnTitleBlocks/hooks/useDrawnTitleBlocks";
 import PortfolioHeaderSvg from "./PortfolioHeaderSvg";
 import PortfolioPageFrameSvg from "./PortfolioPageFrameSvg";
 import PortfolioTitleBarSvg from "./PortfolioTitleBarSvg";
@@ -116,6 +118,13 @@ export default function PortfolioPageSvg({
     pageFrame
   );
   const contentArea = layout.contentArea;
+  // Drawn title block active for this sheet (Features/drawnTitleBlocks):
+  // replaces the manifest cartouche, laid over the whole page.
+  const drawnTitleBlock = useActiveDrawnTitleBlock({
+    format: page.format,
+    orientation: page.orientation,
+    pageDims: dims,
+  });
 
   const updateEntity = useUpdateEntity();
   const displayedPortfolioId = useSelector(
@@ -537,15 +546,26 @@ export default function PortfolioPageSvg({
         {!portfolio?.metadata?.hidePageFrame && (
           <PortfolioPageFrameSvg frame={computePageFrame(dims, pageFrame)} />
         )}
-        {!portfolio?.metadata?.hideTitleBlock && (
-          <PortfolioHeaderSvg
-            page={page}
-            layout={layout}
-            pageIndex={pageIndex}
-            totalPages={totalPages}
-            scaleLabel={scaleLabel}
-          />
-        )}
+        {!portfolio?.metadata?.hideTitleBlock &&
+          (drawnTitleBlock ? (
+            <PortfolioDrawnTitleBlockSvg
+              titleBlock={drawnTitleBlock}
+              page={page}
+              portfolio={portfolio}
+              pageDims={dims}
+              pageIndex={pageIndex}
+              totalPages={totalPages}
+              scaleLabel={scaleLabel}
+            />
+          ) : (
+            <PortfolioHeaderSvg
+              page={page}
+              layout={layout}
+              pageIndex={pageIndex}
+              totalPages={totalPages}
+              scaleLabel={scaleLabel}
+            />
+          ))}
         <PortfolioTitleBarSvg
           page={page}
           portfolio={portfolio}

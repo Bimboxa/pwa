@@ -12,6 +12,8 @@ import {
   Draw,
   ViewInAr,
   Satellite as SatelliteIcon,
+  ViewQuilt,
+  DataObject,
 } from "@mui/icons-material";
 
 import IconCatStarEyes from "Features/icons/IconCatStarEyes";
@@ -91,6 +93,24 @@ export default function NavConfigurationList({
             <Storage fontSize="small" />
           </ListItemIcon>
           <ListItemText primary="Données & préférences" />
+        </ListItemButton>
+        <ListItemButton
+          selected={isSelected("GENERAL", "TITLE_BLOCKS")}
+          onClick={() => onSelect({ type: "GENERAL", key: "TITLE_BLOCKS" })}
+        >
+          <ListItemIcon sx={{ minWidth: 36 }}>
+            <ViewQuilt fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Cartouches" />
+        </ListItemButton>
+        <ListItemButton
+          selected={isSelected("GENERAL", "REFERENTIALS")}
+          onClick={() => onSelect({ type: "GENERAL", key: "REFERENTIALS" })}
+        >
+          <ListItemIcon sx={{ minWidth: 36 }}>
+            <DataObject fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Référentiels" />
         </ListItemButton>
         {showChatConnection && (
           <ListItemButton

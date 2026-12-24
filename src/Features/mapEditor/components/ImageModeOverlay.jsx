@@ -32,7 +32,7 @@ import { IconButton } from "@mui/material";
 import { Edit } from "@mui/icons-material";
 
 import NodeLegendStatic from "Features/mapEditorGeneric/components/NodeLegendStatic";
-import CaptureTitleBlockOverlay from "./CaptureTitleBlockOverlay";
+import CaptureTitleBlockLayer from "./CaptureTitleBlockLayer";
 import CaptureImagesOverlay from "./CaptureImagesOverlay";
 import CaptureImagePrintZonesOverlay from "./CaptureImagePrintZonesOverlay";
 import {
@@ -486,7 +486,7 @@ export default function ImageModeOverlay({
       {/* CARTOUCHE (title block) — bottom-right of the capture rect, sized
           from the exported page (CaptureTitleBlockOverlay). */}
       {captureToolActive && showTitleBlock && (
-        <CaptureTitleBlockOverlay rect={rect} />
+        <CaptureTitleBlockLayer rect={rect} />
       )}
 
       {/* PHOTOS ZONE (ex situ tiles inside the capture rect), under the

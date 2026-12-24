@@ -211,7 +211,10 @@ export default function useDashboardProjectItems({
       return acc;
     }, {});
 
-    const localItems = (projects ?? []).map((project) => {
+    // The temporary editing project of a drawn title block
+    // (Features/drawnTitleBlocks) is not a project of the user.
+    const userProjects = (projects ?? []).filter((p) => !p.isTitleBlockEditor);
+    const localItems = userProjects.map((project) => {
       const masterProject = project.idMaster
         ? masterProjectsMap?.[project.idMaster]
         : null;

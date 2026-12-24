@@ -15,7 +15,10 @@ import { parseCssColor, getStandardFontFamily } from "./freeTextVectorStyle";
 //   underline}, fontSize, textColor, textAlign, lines: [{text, rect}],
 //   connector: {points, dot} | null }
 
-export const FREE_TEXT_NODE_SELECTOR = '[data-annotation-type="FREE_TEXT"]';
+// Texts of a drawn title block (Features/drawnTitleBlocks) are left out:
+// they are no rows of the app db and stay in the page raster.
+export const FREE_TEXT_NODE_SELECTOR =
+  '[data-annotation-type="FREE_TEXT"]:not([data-drawn-title-block] *)';
 
 // Visual lines of the sizing span: manual "\n" breaks plus browser wraps,
 // detected by the vertical jump of successive character rects.

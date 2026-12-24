@@ -23,6 +23,8 @@ import PageEditor2d from "./PageEditor2d";
 import PageEditor3d from "./PageEditor3d";
 import PageSatelliteMap from "./PageSatelliteMap";
 import PageChatConnection from "./PageChatConnection";
+import PageDrawnTitleBlocks from "Features/drawnTitleBlocks/components/PageDrawnTitleBlocks";
+import PageReferentials from "Features/drawnTitleBlocks/components/PageReferentials";
 
 const DEFAULT_SELECTION = { type: "GENERAL", key: "MODULES_TOOLS" };
 const FALLBACK_SELECTION = { type: "GENERAL", key: "DATA_PREFS" };
@@ -115,6 +117,10 @@ export default function PanelConfiguration({ onClose }) {
           effectiveSelection.key === "CHAT_CONNECTION" && (
             <PageChatConnection />
           )}
+        {effectiveSelection.type === "GENERAL" &&
+          effectiveSelection.key === "TITLE_BLOCKS" && <PageDrawnTitleBlocks />}
+        {effectiveSelection.type === "GENERAL" &&
+          effectiveSelection.key === "REFERENTIALS" && <PageReferentials />}
         {effectiveSelection.type === "GENERAL" &&
           effectiveSelection.key === "MODULES_TOOLS" && (
             <PageModulesTools

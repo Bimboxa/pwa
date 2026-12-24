@@ -370,6 +370,11 @@ export default function useDownloadPortfolioPdf() {
         });
         pageMetas.push({
           type: "PLAN",
+          // drawn title block (Features/drawnTitleBlocks): part of the page
+          // raster, the manifest cartouche is not drawn over it
+          hasDrawnTitleBlock: Boolean(
+            svgEl.querySelector("[data-drawn-title-block]")
+          ),
           layout,
           pageTitle: page.title || "",
           pageScale: await getPageScaleLabel(page),
@@ -515,6 +520,7 @@ export default function useDownloadPortfolioPdf() {
           if (!meta.layout) return; // FOLIO fallback: no cartouche
           // cartouche hidden on the portfolio (metadata.hideTitleBlock)
           if (metadata.hideTitleBlock) return;
+          if (meta.hasDrawnTitleBlock) return;
           const layoutData = computeTitleBlockLayout(
             manifest,
             meta.layout.cartouche,

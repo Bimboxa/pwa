@@ -41,6 +41,7 @@ import FieldAnnotationTemplateDrawingShape from "./FieldAnnotationTemplateDrawin
 import FieldAnnotationTemplateDefaultTool from "./FieldAnnotationTemplateDefaultTool";
 import FieldAnnotationTemplateCote from "./FieldAnnotationTemplateCote";
 import FieldAnnotationTemplateFreeText from "./FieldAnnotationTemplateFreeText";
+import FieldAnnotationTemplateTextContent from "Features/drawnTitleBlocks/components/FieldAnnotationTemplateTextContent";
 import FieldAnnotationTemplateLinearLayout from "./FieldAnnotationTemplateLinearLayout";
 import FieldAnnotationTemplateArrows from "./FieldAnnotationTemplateArrows";
 import FieldAnnotationTemplateOpening from "./FieldAnnotationTemplateOpening";
@@ -908,6 +909,15 @@ export default function FormAnnotationTemplateVariantBlock({
               onChange={onChange}
               overrideFields={overrideFields}
               onOverrideFieldsChange={handleOverrideFieldsChange}
+            />
+          )}
+
+          {/* FREE_TEXT content (drawn title blocks): free field, computed
+              value or referential */}
+          {hasFreeText && (
+            <FieldAnnotationTemplateTextContent
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
             />
           )}
 
