@@ -1,18 +1,14 @@
-import { Box, Typography, IconButton, Tooltip } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Box, Typography } from "@mui/material";
 import { Category } from "@mui/icons-material";
 
-import { getTabLabel } from "../constants/objectsLibraryTabs";
-import getObjectActionButton from "../utils/getObjectActionButton";
+import ButtonDeleteUserObject from "./ButtonDeleteUserObject";
 
-// List-row variant for one library object. Clicking the row opens the config
-// dialog; the action button launches the figure's drawing tool (or 3D placement).
-export default function ListItemObject({ object, onOpen, onLocate }) {
-  const action = getObjectActionButton(object);
-  const ActionIcon = action.Icon;
+// List-row variant for one 3D object of the library. Clicking the row arms the
+// placement of the object.
+export default function ListItemObject({ object, onPlace, onDelete }) {
   return (
     <Box
-      onClick={() => onOpen(object)}
+      onClick={() => onPlace(object)}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -52,31 +48,14 @@ export default function ListItemObject({ object, onOpen, onLocate }) {
         <Typography variant="body2" sx={{ fontWeight: "bold" }} noWrap>
           {object.label}
         </Typography>
-        {/* the label variant, when the object declares one, replaces the tab
-            name as subtitle — it is the more specific information. */}
-        <Typography variant="caption" color="text.secondary" noWrap>
-          {object.labelVariant ?? getTabLabel(object.tab)}
-        </Typography>
+        {object.labelVariant && (
+          <Typography variant="caption" color="text.secondary" noWrap>
+            {object.labelVariant}
+          </Typography>
+        )}
       </Box>
-      {action.placeable && (
-        <Tooltip title={action.tooltip}>
-          <IconButton
-            size="small"
-            color="primary"
-            onClick={(e) => {
-              e.stopPropagation();
-              onLocate(object);
-            }}
-            sx={{
-              "&:hover": {
-                color: "secondary.main",
-                bgcolor: (theme) => alpha(theme.palette.secondary.main, 0.12),
-              },
-            }}
-          >
-            <ActionIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+      {object.isUserObject && (
+        <ButtonDeleteUserObject object={object} onDelete={onDelete} />
       )}
     </Box>
   );

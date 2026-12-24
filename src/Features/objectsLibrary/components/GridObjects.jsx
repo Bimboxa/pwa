@@ -2,7 +2,7 @@ import { Box } from "@mui/material";
 
 import CardObject from "./CardObject";
 
-export default function GridObjects({ objects, onOpen, onLocate }) {
+export default function GridObjects({ objects, onPlace, onDelete }) {
   return (
     <Box
       sx={{
@@ -15,8 +15,8 @@ export default function GridObjects({ objects, onOpen, onLocate }) {
         <CardObject
           key={object.id}
           object={object}
-          onOpen={onOpen}
-          onLocate={onLocate}
+          onPlace={onPlace}
+          onDelete={onDelete}
         />
       ))}
     </Box>
