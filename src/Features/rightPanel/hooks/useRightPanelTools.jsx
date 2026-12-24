@@ -262,7 +262,7 @@ export default function useRightPanelTools() {
       viewers: ["SCOPE"],
     },
     OBJECTS_LIBRARY: {
-      label: "Bibliothèque 3D",
+      label: "Objets 3D",
       icon: <Category />,
       // Free outside a draw: STRIP/CUT_STRIP only own "B" while drawing, and the
       // hotkey hook is inert then (enabledDrawingMode guard).
@@ -421,7 +421,7 @@ export default function useRightPanelTools() {
     });
   }
 
-  // "Bibliothèque 3D" is hoisted near the top of the band, whatever order
+  // "Objets 3D" is hoisted near the top of the band, whatever order
   // appConfig.features.tools declares. It is a MAP-only tool, so this hoist
   // only ever affects the dessin module.
   const objectsLibraryIndex = menuItems.findIndex(
@@ -433,7 +433,7 @@ export default function useRightPanelTools() {
   }
 
   // "Propriétés" sits at the very top of the band, above everything else
-  // (including the "Bibliothèque 3D" hoist just above).
+  // (including the "Objets 3D" hoist just above).
   const propertiesHoistIndex = menuItems.findIndex(
     (t) => t.key === "SELECTION_PROPERTIES"
   );
@@ -479,7 +479,7 @@ export default function useRightPanelTools() {
   menuItems.push(...bottomTools);
 
   // Per-scope order (Configuration > Modules & outils), applied last so it
-  // wins over the default slots above — including the "Bibliothèque 3D" hoist,
+  // wins over the default slots above — including the "Objets 3D" hoist,
   // which only survives while the scope stores no explicit order. The
   // bottom-anchored tools keep their own band section whatever their rank
   // (VerticalMenuV2 splits on `group`).

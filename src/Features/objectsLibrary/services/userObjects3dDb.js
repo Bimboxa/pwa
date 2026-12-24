@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 
 // ---------------------------------------------------------------------------
-// 3D models added by the user to the « Bibliothèque 3D » — LOCAL to the
+// 3D models added by the user to the « Objets 3D » — LOCAL to the
 // device, deliberately out of the project database (appDB): a library model
 // is not project data, it never ships in a Krto zip, a project export or a
 // sync. Placing one copies its glb into the project (db.files), like the
