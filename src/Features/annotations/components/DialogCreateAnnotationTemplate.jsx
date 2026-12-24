@@ -14,7 +14,7 @@ import useAnnotationTemplates from "../hooks/useAnnotationTemplates";
 import useAnnotationTemplateGroups from "../hooks/useAnnotationTemplateGroups";
 import useAnnotationTemplatesQuickText from "../hooks/useAnnotationTemplatesQuickText";
 import useApplyAnnotationTemplatesQuickText from "../hooks/useApplyAnnotationTemplatesQuickText";
-import useAnnotationTemplatesFromLibrary from "../hooks/useAnnotationTemplatesFromLibrary";
+import useAnnotationTemplatesLibraries from "../hooks/useAnnotationTemplatesLibraries";
 import useCreateAnnotationTemplatesFromLibrary from "../hooks/useCreateAnnotationTemplatesFromLibrary";
 import useCreateAnnotationListing from "Features/listings/hooks/useCreateAnnotationListing";
 import useLogAppEvent from "Features/appLog/hooks/useLogAppEvent";
@@ -47,8 +47,9 @@ import normalizeGroupLabel from "../utils/normalizeGroupLabel";
 // `initialKind`, "Gabarit" by default). On "Saisie rapide" the dialog creates
 // / updates several templates at once from a multi-line text
 // (SectionQuickTextAnnotationTemplates), in a wider dialog. On "Bibliothèque"
-// templates of the org's libraries are ticked one by one
-// (SectionLibraryAnnotationTemplates) and appended to the listing.
+// templates of the org's libraries and of the favorite listings are ticked
+// one by one (SectionLibraryAnnotationTemplates) and appended to the listing,
+// with their groups.
 // Empty group: on "Gabarit", a new group picked in the "Groupe" row while the
 // label is left empty turns the button into « Créer le groupe » — the group
 // is added to the listing without any template.
@@ -131,7 +132,7 @@ export default function DialogCreateAnnotationTemplate({
   const isLibrary = kind === "LIBRARY";
 
   // "Bibliothèque": shown library + ticked library templates (ids)
-  const [libraryName, setLibraryName] = useState(null);
+  const [libraryKey, setLibraryKey] = useState(null);
   const [librarySelection, setLibrarySelection] = useState([]);
 
   // withListingPicker: the picked listing — null = a new listing is created
@@ -150,7 +151,7 @@ export default function DialogCreateAnnotationTemplate({
   });
   const applyQuickText = useApplyAnnotationTemplatesQuickText();
 
-  const libraryTemplates = useAnnotationTemplatesFromLibrary({ addId: true });
+  const libraries = useAnnotationTemplatesLibraries();
   const createAnnotationTemplatesFromLibrary =
     useCreateAnnotationTemplatesFromLibrary();
 
@@ -185,9 +186,10 @@ export default function DialogCreateAnnotationTemplate({
     ].some((label) => normalizeGroupLabel(label) === groupKey);
   const isGroupOnly = !isQuickText && !isLibrary && !hasLabel && isNewGroup;
 
-  const selectedLibraryTemplates = libraryTemplates.filter((template) =>
-    librarySelection.includes(template.id)
-  );
+  // in the libraries' order (by name), then in each library's own order
+  const selectedLibraryTemplates = libraries
+    .flatMap((library) => library.templates)
+    .filter((template) => librarySelection.includes(template.id));
 
   const createDisabled = isLibrary
     ? selectedLibraryTemplates.length === 0
@@ -358,9 +360,9 @@ export default function DialogCreateAnnotationTemplate({
         )}
         {isLibrary ? (
           <SectionLibraryAnnotationTemplates
-            annotationTemplates={libraryTemplates}
-            libraryName={libraryName}
-            onLibraryNameChange={setLibraryName}
+            libraries={libraries}
+            libraryKey={libraryKey}
+            onLibraryKeyChange={setLibraryKey}
             selection={librarySelection}
             onSelectionChange={setLibrarySelection}
           />
