@@ -11561,8 +11561,10 @@ const InteractionLayer = forwardRef(({
       // TARGET dot and its numbered BADGE are already covered by
       // `isLabelPart`).
       // OBJECT_3D footprint: same rule as the IMAGE body.
+      // POINT dot: same rule — a stray drag must not slide an unselected
+      // point; the first gesture selects it, the next one moves it.
       const isUnselectedPlacement =
-        ["REVOLUTION_AXIS_PLACEMENT", "IMAGE", "OBJECT_3D", "RECTANGLE"].includes(
+        ["REVOLUTION_AXIS_PLACEMENT", "IMAGE", "OBJECT_3D", "RECTANGLE", "POINT"].includes(
           draggableGroup.dataset?.annotationType
         ) &&
         !partType &&
