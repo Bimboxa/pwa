@@ -147,7 +147,11 @@ export function setHasHeader(table, hasHeader) {
 // (rowIndex, columnIndex), adding the rows and columns it needs.
 // rowIndex -1 = the header line: the first pasted line then fills the column
 // titles and the next ones the rows from the top.
-export function pasteGrid(table, rowIndex, columnIndex, grid) {
+// `styleGrid` (optional, parallel to `grid`): the formatting of each pasted
+// cell ({ bold, italic, align, textColor, fillColor }), written as the cell
+// style — only what differs from the column and the table, so a later
+// change of the column still applies to the cells that did not override it.
+export function pasteGrid(table, rowIndex, columnIndex, grid, styleGrid) {
   if (!Array.isArray(grid) || grid.length === 0) return table;
 
   let next = table;
@@ -160,9 +164,11 @@ export function pasteGrid(table, rowIndex, columnIndex, grid) {
   }
 
   let lines = grid;
+  let styleLines = styleGrid ?? null;
   let startRowIndex = rowIndex;
   if (rowIndex < 0) {
     const [titles, ...rest] = grid;
+    if (styleLines) styleLines = styleLines.slice(1);
     const columns = next.columns.map((column, index) => {
       const title = titles[index - columnIndex];
       return title === undefined ? column : { ...column, label: title };
@@ -192,5 +198,46 @@ export function pasteGrid(table, rowIndex, columnIndex, grid) {
     return { ...row, cells };
   });
 
-  return { ...next, rows };
+  if (!styleLines) return { ...next, rows };
+
+  const isSameColor = (a, b) =>
+    String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+  const cellStyles = { ...next.cellStyles };
+  rows.forEach((row, index) => {
+    const line = lines[index - startRowIndex];
+    const styleLine = styleLines[index - startRowIndex];
+    if (!line) return;
+    line.forEach((_, offset) => {
+      const column = next.columns[columnIndex + offset];
+      if (!column) return;
+      const key = getTableCellKey(row.id, column.id);
+      const pasted = styleLine?.[offset];
+      const cellStyle = {};
+      if (pasted) {
+        if (Boolean(pasted.bold) !== Boolean(column.bold)) {
+          cellStyle.bold = Boolean(pasted.bold);
+        }
+        if (pasted.italic) cellStyle.italic = true;
+        if (pasted.align && pasted.align !== column.align) {
+          cellStyle.align = pasted.align;
+        }
+        if (
+          pasted.textColor &&
+          !isSameColor(pasted.textColor, next.style.textColor)
+        ) {
+          cellStyle.textColor = pasted.textColor;
+        }
+        const tableFill = next.style.hasBackground
+          ? next.style.fillColor
+          : "#ffffff";
+        if (pasted.fillColor && !isSameColor(pasted.fillColor, tableFill)) {
+          cellStyle.fillColor = pasted.fillColor;
+        }
+      }
+      if (Object.keys(cellStyle).length > 0) cellStyles[key] = cellStyle;
+      else delete cellStyles[key];
+    });
+  });
+
+  return { ...next, rows, cellStyles };
 }

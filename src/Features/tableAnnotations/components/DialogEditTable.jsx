@@ -26,7 +26,7 @@ const defaultTitleS = "Tableau";
 const presetsS = "Préréglages";
 const previewS = "Aperçu";
 const pasteHintS =
-  "Astuce : copiez des cellules depuis un tableur et collez-les dans une cellule pour remplir le tableau.";
+  "Astuce : copiez des cellules depuis un tableur et collez-les dans une cellule pour remplir le tableau, avec leur style (gras, italique, alignement, couleurs).";
 const cancelS = "Annuler";
 const saveS = "Enregistrer";
 

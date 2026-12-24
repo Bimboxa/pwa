@@ -19,9 +19,7 @@ import {
   removeRow,
   setCellText,
 } from "../utils/tableEditOps";
-import parseClipboardTable, {
-  isMultiCellGrid,
-} from "../utils/parseClipboardTable";
+import readClipboardTable from "../utils/readClipboardTable";
 
 // strings
 
@@ -66,7 +64,7 @@ function ActionButton({ title, onClick, disabled, children }) {
 
 // Spreadsheet-like editing grid of a NORMALIZED table: one text field per
 // cell (multi-line), row / column actions, multi-cell paste from a
-// spreadsheet. The focused cell is the "selected cell" the style panel edits
+// spreadsheet (texts + cell formatting). The focused cell is the "selected cell" the style panel edits
 // (rowId null = a column title).
 export default function TableEditorGrid({
   table,
@@ -109,10 +107,12 @@ export default function TableEditorGrid({
 
   // rowIndex -1 = the header line.
   function handlePaste(e, rowIndex, columnIndex) {
-    const grid = parseClipboardTable(e.clipboardData?.getData("text/plain"));
-    if (!isMultiCellGrid(grid)) return;
+    const pasted = readClipboardTable(e.clipboardData);
+    if (!pasted) return;
     e.preventDefault();
-    onChange(pasteGrid(table, rowIndex, columnIndex, grid));
+    onChange(
+      pasteGrid(table, rowIndex, columnIndex, pasted.grid, pasted.styles)
+    );
   }
 
   function handleRemoveColumn(columnId) {

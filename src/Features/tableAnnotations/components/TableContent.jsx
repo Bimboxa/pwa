@@ -19,7 +19,19 @@ const CSS_VERTICAL_ALIGN = { TOP: "top", MIDDLE: "middle", BOTTOM: "bottom" };
 //
 // selectedCell: { rowId, columnId } (rowId null = header cell) — outlined.
 // onCellClick({ rowId, columnId }): editor preview only.
-export default function TableContent({ table, selectedCell, onCellClick }) {
+// onCellDoubleClick / onCellMouseDown({ rowId, columnId }, event): map node.
+// cellEditor: { rowId, columnId, value, textareaProps } — the cell edited in
+// place. Its text is replaced by a textarea laid over a hidden copy of the
+// value being typed, so the row grows with it and nothing moves when the
+// edition ends (same font, same box).
+export default function TableContent({
+  table,
+  selectedCell,
+  onCellClick,
+  onCellDoubleClick,
+  onCellMouseDown,
+  cellEditor,
+}) {
   // helpers
 
   const { columns, rows, hasHeader, header, style, cellStyles } = table;
@@ -52,13 +64,64 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
       ? { outline: "1.5px solid #2196f3", outlineOffset: "-1.5px" }
       : null;
 
-  const getClickProps = (rowId, columnId) =>
-    onCellClick
-      ? {
-          onClick: () => onCellClick({ rowId, columnId }),
-          style: { cursor: "pointer" },
-        }
-      : null;
+  const getClickProps = (rowId, columnId) => {
+    const cell = { rowId, columnId };
+    return {
+      ...(onCellClick
+        ? { onClick: () => onCellClick(cell), style: { cursor: "pointer" } }
+        : null),
+      ...(onCellDoubleClick
+        ? { onDoubleClick: (e) => onCellDoubleClick(cell, e) }
+        : null),
+      ...(onCellMouseDown
+        ? { onMouseDown: (e) => onCellMouseDown(cell, e) }
+        : null),
+    };
+  };
+
+  const isEdited = (rowId, columnId) =>
+    Boolean(cellEditor) &&
+    cellEditor.columnId === columnId &&
+    (cellEditor.rowId ?? null) === (rowId ?? null);
+
+  const renderEditor = () => {
+    const value = cellEditor.value ?? "";
+    return (
+      <div style={{ position: "relative" }}>
+        <div style={{ visibility: "hidden" }}>
+          {value + (value.endsWith("\n") ? " " : "") || "\u00a0"}
+        </div>
+        <textarea
+          {...cellEditor.textareaProps}
+          value={value}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            display: "block",
+            font: "inherit",
+            color: "inherit",
+            textAlign: "inherit",
+            lineHeight: "inherit",
+            letterSpacing: "inherit",
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
+            background: "transparent",
+            border: "none",
+            outline: "none",
+            resize: "none",
+            padding: 0,
+            margin: 0,
+            overflow: "hidden",
+            cursor: "text",
+          }}
+        />
+      </div>
+    );
+  };
 
   // render
 
@@ -93,7 +156,7 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
                   {...clickProps}
                   style={{
                     ...cellBaseStyle,
-                    ...clickProps?.style,
+                    ...clickProps.style,
                     fontSize: `${header.fontSize}px`,
                     fontWeight: header.bold ? "bold" : "normal",
                     textAlign: CSS_ALIGN[header.align] ?? "center",
@@ -104,7 +167,9 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
                     ...getSelectionStyle(null, column.id),
                   }}
                 >
-                  {column.label || "\u00a0"}
+                  {isEdited(null, column.id)
+                    ? renderEditor()
+                    : column.label || "\u00a0"}
                   {column.note && (
                     <div
                       style={{
@@ -138,7 +203,7 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
                   {...clickProps}
                   style={{
                     ...cellBaseStyle,
-                    ...clickProps?.style,
+                    ...clickProps.style,
                     fontWeight: bold ? "bold" : "normal",
                     fontStyle: cellStyle.italic ? "italic" : "normal",
                     textAlign:
@@ -152,7 +217,9 @@ export default function TableContent({ table, selectedCell, onCellClick }) {
                     ...getSelectionStyle(row.id, column.id),
                   }}
                 >
-                  {row.cells[column.id] || "\u00a0"}
+                  {isEdited(row.id, column.id)
+                    ? renderEditor()
+                    : row.cells[column.id] || "\u00a0"}
                 </td>
               );
             })}
