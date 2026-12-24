@@ -12,7 +12,10 @@ import collectPathArrayChildren from "Features/pathArray/services/collectPathArr
 import collectSystemChildren from "Features/systems/services/collectSystemChildren";
 import collectComponentChildren from "Features/annotationComponents/services/collectComponentChildren";
 import { collectHostPartDescendants } from "Features/hostParts/services/hostPartRows";
-import { collectNomenclatureItemsToDelete } from "Features/annotationNomenclatures/services/nomenclatureRows";
+import {
+  collectNomenclatureItemsToDelete,
+  collectNomenclatureRowRemovals,
+} from "Features/annotationNomenclatures/services/nomenclatureRows";
 
 export default function useDeleteAnnotations() {
   const dispatch = useDispatch();
@@ -152,6 +155,10 @@ export default function useDeleteAnnotations() {
       idsToDelete.push(c.id);
       idsToDeleteSet.add(c.id);
     }
+    // A row of a nomenclature goes with its last item.
+    const nomenclatureRowRemovals = await collectNomenclatureRowRemovals({
+      annotations: validAnnotations,
+    });
 
     // 1a-bis. Collect mesh relations touching any deleted annotation (as parent
     // or as cell) so the relation rows are soft-deleted too.
@@ -401,6 +408,15 @@ export default function useDeleteAnnotations() {
               db.listings.update(u.id, {
                 sortedAnnotationIds: u.sortedAnnotationIds,
               })
+            )
+          );
+        }
+
+        // Nomenclature rows left without item
+        if (nomenclatureRowRemovals.length > 0) {
+          await Promise.all(
+            nomenclatureRowRemovals.map((u) =>
+              db.annotations.update(u.id, u.changes)
             )
           );
         }

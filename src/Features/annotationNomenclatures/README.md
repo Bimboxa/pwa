@@ -85,11 +85,13 @@ Sizes are page points of the print zone, like the table
   `useDeleteAnnotations` / `useDeleteAnnotation`: the items of a deleted
   nomenclature, and the items pointing at a deleted annotation
   (`targetAnnotationId`), go with it — same undo group.
+  A row left without any item is removed from the table in the same
+  write (`collectNomenclatureRowRemovals`, `utils/removeNomenclatureRows.js`);
+  the other rows keep their numbers.
 
 ## Not done
 
-- Deleting a row of the table leaves its discs with an empty number; a row
-  whose last disc is deleted stays in the table.
+- Deleting a row of the table leaves its discs with an empty number.
 - A disc does not follow its target annotation when that one is moved.
 - Moving the first two columns changes what the discs read (positional rule).
 - No 3D, no vector drawing in the PDF / DXF exports (an item exports as the
