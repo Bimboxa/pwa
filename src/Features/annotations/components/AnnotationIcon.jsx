@@ -8,6 +8,7 @@ import StripAnnotationIcon from "Features/stripAnnotations/components/StripAnnot
 import LabelAnnotationIcon from "Features/labels/components/LabelAnnotationIcon";
 import DetailAnnotationIcon from "Features/annotations/components/DetailAnnotationIcon";
 import FreeTextAnnotationIcon from "Features/annotations/components/FreeTextAnnotationIcon";
+import TableAnnotationIcon from "Features/tableAnnotations/components/TableAnnotationIcon";
 
 export default function AnnotationIcon({ spriteImage, annotation, size }) {
   switch (annotation?.type) {
@@ -15,6 +16,8 @@ export default function AnnotationIcon({ spriteImage, annotation, size }) {
       return <LabelAnnotationIcon {...annotation} size={size} />;
     case "FREE_TEXT":
       return <FreeTextAnnotationIcon {...annotation} size={size} />;
+    case "TABLE":
+      return <TableAnnotationIcon size={size} />;
     case "DETAIL":
       return <DetailAnnotationIcon {...annotation} size={size} />;
     case "MARKER":

@@ -15,6 +15,7 @@ const TEMPLATELESS_DRAWING_SHAPE_KEYS = [
   "POINT",
   "LABEL",
   "FREE_TEXT",
+  "TABLE",
   "DETAIL",
   "IMAGE",
   "COTE",

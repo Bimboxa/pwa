@@ -37,6 +37,7 @@ import DialogAutoAddListing from "Features/listings/components/DialogAutoAddList
 import DialogAutoScopeCreator from "Features/scopeCreator/components/DialogAutoScopeCreator";
 import DialogBaseMapCreator from "Features/baseMapCreator/components/DialogBaseMapCreator";
 import DialogReloadScene3dBaseMap from "Features/scene3d/components/DialogReloadScene3dBaseMap";
+import DialogEditAnnotationTable from "Features/tableAnnotations/components/DialogEditAnnotationTable";
 import SyncDialogsContainer from "Features/remoteScopeConfigurations/components/SyncDialogsContainer";
 import ProfileLinesSourceSync from "Features/elevation/components/ProfileLinesSourceSync";
 import PathArraySync from "Features/pathArray/components/PathArraySync";
@@ -138,6 +139,7 @@ export default function MainAppLayout() {
       <DialogAutoAddListing />
       <DialogAutoScopeCreator />
       <DialogReloadScene3dBaseMap />
+      <DialogEditAnnotationTable />
       <DialogBaseMapCreator />
       <SyncDialogsContainer />
       <ProfileLinesSourceSync />

@@ -46,6 +46,7 @@ import FieldAnnotationArrows from "./FieldAnnotationArrows";
 import FieldAnnotationFreeText from "./FieldAnnotationFreeText";
 import FieldAnnotationTextContent from "./FieldAnnotationTextContent";
 import FieldAnnotationImage from "./FieldAnnotationImage";
+import FieldAnnotationTable from "Features/tableAnnotations/components/FieldAnnotationTable";
 import FieldAnnotationTextContentType from "Features/drawnTitleBlocks/components/FieldAnnotationTextContentType";
 import FieldImageAnnotationDetails from "Features/imageAnnotations/components/FieldImageAnnotationDetails";
 import FieldAnnotationOpacity from "./FieldAnnotationOpacity";
@@ -85,8 +86,12 @@ export default function SectionAnnotationPropertiesContent({
   // FREE_TEXT: a pure text box — no overview / label / profile / eraser, its
   // colors live in its own style cards (skip the fill section).
   const isFreeText = configurableProps.includes("fontFamily");
+  // TABLE: a table of texts — same rule, its content and style are edited in
+  // the table editor (FieldAnnotationTable).
+  const isTable = type === "TABLE";
+  const isTextual = isFreeText || isTable;
   const showFill =
-    !isFreeText &&
+    !isTextual &&
     (configurableProps.includes("fillColor") ||
       configurableProps.includes("fillOpacity"));
   const showStroke = configurableProps.includes("strokeColor");
@@ -119,7 +124,7 @@ export default function SectionAnnotationPropertiesContent({
 
   return (
     <>
-      {!hideOverview && !isFreeText && (
+      {!hideOverview && !isTextual && (
         <Box sx={{ display: "flex", gap: 1, p: 1, width: 1 }}>
           <Box
             sx={{
@@ -171,7 +176,7 @@ export default function SectionAnnotationPropertiesContent({
           flexDirection: "column",
         }}
       >
-        {!hideOverview && !isFreeText && (
+        {!hideOverview && !isTextual && (
           <FieldAnnotationLabel annotation={annotation} />
         )}
         {/* Standalone LABEL: no Etiquette tab, the leader stub lives here. */}
@@ -211,6 +216,7 @@ export default function SectionAnnotationPropertiesContent({
           <FieldAnnotationTextContentType annotation={annotation} />
         )}
         {isFreeText && <FieldAnnotationFreeText annotation={annotation} />}
+        {isTable && <FieldAnnotationTable annotation={annotation} />}
         {/* Style (fill / stroke) before the dimensions. */}
         {showFill && (
           <FieldAnnotationFill
@@ -321,8 +327,8 @@ export default function SectionAnnotationPropertiesContent({
         {type === "POLYLINE" && (
           <SectionAnnotationProfileLines annotation={annotation} />
         )}
-        {!isFreeText && <FieldAnnotationIsProfile annotation={annotation} />}
-        {!isFreeText && <FieldAnnotationIsEraser annotation={annotation} />}
+        {!isTextual && <FieldAnnotationIsProfile annotation={annotation} />}
+        {!isTextual && <FieldAnnotationIsEraser annotation={annotation} />}
         {["POLYLINE", "STRIP", "POLYGON"].includes(type) && (
           <FieldAnnotationIsExt annotation={annotation} />
         )}
@@ -330,7 +336,7 @@ export default function SectionAnnotationPropertiesContent({
         {["POLYGON", "RECTANGLE", "POLYLINE", "STRIP"].includes(type) && (
           <FieldAnnotationSubtractOnContact annotation={annotation} />
         )}
-        {!isFreeText && <FieldAnnotationHiddenIn3d annotation={annotation} />}
+        {!isTextual && <FieldAnnotationHiddenIn3d annotation={annotation} />}
       </Box>
 
       <SectionAnnotationOpenings annotation={annotation} />

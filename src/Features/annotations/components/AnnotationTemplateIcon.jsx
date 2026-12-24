@@ -289,6 +289,41 @@ export default function AnnotationTemplateIcon({
     );
   }
 
+  // render — TABLE template: grid glyph (the table has no main colour).
+  if (shape === "TABLE") {
+    return (
+      <Box
+        sx={{
+          width: size,
+          height: size,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <svg width={size} height={size} viewBox="0 0 20 20">
+          <rect
+            x="2"
+            y="4"
+            width="16"
+            height="12"
+            rx="1"
+            fill="#ffffff"
+            stroke="#000000"
+            strokeWidth={1.2}
+          />
+          <path
+            d="M2 8 H18 M2 12 H18 M7.5 4 V16 M12.5 4 V16"
+            fill="none"
+            stroke="#000000"
+            strokeWidth={1}
+          />
+        </svg>
+      </Box>
+    );
+  }
+
   // render — FREE_TEXT template: text box glyph. fillColor is the box
   // BACKGROUND here (often white / disabled), so the glyph reads through
   // textColor instead of the generic colored-circle fallback.

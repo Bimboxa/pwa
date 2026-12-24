@@ -44,6 +44,7 @@ import FieldAnnotationTemplateDefaultTool from "./FieldAnnotationTemplateDefault
 import FieldAnnotationTemplateCote from "./FieldAnnotationTemplateCote";
 import FieldAnnotationTemplateFreeText from "./FieldAnnotationTemplateFreeText";
 import FieldAnnotationTemplateTextContent from "Features/drawnTitleBlocks/components/FieldAnnotationTemplateTextContent";
+import FieldAnnotationTemplateTable from "Features/tableAnnotations/components/FieldAnnotationTemplateTable";
 import FieldAnnotationTemplateLinearLayout from "./FieldAnnotationTemplateLinearLayout";
 import FieldAnnotationTemplateArrows from "./FieldAnnotationTemplateArrows";
 import FieldAnnotationTemplateOpening from "./FieldAnnotationTemplateOpening";
@@ -202,6 +203,7 @@ export default function FormAnnotationTemplateVariantBlock({
     "RULER",
     "TEXT",
     "FREE_TEXT",
+    "TABLE",
     "DETAIL",
     "IMAGE",
     "OBJECT_3D",
@@ -937,6 +939,15 @@ export default function FormAnnotationTemplateVariantBlock({
             />
           )}
 
+          {/* TABLE — the table every annotation of the template starts from
+              (columns, header, style, starting rows). */}
+          {drawingShape === "TABLE" && (
+            <FieldAnnotationTemplateTable
+              annotationTemplate={annotationTemplate}
+              onChange={onChange}
+            />
+          )}
+
           {/* LINEAR_LAYOUT controls — density + alignment, one line + "..."
               popover */}
           {hasLinearLayout && (
@@ -963,6 +974,7 @@ export default function FormAnnotationTemplateVariantBlock({
               be misleading. */}
           {drawingShape !== "RULER" &&
             drawingShape !== "FREE_TEXT" &&
+            drawingShape !== "TABLE" &&
             drawingShape !== "BLOCK" && (
               <FieldQty
                 value={mainQtyKey}

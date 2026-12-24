@@ -2478,7 +2478,8 @@ const InteractionLayer = forwardRef(({
         if (a.type === "POINT" && a.point) {
           return { ...a, _snapPoints: [{ x: a.point.x, y: a.point.y }] };
         }
-        if (a.type !== "FREE_TEXT" || !a.labelPoint) return a;
+        // A TABLE (same storage) offers its top-left corner.
+        if ((a.type !== "FREE_TEXT" && a.type !== "TABLE") || !a.labelPoint) return a;
         const snapPoints = [{ x: a.labelPoint.x, y: a.labelPoint.y }];
         if (a.hasConnector && a.targetPoint) {
           snapPoints.push({ x: a.targetPoint.x, y: a.targetPoint.y });
@@ -8183,7 +8184,7 @@ const InteractionLayer = forwardRef(({
       ) {
         const target = event?.target ?? event?.evt?.target;
         const bodyNode = target?.closest?.(
-          '[data-node-type="ANNOTATION"][data-annotation-type="FREE_TEXT"], [data-node-type="ANNOTATION"][data-annotation-type="OBJECT_3D"], [data-node-type="ANNOTATION"][data-annotation-type="BLOCK_INSTANCE"], [data-node-type="ANNOTATION"][data-annotation-type="RECTANGLE"], [data-node-type="ANNOTATION"][data-annotation-type="POINT"]'
+          '[data-node-type="ANNOTATION"][data-annotation-type="FREE_TEXT"], [data-node-type="ANNOTATION"][data-annotation-type="TABLE"], [data-node-type="ANNOTATION"][data-annotation-type="OBJECT_3D"], [data-node-type="ANNOTATION"][data-annotation-type="BLOCK_INSTANCE"], [data-node-type="ANNOTATION"][data-annotation-type="RECTANGLE"], [data-node-type="ANNOTATION"][data-annotation-type="POINT"]'
         );
         const bodyId = bodyNode?.dataset?.nodeId;
         // A POINT is always grabbed by its centre, wherever its dot is hit.

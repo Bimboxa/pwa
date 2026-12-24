@@ -119,6 +119,22 @@ const DRAWING_SHAPE_CONFIG = {
     },
     shapeCategory: "circle",
   },
+  // TABLE — a table (Features/tableAnnotations) placed with a single click.
+  // MAP-FIXED like FREE_TEXT (sizes in page points of the print zone).
+  // Everything that describes it lives in ONE object, `table` (columns,
+  // rows, header, style): the template's one is copied onto the annotation at
+  // placement, then each annotation owns its table. Geometry = the LABEL
+  // storage model, labelPoint being the TOP-LEFT corner of the table.
+  TABLE: {
+    label: "Tableau",
+    annotationType: "TABLE",
+    tools: ["ONE_CLICK"],
+    configurableProps: ["table", "pageFormat"],
+    defaults: {
+      pageFormat: "A4",
+    },
+    shapeCategory: "circle",
+  },
   // DETAIL — a "detail bubble": white circle with a thick ring containing a
   // short label, plus a filled triangular arrow whose TIP is the annotation's
   // stored point. arrowAngle (degrees, SVG screen convention: 0 = right,
@@ -808,6 +824,7 @@ const TYPE_TO_SHAPE = {
   TEXT: "TEXT",
   LABEL: "LABEL",
   FREE_TEXT: "FREE_TEXT",
+  TABLE: "TABLE",
   DETAIL: "DETAIL",
   IMAGE: "IMAGE",
   POLYLINE: "POLYLINE",
@@ -868,7 +885,8 @@ export function resolveDrawingShape(template) {
 // but no targetPoint / labelPoint and crashes the resolver on the next read.
 //   - "POINTS": `points` refs (POLYLINE, POLYGON, STRIP, RULER, COTE, ...)
 //   - "POINT":  a single `point` ref (MARKER, POINT, DETAIL, revolution axes)
-//   - "LABEL":  inline normalized targetPoint / labelPoint (LABEL, FREE_TEXT)
+//   - "LABEL":  inline normalized targetPoint / labelPoint (LABEL, FREE_TEXT,
+//               TABLE)
 //   - "BBOX":   inline normalized bbox (IMAGE, RECTANGLE, OBJECT_3D)
 //   - "BLOCK":  zero-size anchor bbox + the block it draws (BLOCK_INSTANCE)
 const GEOMETRY_KIND_BY_TYPE = {
@@ -880,6 +898,7 @@ const GEOMETRY_KIND_BY_TYPE = {
   REVOLUTION_AXIS_PLACEMENT: "POINT",
   LABEL: "LABEL",
   FREE_TEXT: "LABEL",
+  TABLE: "LABEL",
   IMAGE: "BBOX",
   RECTANGLE: "BBOX",
   OBJECT_3D: "BBOX",

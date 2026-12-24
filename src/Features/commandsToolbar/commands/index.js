@@ -12,6 +12,7 @@ import drawMarkerCommand from "./drawMarker/drawMarkerCommand";
 import drawPointCommand from "./drawPoint/drawPointCommand";
 import drawLabelCommand from "./drawLabel/drawLabelCommand";
 import drawFreeTextCommand from "./drawFreeText/drawFreeTextCommand";
+import drawTableCommand from "./drawTable/drawTableCommand";
 import drawDetailCommand from "./drawDetail/drawDetailCommand";
 import drawImageCommand from "./drawImage/drawImageCommand";
 import drawCoteCommand from "./drawCote/drawCoteCommand";
@@ -177,6 +178,7 @@ export const COMMANDS = [
   drawPointCommand,
   drawLabelCommand,
   drawFreeTextCommand,
+  drawTableCommand,
   drawDetailCommand,
   drawImageCommand,
   drawCoteCommand,

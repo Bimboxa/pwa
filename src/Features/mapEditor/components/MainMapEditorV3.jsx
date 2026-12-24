@@ -3170,7 +3170,8 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         }
       } else if (
         annotation.type === "LABEL" ||
-        annotation.type === "FREE_TEXT"
+        annotation.type === "FREE_TEXT" ||
+        annotation.type === "TABLE"
       ) {
         const { targetPoint, labelPoint } = annotation;
         // Pinned leader elbow (LABEL, VARIABLE stub mode), image px.
@@ -3186,8 +3187,10 @@ export default function MainMapEditorV3({ forViewerKey = "MAP" }) {
         // FREE_TEXT sans connecteur : la boîte emporte aussi le
         // targetPoint (coïncident, invisible) — même règle que la
         // preview dans applyDeltaPosToAnnotation.
+        // TABLE (no connector at all): both points always ride.
         const moveBothOnBox =
-          annotation.type === "FREE_TEXT" && !annotation.hasConnector;
+          annotation.type === "TABLE" ||
+          (annotation.type === "FREE_TEXT" && !annotation.hasConnector);
 
         // 1. Déplacement de la cible (Target) uniquement
         if (partType === "TARGET") {

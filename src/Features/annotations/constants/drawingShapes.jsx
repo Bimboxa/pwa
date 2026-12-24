@@ -70,6 +70,31 @@ const DRAWING_SHAPES = [
     ),
   },
   {
+    key: "TABLE",
+    label: "Tableau",
+    icon: (
+      <SvgIcon fontSize="small" viewBox="0 0 20 20">
+        {/* grid: frame, header line, one row line, two column lines */}
+        <rect
+          x="2"
+          y="4"
+          width="16"
+          height="12"
+          rx="1"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+        <path
+          d="M2 8 H18 M2 12 H18 M7.5 4 V16 M12.5 4 V16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+        />
+      </SvgIcon>
+    ),
+  },
+  {
     key: "DETAIL",
     label: "Détail",
     icon: (

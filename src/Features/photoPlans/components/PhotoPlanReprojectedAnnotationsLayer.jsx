@@ -47,7 +47,12 @@ function ReprojectedPlanAnnotations({ plan, photoSize, containerK }) {
 
     const result = [];
     for (const a of rawAnnotations ?? []) {
-      if (a.type === "TEXT" || a.type === "LABEL" || a.type === "FREE_TEXT")
+      if (
+        a.type === "TEXT" ||
+        a.type === "LABEL" ||
+        a.type === "FREE_TEXT" ||
+        a.type === "TABLE"
+      )
         continue;
       const isClosed = ["POLYGON", "RECTANGLE"].includes(a.type);
       const points = mapPoints(a.points, isClosed);

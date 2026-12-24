@@ -6,6 +6,7 @@ import NodeStripStatic from "./NodeStripStatic";
 import NodeTextStatic from "./NodeTextStatic";
 import NodeLabelStatic from "./NodeLabelStatic";
 import NodeFreeTextStatic from "./NodeFreeTextStatic";
+import NodeTableStatic from "./NodeTableStatic";
 import NodeDetailStatic from "./NodeDetailStatic";
 import NodeImageStatic from "./NodeImageStatic";
 import NodeObject3DStatic from "./NodeObject3DStatic";
@@ -247,6 +248,11 @@ function NodeAnnotationStatic({
     // in the hoisted labels pass.
     case "FREE_TEXT":
       return <NodeFreeTextStatic {...props} annotation={resolvedAnnotation} />;
+
+    // TABLE: table block (Features/tableAnnotations), map-fixed like a
+    // FREE_TEXT and rendered in the same main pass.
+    case "TABLE":
+      return <NodeTableStatic {...props} annotation={resolvedAnnotation} />;
 
     // PHOTO: read-only camera pose (dot + view cone) synthesized from
     // db.photos by useAnnotationsV2 (`withPhotos`, Photos module).
