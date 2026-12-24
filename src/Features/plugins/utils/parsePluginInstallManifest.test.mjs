@@ -9,8 +9,8 @@ import parsePluginInstallManifest, {
 import sanitizePluginManifest from "./sanitizePluginManifest.js";
 
 const FILE = {
-  id: "echafaudages",
-  name: "Échafaudages",
+  id: "mon-plugin",
+  name: "Mon plugin",
   version: "0.1.0",
   url: "https://example.org/plugin/index.html",
   permissions: ["scope:read", "storage", "admin:everything"],
@@ -18,11 +18,11 @@ const FILE = {
     panel: { url: "../index.html#surface=panel", width: 420 },
     main: { url: "https://evil.example.com/index.html" },
   },
-  contributes: { listing: { label: "Échafaudage" } },
+  contributes: { listing: { label: "Ma liste" } },
 };
 
 // keys
-assert.equal(getPluginKeyFromId("échafaudages v2"), "ECHAFAUDAGES_V2");
+assert.equal(getPluginKeyFromId("métré v2"), "METRE_V2");
 assert.equal(getPluginKeyFromId("a:b"), "A_B");
 assert.equal(getPluginKeyFromId("  "), null);
 assert.equal(getPluginKeyFromId(12), null);
@@ -46,8 +46,8 @@ assert.equal(
 
 // draft
 const { draft } = parsePluginInstallManifest(FILE);
-assert.equal(draft.key, "ECHAFAUDAGES");
-assert.equal(draft.label, "Échafaudages");
+assert.equal(draft.key, "MON-PLUGIN");
+assert.equal(draft.label, "Mon plugin");
 assert.equal(draft.url, "https://example.org/plugin/index.html");
 // unknown permissions are dropped
 assert.deepEqual(draft.grantedPermissions, ["scope:read", "storage"]);
@@ -96,6 +96,6 @@ assert.equal(
   "https://example.org/plugin/index.html#surface=panel"
 );
 assert.equal(manifest.main, null);
-assert.equal(manifest.listingLabel, "Échafaudage");
+assert.equal(manifest.listingLabel, "Ma liste");
 
 console.log("parsePluginInstallManifest: ok");
