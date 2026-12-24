@@ -3,6 +3,9 @@
 // FREE = the text is a field the user fills in for each document.
 export const TEXT_CONTENT_FREE = "FREE";
 export const TEXT_CONTENT_REFERENTIAL = "REFERENTIAL";
+// Annotation-level only (annotation.textContentType): the text is printed as
+// drawn, whatever the content of its template.
+export const TEXT_CONTENT_FIXED = "FIXED";
 
 export const TEXT_CONTENT_TYPES = [
   { key: TEXT_CONTENT_FREE, label: "Libre" },
