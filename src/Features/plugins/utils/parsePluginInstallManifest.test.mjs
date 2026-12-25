@@ -63,15 +63,15 @@ const item = sanitizeInstalledPluginItem(draft);
 assert.equal(item.isInstalled, true);
 assert.equal(
   item.manifestUrl,
-  "https://example.org/plugin/bimboxa/bimboxa-plugin.json"
+  "https://example.org/plugin/app/app-plugin.json"
 );
 // a manifest address on another origin is ignored
 assert.equal(
   sanitizeInstalledPluginItem({
     ...draft,
-    manifestUrl: "https://evil.example.com/bimboxa/bimboxa-plugin.json",
+    manifestUrl: "https://evil.example.com/app/app-plugin.json",
   }).manifestUrl,
-  "https://example.org/plugin/bimboxa/bimboxa-plugin.json"
+  "https://example.org/plugin/app/app-plugin.json"
 );
 // stored items survive a round trip, tampered ones do not
 assert.deepEqual(

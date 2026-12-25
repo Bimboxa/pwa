@@ -6,7 +6,7 @@ import { sanitizeInstalledPluginItem } from "../utils/parsePluginInstallManifest
 // with a scope. localStorage rather than IndexedDB: the list is read
 // synchronously when the store is created, so a plugin module restored at
 // boot is known from the first render.
-const STORAGE_KEY = "bimboxa.installedPlugins.v1";
+const STORAGE_KEY = "app.installedPlugins.v1";
 
 export function loadInstalledPluginItems() {
   try {

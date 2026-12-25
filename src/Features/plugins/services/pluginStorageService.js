@@ -8,7 +8,7 @@ import Dexie from "dexie";
 // other branches. Consequence: these documents are local to the browser,
 // neither synced nor shipped in the Krto zip. Moving them to a table of the
 // main database is the follow-up once the contract is validated.
-const pluginsDb = new Dexie("bimboxa-plugins");
+const pluginsDb = new Dexie("app-plugins");
 
 pluginsDb.version(1).stores({
   pluginData: "id,scopeId,pluginKey",

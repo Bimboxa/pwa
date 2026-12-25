@@ -1,5 +1,5 @@
 // A plugin installed from the app (Configuration > Plugins) comes from ONE
-// file: the plugin's own manifest (bimboxa/bimboxa-plugin.json, see
+// file: the plugin's own manifest (app/app-plugin.json, see
 // sanitizePluginManifest) completed with what the org appConfig otherwise
 // declares — where the plugin is served and what it asks for:
 //
@@ -9,7 +9,7 @@
 //     "shortName": "Plugin",                   // optional, left band
 //     "iconKey": "engineering",                // optional, moduleIconsMap.js
 //     "url": "https://.../index.html",         // the plugin's entry page
-//     "manifestUrl": "https://.../bimboxa/bimboxa-plugin.json",   // optional
+//     "manifestUrl": "https://.../app/app-plugin.json",   // optional
 //     "permissions": ["scope:read", "annotations:read", "storage"],
 //     "version": "1.0.0",
 //     "surfaces": { ... },                     // relative to manifestUrl
