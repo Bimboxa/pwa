@@ -40,18 +40,21 @@ export default function ToolbarNameAndCreate({
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        gap: 2,
-        px: 2,
-        py: 1,
+        gap: 1,
+        p: 1,
       }}
     >
+      {/* The field takes the room left by the button (never the reverse:
+          on a phone the button label must stay whole). */}
       <TextField
         size="small"
         placeholder={placeholder}
         value={name}
         onChange={handleNameChange}
+        sx={{ flex: "1 1 auto", minWidth: 0 }}
       />
       <ButtonGeneric
+        sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
         label={createS}
         variant="contained"
         color="secondary"

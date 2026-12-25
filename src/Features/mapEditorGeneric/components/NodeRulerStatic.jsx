@@ -14,6 +14,7 @@ import {
 } from "Features/annotations/constants/coteDisplayDefaults";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
+import usePendingCommitValue from "Features/mapEditorGeneric/hooks/usePendingCommitValue";
 import { getAnnotationOwnLabel } from "Features/annotations/utils/getAnnotationLabelDisplay";
 import getRulerLabelPlacement, {
   getRulerFieldPlacement,
@@ -134,6 +135,17 @@ export default function NodeRulerStatic({
   const rootGRef = useRef(null);
   const dragRef = useRef(null);
   const [dragOffsetPx, setDragOffsetPx] = useState(null);
+  // Offset committed by a drag, shown until the live query reads it back —
+  // otherwise the values flash back to their pre-drag place on release.
+  const [
+    pendingExtensionOffset,
+    setPendingExtensionOffset,
+    clearPendingExtensionOffset,
+  ] = usePendingCommitValue(
+    annotationId && `${annotationId}:extensionOffset`,
+    merged?.extensionOffset
+  );
+  const shownExtensionOffset = pendingExtensionOffset ?? extensionOffset;
 
   // Padlocks, keyed by segment index. UI-only: they say how the NEXT edit
   // should propagate, not a property of the annotation.
@@ -194,10 +206,10 @@ export default function NodeRulerStatic({
   // to the drawn polyline.
   const baseOffsetPx = useMemo(() => {
     if (extensionOffsetUnit === "CM" && hasScale) {
-      return (extensionOffset * 0.01) / baseMapMeterByPx;
+      return (shownExtensionOffset * 0.01) / baseMapMeterByPx;
     }
-    return extensionOffset;
-  }, [extensionOffset, extensionOffsetUnit, baseMapMeterByPx, hasScale]);
+    return shownExtensionOffset;
+  }, [shownExtensionOffset, extensionOffsetUnit, baseMapMeterByPx, hasScale]);
 
   const effectiveOffsetPx = dragOffsetPx !== null ? dragOffsetPx : baseOffsetPx;
 
@@ -345,27 +357,30 @@ export default function NodeRulerStatic({
       }
       // Pointer went down but never moved: a plain click, not a drag. Writing
       // the unchanged offset back would be a pointless DB round-trip.
-      if (dragOffsetPx === null) {
-        e.stopPropagation();
-        return;
-      }
+      e.stopPropagation();
+      if (dragOffsetPx === null) return;
       const nextOffset =
         extensionOffsetUnit === "CM" && hasScale
           ? dragOffsetPx * baseMapMeterByPx * 100
           : dragOffsetPx;
+      const rounded = Math.round(nextOffset * 100) / 100;
+      // Drag value → pending value in the same render (no flash back).
+      setDragOffsetPx(null);
+      if (rounded === shownExtensionOffset) return;
+      setPendingExtensionOffset(rounded);
       try {
-        await updateAnnotation({
-          id: annotationId,
-          extensionOffset: Math.round(nextOffset * 100) / 100,
-        });
-      } finally {
-        setDragOffsetPx(null);
+        await updateAnnotation({ id: annotationId, extensionOffset: rounded });
+      } catch (err) {
+        clearPendingExtensionOffset();
+        throw err;
       }
-      e.stopPropagation();
     },
     [
       annotationId,
       dragOffsetPx,
+      shownExtensionOffset,
+      setPendingExtensionOffset,
+      clearPendingExtensionOffset,
       extensionOffsetUnit,
       hasScale,
       baseMapMeterByPx,

@@ -57,6 +57,7 @@ import ButtonCopyAnnotationStyle from "./ButtonCopyAnnotationStyle";
 import AnnotationMeasurements from "./AnnotationMeasurements";
 import ToolbarEditRevolutionAxis from "./ToolbarEditRevolutionAxis";
 import ToolbarEditBaseMapLink from "./ToolbarEditBaseMapLink";
+import ToolbarEditCote from "./ToolbarEditCote";
 import ToolbarEditOffsetZone from "Features/offsetZones/components/ToolbarEditOffsetZone";
 import ToolbarEditLevelPlane from "Features/levelPlanes/components/ToolbarEditLevelPlane";
 import ToolbarEditRevolutionAxisPlacement from "./ToolbarEditRevolutionAxisPlacement";
@@ -389,6 +390,10 @@ export default function ToolbarEditAnnotation({ onDragStart }) {
   // + direction), on the plan as on the vertical base map it is located on.
   if (selectedAnnotation?.type === "BASE_MAP_LINK") {
     return <ToolbarEditBaseMapLink onDragStart={onDragStart} />;
+  }
+  // Cote: a measurement — compact toolbar (identity + delete).
+  if (selectedAnnotation?.type === "COTE") {
+    return <ToolbarEditCote onDragStart={onDragStart} />;
   }
   // Offset zone (Features/offsetZones): a template-less mask of the base
   // map — its own toolbar (name + shift).

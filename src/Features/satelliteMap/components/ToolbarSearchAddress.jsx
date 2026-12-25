@@ -5,7 +5,7 @@ import SectionSearchAddress from "Features/leafletEditor/components/SectionSearc
 export default function ToolbarSearchAddress({ onLatLongChange }) {
   return (
     <Paper>
-      <SectionSearchAddress onLatLongChange={onLatLongChange} />
+      <SectionSearchAddress onLatLongChange={onLatLongChange} fullWidth />
     </Paper>
   );
 }

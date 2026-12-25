@@ -293,28 +293,65 @@ export default function DialogCreateBaseMapFromSatellite({
           }}
         />
 
-        <Box sx={{ position: "absolute", top: 16, left: 16, zIndex: 1000 }}>
-          <ToolbarSearchAddress onLatLongChange={handleLatLongChange} />
-        </Box>
-
-        <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 1000 }}>
-          <ButtonCloseSatelliteDialog onClose={onClose} />
-        </Box>
-
+        {/* Top bar: address search (shrinks on a narrow screen) + close,
+            on ONE row so they never overlap. The bars let the pointer
+            through to the map; only their content takes it. */}
         <Box
           sx={{
             position: "absolute",
-            bottom: 24,
-            left: "50%",
-            transform: "translateX(-50%)",
+            top: "calc(16px + env(safe-area-inset-top, 0px))",
+            left: "calc(16px + env(safe-area-inset-left, 0px))",
+            right: "calc(16px + env(safe-area-inset-right, 0px))",
             zIndex: 1000,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 1,
+            pointerEvents: "none",
           }}
         >
-          <ToolbarNameAndCreate
-            listing={listing}
-            onCreate={handleCreate}
-            isCreating={isCreating}
-          />
+          <Box
+            sx={{
+              flex: "1 1 auto",
+              minWidth: 0,
+              maxWidth: 350,
+              pointerEvents: "auto",
+            }}
+          >
+            <ToolbarSearchAddress onLatLongChange={handleLatLongChange} />
+          </Box>
+          <Box sx={{ flexShrink: 0, pointerEvents: "auto" }}>
+            <ButtonCloseSatelliteDialog onClose={onClose} />
+          </Box>
+        </Box>
+
+        {/* Bottom bar: name + create, centred, full width on a phone. */}
+        <Box
+          sx={{
+            position: "absolute",
+            bottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
+            left: "calc(16px + env(safe-area-inset-left, 0px))",
+            right: "calc(16px + env(safe-area-inset-right, 0px))",
+            zIndex: 1000,
+            display: "flex",
+            justifyContent: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <Box
+            sx={{
+              width: 1,
+              maxWidth: 420,
+              minWidth: 0,
+              pointerEvents: "auto",
+            }}
+          >
+            <ToolbarNameAndCreate
+              listing={listing}
+              onCreate={handleCreate}
+              isCreating={isCreating}
+            />
+          </Box>
         </Box>
       </Box>
     </Dialog>
