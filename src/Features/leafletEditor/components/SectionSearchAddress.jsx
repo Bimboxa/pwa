@@ -26,7 +26,12 @@ const SEARCH_URL = "https://data.geopf.fr/geocodage/search/";
 const TYPE_MY_LOCATION = "MY_LOCATION";
 const TYPE_RECENT = "RECENT";
 
-export default function SectionSearchAddress({ onLatLongChange }) {
+// `fullWidth`: fill the parent (which then sets the width) instead of the
+// default fixed 350 px.
+export default function SectionSearchAddress({
+  onLatLongChange,
+  fullWidth = false,
+}) {
   // strings
 
   const placeholderS = "Rechercher une adresse";
@@ -182,7 +187,7 @@ export default function SectionSearchAddress({ onLatLongChange }) {
     <Autocomplete
       id="address-search-france"
       size="small"
-      sx={{ width: 350 }}
+      sx={{ width: fullWidth ? 1 : 350 }}
       getOptionLabel={(option) =>
         typeof option === "string" ? option : option.label
       }
