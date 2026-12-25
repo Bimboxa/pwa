@@ -37,7 +37,7 @@ function setup(grantedPermissions) {
   const call = (method, params, origin = ORIGIN) =>
     bridge.handleMessage({
       origin,
-      data: { krto: 1, kind: "request", id: method, method, params },
+      data: { bimboxa: 1, kind: "request", id: method, method, params },
     });
   return { bridge, sent, call };
 }
@@ -153,7 +153,7 @@ function setup(grantedPermissions) {
   assert.equal(bridge.emit("annotations.changed"), false);
   assert.equal(bridge.emit("anything.else"), false);
   assert.deepEqual(sent[1], {
-    krto: 1,
+    bimboxa: 1,
     kind: "event",
     event: "selection.changed",
     payload: { annotationIds: ["a"] },
@@ -182,7 +182,7 @@ function setup(grantedPermissions) {
         ],
       },
     },
-    { manifestUrl: `${ORIGIN}/app/krto/krto-plugin.json`, origin: ORIGIN }
+    { manifestUrl: `${ORIGIN}/app/bimboxa/bimboxa-plugin.json`, origin: ORIGIN }
   );
   assert.deepEqual(manifest.panel, {
     url: `${ORIGIN}/app/index.html#surface=panel`,
@@ -365,7 +365,7 @@ function setup(grantedPermissions) {
   await bridge.handleMessage({
     origin: "https://plugin.test",
     data: {
-      krto: 1,
+      bimboxa: 1,
       kind: "request",
       id: 1,
       method: "handshake",
@@ -500,7 +500,7 @@ function setup(grantedPermissions) {
   await bridge.handleMessage({
     origin: "https://plugin.example",
     data: {
-      krto: 1,
+      bimboxa: 1,
       kind: "request",
       id: 1,
       method: "handshake",
