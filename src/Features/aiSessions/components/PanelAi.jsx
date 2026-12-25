@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setSelectedAiSessionId } from "../aiSessionsSlice";
 
 import { Box, Chip, Divider, Typography } from "@mui/material";
@@ -23,9 +24,9 @@ import SectionAiSessionDetail from "./SectionAiSessionDetail";
 export default function PanelAi() {
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Sessions IA";
-  const emptyS =
-    "Aucune session IA dans ce Krto. Lancez une « Détection auto » depuis le menu ··· d'une liste d'annotations.";
+  const emptyS = `Aucune session IA dans ${scopeW.this}. Lancez une « Détection auto » depuis le menu ··· d'une liste d'annotations.`;
 
   // data
 

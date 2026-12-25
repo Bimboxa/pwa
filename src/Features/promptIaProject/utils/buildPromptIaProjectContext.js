@@ -1,3 +1,4 @@
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import {
   BASE_MAP_LISTING_KINDS,
   BUSINESS_OBJECT_LISTING_TYPES,
@@ -24,7 +25,7 @@ export default function buildPromptIaProjectContext({
   scope = null,
 }) {
   return {
-    app: "Krto",
+    app: getScopeWording().appName,
     kind: scope ? "SCOPE" : "PROJECT",
     generatedAt: new Date().toISOString(),
     project: {

@@ -1,5 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 
@@ -15,9 +16,10 @@ export default function useCommitBlockInstance() {
 
   // strings
 
+  const scopeW = useScopeWording();
   const nestedS =
     "Un bloc ne peut pas être inséré sur un fond de plan de blocs.";
-  const noScopeS = "Sélectionnez un Krto avant d'insérer un bloc.";
+  const noScopeS = `Sélectionnez ${scopeW.a} avant d'insérer un bloc.`;
   const emptyBlockS =
     "Ce bloc n'a pas encore d'annotation : dessinez-les sur son fond de plan de blocs (propriétés du gabarit).";
 

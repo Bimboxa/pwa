@@ -24,7 +24,7 @@ export default function PageDownloadKrtro() {
 
   // strings
 
-  const loadingS = "Chargement Krto";
+  const loadingS = "Chargement";
 
   // state
 

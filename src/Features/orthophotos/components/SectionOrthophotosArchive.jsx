@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { useDispatch } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setToaster } from "Features/layout/layoutSlice";
 
 import {
@@ -35,9 +36,9 @@ export default function SectionOrthophotosArchive({ baseMap, orthophotos }) {
 
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Sauvegarde des orthophotos";
-  const helpS =
-    "Le Krto n'enregistre que l'image du fond de plan. Les orthophotos unitaires, leur calage et les photos d'origine restent sur cet appareil : sauvegardez-les dans un zip à part, rechargeable ici.";
+  const helpS = `${scopeW.The} n'enregistre que l'image du fond de plan. Les orthophotos unitaires, leur calage et les photos d'origine restent sur cet appareil : sauvegardez-les dans un zip à part, rechargeable ici.`;
   const exportS = "Enregistrer le zip";
   const importS = "Charger un zip";
   const includeSourcesS = "Inclure les photos d'origine";

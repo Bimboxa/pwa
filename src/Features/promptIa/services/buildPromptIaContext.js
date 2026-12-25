@@ -1,3 +1,4 @@
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import resolveAnnotationTypeFromDrawingShape from "Features/annotations/utils/resolveAnnotationTypeFromDrawingShape";
 import getBaseMapTransform from "Features/baseMaps/js/getBaseMapTransform";
 import {
@@ -261,7 +262,7 @@ export default function buildPromptIaContext({
   }));
 
   return {
-    app: "Krto",
+    app: getScopeWording().appName,
     generatedAt: new Date().toISOString(),
     mode: {
       fromTemplates: Boolean(mode.fromTemplates),

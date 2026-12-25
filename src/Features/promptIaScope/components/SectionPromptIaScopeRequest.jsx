@@ -45,7 +45,7 @@ export default function SectionPromptIaScopeRequest({
     ? "Glissez-déposez les plans (PDF), la DPGF, le CCTP, des notes…"
     : "Glissez-déposez la DPGF, le CCTP, des notes…";
   const baseMapsS = empty
-    ? "Krto sans fond de plan : déposez vos plans ci-dessus, l'IA crée les fonds de plan."
+    ? "Aucun fond de plan : déposez vos plans ci-dessus, l'IA crée les fonds de plan."
     : `${baseMapsCount} fond${baseMapsCount > 1 ? "s" : ""} de plan joint${baseMapsCount > 1 ? "s" : ""} (dossiers actifs), en PNG et page PDF.`;
   const noFileS = "Déposez au moins un plan.";
   const zoomsS = "Zooms haute définition";

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useDispatch } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setSelectedProjectId } from "Features/projects/projectsSlice";
 import { setSelectedScopeId } from "Features/scopes/scopesSlice";
 import { setOnboardingIsActive } from "Features/onboarding/onboardingSlice";
@@ -56,11 +57,12 @@ export default function ButtonLoadKrtoFile({ variant, size, sx }) {
 
   // strings
 
+  const scopeW = useScopeWording();
   const extension = "zip";
   const krtoS = `.${extension}`;
   const loadS = `Charger un fichier ${krtoS}`;
   const duplicateS = "Dupliquer";
-  const hintS = "Krto (un plan de repérage) ou export complet d'un projet";
+  const hintS = `${scopeW.Noun} ou export complet d'un projet`;
   const wipeMessageS = pendingProjectImport
     ? `Le projet "${pendingProjectImport.manifest.projectName ?? pendingProjectImport.manifest.projectId}" existe déjà sur cet appareil. Ses données locales seront supprimées puis remplacées par le contenu du fichier (réplique exacte, y compris les modifications non synchronisées).`
     : "";

@@ -17,7 +17,7 @@ export default function ButtonDialogOnboardingSelectScope() {
   // helpers
 
   const selectProjectS =
-    appConfig?.strings?.project?.select ?? "Choisir un krto";
+    appConfig?.strings?.project?.select ?? "Choisir un projet";
 
   // handlers
 

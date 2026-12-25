@@ -7,6 +7,7 @@
 // Pure: the markdown bodies are passed in (the service imports them with
 // `?raw`), so it runs under `node --test`.
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import buildPromptIaZoomsSection from "../../promptIa/utils/buildPromptIaZoomsSection.js";
 import extractMarkdownSection from "./extractMarkdownSection.js";
 
@@ -113,7 +114,7 @@ export function buildTemplateLinksSection({ annotations, hasQuantity }) {
     ...(hasQuantity
       ? [
           "",
-          'Une liste `type: "QUANTITY"` est le tableau de quantités du Krto : elle',
+          `Une liste \`type: "QUANTITY"\` est le tableau de quantités ${getScopeWording().ofThe} : elle`,
           "reprend **tous** les articles de la DPGF, dans l'ordre du document, avec",
           "leurs chapitres (`isTitle`), `code`, `unit` et `refQty`. Mêmes clés",
           "que les ouvrages de la section précédente. C'est le lien par modèle qui",
@@ -362,7 +363,7 @@ export default function buildPromptIaScopeInstructions({
       "## Demande",
       "",
       ...(projectS ? [`**Projet** : ${projectS}`, ""] : []),
-      `**Krto** : ${context.scope.name}`,
+      `**${getScopeWording().Noun}** : ${context.scope.name}`,
       "",
       ...(context.description
         ? ["**Description**", "", context.description, ""]
@@ -375,11 +376,11 @@ export default function buildPromptIaScopeInstructions({
       "",
       ...(context.baseMaps.length
         ? context.baseMaps.map(describeBaseMap)
-        : ["- (aucun fond de plan dans ce Krto)"]),
+        : [`- (aucun fond de plan dans ${getScopeWording().this})`]),
       ...(requested.annotations && context.existingListings?.length
         ? [
             "",
-            "**Listes déjà dans le Krto** (à poursuivre plutôt qu'à refaire)",
+            `**Listes déjà dans ${getScopeWording().the}** (à poursuivre plutôt qu'à refaire)`,
             "",
             ...context.existingListings.map(describeExistingListing),
           ]

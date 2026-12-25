@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import { setNewAnnotation } from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import {
@@ -45,7 +46,10 @@ const REFUSAL_LABELS = {
   [SURFACE_LAYOUT_REFUSAL.NO_SCALE]: "Fond de plan sans échelle",
   NO_TARGET: "Fond de plan sélectionné non affiché en 3D",
   NO_SIZE: "Dimensions du rectangle manquantes dans le modèle",
-  READ_ONLY: "Krto en lecture seule",
+  // getter: the scope wording comes from the app config, read at display time
+  get READ_ONLY() {
+    return `${getScopeWording().Noun} en lecture seule`;
+  },
   LINKED_LISTING: "Liste liée : non modifiable",
   TOO_MANY: `Trop de plaques (plus de ${SURFACE_LAYOUT_MAX_PLATES})`,
 };

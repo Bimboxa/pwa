@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { triggerEntitiesTableUpdate } from "Features/entities/entitiesSlice";
 import { triggerBaseMapsUpdate } from "Features/baseMaps/baseMapsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
@@ -59,6 +60,7 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
 
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Plan de coupe";
   const showBoxS = "Afficher la boîte de coupe";
   const captionS =
@@ -69,7 +71,7 @@ export default function SectionBaseMapClipping3d({ baseMap }) {
   const rasterizeS = "Rasteriser";
   const actionsCaptionS =
     "« Vectoriser » affiche les lignes au niveau du plan de coupe (section des objets 3D, lignes du nuage de points) avant de les tracer en annotations sans gabarit. « Rasteriser » imprime le nuage de points de la couche visible à l'écran (devant ou derrière le fond de plan, selon le côté regardé) dans une nouvelle version de l'image.";
-  const noScopeS = "Sélectionnez un Krto pour vectoriser la coupe.";
+  const noScopeS = `Sélectionnez ${scopeW.a} pour vectoriser la coupe.`;
   const versionLabelS = "Coupe rasterisée";
   const rasterizedS = "Nuage de points imprimé dans une nouvelle version.";
   const resultMessages = {

@@ -3,6 +3,7 @@ import { nanoid } from "@reduxjs/toolkit";
 import db from "App/db/db";
 import { withUndoGroup } from "App/db/undoManager";
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import collectReferencedPointIds from "Features/annotations/utils/collectReferencedPointIds";
 import getAnnotationBBox from "Features/annotations/utils/getAnnotationBbox";
 import getBaseMapImageSizeFromRecord from "Features/baseMaps/utils/getBaseMapImageSizeFromRecord";
@@ -120,7 +121,8 @@ export default async function linkAnnotationsToBlockService({
 
   const refusal = getBlockLinkRefusal(annotations);
   if (refusal) return fail(getBlockLinkRefusalMessage(refusal));
-  if (!projectId || !scopeId) return fail("Sélectionnez un Krto.");
+  if (!projectId || !scopeId)
+    return fail(`Sélectionnez ${getScopeWording().a}.`);
 
   const ids = annotations.map((a) => a.id);
 
@@ -142,7 +144,10 @@ export default async function linkAnnotationsToBlockService({
         .where("targetAnnotationId")
         .anyOf(ids)
         .toArray(),
-      db.relAnnotationMeshCells.where("parentAnnotationId").anyOf(ids).toArray(),
+      db.relAnnotationMeshCells
+        .where("parentAnnotationId")
+        .anyOf(ids)
+        .toArray(),
       db.meshPaints.where("hostAnnotationId").anyOf(ids).toArray(),
     ]);
   const hasLiveRelation = [
@@ -329,8 +334,7 @@ export default async function linkAnnotationsToBlockService({
               blockId: targetBlockId,
               ...(placement.offsetZDelta
                 ? {
-                    offsetZ:
-                      (Number(a.offsetZ) || 0) + placement.offsetZDelta,
+                    offsetZ: (Number(a.offsetZ) || 0) + placement.offsetZDelta,
                   }
                 : {}),
             })

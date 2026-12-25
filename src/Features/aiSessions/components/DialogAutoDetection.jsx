@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setToaster } from "Features/layout/layoutSlice";
 
 import {
@@ -70,6 +71,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
 
   // strings
 
+  const scopeW = useScopeWording();
   const modeAutoS = "Mode auto";
   const modePromptIaS = "Prompt IA";
 
@@ -92,7 +94,7 @@ export default function DialogAutoDetection({ open, onClose, listing }) {
   const noBaseMapS = "Ouvrez un fond de plan avant de lancer la détection.";
   const notCalibratedS =
     "Calibrez le fond de plan (échelle) avant de lancer le repérage automatique.";
-  const relayOffS = "Le serveur IA n'est pas configuré pour ce Krto.";
+  const relayOffS = `Le serveur IA n'est pas configuré pour ${scopeW.this}.`;
   const nothingS =
     "Cochez au moins un gabarit, ou activez la détection d'autres types d'objets.";
   const descriptionRequiredS =

@@ -51,7 +51,7 @@ export default function SectionKrtoPreview({
   const titleS = "Gabarits";
   const helperS =
     helper ??
-    "Ces listes seront ajoutées au Krto, prêtes à annoter. Vous pourrez en retirer ensuite.";
+    "Ces listes seront ajoutées, prêtes à annoter. Vous pourrez en retirer ensuite.";
   const noLibrariesS = emptyLabel ?? "Aucun gabarit";
   const addListingS = "+ Ajouter";
   const newListingPlaceholderS = "Nom de la liste";

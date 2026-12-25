@@ -1,5 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setModuleEditorKey } from "Features/viewers/viewersSlice";
 
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
@@ -25,7 +26,8 @@ export default function MainPluginViewer() {
 
   // strings
 
-  const noScopeS = "Ouvrez un Krto pour utiliser ce module.";
+  const scopeW = useScopeWording();
+  const noScopeS = `Ouvrez ${scopeW.a} pour utiliser ce module.`;
   const invalidUrlS =
     "L'adresse de ce plugin est invalide dans la configuration de l'organisation.";
   const collapseS = "Revenir au plan";

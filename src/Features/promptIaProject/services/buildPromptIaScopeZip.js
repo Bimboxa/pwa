@@ -1,3 +1,4 @@
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import downloadBlob from "Features/files/utils/downloadBlob";
 import { slugify } from "Features/promptIa/services/buildPromptIaZip";
 
@@ -13,13 +14,13 @@ import {
 // specific to a scope inside an existing project, then the shared body of
 // the project instructions (same output format: projet.json + pdfs/).
 export function buildScopeInstructionsMarkdown(context) {
-  const scopeName = context.scope?.name ?? "nouveau Krto";
+  const scopeName = context.scope?.name ?? getScopeWording().Noun;
   const projectName = context.project.name ?? "projet existant";
   const files = context.files.map(
     (f) => `- \`${f.path}\`${f.pageCount ? ` — ${f.pageCount} page(s)` : ""}`
   );
   const lines = [
-    `# Création d'un Krto — ${scopeName}`,
+    `# Création : ${getScopeWording().noun} — ${scopeName}`,
     "",
     "> Suis ces instructions jusqu'au bout, puis renvoie le zip demandé dans",
     "> la section « Forme de la réponse ».",
@@ -30,7 +31,7 @@ export function buildScopeInstructionsMarkdown(context) {
       context.project.clientRef ? ` (n° ${context.project.clientRef})` : ""
     }`,
     "",
-    `**Krto à créer** : ${scopeName}`,
+    `**${getScopeWording().Noun} à créer** : ${scopeName}`,
     "",
     "**Description**",
     "",
@@ -41,7 +42,7 @@ export function buildScopeInstructionsMarkdown(context) {
     "- `contexte.json` — données de la demande (à lire en premier)",
     ...(files.length ? files : ["- (aucune donnée d'entrée)"]),
     "",
-    "## Consignes propres à ce Krto",
+    `## Consignes propres à ${getScopeWording().this}`,
     "",
     scopeDeltas.trim(),
     "",

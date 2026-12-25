@@ -90,6 +90,17 @@ strings:
     # unless a scope overrides it (scopeConfig.moduleLabelsByKey.SCOPE).
     nameSingular: "Dossier"
     newEmpty: "Dossier vide"
+    # Forms of the scope noun used inside hardcoded sentences, each one with
+    # its article (see Features/scopes/utils/getScopeWording.js). Missing
+    # forms are derived from nameSingular with masculine articles.
+    forms:
+      the: "le dossier"
+      ofThe: "du dossier"
+      this: "ce dossier"
+      a: "un dossier"
+      another: "un autre dossier"
+    # Create button of the scope creation recap.
+    createAction: "Créer le dossier"
     # Title of the SCOPE module left panel (the scope content selector).
     contentTitle: "Contenu du dossier"
     # Resource scope ("périmètre") option: files visible in this scope only.

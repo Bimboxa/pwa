@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { selectPluginUrlsByKey } from "Features/scopeConfig/utils/scopeConfigSelectors";
 
 import useScopeConfigActions from "Features/scopeConfig/hooks/useScopeConfigActions";
@@ -24,11 +25,13 @@ import {
 export default function SectionPluginUrlConfig({ moduleKey }) {
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Application intégrée";
   const labelS = "Adresse de l'application";
-  const helperS = `Page affichée dans le module pour ce Krto. Son manifeste est lu à côté (${PLUGIN_MANIFEST_PATH}). Vide : adresse de l'organisation.`;
+  const helperS = `Page affichée dans le module pour ${scopeW.this}. Son manifeste est lu à côté (${PLUGIN_MANIFEST_PATH}). Vide : adresse de l'organisation.`;
   const lockedS = "Adresse fixée par la configuration de l'organisation.";
-  const invalidS = "Adresse invalide : elle doit commencer par http:// ou https://.";
+  const invalidS =
+    "Adresse invalide : elle doit commencer par http:// ou https://.";
 
   // data
 

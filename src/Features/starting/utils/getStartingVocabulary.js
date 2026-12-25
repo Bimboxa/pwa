@@ -17,7 +17,7 @@ export default function getStartingVocabulary(appConfig) {
 
   const listingsS = strings.listing?.namePlural ?? "Listes";
   const scopeDescriptionS = strings.scope?.description ?? null;
-  const appName = appConfig?.appName ?? "Krto";
+  const appName = appConfig?.appName ?? "Bimboxa";
   const startLabelS = strings.starting?.start ?? `Démarrer avec ${appName}`;
 
   return {

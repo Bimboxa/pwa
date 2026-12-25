@@ -6,6 +6,7 @@
 // Pure: the markdown bodies are passed in (the service imports them with
 // `?raw`), so it runs under `node --test`.
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import buildPromptIaProjectContext from "../../promptIaProject/utils/buildPromptIaProjectContext.js";
 import {
   BUSINESS_OBJECTS_SECTION,
@@ -103,7 +104,7 @@ function buildRestrictions({
       : "- **Aucun point d'attention** : omets `issues` ; signale tes doutes dans `note`.",
     "",
     "Une clé non demandée serait ignorée par l'application : le module",
-    "correspondant n'est pas utilisé dans ce Krto.",
+    `correspondant n'est pas utilisé dans ${getScopeWording().this}.`,
   ];
 }
 
@@ -153,7 +154,7 @@ export default function buildPromptIaEmptyScopeInstructions({
       "## Demande",
       "",
       ...(projectS ? [`**Projet existant** : ${projectS}`, ""] : []),
-      `**Krto à compléter** (il existe déjà, vide) : ${context.scope.name}`,
+      `**${getScopeWording().Noun} à compléter** (déjà en place, sans contenu) : ${context.scope.name}`,
       "",
       ...(context.scopesDescription
         ? ["**Description**", "", context.scopesDescription, ""]
@@ -171,7 +172,7 @@ export default function buildPromptIaEmptyScopeInstructions({
         : ["- (aucune donnée d'entrée)"]),
     ],
     [
-      "## Consignes propres à ce Krto",
+      `## Consignes propres à ${getScopeWording().this}`,
       "",
       "- Tous les fichiers du zip reçu sont **à la racine**, sans dossier : là où",
       "  les instructions parlent de `donnees/…`, lis « les fichiers listés dans",
