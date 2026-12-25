@@ -22,7 +22,10 @@ import db from "App/db/db";
 // computeVerticalBaseMapPlacementFromLink). Everything but the line itself is
 // drawn in screen px inside counter-scaled groups. The line selects the mark;
 // its labels and arrows open the base map the mark leads to when there is
-// one (they select the mark otherwise).
+// one (they select the mark otherwise). On a phone the whole mark opens that
+// base map — line included, with finger-sized targets — as long as it is not
+// selected: a tap on a section mark is the way to go from a plan to its
+// section and back.
 //
 // Two flavours share this node:
 //   - the SOURCE mark on a plan (`linkedBaseMapId` → the vertical base map it
@@ -44,6 +47,12 @@ const ARROW_GAP_PX = 4;
 const LABEL_OFFSET_PX = 13;
 const LABEL_FONT_PX = 11;
 const ACCENT_COLOR = "#2196f3";
+// Phone layout: finger-sized hit targets (screen px)
+const LINE_HIT_WIDTH_PX = 22;
+const LINE_HIT_WIDTH_PHONE_PX = 36;
+const ARROW_HIT_WIDTH_PX = 8;
+const ARROW_HIT_WIDTH_PHONE_PX = 28;
+const LABEL_HIT_RADIUS_PHONE_PX = 22;
 
 const fontStyles = {
   fontFamily: theme.typography?.fontFamily ?? "Roboto, sans-serif",
@@ -88,6 +97,7 @@ function NodeBaseMapLinkStatic({
   const segmentDragEnabled = useSelector((s) => s.mapEditor.segmentDragEnabled);
   const vertexSizeMultiplier =
     useSelector((s) => s.mapEditor.vertexSizeMultiplier) || 1;
+  const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
 
   let {
     id: annotationId,
@@ -280,6 +290,10 @@ function NodeBaseMapLinkStatic({
         },
       }
     : {};
+  // Phone: the line navigates too, until the mark is selected (its line is
+  // then a part to grab again).
+  const lineNavigates = isPhoneLayout && canNavigate && !selected;
+  const lineNavProps = lineNavigates ? decorationNavProps : {};
 
   // Screen-px decoration at an end point: perpendicular tick + label beyond
   // the end (dir = +1 past p2, -1 past p1).
@@ -301,6 +315,14 @@ function NodeBaseMapLinkStatic({
               uy * dir * labelOffsetPx
             }) rotate(${labelAngleDeg})`}
           >
+            {isPhoneLayout && canNavigate && (
+              <circle
+                r={LABEL_HIT_RADIUS_PHONE_PX}
+                fill="rgba(0,0,0,0)"
+                style={decorationHitStyle}
+                {...decorationNavProps}
+              />
+            )}
             <text
               textAnchor="middle"
               dominantBaseline="central"
@@ -400,9 +422,12 @@ function NodeBaseMapLinkStatic({
           x2={p2.x}
           y2={p2.y}
           stroke="rgba(0,0,0,0)"
-          strokeWidth={22}
+          strokeWidth={
+            isPhoneLayout ? LINE_HIT_WIDTH_PHONE_PX : LINE_HIT_WIDTH_PX
+          }
           vectorEffect="non-scaling-stroke"
           style={{ pointerEvents: "stroke" }}
+          {...lineNavProps}
         />
         <line
           x1={p1.x}
@@ -437,7 +462,9 @@ function NodeBaseMapLinkStatic({
                 fill={strokeColor}
                 fillOpacity={strokeOpacity}
                 stroke="rgba(0,0,0,0)"
-                strokeWidth={8}
+                strokeWidth={
+                  isPhoneLayout ? ARROW_HIT_WIDTH_PHONE_PX : ARROW_HIT_WIDTH_PX
+                }
                 style={decorationHitStyle}
                 {...decorationNavProps}
               />
