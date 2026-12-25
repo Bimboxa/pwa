@@ -16,3 +16,8 @@
 export const EDITOR_FLOATING_PANELS_HOST_ID = "editor-floating-panels-host";
 export const EDITOR_FLOATING_PANELS_Z_INDEX = 350;
 export const TOP_BAR_Z_INDEX = 10;
+
+// Phone layout, Capture tool: DOM host taking the place of the top bar
+// (LayoutMobile), filled by the capture save bar (ButtonSaveCapture) through
+// a portal — title, export, quit.
+export const CAPTURE_TOP_BAR_HOST_ID = "capture-top-bar-host";

@@ -25,9 +25,13 @@ import PanelSelectionProperties from "Features/selection/components/PanelSelecti
 import RightPanelContent from "Features/rightPanel/components/RightPanelContent";
 import PanelCaptureTool from "Features/mapEditor/components/PanelCaptureTool";
 
+import useIsLandscape from "../hooks/useIsLandscape";
+
 import {
+  CAPTURE_TOP_BAR_HOST_ID,
   EDITOR_FLOATING_PANELS_HOST_ID,
   EDITOR_FLOATING_PANELS_Z_INDEX,
+  TOP_BAR_Z_INDEX,
 } from "../constants/editorFloatingPanelsHost";
 
 // Phone layout (portrait and landscape): the editor takes the whole screen
@@ -35,8 +39,11 @@ import {
 // the tools (the right band of the desktop layout, listed in the menu) and
 // the selection properties open as drawers, the commands float over the
 // editor (CommandsToolbarPhone, rendered by SectionViewer). The Capture tool
-// is the exception: its frame must stay visible, so it floats over the editor
-// too (PanelCaptureTool, phone format). The safe-area
+// is the exception: its frame must stay whole, so nothing floats over the
+// editor then — the top bar gives way to the capture bar (title, export,
+// quit: ButtonSaveCapture, through CAPTURE_TOP_BAR_HOST_ID) and the options
+// band docks beside the editor (PanelCaptureTool, phone format: under it in
+// portrait, on its left in landscape). The safe-area
 // paddings keep the chrome off the notch / home indicator in both
 // orientations.
 export default function LayoutMobile() {
@@ -57,6 +64,8 @@ export default function LayoutMobile() {
   // "Propriétés" on a selection) open nothing on a phone.
   const selectedToolKey = useSelector((s) => s.rightPanel.selectedMenuItemKey);
   const { toolsByKey } = useRightPanelTools();
+  const topBarHeight = useSelector((s) => s.layout.topBarHeight);
+  const isLandscape = useIsLandscape();
 
   // Same module lifecycle as the desktop layout (see LayoutDesktop).
   useSyncLegendWithModule();
@@ -109,20 +118,47 @@ export default function LayoutMobile() {
         boxSizing: "border-box",
       }}
     >
-      <TopBarMobile />
+      {captureToolOpen ? (
+        <Box
+          id={CAPTURE_TOP_BAR_HOST_ID}
+          sx={{
+            width: 1,
+            minHeight: topBarHeight,
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            bgcolor: "white",
+            zIndex: TOP_BAR_Z_INDEX,
+            borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
+          }}
+        />
+      ) : (
+        <TopBarMobile />
+      )}
+      {/* Capture tool: the options band docks beside the editor (placed
+          with `order`, so that a rotation does not remount it). */}
       <Box
         sx={{
           display: "flex",
+          flexDirection: captureToolOpen && !isLandscape ? "column" : "row",
           width: 1,
           flexGrow: 1,
           minHeight: 0,
           position: "relative",
         }}
       >
-        <Box sx={{ flex: 1, minWidth: 0, position: "relative" }}>
+        <Box
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            position: "relative",
+            order: 1,
+          }}
+        >
           <SectionViewer />
-          {captureToolOpen && <PanelCaptureTool phone />}
         </Box>
+        {captureToolOpen && <PanelCaptureTool phone />}
       </Box>
       <SectionReadOnlyScopeInBottomBar />
       {/* Host of the editors' floating panels (PortalEditorFloatingPanels). */}
