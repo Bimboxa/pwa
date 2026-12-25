@@ -10,6 +10,8 @@ import {
 } from "Features/annotations/constants/coteDisplayDefaults";
 import getCotePageScale from "Features/annotations/utils/getCotePageScale";
 import usePxSizing from "Features/mapEditorGeneric/hooks/usePxSizing";
+import usePendingCommitValue from "Features/mapEditorGeneric/hooks/usePendingCommitValue";
+import SelectedTextFrame from "Features/mapEditorGeneric/components/SelectedTextFrame";
 import getCoteLabelText from "Features/annotations/utils/getCoteLabelText";
 import getCoteLabelStyleGeometry, {
   getCoteLabelOffsetFromAnchor,
@@ -76,6 +78,35 @@ export default function NodeCoteStatic({
   const rootGRef = useRef(null);
   const dragRef = useRef(null);
   const [dragOffsetPx, setDragOffsetPx] = useState(null);
+  // The value <text> (one per render branch) — framed while selected.
+  const labelTextRef = useRef(null);
+
+  // Values committed by a drag, shown until the live query reads them back —
+  // without them the label flashes back to its pre-drag place on release
+  // (see usePendingCommitValue).
+  const [
+    pendingExtensionOffset,
+    setPendingExtensionOffset,
+    clearPendingExtensionOffset,
+  ] = usePendingCommitValue(
+    annotationId && `${annotationId}:extensionOffset`,
+    merged?.extensionOffset
+  );
+  const [pendingLabelOffset, setPendingLabelOffset, clearPendingLabelOffset] =
+    usePendingCommitValue(
+    annotationId && `${annotationId}:labelOffset`,
+    merged?.labelOffset
+  );
+  const [
+    pendingLabelOffset2d,
+    setPendingLabelOffset2d,
+    clearPendingLabelOffset2d,
+  ] = usePendingCommitValue(
+    annotationId && `${annotationId}:coteLabelOffset2d`,
+    merged?.coteLabelOffset2d
+  );
+
+  const shownExtensionOffset = pendingExtensionOffset ?? extensionOffset;
 
   // helpers
 
@@ -137,10 +168,10 @@ export default function NodeCoteStatic({
   // sits relative to the click points (perpendicular distance).
   const baseExtensionOffsetPx = useMemo(() => {
     if (extensionOffsetUnit === "CM" && hasScale) {
-      return (extensionOffset * 0.01) / baseMapMeterByPx;
+      return (shownExtensionOffset * 0.01) / baseMapMeterByPx;
     }
-    return extensionOffset;
-  }, [extensionOffset, extensionOffsetUnit, baseMapMeterByPx, hasScale]);
+    return shownExtensionOffset;
+  }, [shownExtensionOffset, extensionOffsetUnit, baseMapMeterByPx, hasScale]);
 
   const effectiveOffsetPx =
     dragOffsetPx !== null ? dragOffsetPx : baseExtensionOffsetPx;
@@ -245,10 +276,8 @@ export default function NodeCoteStatic({
       }
       // Plain click (no move past the threshold): nothing to persist — the
       // selection is handled by InteractionLayer on the mouseup.
-      if (dragOffsetPx === null) {
-        e.stopPropagation();
-        return;
-      }
+      e.stopPropagation();
+      if (dragOffsetPx === null) return;
       const newOffsetPx = dragOffsetPx;
       // persist
       let nextOffset;
@@ -259,20 +288,28 @@ export default function NodeCoteStatic({
       }
       // round to 2 decimals to keep storage clean
       const rounded = Math.round(nextOffset * 100) / 100;
+      // The drag value hands over to the pending one in the same render: the
+      // label stays put until the live query delivers the written row.
+      setDragOffsetPx(null);
+      if (rounded === shownExtensionOffset) return;
+      setPendingExtensionOffset(rounded);
       try {
         await updateAnnotation({ id: annotationId, extensionOffset: rounded });
-      } finally {
-        setDragOffsetPx(null);
+      } catch (err) {
+        clearPendingExtensionOffset();
+        throw err;
       }
-      e.stopPropagation();
     },
     [
       annotationId,
       dragOffsetPx,
+      shownExtensionOffset,
       extensionOffsetUnit,
       hasScale,
       baseMapMeterByPx,
       updateAnnotation,
+      setPendingExtensionOffset,
+      clearPendingExtensionOffset,
     ]
   );
 
@@ -283,7 +320,7 @@ export default function NodeCoteStatic({
   // The client-px drag delta is converted with the screen scale of the
   // page-scaled group (its CTM), captured at pointer down.
 
-  const storedLabelOffset = merged?.labelOffset;
+  const storedLabelOffset = pendingLabelOffset ?? merged?.labelOffset;
   const degenerateGRef = useRef(null);
   const degenerateDragRef = useRef(null);
   const [dragLabelOffset, setDragLabelOffset] = useState(null);
@@ -345,23 +382,34 @@ export default function NodeCoteStatic({
       } catch {
         /* noop */
       }
-      if (dragLabelOffset === null) {
-        // Plain click: InteractionLayer selects the cote on the mouseup.
-        e.stopPropagation();
+      e.stopPropagation();
+      // Plain click: InteractionLayer selects the cote on the mouseup.
+      if (dragLabelOffset === null) return;
+      const next = {
+        x: Math.round(dragLabelOffset.x),
+        y: Math.round(dragLabelOffset.y),
+      };
+      // Drag value → pending value in the same render (no flash back).
+      setDragLabelOffset(null);
+      if (next.x === storedLabelOffset?.x && next.y === storedLabelOffset?.y) {
         return;
       }
-      const next = dragLabelOffset;
+      setPendingLabelOffset(next);
       try {
-        await updateAnnotation({
-          id: annotationId,
-          labelOffset: { x: Math.round(next.x), y: Math.round(next.y) },
-        });
-      } finally {
-        setDragLabelOffset(null);
+        await updateAnnotation({ id: annotationId, labelOffset: next });
+      } catch (err) {
+        clearPendingLabelOffset();
+        throw err;
       }
-      e.stopPropagation();
     },
-    [annotationId, dragLabelOffset, updateAnnotation]
+    [
+      annotationId,
+      dragLabelOffset,
+      storedLabelOffset,
+      updateAnnotation,
+      setPendingLabelOffset,
+      clearPendingLabelOffset,
+    ]
   );
 
   // ---- "Étiquette" style label drag ----
@@ -370,7 +418,7 @@ export default function NodeCoteStatic({
   // drag moves its screen-oriented anchor: along the horizontal only for a
   // vertical-like cote, freely otherwise.
 
-  const storedLabelOffset2d = merged?.coteLabelOffset2d;
+  const storedLabelOffset2d = pendingLabelOffset2d ?? merged?.coteLabelOffset2d;
   const labelStyleGRef = useRef(null);
   const labelStyleDragRef = useRef(null);
   const [dragLabelOffset2d, setDragLabelOffset2d] = useState(null);
@@ -444,26 +492,37 @@ export default function NodeCoteStatic({
       } catch {
         /* noop */
       }
-      if (dragLabelOffset2d === null) {
-        // Plain click: InteractionLayer selects the cote on the mouseup.
-        e.stopPropagation();
+      e.stopPropagation();
+      // Plain click: InteractionLayer selects the cote on the mouseup.
+      if (dragLabelOffset2d === null) return;
+      const next = {
+        x: Math.round(dragLabelOffset2d.x * 10) / 10,
+        y: Math.round(dragLabelOffset2d.y * 10) / 10,
+      };
+      // Drag value → pending value in the same render (no flash back).
+      setDragLabelOffset2d(null);
+      if (
+        next.x === storedLabelOffset2d?.x &&
+        next.y === storedLabelOffset2d?.y
+      ) {
         return;
       }
-      const next = dragLabelOffset2d;
+      setPendingLabelOffset2d(next);
       try {
-        await updateAnnotation({
-          id: annotationId,
-          coteLabelOffset2d: {
-            x: Math.round(next.x * 10) / 10,
-            y: Math.round(next.y * 10) / 10,
-          },
-        });
-      } finally {
-        setDragLabelOffset2d(null);
+        await updateAnnotation({ id: annotationId, coteLabelOffset2d: next });
+      } catch (err) {
+        clearPendingLabelOffset2d();
+        throw err;
       }
-      e.stopPropagation();
     },
-    [annotationId, dragLabelOffset2d, updateAnnotation]
+    [
+      annotationId,
+      dragLabelOffset2d,
+      storedLabelOffset2d,
+      updateAnnotation,
+      setPendingLabelOffset2d,
+      clearPendingLabelOffset2d,
+    ]
   );
 
   // ---- geometry — points are already resolved to pixel coordinates ----
@@ -484,6 +543,11 @@ export default function NodeCoteStatic({
   const strokeOpacity = selected ? 1 : (merged.strokeOpacity ?? 1);
 
   const labelCursor = printMode || isTransient ? "default" : "grab";
+
+  // Selected cote: its value is framed, so the selection reads at a glance
+  // (on a phone above all, where nothing hovers) and the frame shows what to
+  // drag.
+  const showLabelFrame = Boolean(selected) && !printMode && !isTransient;
 
   // value text — measured between the click points (not the offset line)
 
@@ -548,7 +612,14 @@ export default function NodeCoteStatic({
               strokeDasharray={`${DASH_PT} ${DASH_PT}`}
               pointerEvents="none"
             />
+            {showLabelFrame && (
+              <SelectedTextFrame
+                textRef={labelTextRef}
+                watch={`${isLabelStyle}|${labelText}|${fontSize}|${lx}|${ly}`}
+              />
+            )}
             <text
+              ref={labelTextRef}
               x={lx}
               y={ly}
               textAnchor={lx >= 0 ? "start" : "end"}
@@ -732,7 +803,14 @@ export default function NodeCoteStatic({
               strokeOpacity={secondaryOpacity}
               pointerEvents="none"
             />
+            {showLabelFrame && (
+              <SelectedTextFrame
+                textRef={labelTextRef}
+                watch={`${labelText}|${fontSize}|${textX}|${anchorPt.y}|${textAnchor}`}
+              />
+            )}
             <text
+              ref={labelTextRef}
               x={textX}
               y={anchorPt.y}
               textAnchor={textAnchor}
@@ -839,7 +917,14 @@ export default function NodeCoteStatic({
           3D-only (user decision): the 2D value keeps its default placement. */}
       <g transform={`translate(${mid.x}, ${mid.y}) rotate(${angleDeg})`}>
         <g transform={pageScaleTransform}>
+          {showLabelFrame && (
+            <SelectedTextFrame
+              textRef={labelTextRef}
+              watch={`${valueText}|${fontSize}|${textNormalSign}`}
+            />
+          )}
           <text
+            ref={labelTextRef}
             x={0}
             y={textNormalSign * TEXT_OFFSET_PT}
             textAnchor="middle"
