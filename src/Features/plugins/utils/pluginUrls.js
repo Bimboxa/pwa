@@ -1,6 +1,6 @@
 // Where a plugin's manifest sits when only the address of its page is known:
-// next to the page, in its bimboxa/ folder.
-export const PLUGIN_MANIFEST_PATH = "bimboxa/bimboxa-plugin.json";
+// next to the page, in its app/ folder.
+export const PLUGIN_MANIFEST_PATH = "app/app-plugin.json";
 
 // A usable http(s) address, normalized — or null.
 export function normalizePluginUrl(raw) {

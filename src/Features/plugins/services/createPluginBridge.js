@@ -1,8 +1,8 @@
-// Host side of the Krto plugin protocol (BIMBOXA_PLUGIN_API.md, kept outside this repo).
+// Host side of the Krto plugin protocol (APP_PLUGIN_API.md, kept outside this repo).
 // Pure: no DOM, no React — the frame component feeds it the window
 // "message" events and gives it a `post` function.
 //
-// Envelope (both directions): { bimboxa: 1, kind, ... }
+// Envelope (both directions): { app: 1, kind, ... }
 //   plugin -> host   { kind: "request",  id, method, params }
 //   host   -> plugin { kind: "response", id, result } | { ..., error }
 //   host   -> plugin { kind: "event", event, payload }
@@ -67,14 +67,14 @@ export default function createPluginBridge({
   let allowed = new Set();
 
   function respond(id, body) {
-    post({ bimboxa: PLUGIN_PROTOCOL_VERSION, kind: "response", id, ...body });
+    post({ app: PLUGIN_PROTOCOL_VERSION, kind: "response", id, ...body });
   }
 
   // Returns true when the event was a plugin request (served or refused).
   async function handleMessage(event) {
     if (!event || event.origin !== origin) return false;
     const msg = event.data;
-    if (!msg || msg.bimboxa !== PLUGIN_PROTOCOL_VERSION) return false;
+    if (!msg || msg.app !== PLUGIN_PROTOCOL_VERSION) return false;
     if (msg.kind !== "request" || typeof msg.method !== "string") return false;
 
     const { id, method } = msg;
@@ -138,7 +138,7 @@ export default function createPluginBridge({
     if (!permission || ![].concat(permission).some((p) => allowed.has(p)))
       return false;
     post({
-      bimboxa: PLUGIN_PROTOCOL_VERSION,
+      app: PLUGIN_PROTOCOL_VERSION,
       kind: "event",
       event: eventName,
       payload: payload ?? null,

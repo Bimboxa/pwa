@@ -2,14 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Bimboxa — hôte de test pour plugin</title>
+<title>Hôte de test pour plugin</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
-  Bimboxa test host — v1. A stand-in for Bimboxa, to develop a plugin WITHOUT the
-  PWA. Copy this file next to your manifest (bimboxa/test-host.html) and open it
-  through your local server. It reads ./bimboxa-plugin.json, shows the plugin's
-  surfaces (panel, tool, background) and plays Bimboxa's part of the protocol
-  (docs: BIMBOXA_PLUGIN_API.md) with sample zones kept in this browser.
+  Plugin test host — v1. A stand-in for the app, to develop a plugin WITHOUT the
+  PWA. Copy this file next to your manifest (app/test-host.html) and open it
+  through your local server. It reads ./app-plugin.json, shows the plugin's
+  surfaces (panel, tool, background) and plays the app's part of the protocol
+  (docs: APP_PLUGIN_API.md) with sample zones kept in this browser.
 
   What it simulates: handshake, context, storage, annotations (query /
   changed), templates.ensure (the fields become an editable properties
@@ -42,7 +42,7 @@
 </head>
 <body>
 <header>
-  <b>Bimboxa — hôte de test</b><span id="info"></span>
+  <b>Hôte de test</b><span id="info"></span>
   <button id="btnAdd">+ Zone</button>
   <button id="btnReset">Réinitialiser</button>
 </header>
@@ -59,7 +59,7 @@
 (function () {
   "use strict";
   var PROTOCOL = 1;
-  var KEY = "bimboxa-test-host:v1";
+  var KEY = "app-test-host:v1";
   var METHODS = ["handshake", "context.get", "baseMaps.list", "annotations.query", "templates.ensure",
     "storage.get", "storage.set", "selection.get", "annotations.setResults", "annotations.setOutputs", "annotations.setHosted", "annotations.setProps", "valueMaps.set", "phasing.set", "ui.showSurface", "ui.notify"];
   var EVENTS = ["selection.changed", "annotations.changed", "procedure.run"];
@@ -107,7 +107,7 @@
   function post(frame, message) { frame.win.postMessage(message, location.origin); }
   function emit(event, payload) {
     frames.forEach(function (f) {
-      if (f.ready) post(f, { bimboxa: PROTOCOL, kind: "event", event: event, payload: payload || null });
+      if (f.ready) post(f, { app: PROTOCOL, kind: "event", event: event, payload: payload || null });
     });
     log("← " + event);
   }
@@ -177,10 +177,10 @@
   };
   window.addEventListener("message", function (event) {
     var msg = event.data;
-    if (!msg || msg.bimboxa !== PROTOCOL || msg.kind !== "request") return;
+    if (!msg || msg.app !== PROTOCOL || msg.kind !== "request") return;
     var frame = frames.filter(function (f) { return f.win === event.source; })[0];
     if (!frame) return;
-    var answer = function (body) { post(frame, Object.assign({ bimboxa: PROTOCOL, kind: "response", id: msg.id }, body)); };
+    var answer = function (body) { post(frame, Object.assign({ app: PROTOCOL, kind: "response", id: msg.id }, body)); };
     log("→ [" + frame.kind + "] " + msg.method);
     if (msg.method === "handshake") {
       frame.ready = true;
@@ -284,7 +284,7 @@
   $("btnReset").onclick = function () { localStorage.removeItem(KEY); location.reload(); };
 
   // ── start ──────────────────────────────────────────────────────────────
-  fetch("bimboxa-plugin.json", { cache: "no-store" })
+  fetch("app-plugin.json", { cache: "no-store" })
     .then(function (r) { return r.json(); })
     .then(function (m) {
       manifest = m;
@@ -292,7 +292,7 @@
       $("info").textContent = (m.name || m.id) + " " + (m.version || "");
       if (s.panel && s.panel.width) $("main").style.setProperty("--panel", s.panel.width + "px");
       renderPlan();
-      // one button per procedure of the manifest ("Dessin auto" band in Bimboxa)
+      // one button per procedure of the manifest ("Dessin auto" band in the app)
       ((m.contributes || {}).procedures || []).forEach(function (procedure) {
         var button = document.createElement("button");
         button.type = "button";
@@ -306,7 +306,7 @@
       if (tool) mount($("colTool"), "tool:" + tool.key, new URL(tool.url, location.href).href);
       else $("colTool").style.display = "none";
     })
-    .catch(function (e) { $("info").textContent = "bimboxa-plugin.json illisible : " + e.message; });
+    .catch(function (e) { $("info").textContent = "app-plugin.json illisible : " + e.message; });
 })();
 </script>
 </body>

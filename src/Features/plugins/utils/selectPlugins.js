@@ -22,7 +22,7 @@ const EMPTY = [];
 //           label: Mon plugin
 //           iconKey: engineering          # viewers/data/moduleIconsMap.js
 //           url: "https://.../index.html" # the plugin's entry page
-//           manifestUrl: "https://.../bimboxa/bimboxa-plugin.json"   # optional
+//           manifestUrl: "https://.../app/app-plugin.json"   # optional
 //           allowUrlOverride: true        # optional, see canOverridePluginUrl
 //           grantedPermissions: [scope:read, annotations:read, storage]
 //
