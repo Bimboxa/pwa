@@ -1,17 +1,17 @@
 /*
- * Krto plugin SDK — v1. No dependency, one global: window.Krto.
- * Contract: KRTO_PLUGIN_API.md, kept outside this repo
+ * Bimboxa plugin SDK — v1. No dependency, one global: window.Bimboxa.
+ * Contract: BIMBOXA_PLUGIN_API.md, kept outside this repo
  *
- *   const init = await Krto.ready({
+ *   const init = await Bimboxa.ready({
  *     id: "my-plugin", name: "Mon plugin", version: "1.4.0",
  *     permissions: ["scope:read", "annotations:read", "storage"],
  *   });
- *   if (!init) { ...standalone mode: the page is not embedded in Krto... }
- *   const zones = await Krto.annotations.query({ types: ["POLYGON"] });
- *   await Krto.storage.set("project", myProjectJson);
+ *   if (!init) { ...standalone mode: the page is not embedded in Bimboxa... }
+ *   const zones = await Bimboxa.annotations.query({ types: ["POLYGON"] });
+ *   await Bimboxa.storage.set("project", myProjectJson);
  *
- * Outside Krto (page opened on its own) Krto.embedded is false and
- * Krto.ready() resolves to null: keep your standalone behaviour.
+ * Outside Bimboxa (page opened on its own) Bimboxa.embedded is false and
+ * Bimboxa.ready() resolves to null: keep your standalone behaviour.
  */
 (function (root) {
   "use strict";
@@ -35,9 +35,9 @@
   var listeners = {}; // event name -> [callbacks]
   var readyPromise = null;
 
-  function KrtoError(code, message) {
+  function BimboxaError(code, message) {
     var err = new Error(message || code);
-    err.name = "KrtoError";
+    err.name = "BimboxaError";
     err.code = code;
     return err;
   }
@@ -45,7 +45,7 @@
   root.addEventListener("message", function (event) {
     if (!embedded || event.source !== root.parent) return;
     var msg = event.data;
-    if (!msg || msg.krto !== PROTOCOL) return;
+    if (!msg || msg.bimboxa !== PROTOCOL) return;
     if (hostOrigin && event.origin !== hostOrigin) return;
     if (allowedOrigins && allowedOrigins.indexOf(event.origin) === -1) return;
 
@@ -55,7 +55,7 @@
       delete pending[msg.id];
       clearTimeout(p.timer);
       if (!hostOrigin) hostOrigin = event.origin;
-      if (msg.error) p.reject(KrtoError(msg.error.code, msg.error.message));
+      if (msg.error) p.reject(BimboxaError(msg.error.code, msg.error.message));
       else p.resolve(msg.result);
     } else if (msg.kind === "event" && hostOrigin) {
       (listeners[msg.event] || []).slice().forEach(function (cb) {
@@ -69,25 +69,25 @@
   });
 
   function request(method, params, timeoutMs) {
-    if (!embedded) return Promise.reject(KrtoError("NOT_EMBEDDED", "Not embedded in Krto"));
+    if (!embedded) return Promise.reject(BimboxaError("NOT_EMBEDDED", "Not embedded in Bimboxa"));
     return new Promise(function (resolve, reject) {
       var id = "r" + ++seq;
       var timer = setTimeout(function () {
         delete pending[id];
-        reject(KrtoError("TIMEOUT", '"' + method + '" timed out'));
+        reject(BimboxaError("TIMEOUT", '"' + method + '" timed out'));
       }, timeoutMs || REQUEST_TIMEOUT_MS);
       pending[id] = { resolve: resolve, reject: reject, timer: timer };
       // The handshake carries no secret, so it may go to any parent ("*");
       // every later message is addressed to the origin that answered it.
       root.parent.postMessage(
-        { krto: PROTOCOL, kind: "request", id: id, method: method, params: params || {} },
+        { bimboxa: PROTOCOL, kind: "request", id: id, method: method, params: params || {} },
         hostOrigin || "*"
       );
     });
   }
 
   // Resolves to the host's init payload ({ apiVersion, permissions, methods,
-  // plugin, project, scope }) or to null when there is no Krto host.
+  // plugin, project, scope }) or to null when there is no Bimboxa host.
   function ready(manifest) {
     if (readyPromise) return readyPromise;
     if (!embedded) return (readyPromise = Promise.resolve(null));
@@ -108,7 +108,7 @@
     apiVersion: API_VERSION,
     embedded: embedded,
     init: null,
-    // Optional: only talk to these Krto origins.
+    // Optional: only talk to these Bimboxa origins.
     configure: function (options) {
       if (options && Array.isArray(options.allowedOrigins)) allowedOrigins = options.allowedOrigins.slice();
     },
@@ -141,7 +141,7 @@
       query: function (filter) {
         return request("annotations.query", filter);
       },
-      // What the plugin computed for annotations of ITS templates. Krto shows
+      // What the plugin computed for annotations of ITS templates. Bimboxa shows
       // it in the properties panel and colours the annotation by status.
       // results: [{ id, status: "ok"|"warn"|"ko"|"pending"|"none", label?,
       //   values?: [{ label, value, unit?, status? }] }]
@@ -160,7 +160,7 @@
       },
       // Which template of an EXCLUSIVE GROUP (template option
       // `exclusiveGroup`) is painted on one of the plugin's POLYGON
-      // annotations — the link the user makes with Krto's brush: the
+      // annotations — the link the user makes with Bimboxa's brush: the
       // annotation shares the geometry of its host and is deleted with it.
       // templateKey: null removes the group's annotation. Idempotent.
       // -> { action: "NONE"|"ADDED"|"REPLACED"|"REMOVED", annotationId }
@@ -182,7 +182,7 @@
     valueMaps: {
       // Maps of one of the plugin's VALUE-MAP listings (declared with
       // type "VALUE_MAP": fields, variants): a triangle mesh per base map,
-      // one value per node for each field. Krto colours it on the plan.
+      // one value per node for each field. Bimboxa colours it on the plan.
       // Each call carries the whole set of the listing and replaces the
       // previous one (an empty list clears it).
       // maps: [{ baseMapId,
@@ -195,7 +195,7 @@
       },
     },
     phasing: {
-      // The phasing of what the plugin drew: a PHASING listing of Krto, its
+      // The phasing of what the plugin drew: a PHASING listing of Bimboxa, its
       // ordered phases, and the phases each output is present in. Each call
       // carries the whole phasing: the phases are created, renamed,
       // reordered or deleted to follow it. Call it after setOutputs.
@@ -218,7 +218,7 @@
       showSurface: function (surface) {
         return request("ui.showSurface", { surface: surface });
       },
-      // A short message shown as a Krto toast, e.g. why a procedure the user
+      // A short message shown as a Bimboxa toast, e.g. why a procedure the user
       // launched could not run. severity: "info" | "success" | "warning" |
       // "error".
       notify: function (message, severity) {
@@ -226,9 +226,9 @@
       },
     },
     templates: {
-      // Declares the plugin's annotation templates and the fields Krto shows
+      // Declares the plugin's annotation templates and the fields Bimboxa shows
       // in its properties panel for their annotations. Idempotent: call it at
-      // every start, Krto creates what is missing and updates the rest.
+      // every start, Bimboxa creates what is missing and updates the rest.
       // spec: { listing?: { label }, templates: [{ key, label, type, color?,
       //   objectLabel?, calepinage?,
       //   fields: [{ key, label, type, unit?, options?, defaultValue?, help? }] }],
@@ -249,5 +249,5 @@
     },
   };
 
-  root.Krto = api;
+  root.Bimboxa = api;
 })(window);

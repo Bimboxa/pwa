@@ -91,7 +91,7 @@ function downloadExampleManifest() {
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = href;
-  link.download = "krto-plugin.json";
+  link.download = "bimboxa-plugin.json";
   link.click();
   URL.revokeObjectURL(href);
 }
@@ -120,7 +120,7 @@ export default function PagePlugins() {
   const enabledS = `Module actif (${scopeS} ouvert)`;
   const fileTitleS = "Fichier manifeste";
   const fileHelperS =
-    "Un plugin s'ajoute à partir d'un seul fichier JSON : le manifeste publié par le plugin (krto/krto-plugin.json), complété de son adresse (« url ») et des autorisations demandées (« permissions »). Adresse et autorisations sont à confirmer à l'ajout.";
+    "Un plugin s'ajoute à partir d'un seul fichier JSON : le manifeste publié par le plugin (bimboxa/bimboxa-plugin.json), complété de son adresse (« url ») et des autorisations demandées (« permissions »). Adresse et autorisations sont à confirmer à l'ajout.";
   const exampleS = "Télécharger un exemple";
   const deleteTitleS = "Supprimer le plugin";
   const cancelS = "Annuler";
