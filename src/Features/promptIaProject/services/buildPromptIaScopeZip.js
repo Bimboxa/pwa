@@ -55,7 +55,7 @@ export function buildScopeInstructionsMarkdown(context) {
 }
 
 /**
- * Builds and downloads `prompt-ia-krto-<name>.zip`: INSTRUCTIONS.md,
+ * Builds and downloads `prompt-ia-<name>.zip`: INSTRUCTIONS.md,
  * contexte.json (`kind: "SCOPE"`) and the input files under `donnees/`.
  *
  * @param {Object} params
@@ -84,7 +84,7 @@ export default async function buildPromptIaScopeZip({
     context,
     entries,
   });
-  const fileName = `prompt-ia-krto-${slugify(scopeName || "krto")}.zip`;
+  const fileName = `prompt-ia-${slugify(scopeName || getScopeWording().noun)}.zip`;
   if (download) downloadBlob(blob, fileName);
 
   return { fileName, sizeBytes: blob.size, unreadablePdfs, blob };
