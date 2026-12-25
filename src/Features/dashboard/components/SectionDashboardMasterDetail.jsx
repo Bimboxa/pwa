@@ -14,6 +14,7 @@ import useDashboardRemoteSearch from "../hooks/useDashboardRemoteSearch";
 import useDashboardProjectItems from "../hooks/useDashboardProjectItems";
 import useFavoriteKrtoItems from "../hooks/useFavoriteKrtoItems";
 import useScopeFavorites from "Features/scopeFavorites/hooks/useScopeFavorites";
+import useDailyScopes from "Features/dailyScopes/hooks/useDailyScopes";
 import useScopeConfigurationsByUser from "Features/remoteScopeConfigurations/hooks/useScopeConfigurationsByUser";
 import useCreateProject from "Features/projects/hooks/useCreateProject";
 import useIsMobile from "Features/layout/hooks/useIsMobile";
@@ -44,7 +45,12 @@ export default function SectionDashboardMasterDetail() {
 
   const getScopeConfigurationsByUser = useScopeConfigurationsByUser();
   const createProject = useCreateProject();
-  const { removeFavorite, fetchFavorites } = useScopeFavorites();
+  const {
+    enabled: favoritesEnabled,
+    removeFavorite,
+    fetchFavorites,
+  } = useScopeFavorites();
+  const { enabled: dailyScopesEnabled } = useDailyScopes();
   const favoriteItems = useFavoriteKrtoItems();
 
   const selectedKey = useSelector(
@@ -230,8 +236,9 @@ export default function SectionDashboardMasterDetail() {
           remoteSearchLoading={remoteSearchLoading}
         />
       )}
-      {/* right side: favorites on top, then project detail (inset panel) or
-          the "daily scopes" placeholder when no project is selected */}
+      {/* right side: project detail (inset panel) or, when no project is
+          selected, the favorites + daily scopes sections (each one opt-in
+          via features.<key>.enabled in the app config) */}
       <Box
         sx={{
           flex: stacked ? "1 0 auto" : "1 1 50%",
@@ -275,15 +282,17 @@ export default function SectionDashboardMasterDetail() {
           </Box>
         ) : (
           <>
-            <SectionFavoriteKrtos
-              favorites={favoriteItems}
-              onOpen={handleOpenFavorite}
-              onOpenKrto={handleOpenKrto}
-              onUnfavorite={handleUnfavorite}
-              onRefresh={handleRefreshFavorites}
-              refreshing={favoritesRefreshing}
-            />
-            <SectionDailyScopes />
+            {favoritesEnabled && (
+              <SectionFavoriteKrtos
+                favorites={favoriteItems}
+                onOpen={handleOpenFavorite}
+                onOpenKrto={handleOpenKrto}
+                onUnfavorite={handleUnfavorite}
+                onRefresh={handleRefreshFavorites}
+                refreshing={favoritesRefreshing}
+              />
+            )}
+            {dailyScopesEnabled && <SectionDailyScopes />}
           </>
         )}
       </Box>

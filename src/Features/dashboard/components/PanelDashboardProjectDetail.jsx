@@ -65,7 +65,11 @@ export default function PanelDashboardProjectDetail({ item }) {
 
   const appConfig = useAppConfig();
   const isMobile = useIsMobile();
-  const { isFavorite, toggleFavorite } = useScopeFavorites();
+  const {
+    enabled: favoritesEnabled,
+    isFavorite,
+    toggleFavorite,
+  } = useScopeFavorites();
   const {
     loading: remoteScopesLoading,
     canFetch: canFetchRemoteScopes,
@@ -424,7 +428,9 @@ export default function PanelDashboardProjectDetail({ item }) {
                   <ListItemDashboardScope
                     key={row.scopeId}
                     row={row}
-                    onToggleFavorite={handleToggleFavorite}
+                    onToggleFavorite={
+                      favoritesEnabled ? handleToggleFavorite : undefined
+                    }
                     onOpen={handleOpen}
                     onDelete={(r) => setDeleteScopeId(r.scopeId)}
                   />

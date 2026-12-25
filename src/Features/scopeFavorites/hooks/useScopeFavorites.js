@@ -26,6 +26,9 @@ export default function useScopeFavorites() {
 
   const favoritesConfig = appConfig?.features?.scopeFavorites;
   const mapping = favoritesConfig?.mapping;
+  // opt-in: the favorites UI (dashboard section + stars) only shows when the
+  // configuration says so explicitly
+  const enabled = favoritesConfig?.enabled === true;
 
   // helpers
 
@@ -76,7 +79,7 @@ export default function useScopeFavorites() {
 
   const fetchFavorites = async () => {
     try {
-      if (!favoritesConfig?.getByUser) return [];
+      if (!enabled || !favoritesConfig?.getByUser) return [];
       const response = await callEndpoint(favoritesConfig.getByUser, {
         userProfile,
       });
@@ -133,6 +136,7 @@ export default function useScopeFavorites() {
   };
 
   return {
+    enabled,
     favorites,
     isFavorite,
     fetchFavorites,
