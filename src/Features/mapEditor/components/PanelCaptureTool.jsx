@@ -50,11 +50,11 @@ import useExitCaptureTool from "../hooks/useExitCaptureTool";
 // the panel format, so the lifecycle effects below run in both: the condensed
 // black band (ToolbarCaptureCondensed) is rendered instead of the tabs when
 // capturePanelCondensed is on.
-// `phone` (LayoutMobile): the band floats over the editor — a row at the
-// bottom in portrait, a column on the left in landscape, where the commands
-// dock stands otherwise — and "Options" opens the tabs in a sheet. The frame
-// stays visible while it is set: nothing docks beside the editor there.
-const PHONE_BAND_MARGIN = 10; // px, from the edge of the editors area
+// `phone` (LayoutMobile): the band docks beside the editor — a row under it
+// in portrait, a column on its left in landscape (flex item of LayoutMobile's
+// editors row, placed with `order`) — and "Options" opens the tabs in a
+// sheet. Docked, not floating: the frame (and its cartouche) is never
+// covered, the editor just gets smaller.
 export const CAPTURE_PHONE_BAND_HEIGHT = 60; // px, portrait row
 
 export default function PanelCaptureTool({ phone = false }) {
@@ -194,26 +194,15 @@ export default function PanelCaptureTool({ phone = false }) {
     return (
       <>
         <Paper
-          elevation={4}
+          elevation={0}
+          square
           sx={{
-            position: "absolute",
-            zIndex: 10,
+            flexShrink: 0,
             overflow: "hidden",
-            borderRadius: 4,
             bgcolor: "common.black",
             ...(isLandscape
-              ? {
-                  left: PHONE_BAND_MARGIN,
-                  top: PHONE_BAND_MARGIN,
-                  bottom: PHONE_BAND_MARGIN,
-                  width: CAPTURE_TOOLBAR_WIDTH,
-                }
-              : {
-                  left: PHONE_BAND_MARGIN,
-                  right: PHONE_BAND_MARGIN,
-                  bottom: PHONE_BAND_MARGIN,
-                  height: CAPTURE_PHONE_BAND_HEIGHT,
-                }),
+              ? { order: 0, width: CAPTURE_TOOLBAR_WIDTH }
+              : { order: 2, width: 1, height: CAPTURE_PHONE_BAND_HEIGHT }),
           }}
         >
           <ToolbarCaptureCondensed horizontal={!isLandscape} />

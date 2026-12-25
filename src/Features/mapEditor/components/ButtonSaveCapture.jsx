@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
@@ -55,14 +56,13 @@ import useCreatePov from "Features/pov/hooks/useCreatePov";
 import useSavePovTransformedImage from "Features/pov/hooks/useSavePovTransformedImage";
 import usePushPovPreview from "Features/pov/hooks/usePushPovPreview";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
-import useIsLandscape from "Features/layout/hooks/useIsLandscape";
+import { CAPTURE_TOP_BAR_HOST_ID } from "Features/layout/constants/editorFloatingPanelsHost";
 
 import useMainBaseMap from "../hooks/useMainBaseMap";
 import useCaptureAspectRatio from "../hooks/useCaptureAspectRatio";
 import useCapturePageFormat from "../hooks/useCapturePageFormat";
 import useAlignCaptureRatioOnPrintZone from "../hooks/useAlignCaptureRatioOnPrintZone";
 import { selectCaptureRightInset } from "../utils/captureRightInset";
-import { CAPTURE_PHONE_BAND_HEIGHT } from "./PanelCaptureTool";
 import { getActiveMapEditor } from "../services/mapEditorRegistry";
 import captureMapAsPng, { getPdfPageSize } from "../utils/captureMapAsPng";
 import snapshotThreedCanvasForCapture from "Features/threedEditor/utils/snapshotThreedCanvasForCapture";
@@ -108,11 +108,12 @@ const EXPORT_MODE_OPTIONS = [
 // endpoint as the POV flow) and the capture button. Positioned `fixed` from
 // screenRect: unlike the POV module, the host's origin does not always
 // coincide with SectionViewer's box (MESHES nests the editor).
-// Phone layout in portrait (`stacked`): the bar takes the screen width on two
-// rows — the title between the "center" and "quit" buttons, then the options
-// and the capture button, which fills the row with the short format label.
-// The DOM order is unchanged: the items are placed with `order`. The bar
-// stays above the options band (PanelCaptureTool, phone format).
+// Phone layout (`phoneBar`): the bar takes the place of the top bar — it is
+// rendered through a portal into LayoutMobile's CAPTURE_TOP_BAR_HOST_ID, so
+// nothing floats over the frame. One row: center · title · export (short
+// format label) + format dropdown · quit; the AI / share options, when the
+// org offers them, wrap on a second row. The DOM order is unchanged: the
+// items are placed with `order`.
 export default function ButtonSaveCapture() {
   const dispatch = useDispatch();
   // Read for clearAnnotationSelectionForCapture (below).
@@ -187,7 +188,6 @@ export default function ButtonSaveCapture() {
   const appConfig = useAppConfig();
 
   const isMobile = useSelector((s) => s.layout.deviceType === "MOBILE");
-  const isLandscape = useIsLandscape();
 
   // state
 
@@ -196,13 +196,15 @@ export default function ButtonSaveCapture() {
   const [aiState, setAiState] = useState(null);
   const [openPrompt, setOpenPrompt] = useState(false);
   const [exportMenuAnchorEl, setExportMenuAnchorEl] = useState(null);
-  // Measured height of the bar (it wraps on a phone) — caps its position.
   const barRef = useRef(null);
-  const [barHeight, setBarHeight] = useState(48);
+  // Phone: the host standing in for the top bar (mounted by LayoutMobile
+  // before this bar, looked up once laid out).
+  const [topBarHost, setTopBarHost] = useState(null);
   useLayoutEffect(() => {
-    const height = barRef.current?.offsetHeight;
-    if (height && height !== barHeight) setBarHeight(height);
-  });
+    setTopBarHost(
+      isMobile ? document.getElementById(CAPTURE_TOP_BAR_HOST_ID) : null
+    );
+  }, [isMobile]);
 
   // helpers
 
@@ -246,12 +248,11 @@ export default function ButtonSaveCapture() {
   // frame margin the ~48 px bar runs past the editor's bottom edge, over
   // the app's bottom bar — hence the z-index above it. Only the viewport
   // bottom caps it, so it stays on screen.
-  // Phone: the bar stays inside the editor, above the options band that
-  // floats at its bottom in portrait.
-  const phoneBottomGap = isLandscape ? 8 : CAPTURE_PHONE_BAND_HEIGHT + 20;
-  const stacked = isMobile && !isLandscape;
+  // Phone: no floating bar — it fills the top bar host (see above).
+  const phoneBar = isMobile && Boolean(topBarHost);
+  const hasOptionsRow = aiAvailable || shareAvailable;
   const maxBarTop = isMobile
-    ? hostBounds.top + hostBounds.height - barHeight - phoneBottomGap
+    ? hostBounds.top + hostBounds.height - 56
     : window.innerHeight - 56;
   const barPositionSx = {
     left: screenRect.left + screenRect.width / 2,
@@ -552,261 +553,285 @@ export default function ButtonSaveCapture() {
 
   // render
 
-  return (
-    <>
-      {!aiState && (
-        <Box
-          ref={barRef}
-          sx={{
-            position: "fixed",
-            // Above the bottom bar (400): the bar may overlap its top edge.
-            zIndex: 450,
-            display: "flex",
-            alignItems: "stretch",
-            width: "max-content",
-            bgcolor: "white",
-            borderRadius: 2,
-            boxShadow: 4,
-            overflow: "hidden",
-            ...(stacked && {
-              width: "min(calc(100vw - 16px), 440px)",
+  const bar = !aiState && (
+    <Box
+      ref={barRef}
+      sx={
+        phoneBar
+          ? {
+              width: 1,
+              display: "flex",
               flexWrap: "wrap",
-              "& > *": { minHeight: 48 },
+              alignItems: "center",
+              bgcolor: "white",
               "& > .MuiDivider-root": { display: "none" },
-            }),
-            ...barPositionSx,
-          }}
-        >
-          {/* center the content in the capture frame (2D baseMap / 3D scene) */}
-          {(is2dMapHost || isThreed) && (
-            <>
-              <Tooltip title={isThreed ? centerThreedS : centerBaseMapS}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    px: 0.5,
-                    ...(stacked && { order: 1, px: 1 }),
-                  }}
-                >
-                  <IconButton size="small" onClick={handleCenterContent}>
-                    <CenterFocusStrong fontSize="small" />
-                  </IconButton>
-                </Box>
-              </Tooltip>
-
-              <Divider orientation="vertical" flexItem />
-            </>
-          )}
-
-          {/* capture title: feeds the frame's title banner (usePovTitleText) */}
-          <TextField
-            variant="standard"
-            placeholder={titlePlaceholderS}
-            value={captureTitleText}
-            onChange={(e) => dispatch(setCaptureTitleText(e.target.value))}
-            slotProps={{ input: { disableUnderline: true } }}
-            sx={{
-              width: 200,
-              px: 2,
-              "& .MuiInputBase-root": { height: "100%" },
-              // phone: fills its row, the options wrap below
-              ...(stacked && {
-                order: 2,
-                flex: "1 1 0",
-                minWidth: 0,
-                width: "auto",
-              }),
-            }}
-          />
-
-          <Divider orientation="vertical" flexItem />
-
-          {/* phone: end of the first row */}
-          {stacked && (
-            <Box
-              sx={{
-                order: 4,
-                flexBasis: "100%",
-                height: 0,
-                minHeight: "0 !important",
-                borderTop: "1px solid",
-                borderColor: "divider",
-              }}
-            />
-          )}
-
-          {/* "Amélioration IA": toggle + prompt edition, in one pill with
-              the capture button (same option state as the POV flow) */}
-          {aiAvailable && (
-            <>
-              <Tooltip title={aiEnhanceTooltipS}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 0.5,
-                    pl: 0.5,
-                    pr: 1.5,
-                    ...(stacked && { order: 5 }),
-                  }}
-                >
-                  <Checkbox
-                    size="small"
-                    color="secondary"
-                    checked={aiEnhanceEnabled}
-                    onChange={(e) =>
-                      dispatch(setPovAiEnhanceEnabled(e.target.checked))
-                    }
-                  />
-                  <AutoAwesome fontSize="small" color="secondary" />
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {aiEnhanceS}
-                  </Typography>
-                </Box>
-              </Tooltip>
-
-              {/* the prompt is only editable once the option is on */}
-              {aiEnhanceEnabled && (
-                <>
-                  <Divider orientation="vertical" flexItem />
-
-                  <Tooltip title={editPromptS}>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        px: 0.5,
-                        ...(stacked && { order: 5 }),
-                      }}
-                    >
-                      <IconButton
-                        size="small"
-                        onClick={() => setOpenPrompt(true)}
-                      >
-                        <Badge
-                          color="secondary"
-                          variant="dot"
-                          invisible={!isCustomPrompt}
-                        >
-                          <Edit fontSize="small" />
-                        </Badge>
-                      </IconButton>
-                    </Box>
-                  </Tooltip>
-                </>
-              )}
-            </>
-          )}
-
-          <Button
-            variant="contained"
-            color="secondary"
-            startIcon={<ExportIcon />}
-            onClick={handleClick}
-            disabled={busy}
-            sx={{
-              textTransform: "none",
-              boxShadow: "none",
-              // the pill's overflow:hidden rounds the outer corners
-              borderRadius: 0,
-              pl: 2.5,
-              pr: 1.5,
-              // the label must stay on one line whatever the pill's width
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-              ...(stacked && { order: 6, flexGrow: 1 }),
-            }}
-          >
-            {stacked ? exportOption.label : exportOption.buttonLabel}
-          </Button>
-
-          {/* dropdown arrow: picks the export mode the button runs */}
-          <Tooltip title={exportModeS}>
-            <Button
-              variant="contained"
-              color="secondary"
-              onClick={(e) => setExportMenuAnchorEl(e.currentTarget)}
-              sx={{
-                boxShadow: "none",
-                borderRadius: 0,
-                minWidth: 0,
-                px: 0.5,
-                flexShrink: 0,
-                borderLeft: "1px solid rgba(255,255,255,0.35)",
-                ...(stacked && { order: 7, px: 1.5 }),
-              }}
-            >
-              <ArrowDropDown />
-            </Button>
-          </Tooltip>
-
-          {/* opens upward: the bar sits at the bottom of the viewport */}
-          <Menu
-            open={Boolean(exportMenuAnchorEl)}
-            anchorEl={exportMenuAnchorEl}
-            onClose={() => setExportMenuAnchorEl(null)}
-            anchorOrigin={{ vertical: "top", horizontal: "right" }}
-            transformOrigin={{ vertical: "bottom", horizontal: "right" }}
-          >
-            {EXPORT_MODE_OPTIONS.map(({ value, label, Icon }) => (
-              <MenuItem
-                key={value}
-                dense
-                selected={value === exportMode}
-                disabled={value === "pov" && !povModeAvailable}
-                onClick={() => handleSelectExportMode(value)}
-              >
-                <ListItemIcon>
-                  <Icon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText>{label}</ListItemText>
-              </MenuItem>
-            ))}
-          </Menu>
-
-          {/* "share" option: the capture also becomes a shared POV preview */}
-          {shareAvailable && (
-            <Tooltip title={sharePreviewTooltipS}>
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 0.5,
-                  pl: 0.5,
-                  pr: 1,
-                  ...(stacked && { order: 5 }),
-                }}
-              >
-                <Checkbox
-                  size="small"
-                  color="secondary"
-                  checked={sharePreviewEnabled}
-                  onChange={(e) =>
-                    dispatch(setPovSharePreviewEnabled(e.target.checked))
-                  }
-                />
-                <CloudUpload fontSize="small" color="secondary" />
-              </Box>
-            </Tooltip>
-          )}
-
-          <Tooltip title={closeS}>
+            }
+          : {
+              position: "fixed",
+              // Above the bottom bar (400): the bar may overlap its top
+              // edge.
+              zIndex: 450,
+              display: "flex",
+              alignItems: "stretch",
+              width: "max-content",
+              bgcolor: "white",
+              borderRadius: 2,
+              boxShadow: 4,
+              overflow: "hidden",
+              ...barPositionSx,
+            }
+      }
+    >
+      {/* center the content in the capture frame (2D baseMap / 3D scene) */}
+      {(is2dMapHost || isThreed) && (
+        <>
+          <Tooltip title={isThreed ? centerThreedS : centerBaseMapS}>
             <Box
               sx={{
                 display: "flex",
                 alignItems: "center",
                 px: 0.5,
-                ...(stacked && { order: 3, px: 1 }),
+                ...(phoneBar && { order: 1, px: 0.5, minHeight: 48 }),
               }}
             >
-              <IconButton size="small" onClick={handleQuit}>
-                <Close fontSize="small" />
+              <IconButton size="small" onClick={handleCenterContent}>
+                <CenterFocusStrong fontSize="small" />
               </IconButton>
             </Box>
           </Tooltip>
-        </Box>
+
+          <Divider orientation="vertical" flexItem />
+        </>
       )}
+
+      {/* capture title: feeds the frame's title banner (usePovTitleText) */}
+      <TextField
+        variant="standard"
+        placeholder={titlePlaceholderS}
+        value={captureTitleText}
+        onChange={(e) => dispatch(setCaptureTitleText(e.target.value))}
+        slotProps={{ input: { disableUnderline: true } }}
+        sx={{
+          width: 200,
+          px: 2,
+          "& .MuiInputBase-root": { height: "100%" },
+          // phone: takes the room left on the first row
+          ...(phoneBar && {
+            order: 2,
+            flex: "1 1 0",
+            minWidth: 0,
+            width: "auto",
+            px: 1,
+          }),
+        }}
+      />
+
+      <Divider orientation="vertical" flexItem />
+
+      {/* phone: end of the first row (only when options follow) */}
+      {phoneBar && hasOptionsRow && (
+        <Box
+          sx={{
+            order: 6,
+            flexBasis: "100%",
+            height: 0,
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
+        />
+      )}
+
+      {/* "Amélioration IA": toggle + prompt edition, in one pill with
+              the capture button (same option state as the POV flow) */}
+      {aiAvailable && (
+        <>
+          <Tooltip title={aiEnhanceTooltipS}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.5,
+                pl: 0.5,
+                pr: 1.5,
+                ...(phoneBar && { order: 7 }),
+              }}
+            >
+              <Checkbox
+                size="small"
+                color="secondary"
+                checked={aiEnhanceEnabled}
+                onChange={(e) =>
+                  dispatch(setPovAiEnhanceEnabled(e.target.checked))
+                }
+              />
+              <AutoAwesome fontSize="small" color="secondary" />
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {aiEnhanceS}
+              </Typography>
+            </Box>
+          </Tooltip>
+
+          {/* the prompt is only editable once the option is on */}
+          {aiEnhanceEnabled && (
+            <>
+              <Divider orientation="vertical" flexItem />
+
+              <Tooltip title={editPromptS}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    px: 0.5,
+                    ...(phoneBar && { order: 7 }),
+                  }}
+                >
+                  <IconButton size="small" onClick={() => setOpenPrompt(true)}>
+                    <Badge
+                      color="secondary"
+                      variant="dot"
+                      invisible={!isCustomPrompt}
+                    >
+                      <Edit fontSize="small" />
+                    </Badge>
+                  </IconButton>
+                </Box>
+              </Tooltip>
+            </>
+          )}
+        </>
+      )}
+
+      <Button
+        variant="contained"
+        color="secondary"
+        startIcon={<ExportIcon />}
+        onClick={handleClick}
+        disabled={busy}
+        sx={{
+          textTransform: "none",
+          boxShadow: "none",
+          // the pill's overflow:hidden rounds the outer corners
+          borderRadius: 0,
+          pl: 2.5,
+          pr: 1.5,
+          // the label must stay on one line whatever the pill's width
+          whiteSpace: "nowrap",
+          flexShrink: 0,
+          // phone: a compact pill (with the dropdown) in the bar
+          ...(phoneBar && {
+            order: 3,
+            borderRadius: "8px 0 0 8px",
+            minHeight: 36,
+            pl: 1.5,
+            pr: 1,
+          }),
+        }}
+      >
+        {phoneBar ? exportOption.label : exportOption.buttonLabel}
+      </Button>
+
+      {/* dropdown arrow: picks the export mode the button runs */}
+      <Tooltip title={exportModeS}>
+        <Button
+          variant="contained"
+          color="secondary"
+          onClick={(e) => setExportMenuAnchorEl(e.currentTarget)}
+          sx={{
+            boxShadow: "none",
+            borderRadius: 0,
+            minWidth: 0,
+            px: 0.5,
+            flexShrink: 0,
+            borderLeft: "1px solid rgba(255,255,255,0.35)",
+            ...(phoneBar && {
+              order: 4,
+              borderRadius: "0 8px 8px 0",
+              minHeight: 36,
+              px: 0.75,
+            }),
+          }}
+        >
+          <ArrowDropDown />
+        </Button>
+      </Tooltip>
+
+      {/* opens upward: the bar sits at the bottom of the viewport
+              (downward on a phone, where it is the top bar) */}
+      <Menu
+        open={Boolean(exportMenuAnchorEl)}
+        anchorEl={exportMenuAnchorEl}
+        onClose={() => setExportMenuAnchorEl(null)}
+        anchorOrigin={{
+          vertical: phoneBar ? "bottom" : "top",
+          horizontal: "right",
+        }}
+        transformOrigin={{
+          vertical: phoneBar ? "top" : "bottom",
+          horizontal: "right",
+        }}
+      >
+        {EXPORT_MODE_OPTIONS.map(({ value, label, Icon }) => (
+          <MenuItem
+            key={value}
+            dense
+            selected={value === exportMode}
+            disabled={value === "pov" && !povModeAvailable}
+            onClick={() => handleSelectExportMode(value)}
+          >
+            <ListItemIcon>
+              <Icon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{label}</ListItemText>
+          </MenuItem>
+        ))}
+      </Menu>
+
+      {/* "share" option: the capture also becomes a shared POV preview */}
+      {shareAvailable && (
+        <Tooltip title={sharePreviewTooltipS}>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.5,
+              pl: 0.5,
+              pr: 1,
+              ...(phoneBar && { order: 7 }),
+            }}
+          >
+            <Checkbox
+              size="small"
+              color="secondary"
+              checked={sharePreviewEnabled}
+              onChange={(e) =>
+                dispatch(setPovSharePreviewEnabled(e.target.checked))
+              }
+            />
+            <CloudUpload fontSize="small" color="secondary" />
+          </Box>
+        </Tooltip>
+      )}
+
+      <Tooltip title={closeS}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            px: 0.5,
+            ...(phoneBar && { order: 5, px: 0.5, minHeight: 48 }),
+          }}
+        >
+          <IconButton size="small" onClick={handleQuit}>
+            <Close fontSize="small" />
+          </IconButton>
+        </Box>
+      </Tooltip>
+    </Box>
+  );
+
+  return (
+    <>
+      {phoneBar ? bar && createPortal(bar, topBarHost) : bar}
 
       {aiState && (
         <PovAiEnhanceFrameOverlay

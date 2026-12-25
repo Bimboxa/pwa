@@ -18,7 +18,10 @@ import ShortcutBadge from "Features/smartDetect/components/ShortcutBadge";
 // bar. Only multi-editor modules (Dessin, POV, Zones, Viewer) and the plugin
 // modules docked beside an editor show it; single-editor modules (MESHES,
 // ...) have no toggle.
-export default function ButtonToggleThreedViewer() {
+//
+// `dense`: compact touch size (phone layout, where the toggle floats at the
+// top centre of the editor) instead of the 44 px touch target.
+export default function ButtonToggleThreedViewer({ dense = false }) {
   const toggleModuleEditor = useToggleModuleEditor();
   const togglePovViewerMode = useTogglePovViewerMode();
 
@@ -61,11 +64,9 @@ export default function ButtonToggleThreedViewer() {
             px: 1.5,
             py: 0.25,
             // touch target
-            "@media (pointer: coarse)": {
-              minHeight: 44,
-              px: 2.5,
-              fontSize: 15,
-            },
+            "@media (pointer: coarse)": dense
+              ? { minHeight: 30, px: 1.75, fontSize: 13 }
+              : { minHeight: 44, px: 2.5, fontSize: 15 },
             fontWeight: "bold",
             borderColor: "secondary.main",
             color: "secondary.main",
