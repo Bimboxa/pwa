@@ -4483,8 +4483,24 @@ export default function MainThreedEditor() {
           {!isPhoneLayout && <ButtonToggleWalkMode />}
           <Box sx={{ display: "flex", alignItems: "center", gap: 2.5 }}>
             <ButtonZoomOutThreed shortcutPlacement="top" />
-            <ButtonToggleThreedViewer />
+            {!isPhoneLayout && <ButtonToggleThreedViewer />}
           </Box>
+        </Box>
+      )}
+      {/* Phone: the 2D/3D toggle floats at the top centre, dense — the same
+          place as in the 2D editor (UILayerMobile), so it does not jump when
+          toggling. */}
+      {isThreedViewer && !captureFramingActive && isPhoneLayout && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: 8,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 10,
+          }}
+        >
+          <ButtonToggleThreedViewer dense />
         </Box>
       )}
       {isThreedViewer && !captureFramingActive && !walkActive && (
