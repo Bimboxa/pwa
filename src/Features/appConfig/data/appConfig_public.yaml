@@ -185,6 +185,14 @@ features:
       - key: DEFAULT
         path: titleBlocks/public_default/titleBlock.js
 
+  # Dashboard sections « favoris » and « du jour »: hidden by default, each
+  # one is opt-in with an explicit `enabled: true` (set next to its endpoints
+  # / mapping, see Features/scopeFavorites and Features/dailyScopes hooks).
+  scopeFavorites:
+    enabled: false
+  dailyScopes:
+    enabled: false
+
   # « Démarrer avec <scope> » dialog of the dashboard (Features/starting):
   # share link (YouTube, Drive or Vimeo) of the getting-started video shown
   # in its « Vidéo de prise en main » section; empty = no video.

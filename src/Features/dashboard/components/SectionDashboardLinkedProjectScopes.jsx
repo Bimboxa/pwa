@@ -31,7 +31,7 @@ export default function SectionDashboardLinkedProjectScopes({
 
   const { rule, rows, loading, refresh, linkedProjectId, linkedProject } =
     linkedScopes;
-  const { toggleFavorite } = useScopeFavorites();
+  const { enabled: favoritesEnabled, toggleFavorite } = useScopeFavorites();
   const openScope = useOpenDashboardScope();
 
   // strings
@@ -110,7 +110,9 @@ export default function SectionDashboardLinkedProjectScopes({
                 key={row.scopeId}
                 row={row}
                 readOnly
-                onToggleFavorite={handleToggleFavorite}
+                onToggleFavorite={
+                  favoritesEnabled ? handleToggleFavorite : undefined
+                }
                 onOpen={handleOpen}
               />
             ))}

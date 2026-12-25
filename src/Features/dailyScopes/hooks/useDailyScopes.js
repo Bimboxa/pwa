@@ -26,6 +26,9 @@ export default function useDailyScopes() {
 
   const dailyScopesConfig = appConfig?.features?.dailyScopes;
   const mapping = dailyScopesConfig?.mapping;
+  // opt-in: the dashboard section only shows when the configuration says so
+  // explicitly
+  const enabled = dailyScopesConfig?.enabled === true;
 
   // fetch
 
@@ -82,5 +85,5 @@ export default function useDailyScopes() {
     }
   };
 
-  return { dailyScopes, dailyScopesDate, fetchDailyScopes };
+  return { enabled, dailyScopes, dailyScopesDate, fetchDailyScopes };
 }

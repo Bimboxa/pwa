@@ -7,7 +7,7 @@ import useDailyScopes from "./useDailyScopes";
 export default function useInitFetchDailyScopes() {
   const loadingRef = useRef();
 
-  const { dailyScopesDate, fetchDailyScopes } = useDailyScopes();
+  const { enabled, dailyScopesDate, fetchDailyScopes } = useDailyScopes();
 
   const jwt = useSelector((s) => s.auth.jwt);
   const userProfile = useSelector((s) => s.auth.userProfile);
@@ -21,6 +21,6 @@ export default function useInitFetchDailyScopes() {
       loadingRef.current = false;
     };
 
-    if (!loadingRef.current && jwt && userProfile) fetch();
-  }, [jwt, userProfile]);
+    if (enabled && !loadingRef.current && jwt && userProfile) fetch();
+  }, [enabled, jwt, userProfile]);
 }

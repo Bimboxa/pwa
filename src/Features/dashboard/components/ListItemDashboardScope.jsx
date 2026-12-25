@@ -121,17 +121,23 @@ export default function ListItemDashboardScope({
         </Box>
       </Tooltip>
 
-      <Tooltip
-        title={row.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
-      >
-        <IconButton size="small" onClick={handleFavoriteClick} sx={{ p: 0.5 }}>
-          {row.isFavorite ? (
-            <Star sx={{ color: "#f5a623", fontSize: "1.2rem" }} />
-          ) : (
-            <StarBorder sx={{ color: "#b9b9c8", fontSize: "1.2rem" }} />
-          )}
-        </IconButton>
-      </Tooltip>
+      {onToggleFavorite && (
+        <Tooltip
+          title={row.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+        >
+          <IconButton
+            size="small"
+            onClick={handleFavoriteClick}
+            sx={{ p: 0.5 }}
+          >
+            {row.isFavorite ? (
+              <Star sx={{ color: "#f5a623", fontSize: "1.2rem" }} />
+            ) : (
+              <StarBorder sx={{ color: "#b9b9c8", fontSize: "1.2rem" }} />
+            )}
+          </IconButton>
+        </Tooltip>
+      )}
 
       <AvatarPovPreview povPreviews={row.povPreviews} />
 
