@@ -10,6 +10,7 @@ import AddIcon from "@mui/icons-material/Add";
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import SectionCommentListings from "./SectionCommentListings";
 import ListSortableComments from "./ListSortableComments";
 
@@ -37,8 +38,8 @@ export default function SectionComments({
 
   // strings
 
-  const noListingS =
-    "Commencez par créer une liste d'infos : elle regroupe les infos qui guideront la lecture du Krto partagé.";
+  const scopeW = useScopeWording();
+  const noListingS = `Commencez par créer une liste d'infos : elle regroupe les infos qui guideront la lecture ${scopeW.ofThe}.`;
   const createListingS = "Créer une liste";
   const addS = "Info";
   const addLocatedS = "Info localisée";

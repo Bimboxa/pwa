@@ -5,6 +5,7 @@
 //
 // Pure: relative imports only, so it runs under `node --test`.
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import {
   RESULT_JSON_FILE,
   RESULT_ZIP_FILE,
@@ -135,7 +136,7 @@ export default function buildPromptIaScopeContext({
   const allHavePdf = baseMaps.length > 0 && baseMaps.every((b) => b.source);
 
   return {
-    app: "Krto",
+    app: getScopeWording().appName,
     kind: "EXISTING_SCOPE",
     generatedAt: new Date().toISOString(),
     project: {

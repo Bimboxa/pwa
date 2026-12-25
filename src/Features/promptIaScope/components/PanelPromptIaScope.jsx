@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { useDispatch } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setSelectedMenuItemKey } from "Features/rightPanel/rightPanelSlice";
 
 import { Box, Divider, Typography } from "@mui/material";
@@ -12,7 +13,6 @@ import SectionPromptIaScopeRequest from "./SectionPromptIaScopeRequest";
 import SectionPromptIaScopeResult from "./SectionPromptIaScopeResult";
 
 import useAnnotationTemplates from "Features/annotations/hooks/useAnnotationTemplates";
-import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useBaseMaps from "Features/baseMaps/hooks/useBaseMaps";
 import useProjectBaseMapListings from "Features/baseMaps/hooks/useProjectBaseMapListings";
 import useListingsByScope from "Features/listings/hooks/useListingsByScope";
@@ -54,14 +54,14 @@ export default function PanelPromptIaScope() {
 
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Prompt IA";
   const requestS = "Demande";
   const resultS = "Résultat";
-  const noScopeS = "Ouvrez un Krto pour utiliser le Prompt IA.";
+  const noScopeS = `Ouvrez ${scopeW.a} pour utiliser le Prompt IA.`;
 
   // data
 
-  const appConfig = useAppConfig();
   const { value: project } = useSelectedProject();
   const { value: scope } = useSelectedScope();
   // the modules shown in the left band of the scope
@@ -76,7 +76,7 @@ export default function PanelPromptIaScope() {
 
   // helpers
 
-  const scopeLabel = appConfig?.strings?.scope?.nameSingular ?? "Krto";
+  const scopeLabel = scopeW.Noun;
 
   const kinds = useMemo(
     () => getAvailablePromptIaScopeKinds(modules),

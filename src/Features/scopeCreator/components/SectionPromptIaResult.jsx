@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { Alert, Box, Chip, Typography } from "@mui/material";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import DropZonePromptIaProject from "Features/promptIaProject/components/DropZonePromptIaProject";
 
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
@@ -39,18 +40,17 @@ export default function SectionPromptIaResult({
 }) {
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "3 · Zip";
   const dropS = "Glisser & déposer un zip";
-  const dropSubS =
-    "Zip téléchargé depuis un Krto, ou zip renvoyé par le chat IA (projet.json + PDFs des fonds de plan…)";
-  const krtoZipS = "Zip d'un Krto existant";
+  const dropSubS = `Zip téléchargé depuis ${scopeW.a}, ou zip renvoyé par le chat IA (projet.json + PDFs des fonds de plan…)`;
+  const krtoZipS = `Zip téléchargé depuis ${scopeW.a}`;
   const configurationS = "Configuration";
   const unknownConfigurationS =
-    "La configuration du Krto d'origine est inconnue ici : le Krto sera créé sans configuration reconnue.";
-  const linkedListingsS =
-    "Les listes liées depuis un autre Krto ne sont pas reprises.";
+    "La configuration d'origine est inconnue ici : la création se fera sans configuration reconnue.";
+  const linkedListingsS = `Les listes liées depuis ${scopeW.another} ne sont pas reprises.`;
   const krtoZipInfoS =
-    "Le Krto est repris tel quel, avec sa configuration d'origine. Les fonds de plan déjà présents dans ce projet sont réutilisés.";
+    "Reprise à l'identique, avec la configuration d'origine. Les fonds de plan déjà présents dans ce projet sont réutilisés.";
   const referenceLabelByType = {
     SATELLITE: "Référence : image satellite",
     BASE_MAP: "Référence : fond de plan",
@@ -123,7 +123,7 @@ export default function SectionPromptIaResult({
     ? [
         ...normalizePromptIaScopeOutput(read.data, {
           scopeId: "preview",
-          scopeName: scopeName || "Krto",
+          scopeName: scopeName || scopeW.Noun,
         }).warnings,
         ...(read.data.warnings ?? []),
       ]

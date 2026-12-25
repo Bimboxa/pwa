@@ -16,6 +16,7 @@ import {
   TextField,
 } from "@mui/material";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import createCommentListingService from "../services/createCommentListingService";
 
@@ -27,9 +28,9 @@ export default function DialogCreateCommentListing() {
 
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Nouvelle liste d'infos";
-  const descriptionS =
-    "Les infos d'une liste se lisent dans l'ordre, comme un guide de visite du Krto.";
+  const descriptionS = `Les infos d'une liste se lisent dans l'ordre, comme un guide de visite ${scopeW.ofThe}.`;
   const nameS = "Nom de la liste";
   const namePlaceholderS = "Infos";
   const cancelS = "Annuler";

@@ -2,6 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 
 import { Alert, Box, Typography } from "@mui/material";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import FieldPromptIaContext from "Features/promptIa/components/FieldPromptIaContext";
 import ListPromptIaFiles from "Features/promptIa/components/ListPromptIaFiles";
 import SectionPromptIaZipDownload from "Features/promptIa/components/SectionPromptIaZipDownload";
@@ -34,10 +35,10 @@ export default function SectionPromptIaRequest({
 }) {
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Prompt IA";
   const contextS = "1 · Contexte";
-  const introS =
-    "Décrivez le Krto à créer et joignez vos documents : plans PDF, images, notes…";
+  const introS = `Décrivez ${scopeW.the} à créer et joignez vos documents : plans PDF, images, notes…`;
   const placeholderS =
     "Ex. : repérer les murs et poteaux du RDC et du R+1, une liste par niveau, avec les surfaces de toiture terrasse.";
   const hintS = "Glissez-déposez plans PDF, images, notes…";

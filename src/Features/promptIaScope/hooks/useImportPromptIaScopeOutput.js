@@ -5,6 +5,7 @@ import { nanoid } from "@reduxjs/toolkit";
 import JSZip from "jszip";
 import { generateKeyBetween } from "fractional-indexing";
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import { triggerAnnotationsUpdate } from "Features/annotations/annotationsSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 import {
@@ -227,7 +228,7 @@ export default function useImportPromptIaScopeOutput({
     setPrepared(null);
     if (!source || (typeof source === "string" && !source.trim())) return null;
     if (!scope?.id) {
-      setError("Aucun Krto sélectionné.");
+      setError(`Sélectionnez ${getScopeWording().a}.`);
       return null;
     }
     setReading(true);

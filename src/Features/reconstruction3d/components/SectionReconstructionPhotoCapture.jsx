@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { setReconstructionPhotoTemplateId } from "../reconstruction3dSlice";
 import { setToaster } from "Features/layout/layoutSlice";
 
@@ -46,6 +47,7 @@ export default function SectionReconstructionPhotoCapture({
 
   // strings
 
+  const scopeW = useScopeWording();
   const addS = "Ajouter une photo";
   const templateS = "Gabarit de la photo";
   const noTemplateS = "Aucun gabarit « Image »";
@@ -55,7 +57,7 @@ export default function SectionReconstructionPhotoCapture({
     "Armer l'ajout de photos avec ce gabarit (un 2e clic prend la photo)";
   const shootS =
     "Capturer l'image affichée et l'ajouter là où regarde la caméra";
-  const noScopeS = "Sélectionnez un Krto pour ajouter une photo.";
+  const noScopeS = `Sélectionnez ${scopeW.a} pour ajouter une photo.`;
   const noPoseS = "Aucune caméra connue pour cette image : photo non placée.";
   const noTargetS = "Impossible de situer la caméra sur le fond de plan.";
   const noImageS = "Aucune image à capturer.";

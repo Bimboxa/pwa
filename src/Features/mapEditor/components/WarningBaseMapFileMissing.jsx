@@ -1,3 +1,4 @@
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import { Box, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import WarningAmber from "@mui/icons-material/WarningAmber";
@@ -13,10 +14,11 @@ import WarningAmber from "@mui/icons-material/WarningAmber";
 export default function WarningBaseMapFileMissing({ hasPreview, sx }) {
   // strings
 
+  const scopeW = useScopeWording();
   const titleS = "Fichier du fond de plan indisponible sur cet appareil.";
   const detailS = hasPreview
-    ? "Aperçu basse résolution — le dossier était masqué lors de l'enregistrement du Krto."
-    : "Le dossier était masqué lors de l'enregistrement du Krto.";
+    ? `Aperçu basse résolution — le dossier du fond de plan était masqué lors de l'enregistrement ${scopeW.ofThe}.`
+    : `Le dossier du fond de plan était masqué lors de l'enregistrement ${scopeW.ofThe}.`;
 
   // render
 

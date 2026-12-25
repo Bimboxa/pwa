@@ -23,6 +23,7 @@ import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 
+import useScopeWording from "Features/scopes/hooks/useScopeWording";
 import useAppConfig from "Features/appConfig/hooks/useAppConfig";
 import useIsMobile from "Features/layout/hooks/useIsMobile";
 import useIsLandscape from "Features/layout/hooks/useIsLandscape";
@@ -115,6 +116,7 @@ export default function DialogKrtoRecap({
 
   // strings
 
+  const scopeW = useScopeWording();
   const overlineS = "Configuration initiale";
   const changeConfigS = "Changer de configuration";
   const closeS = "Fermer";
@@ -134,8 +136,7 @@ export default function DialogKrtoRecap({
   const portfolioCaptionS =
     "Active le module Carnet de plans (portfolio de pages).";
   const commentsS = "Infos";
-  const commentsCaptionS =
-    "Active le module Infos avec une première liste — des infos qui guident la lecture du Krto partagé.";
+  const commentsCaptionS = `Active le module Infos avec une première liste — des infos qui guident la lecture ${scopeW.ofThe}.`;
   const baseMapsS = "Fonds de plan";
   const addS = "Ajouter un dossier";
   const createdSectionS = "Nouveaux dossiers";
@@ -143,13 +144,13 @@ export default function DialogKrtoRecap({
   const pagesSectionS = "Fonds de plan à créer";
   const noFolderS = "Aucun dossier";
   const newListingPlaceholderS = "Nom du dossier";
-  const createS = "Créer le Krto";
+  const createS = scopeW.createAction;
   const hotkeyTooltipS = "Appuyez sur C pour créer";
   const noProjectS = "Sélectionnez d'abord un projet dans le tableau de bord.";
   const promptIaHelperS =
     "Listes et gabarits renvoyés par l'IA — ajustables après création.";
   const krtoZipHelperS =
-    "Listes et gabarits du Krto contenu dans le zip — repris tels quels.";
+    "Listes et gabarits contenus dans le zip — repris tels quels.";
   const promptIaEmptyS = "Déposez un zip pour prévisualiser les gabarits.";
 
   // data
@@ -912,6 +913,7 @@ export default function DialogKrtoRecap({
               display: "flex",
               alignItems: "center",
               justifyContent: "flex-end",
+              flexWrap: isMobile ? "wrap" : "nowrap",
               gap: 1.5,
             }}
           >
@@ -920,11 +922,14 @@ export default function DialogKrtoRecap({
                 {noProjectS}
               </Typography>
             )}
-            <Tooltip title={hotkeyTooltipS}>
-              <span style={{ display: "flex" }}>
+            {/* phone: the button spans the whole width, without the hotkey */}
+            <Tooltip title={isMobile ? "" : hotkeyTooltipS}>
+              <span style={{ display: "flex", flex: isMobile ? 1 : "none" }}>
                 <Button
                   variant="contained"
                   color="secondary"
+                  size={isMobile ? "large" : "medium"}
+                  fullWidth={isMobile}
                   onClick={onCreate}
                   disabled={isCreating || !canCreate}
                   sx={{ borderRadius: 99, whiteSpace: "nowrap", flexShrink: 0 }}
@@ -938,7 +943,7 @@ export default function DialogKrtoRecap({
                     ? `Création… (${creationProgress.done}/${creationProgress.total})`
                     : createS}
                   {/* in-button hotkey chip, same style as ButtonSaveScope's Ctrl+S */}
-                  {!isCreating && (
+                  {!isCreating && !isMobile && (
                     <Typography
                       variant="caption"
                       sx={{
@@ -965,41 +970,41 @@ export default function DialogKrtoRecap({
         {/* right — templates panel + configuration illustration (left out
             on a phone in portrait: the form takes the whole width) */}
         {!stacked && !isVoid && (
-        <SectionKrtoPreview
-          libraries={previewLibraries}
-          sourceLibraries={hasSourceSection ? sourceLibraries : undefined}
-          sourceLabel={sourceS}
-          pluginLibraries={pluginLibraries}
-          pluginLabel="Plugin"
-          readOnly={isPromptIa}
-          helper={
-            isKrtoZip
-              ? krtoZipHelperS
-              : isPromptIa
-                ? promptIaHelperS
-                : undefined
-          }
-          emptyLabel={isPromptIa ? promptIaEmptyS : undefined}
-          sideNode={
-            isPromptIa ? (
-              <SectionPromptIaRequest
-                projectId={projectId}
-                scopeName={scopeName}
-                disabled={isCreating}
-              />
-            ) : null
-          }
-          onRemoveLibrary={(key) =>
-            onExcludedLibraryKeysChange([...(excludedLibraryKeys ?? []), key])
-          }
-          extraAnnotationListings={extraAnnotationListings}
-          onExtraAnnotationListingsChange={onExtraAnnotationListingsChange}
-          onAddListingClick={() => setCreateListingOpen(true)}
-          imageUrl={recapImageUrl}
-          imageLoading={recapImageLoading}
-          imageAlt={titleS}
-          code={configuration?.code ?? null}
-        />
+          <SectionKrtoPreview
+            libraries={previewLibraries}
+            sourceLibraries={hasSourceSection ? sourceLibraries : undefined}
+            sourceLabel={sourceS}
+            pluginLibraries={pluginLibraries}
+            pluginLabel="Plugin"
+            readOnly={isPromptIa}
+            helper={
+              isKrtoZip
+                ? krtoZipHelperS
+                : isPromptIa
+                  ? promptIaHelperS
+                  : undefined
+            }
+            emptyLabel={isPromptIa ? promptIaEmptyS : undefined}
+            sideNode={
+              isPromptIa ? (
+                <SectionPromptIaRequest
+                  projectId={projectId}
+                  scopeName={scopeName}
+                  disabled={isCreating}
+                />
+              ) : null
+            }
+            onRemoveLibrary={(key) =>
+              onExcludedLibraryKeysChange([...(excludedLibraryKeys ?? []), key])
+            }
+            extraAnnotationListings={extraAnnotationListings}
+            onExtraAnnotationListingsChange={onExtraAnnotationListingsChange}
+            onAddListingClick={() => setCreateListingOpen(true)}
+            imageUrl={recapImageUrl}
+            imageLoading={recapImageLoading}
+            imageAlt={titleS}
+            code={configuration?.code ?? null}
+          />
         )}
 
         {/* "Nouvelle liste" — the app's add-listing dialog in deferred mode:

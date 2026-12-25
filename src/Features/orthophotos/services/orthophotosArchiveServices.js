@@ -1,5 +1,6 @@
 import JSZip from "jszip";
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import downloadBlob from "Features/files/utils/downloadBlob";
 import { slugify } from "Features/promptIa/services/buildPromptIaZip";
 import { isIgnoredPath } from "Features/promptIaProject/utils/readDroppedEntries";
@@ -94,7 +95,7 @@ export async function buildOrthophotosArchiveZip({
     ARCHIVE_JSON,
     JSON.stringify(
       {
-        app: "Krto",
+        app: getScopeWording().appName,
         kind: ORTHOPHOTOS_ARCHIVE_KIND,
         version: ARCHIVE_VERSION,
         generatedAt: new Date().toISOString(),

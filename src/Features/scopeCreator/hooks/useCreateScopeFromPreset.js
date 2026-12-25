@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { nanoid } from "@reduxjs/toolkit";
 import { generateKeyBetween } from "fractional-indexing";
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import { setOpenScopeCreator } from "../scopeCreatorSlice";
 import { setSelectedScopeId } from "Features/scopes/scopesSlice";
 import { setLandOnDrawScopeId } from "Features/viewers/viewersSlice";
@@ -858,7 +859,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
     // up the import; the full warning list goes to the console.
     if (promptIaReport) {
       const { counts, errors } = promptIaReport;
-      const scopeS = appConfig?.strings?.scope?.nameSingular ?? "Krto";
+      const scopeS = getScopeWording(appConfig).Noun;
       if (errors.length > 0) {
         console.warn("[createScopeFromPreset] prompt IA warnings", errors);
       }
@@ -900,7 +901,10 @@ export default function useCreateScopeFromPreset({ projectId }) {
       scopeName: name,
       reuseExistingBaseMaps: true,
     });
-    if (!scope) throw new Error("Krto introuvable après le chargement du zip.");
+    if (!scope)
+      throw new Error(
+        `${getScopeWording(appConfig).Noun} introuvable après le chargement du zip.`
+      );
 
     // identity of the copy: a private Krto of the current user (same rule as
     // duplicateScopeService), not linked to the source's notes app.
@@ -932,7 +936,7 @@ export default function useCreateScopeFromPreset({ projectId }) {
     // the copy has content from the start: save its initial snapshot
     dispatch(setPendingInitialSaveScopeId(scope.id));
 
-    const scopeS = appConfig?.strings?.scope?.nameSingular ?? "Krto";
+    const scopeS = getScopeWording(appConfig).Noun;
     dispatch(
       setToaster({
         message: `${scopeS} créé depuis le zip`,

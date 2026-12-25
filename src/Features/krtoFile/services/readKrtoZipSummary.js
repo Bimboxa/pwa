@@ -1,3 +1,4 @@
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import parseDexieExportBlob from "Features/krtoFile/utils/parseDexieExportBlob";
 import getKrtoExportSummary from "Features/krtoFile/utils/getKrtoExportSummary";
 
@@ -21,7 +22,10 @@ export default async function readKrtoZipSummary(zip) {
 
   const summary = getKrtoExportSummary(jsonData);
   if (!summary.scope) {
-    return { ok: false, error: "Ce zip ne contient aucun Krto." };
+    return {
+      ok: false,
+      error: `Ce zip ne contient pas ${getScopeWording().a}.`,
+    };
   }
   return { ok: true, summary };
 }

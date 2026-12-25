@@ -4,6 +4,7 @@
 //
 // Pure: relative imports only, so it runs under `node --test`.
 
+import getScopeWording from "Features/scopes/utils/getScopeWording";
 import parsePromptIaProjectOutput from "../../promptIaProject/utils/parsePromptIaProjectOutput.js";
 import normalizePromptIaScopeOutput from "../../promptIaProject/utils/normalizePromptIaScopeOutput.js";
 
@@ -104,12 +105,12 @@ function finalize({
     normalized.scope.businessObjectListings.length - kept.length;
   if (droppedListings > 0)
     warnings.push(
-      `${plural(droppedListings, "liste ignorée", "listes ignorées")} : son module n'est pas actif dans ce Krto.`
+      `${plural(droppedListings, "liste ignorée", "listes ignorées")} : son module n'est pas actif dans ${getScopeWording().this}.`
     );
   const issues = issuesEnabled ? normalized.scope.issues : [];
   if (!issuesEnabled && normalized.scope.issues.length > 0)
     warnings.push(
-      `${plural(normalized.scope.issues.length, "point d'attention ignoré", "points d'attention ignorés")} : le module n'est pas actif dans ce Krto.`
+      `${plural(normalized.scope.issues.length, "point d'attention ignoré", "points d'attention ignorés")} : le module n'est pas actif dans ${getScopeWording().this}.`
     );
 
   const result = {
