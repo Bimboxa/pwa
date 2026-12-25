@@ -46,6 +46,7 @@ import useMainBaseMapVisibilityToggles from "../hooks/useMainBaseMapVisibilityTo
 import useBaseMapComponentToggles from "../hooks/useBaseMapComponentToggles";
 import useBlocksBaseMaps from "Features/blocks/hooks/useBlocksBaseMaps";
 import MenuBaseMapVectorLayers from "./MenuBaseMapVectorLayers";
+import SheetBaseMapsPhone from "./SheetBaseMapsPhone";
 
 // Mirrors the main row of the base maps list (SectionBaseMapsList) for the
 // main baseMap: a layers "eye" toggling the image visibility in the DISPLAYED
@@ -109,6 +110,9 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
     const [vectorMenuAnchorEl, setVectorMenuAnchorEl] = useState(null);
     const [tempName, setTempName] = useState("");
 
+    // Phone layout: the list is a sheet of thumbnail cards
+    // (SheetBaseMapsPhone), the popover rows are too small for a finger.
+    const isPhoneLayout = useSelector((s) => s.layout.deviceType === "MOBILE");
     const open = Boolean(anchorEl);
 
     const darkTheme = useMemo(() => createTheme({
@@ -426,7 +430,7 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
             </Box>
 
             <Popover
-                open={open}
+                open={open && !isPhoneLayout}
                 anchorEl={anchorEl}
                 onClose={handleClose}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
@@ -586,6 +590,19 @@ export default function BaseMapSelectorInMapEditorV2({ showImageToggle = false }
                     </ListItemButton>
                 </Box>
             </Popover>
+            {/* app theme: the phone sheet is not part of the dark pill either */}
+            {isPhoneLayout && (
+                <ThemeProvider theme={appTheme}>
+                    <SheetBaseMapsPhone
+                        open={open}
+                        onClose={handleClose}
+                        groups={groups}
+                        selectedBaseMapId={activeBaseMap?.id}
+                        onSelect={handleSelectMap}
+                        onCreate={() => { handleCreate(); handleClose(); }}
+                    />
+                </ThemeProvider>
+            )}
             {/* app theme: the menu and its dialog are not part of the dark pill */}
             {vectorButton?.layers && (
                 <ThemeProvider theme={appTheme}>
